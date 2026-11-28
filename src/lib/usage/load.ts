@@ -1,54 +1,32 @@
 /**
  * src/lib/usage/load.ts
  *
- * Server-side orchestration for the usage screens/APIs: read the hourly
- * pre-aggregation, and hand what it cannot answer to the pure aggregator in
- * ./report.
+ * Server-side orchestration for the usage screens/APIs: read the pre-aggregated
+ * `usage_buckets` table and hand it to the pure aggregators in ./report and
+ * ./buckets.
  *
- * Two performance properties matter here:
+ * Range figures are summed from `usage_buckets`, which is written as traffic
+ * happens and is never thrown away by age — old hourly rows are merged into day
+ * rows (`rollupUsageBuckets`) rather than deleted, so the table keeps every
+ * figure at whatever resolution it has aged into. A window therefore costs the
+ * same whether the key made ten requests in it or ten million, and the answer is
+ * complete whether the range is today or two years back.
  *
- *  1. Bounded reads. Range figures are summed from `usage_buckets`, so a window
- *     costs the same whether the key made ten requests in it or ten million.
- *     The row scan that `listUsageWithin` performs is the fallback, not the
- *     normal path, and is bounded by the window's lower bound when it runs.
- *  2. A short data cache. `loadUsageReportCached` memoises the report for
- *     `REPORT_REVALIDATE_SECONDS`, which makes switching back and forth between
- *     ranges (and refresh) cheap. Usage is append-only and the UI already warns
- *     that figures can lag, so a 30s cache changes no user-visible semantics
- *     except freshness.
+ * "All time" totals come from the running per-key counters (accurate even when a
+ * key has more than `MAX_LOGS_PER_KEY` retained rows). Range and breakdown
+ * figures come from the buckets.
  *
- * "All time" totals come from the running per-key counters (accurate even when
- * a key has more than `MAX_LOGS_PER_KEY` retained rows). Range and breakdown
- * figures come from `usage_buckets`, the hourly pre-aggregation written as
- * traffic happens, so they are bounded by time rather than by how many rows
- * happen to be retained.
- *
- * A window that predates the buckets — or one in a deployment where the
- * backfill never ran — falls back to scanning the rows, which is the old
- * behaviour, truncated and flagged. That fallback is why `truncatedKeys` is
- * still computed and still shown: it is true of the fallback, and false of the
- * path that is normally taken.
- *
- * The report also carries `source`, because the two paths look identical from
- * the outside and one of them cannot see past the per-key row cap. A screen
- * that shows a fallback figure without saying so turns "the rows were pruned"
- * into "nothing happened", which is the more dangerous of the two errors.
+ * A short data cache memoises the report for `REPORT_REVALIDATE_SECONDS`, which
+ * makes switching back and forth between ranges (and refresh) cheap. Usage is
+ * append-only and the UI already warns that figures can lag, so a 30s cache
+ * changes no user-visible semantics except freshness.
  */
 import { unstable_cache } from "next/cache";
-import { mapWithConcurrency } from "@/lib/db/concurrency";
-import {
-  MAX_LOGS_PER_KEY,
-  aggregateByKeyMany,
-  listUsageBuckets,
-  listUsageByKey,
-  listUsageWithin,
-} from "@/lib/db/usage";
+import { aggregateByKeyMany, listUsageBuckets } from "@/lib/db/usage";
 import {
   EMPTY_USAGE_SUMMARY,
   fillSeries,
-  group,
-  series,
-  summarize,
+  type UsageGrain,
   type UsageGroupRow,
   type UsageRange,
   type UsageSeriesPoint,
@@ -75,20 +53,13 @@ export interface UsageWebSearchReport {
   byProvider: UsageGroupRow[];
 }
 
-/**
- * Where the figures came from.
- *
- * The two paths do not answer the same question. `buckets` is the kept record —
- * one row per key/provider/model/hour, summed as the traffic arrived. The
- * log fallback reads rows that are capped per key, so within a range its
- * numbers are what survived the cap, not what happened. A page that prints
- * either without saying which is printing a smaller number as if it were the
- * whole number, which is exactly what the empty chart looked like from the
- * outside: correct arithmetic over the wrong set.
- */
-export type UsageReportSource = "buckets" | "retained-logs";
-
 export interface UsageReport {
+  /**
+   * The window that was actually reported. Usually the requested range, but a
+   * range old enough to have been merged to day buckets is reported at day
+   * grain even if it asked for hours — see the coarsening note in
+   * `loadUsageReport`.
+   */
   range: UsageRange;
   summary: UsageSummary;
   series: UsageSeriesPoint[];
@@ -98,14 +69,6 @@ export interface UsageReport {
   byUser: UsageGroupRow[];
   /** A filtered view of the figures above, never an addition to them. */
   webSearch: UsageWebSearchReport;
-  /** Which of the two paths produced the range figures above. */
-  source: UsageReportSource;
-  /**
-   * Keys whose retained log window was full, so range figures may undercount.
-   * Always 0 on the `buckets` path; on `retained-logs` it is a floor, not a
-   * count — a key can have lost rows without its window still being full.
-   */
-  truncatedKeys: number;
 }
 
 export interface LoadUsageReportInput {
@@ -118,8 +81,6 @@ export interface LoadUsageReportInput {
   includeUsers?: boolean;
 }
 
-const SCAN_CONCURRENCY = 8;
-
 /** How long a computed report stays warm in the Next data cache. */
 const REPORT_REVALIDATE_SECONDS = 30;
 
@@ -128,11 +89,6 @@ export async function loadUsageReport(
 ): Promise<UsageReport> {
   const { keyIds, tzOffsetMinutes, range } = input;
 
-  /**
-   * The pre-aggregated path first. Everything it cannot answer — a window with
-   * no buckets in it — falls through to the rows, which is the old behaviour
-   * and the reason the truncation warning still exists at all.
-   */
   const bucketRows = (
     await listUsageBuckets(keyIds, {
       ...(range.fromIso ? { fromIso: range.fromIso } : {}),
@@ -140,88 +96,49 @@ export async function loadUsageReport(
     })
   ).filter((row) => (input.model ? row.model === input.model : true));
 
-  if (bucketRows.length > 0) {
-    // "All time" totals are lifetime, from the running counters; the series and
-    // the breakdowns below come from the buckets, which are never pruned. The
-    // two still disagree in one case: a deployment whose buckets were pruned
-    // before this change. A chart under a lifetime number is the same claim as
-    // ever, not a new one — and the missing hours cannot be re-derived from
-    // rows that are already gone.
-    const summary =
-      range.key === "all" && !input.model
-        ? await sumAllTime(keyIds)
-        : summarizeBuckets(bucketRows);
-    const searchRows = bucketRows.filter(isWebSearchUsage);
-    return {
-      range,
-      summary,
-      series: fillSeries(
-        seriesFromBuckets(bucketRows, range.grain, tzOffsetMinutes),
-        range,
-        tzOffsetMinutes,
-      ),
-      byKey: groupBuckets(bucketRows, "apiKeyId"),
-      byModel: groupBuckets(bucketRows, "model"),
-      byProvider: groupBuckets(bucketRows, "providerId"),
-      byUser: input.includeUsers ? groupBuckets(bucketRows, "userId") : [],
-      webSearch: {
-        summary: summarizeBuckets(searchRows),
-        series: fillSeries(
-          seriesFromBuckets(searchRows, range.grain, tzOffsetMinutes),
-          range,
-          tzOffsetMinutes,
-        ),
-        byProvider: groupBuckets(searchRows, "providerId"),
-      },
-      // Nothing was cut: these figures were summed as the traffic arrived.
-      source: "buckets",
-      truncatedKeys: 0,
-    };
-  }
+  /**
+   * A day bucket only exists once its hours have aged past the rollup horizon
+   * and been merged into it. If this window contains one while the range asked
+   * for hours, report the day instead of the hour: the day row no longer knows
+   * where inside the day the traffic happened, and `fillSeries` drops any point
+   * the enumerated hour axis cannot name. Naming the day bucket honestly is a
+   * coarser answer, not a wrong one; a single phantom spike at midnight would be
+   * the wrong one.
+   */
+  const grain: UsageGrain =
+    range.grain === "hour" && bucketRows.some((row) => row.bucket.length === 10)
+      ? "day"
+      : range.grain;
+  const window: UsageRange = grain === range.grain ? range : { ...range, grain };
 
-  const perKey = await mapWithConcurrency(keyIds, SCAN_CONCURRENCY, (keyId) =>
-    range.fromIso
-      ? listUsageWithin(keyId, { fromIso: range.fromIso, max: MAX_LOGS_PER_KEY })
-      : listUsageByKey(keyId, { limit: MAX_LOGS_PER_KEY }),
-  );
-  const rawLogs = perKey.flat();
-  const logs = input.model
-    ? rawLogs.filter((log) => log.model === input.model)
-    : rawLogs;
-  const truncatedKeys = perKey.filter((rows) => rows.length >= MAX_LOGS_PER_KEY).length;
-
+  // "All time" totals are lifetime, from the running counters; the series and
+  // the breakdowns below come from the buckets, which are never pruned.
   const summary =
     range.key === "all" && !input.model
       ? await sumAllTime(keyIds)
-      : summarize(logs, range.fromIso, range.toIso);
-
-  const searchLogs = logs.filter(isWebSearchUsage);
+      : summarizeBuckets(bucketRows);
+  const searchRows = bucketRows.filter(isWebSearchUsage);
   return {
-    range,
+    range: window,
     summary,
     series: fillSeries(
-      series(logs, range.grain, tzOffsetMinutes, range.fromIso, range.toIso),
-      range,
+      seriesFromBuckets(bucketRows, grain, tzOffsetMinutes),
+      window,
       tzOffsetMinutes,
     ),
-    byKey: group(logs, "apiKeyId", range.fromIso, range.toIso),
-    byModel: group(logs, "model", range.fromIso, range.toIso),
-    byProvider: group(logs, "providerId", range.fromIso, range.toIso),
-    byUser: input.includeUsers ? group(logs, "userId", range.fromIso, range.toIso) : [],
+    byKey: groupBuckets(bucketRows, "apiKeyId"),
+    byModel: groupBuckets(bucketRows, "model"),
+    byProvider: groupBuckets(bucketRows, "providerId"),
+    byUser: input.includeUsers ? groupBuckets(bucketRows, "userId") : [],
     webSearch: {
-      summary: summarize(searchLogs, range.fromIso, range.toIso),
+      summary: summarizeBuckets(searchRows),
       series: fillSeries(
-        series(searchLogs, range.grain, tzOffsetMinutes, range.fromIso, range.toIso),
-        range,
+        seriesFromBuckets(searchRows, grain, tzOffsetMinutes),
+        window,
         tzOffsetMinutes,
       ),
-      byProvider: group(searchLogs, "providerId", range.fromIso, range.toIso),
+      byProvider: groupBuckets(searchRows, "providerId"),
     },
-    // The kept record was empty for this window, so these figures are a
-    // survival count. Say so out loud: the caller cannot tell a quiet week from
-    // a pruned one by looking at the numbers.
-    source: "retained-logs",
-    truncatedKeys,
   };
 }
 

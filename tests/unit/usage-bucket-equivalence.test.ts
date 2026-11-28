@@ -336,44 +336,18 @@ describe("what the buckets buy", () => {
     expect(report.summary.requests).toBe(41);
     expect(report.summary.creditsUsed).toBe(45);
     expect(report.byModel).toEqual([expect.objectContaining({ id: "m-a", creditsUsed: 45 })]);
-    // The point of the table: nothing was cut, so the warning does not appear.
-    expect(report.source).toBe("buckets");
-    expect(report.truncatedKeys).toBe(0);
   });
 
-  it("the same data reports truncation on the row path and not on the bucket path", async () => {
-    for (let i = 0; i < MAX_LOGS_PER_KEY; i++) {
-      seed({ at: "2026-10-06T04:12:00.000Z", credits: 1 });
-    }
-    rebuildUsageBuckets();
-    prepareUsageBuckets();
-
-    const input = { keyIds: ["k1"], tzOffsetMinutes: TZ, range: range("2026-10-06", "2026-10-06") };
-    const viaBuckets = await loadUsageReport(input);
-
-    run("DELETE FROM usage_buckets");
-    const viaRows = await loadUsageReport(input);
-
-    // Identical totals, and the flag says which one is bounded. That difference
-    // is the whole reason the fast path exists: "your key is busy" and "you are
-    // looking at last month" are the same condition, and only one of them was
-    // ever counted.
-    expect(viaBuckets.summary.requests).toBe(MAX_LOGS_PER_KEY);
-    expect(viaRows.summary.requests).toBe(MAX_LOGS_PER_KEY);
-    expect(viaBuckets.source).toBe("buckets");
-    expect(viaRows.source).toBe("retained-logs");
-    expect(viaBuckets.truncatedKeys).toBe(0);
-    expect(viaRows.truncatedKeys).toBe(1);
-  });
-
-  it("still answers from the rows when the buckets are not there", async () => {
+  it("still answers after a restart rebuilds a lost bucket table", async () => {
     seed({ at: "2026-10-06T04:12:00.000Z", credits: 3 });
     rebuildUsageBuckets();
-    // A process that already prepared, whose buckets were then lost. Claiming
-    // preparation first is what makes this the fallback rather than a rebuild.
     prepareUsageBuckets();
     run("DELETE FROM usage_buckets");
     expect(getAll("SELECT * FROM usage_buckets")).toHaveLength(0);
+
+    // A fresh process would rebuild from the surviving rows at startup. Resetting
+    // the one-shot guard puts the loader in exactly that state.
+    __resetBucketPreparationForTest();
 
     const report = await loadUsageReport({
       keyIds: ["k1"],
@@ -384,9 +358,6 @@ describe("what the buckets buy", () => {
     expect(report.summary.requests).toBe(1);
     expect(report.summary.creditsUsed).toBe(3);
     expect(report.byModel).toEqual([expect.objectContaining({ id: "m-a", creditsUsed: 3 })]);
-    // The report says which path it took, so a fallback figure is never printed
-    // as if it were the kept record.
-    expect(report.source).toBe("retained-logs");
   });
 
   it("keeps history older than any retention window", async () => {
@@ -402,7 +373,6 @@ describe("what the buckets buy", () => {
 
     // Nothing prunes old buckets any more, so a range that predates the log cap
     // still reads from the kept record rather than an empty row scan.
-    expect(report.source).toBe("buckets");
     expect(report.summary.creditsUsed).toBe(9);
   });
 });

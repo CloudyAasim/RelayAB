@@ -9,10 +9,9 @@
  * this keeps a fixed width of tasks in flight.
  *
  * No storage changes were needed here: this is a pure function over its inputs
- * and never touched Redis. The original reason for it — 1000 sockets from a key
- * with `MAX_LOGS_PER_KEY` entries — is gone with the REST client, but the callers
- * (`usage.ts` per-key aggregation) still rely on the same three guarantees, so
- * it stays:
+ * and never touched Redis. The original reason for it — one socket per record on
+ * a REST-backed store — is gone with the REST client, but the same three
+ * guarantees keep it useful for any bounded fan-out over the repository layer:
  * - bounded work, so a long key list does not become one uninterruptible burst
  *   of synchronous SQLite reads on the shared connection;
  * - results in input order, so callers can zip them back onto their key list

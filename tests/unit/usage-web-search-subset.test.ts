@@ -12,7 +12,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 
 import { __resetDbForTest, run } from "@/lib/db/sqlite";
-import { recordUsage } from "@/lib/db/usage";
+import { recordUsage, __resetBucketPreparationForTest } from "@/lib/db/usage";
 import { resolveRange } from "@/lib/usage/report";
 import { loadUsageReport } from "@/lib/usage/load";
 import { isWebSearchUsage, WEB_SEARCH_CAPABILITY, WEB_SEARCH_MODEL } from "@/lib/search/usage";
@@ -117,10 +117,14 @@ describe("loadUsageReport.webSearch", () => {
     expect(report.webSearch.byProvider).toEqual([]);
   });
 
-  it("answers the same from the row fallback when no buckets exist", async () => {
+  it("answers the same after a restart rebuilds a lost bucket table", async () => {
     await recordUsage(usage({ model: "chat-model", creditsUsed: 10 }));
     await recordUsage(searchRow({ creditsUsed: 2 }));
     run("DELETE FROM usage_buckets");
+    // A fresh process rebuilds from the surviving rows at startup; resetting the
+    // one-shot guard puts the loader in exactly that state. There is no row-scan
+    // fallback any more — the buckets are the report.
+    __resetBucketPreparationForTest();
 
     const report = await loadUsageReport({ keyIds: ["k1"], tzOffsetMinutes: 480, range: RANGE });
     expect(report.summary.requests).toBe(2);

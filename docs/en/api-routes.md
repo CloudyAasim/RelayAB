@@ -672,31 +672,29 @@ truncated (cap of 1000 entries).
     "byKey": [{"id": "<keyId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
     "byModel": [{"id": "deepseek-flash", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
     "byUser": [{"id": "<userId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
-    "byProvider": [{"id": "<providerId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
-    "source": "buckets",
-    "truncatedKeys": 0
+    "byProvider": [{"id": "<providerId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}]
   }
 }
 ```
 
 > `totals` / `breakdown` are v1 compatibility fields; the admin panel's **Usage** page uses
 > `summary` / `series` / `by*`.
-> `source` says which path produced the range figures: `buckets` is the complete
-> per-hour pre-aggregation; `retained-logs` means the window has no aggregated records and
-> fell back to a log scan capped at 1000 rows per key, which may understate usage.
-> `truncatedKeys > 0` means some keys have hit the per-key log cap, so the range breakdown
-> may underestimate; `bucket` in `series` is `YYYY-MM-DD` when `grain=day` and
-> `YYYY-MM-DDTHH` when `grain=hour`.
+> Range figures come from `usage_buckets`: older hours are **merged** into UTC-day rows (every
+> counter is summed first, then only the hours just folded in are removed), so every range is
+> complete at whatever resolution it has aged into and never understates usage.
+> When a range asks for hour grain but the window already holds day rows, the response's
+> `range.grain` drops to `day`; `bucket` in `series` is then `YYYY-MM-DD`, otherwise
+> `YYYY-MM-DDTHH`.
 >
-> Performance: the range breakdown only reads each key's logs down to the range's lower
-> bound (logs are stored newest-first), and the computed result is retained in the Next data
-> cache for roughly 30 seconds, so quickly switching ranges or refreshing hits the cache.
-> In other words, the data this endpoint returns can lag by up to about 30 seconds.
+> Performance: the range breakdown reads `usage_buckets` (the pre-aggregation table) only, and
+> the computed result is retained in the Next data cache for roughly 30 seconds, so quickly
+> switching ranges or refreshing hits the cache. In other words, the data this endpoint
+> returns can lag by up to about 30 seconds.
 
 #### `GET /api/user/usage`
 Same parameters (`range` / `from` / `to` / `tzOffset`), scoped to all keys of the currently
 logged-in account. The response fields are `range` / `summary` / `series` / `byKey` /
-`byModel` / `byProvider` / `source` / `truncatedKeys` (no `byUser`).
+`byModel` / `byProvider` / `webSearch` (no `byUser`).
 
 Matching UI: the usage section of `/dashboard` for users, `/admin/usage` for admins (with
 drill-down by `userId`).
