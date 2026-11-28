@@ -1,18 +1,19 @@
 /**
  * src/lib/usage/buckets.ts
  *
- * The same four figures, read from pre-aggregated hours instead of from rows.
+ * The same four figures, read from pre-aggregated buckets instead of from rows.
  *
  * `usage_logs` is capped per key, so a report that scans it undercounts a busy
  * key in exactly the window where the numbers matter. Every figure below is
  * therefore summed from `usage_buckets`, which is written as traffic happens and
  * is not bounded.
  *
- * The one job of this file is to produce **the same numbers the row-based path
- * produces**, from a different input. That equivalence is what
- * `usage-bucket-equivalence.test.ts` checks, and it is the only reason the two
- * paths can be trusted to agree: anything that changes a figure is a change to
- * the report, not a refactor.
+ * A bucket is an hour (`YYYY-MM-DDTHH`) until it ages past the rollup horizon,
+ * when its counters are merged into the day row (`YYYY-MM-DD`) and the hour row
+ * is removed. The length of the string is the resolution, and every function
+ * here only adds rows up, so a mixed table sums to exactly what the hourly table
+ * did. `usage-bucket-equivalence.test.ts` checks that equivalence against the
+ * row path.
  */
 import type { UsageSummary, UsageSeriesPoint, UsageGroupRow, UsageGrain } from "./report";
 import { EMPTY_USAGE_SUMMARY } from "./report";
@@ -23,7 +24,10 @@ export interface BucketRow {
   userId: string;
   providerId: string;
   model: string;
-  /** UTC hour, `YYYY-MM-DDTHH`. */
+  /**
+   * UTC hour (`YYYY-MM-DDTHH`, 13 chars), or UTC day (`YYYY-MM-DD`, 10 chars)
+   * once that hour has been rolled up.
+   */
   bucket: string;
   promptTokens: number;
   completionTokens: number;
@@ -35,9 +39,6 @@ export interface BucketRow {
   cacheReportedPromptTokens: number;
   cacheReportedRequests: number;
 }
-
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
 
 /** Add a bucket's ten counters into a summary-shaped accumulator. */
 export function addBucket(acc: UsageSummary, row: BucketRow): void {
@@ -53,31 +54,36 @@ export function addBucket(acc: UsageSummary, row: BucketRow): void {
 }
 
 /**
- * The UTC hour a `YYYY-MM-DDTHH` bucket starts at.
+ * The instant a bucket starts at, whether it names an hour or a day.
  *
- * The stored form is an hour, not an instant, so it has to be completed back
+ * The stored form is a label, not an instant, so it has to be completed back
  * into one. Note the seconds: `…T04:00.000Z` is not a valid ISO instant and
  * parses as NaN, which is a silent way to lose every date on a chart.
  */
-function hourStartMs(bucket: string): number {
-  const ms = Date.parse(`${bucket}:00:00.000Z`);
+function bucketStartMs(bucket: string): number {
+  const ms = Date.parse(bucket.length === 10 ? `${bucket}T00:00:00.000Z` : `${bucket}:00:00.000Z`);
   if (!Number.isFinite(ms)) {
-    throw new Error(`not a usable UTC hour bucket: ${JSON.stringify(bucket)}`);
+    throw new Error(`not a usable UTC bucket: ${JSON.stringify(bucket)}`);
   }
   return ms;
 }
 
 /**
- * The reader's own bucket for a stored hour.
+ * The reader's own bucket for a stored one.
  *
  * Both display zones are whole hours (UTC+0 and UTC+8), so a reader's hour is
- * exactly one stored hour shifted by a whole number of hours — and a day is
+ * exactly one stored bucket shifted by a whole number of hours — and a day is
  * exactly 24 of them. Both facts are load-bearing: a half-hour zone would make
  * this a split rather than a rename, which is why `utcHourOf` is where that
  * change would have to start.
+ *
+ * A day bucket asked for an hourly series lands in the reader's hour its UTC day
+ * begins in, because the stored row no longer knows where inside the day the
+ * traffic happened. The report coarsens such a window to day grain, so this is a
+ * last resort rather than the normal path.
  */
 function localBucketOf(row: BucketRow, grain: UsageGrain, tzOffsetMinutes: number): string {
-  const d = new Date(hourStartMs(row.bucket) + tzOffsetMinutes * 60_000);
+  const d = new Date(bucketStartMs(row.bucket) + tzOffsetMinutes * 60_000);
   const y = d.getUTCFullYear();
   const mo = String(d.getUTCMonth() + 1).padStart(2, "0");
   const da = String(d.getUTCDate()).padStart(2, "0");
@@ -157,7 +163,3 @@ export function groupBuckets(
       a.id.localeCompare(b.id),
   );
 }
-
-/** Exported for the retention window, which is a day count on the same clock. */
-export const BUCKET_HOUR_MS = HOUR_MS;
-export const BUCKET_DAY_MS = DAY_MS;

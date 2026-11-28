@@ -80,9 +80,6 @@ describe("loadUsageReport", () => {
     expect(report.byKey).toEqual([
       expect.objectContaining({ id: "k1", requests: 2, creditsUsed: 10 }),
     ]);
-    // And nothing is being cut: these figures were summed as traffic arrived.
-    expect(report.source).toBe("buckets");
-    expect(report.truncatedKeys).toBe(0);
   });
 
   it("restricts the report to one model when asked", async () => {

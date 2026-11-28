@@ -43,6 +43,33 @@ export function utcHourOf(iso: string): string {
   return iso.slice(0, 13);
 }
 
+/**
+ * The UTC day an instant falls in, as `YYYY-MM-DD`.
+ *
+ * Same reasoning as `utcHourOf`, one level coarser: this is the bucket string a
+ * rolled-up day uses.
+ */
+export function utcDayOf(iso: string): string {
+  return iso.slice(0, 10);
+}
+
+/**
+ * How long hourly buckets are kept at hourly resolution before being merged into
+ * day buckets.
+ *
+ * Nothing is discarded by the merge — the counters are summed into the day row
+ * before the hour rows go away — so this is a resolution horizon, not a
+ * retention window. It only decides how fine-grained very old traffic stays.
+ *
+ * 100 rather than 90 because the longest preset (90d) is built from **local**
+ * midnights, which in UTC+8 land on `…T16:00Z`: the lower bound of the 90d
+ * window is `2026-08-30T16`, and a day bucket on that boundary would compare
+ * `'2026-08-30' < '2026-08-30T16'` and fall outside its own range. The margin
+ * keeps every preset strictly inside the hourly region, so presets read exactly
+ * what they read before; only windows older than the margin see day rows.
+ */
+export const ROLLUP_HORIZON_DAYS = 100;
+
 // ---------------------------------------------------------------------------
 // Inputs
 // ---------------------------------------------------------------------------
@@ -296,7 +323,10 @@ export interface UsageBucketRow {
   userId: string;
   providerId: string;
   model: string;
-  /** UTC hour, `YYYY-MM-DDTHH`. */
+  /**
+   * UTC hour `YYYY-MM-DDTHH`, or UTC day `YYYY-MM-DD` once the hour has been
+   * rolled up. The length is the granularity: 13 is an hour, 10 is a day.
+   */
   bucket: string;
   promptTokens: number;
   completionTokens: number;
@@ -347,6 +377,11 @@ let bucketsPrepared = false;
  * rows still retained. A restart can therefore neither double-count nor take
  * away what it had already banked.
  *
+ * Then the aged hours are merged into days. Order matters: the rebuild can only
+ * describe the hours its retained rows still cover, so it runs first and the
+ * merge second — a merge before a rebuild would leave nothing for the older
+ * days to be filled from.
+ *
  * Lives here rather than in `getDb` because this module imports the database and
  * not the other way round.
  */
@@ -357,6 +392,7 @@ export function prepareUsageBuckets(): void {
   bucketsPrepared = true;
   try {
     rebuildUsageBuckets();
+    rollupUsageBuckets();
   } catch (err) {
     bucketsPrepared = false;
     throw err;
@@ -369,10 +405,12 @@ export function __resetBucketPreparationForTest(): void {
 }
 
 /**
- * Hourly buckets for these keys inside a window.
+ * Buckets for these keys inside a window, at whatever resolution each one is
+ * stored at.
  *
  * With no `fromIso` this is every retained bucket — the "all time" range, which
- * no longer has to read the capped log rows at all.
+ * no longer has to read the capped log rows at all. Summing hours and days
+ * together is exact because every reader below only adds them up.
  */
 export async function listUsageBuckets(
   apiKeyIds: readonly string[],
@@ -386,17 +424,28 @@ export async function listUsageBuckets(
   for (let i = 0; i < apiKeyIds.length; i += CHUNK) {
     const slice = apiKeyIds.slice(i, i + CHUNK);
     const marks = slice.map(() => "?").join(",");
-    // The bucket is a UTC hour, so the window narrows to the hours it can touch:
-    // the hour containing `fromIso` up to the hour containing `toIso`.
+    // Two granularities share one column, so each bound is answered per row: an
+    // hour is compared with the hour it falls in, a day with the day it covers.
+    //
+    // A day is kept when it *overlaps* the window, not when it sits inside it.
+    // The windows are built from local midnights, and in UTC+8 the 3rd starts at
+    // `02T16:00Z` — so the day row holding that traffic (`02`) starts before the
+    // window does. Testing containment would drop it and silently lose the
+    // boundary day; testing overlap can, at worst, include the hours of that day
+    // that fell outside the window. Overcounting an edge by hours is recoverable
+    // by looking; losing a day is not.
+    const lastIso = opts.toIso
+      ? new Date(Date.parse(opts.toIso) - 1).toISOString()
+      : undefined;
     const where: string[] = [`api_key_id IN (${marks})`];
     const params: unknown[] = [...slice];
     if (opts.fromIso) {
-      where.push("bucket >= ?");
-      params.push(utcHourOf(opts.fromIso));
+      where.push("(CASE WHEN length(bucket) = 13 THEN bucket >= ? ELSE bucket >= ? END)");
+      params.push(utcHourOf(opts.fromIso), utcDayOf(opts.fromIso));
     }
-    if (opts.toIso) {
-      where.push("bucket < ?");
-      params.push(utcHourOf(opts.toIso));
+    if (lastIso) {
+      where.push("(CASE WHEN length(bucket) = 13 THEN bucket < ? ELSE bucket <= ? END)");
+      params.push(utcHourOf(opts.toIso as string), utcDayOf(lastIso));
     }
     rows.push(
       ...getAll(
@@ -422,6 +471,12 @@ export async function listUsageBuckets(
  * schema comment says), so grouping by it would only split one hour of one key
  * across rows that collide on the same key. `MAX(user_id)` satisfies the NOT NULL
  * column when the retained rows disagree.
+ *
+ * `NOT EXISTS` skips an hour whose UTC day has already been merged. Those hour
+ * rows were deleted after their counters went into the day row, so re-deriving
+ * them from the rows that outlived them would count the same traffic twice —
+ * once in the day, once in the hour. A day row is the proof that an hour below
+ * it is already accounted for.
  */
 export function rebuildUsageBuckets(): void {
   run(
@@ -430,16 +485,82 @@ export function rebuildUsageBuckets(): void {
         prompt_tokens, completion_tokens, total_tokens, credits_used, images, requests,
         cached_prompt_tokens, cache_reported_prompt_tokens, cache_reported_requests)
      SELECT
-       api_key_id, provider_id, model, substr(created_at, 1, 13), MAX(user_id),
-       SUM(prompt_tokens), SUM(completion_tokens), SUM(total_tokens),
-       SUM(credits_used), SUM(COALESCE(images, 0)), COUNT(*),
-       SUM(COALESCE(cached_prompt_tokens, 0)),
-       SUM(CASE WHEN cached_prompt_tokens IS NOT NULL THEN prompt_tokens ELSE 0 END),
-       COUNT(cached_prompt_tokens)
-     FROM usage_logs
-     WHERE status = 'success'
-     GROUP BY api_key_id, provider_id, model, substr(created_at, 1, 13)`,
+       l.api_key_id, l.provider_id, l.model, substr(l.created_at, 1, 13), MAX(l.user_id),
+       SUM(l.prompt_tokens), SUM(l.completion_tokens), SUM(l.total_tokens),
+       SUM(l.credits_used), SUM(COALESCE(l.images, 0)), COUNT(*),
+       SUM(COALESCE(l.cached_prompt_tokens, 0)),
+       SUM(CASE WHEN l.cached_prompt_tokens IS NOT NULL THEN l.prompt_tokens ELSE 0 END),
+       COUNT(l.cached_prompt_tokens)
+     FROM usage_logs l
+     WHERE l.status = 'success'
+       AND NOT EXISTS (
+         SELECT 1 FROM usage_buckets b
+          WHERE b.api_key_id = l.api_key_id
+            AND b.provider_id = l.provider_id
+            AND b.model = l.model
+            AND b.bucket = substr(l.created_at, 1, 10)
+       )
+     GROUP BY l.api_key_id, l.provider_id, l.model, substr(l.created_at, 1, 13)`,
   );
+}
+
+/**
+ * Merge hourly buckets older than `ROLLUP_HORIZON_DAYS` into their UTC day.
+ *
+ * Nothing is thrown away: every counter on the hour rows is summed into the day
+ * row first, and only the source hours that were just summed are removed. The
+ * total across the table is the same before and after — only the resolution of
+ * old traffic changes, which is what lets the history be kept indefinitely
+ * instead of being deleted to stay affordable.
+ *
+ * One transaction, and idempotent in both directions: a crash before `COMMIT`
+ * leaves the hours in place, and running it twice finds nothing left to merge.
+ *
+ * `BEGIN IMMEDIATE` rather than `withTransaction`, because that helper is async
+ * and this runs inside the synchronous one-shot `prepareUsageBuckets` chain.
+ */
+export function rollupUsageBuckets(nowMs: number = Date.now()): void {
+  const cutoff = utcDayOf(
+    new Date(nowMs - ROLLUP_HORIZON_DAYS * 86_400_000).toISOString(),
+  );
+  const db = getDb();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    run(
+      `INSERT INTO usage_buckets
+         (api_key_id, provider_id, model, bucket, user_id,
+          prompt_tokens, completion_tokens, total_tokens, credits_used, images, requests,
+          cached_prompt_tokens, cache_reported_prompt_tokens, cache_reported_requests)
+       SELECT
+         api_key_id, provider_id, model, substr(bucket, 1, 10), MAX(user_id),
+         SUM(prompt_tokens), SUM(completion_tokens), SUM(total_tokens),
+         SUM(credits_used), SUM(images), SUM(requests),
+         SUM(cached_prompt_tokens), SUM(cache_reported_prompt_tokens),
+         SUM(cache_reported_requests)
+       FROM usage_buckets
+       WHERE length(bucket) = 13 AND substr(bucket, 1, 10) < ?
+       GROUP BY api_key_id, provider_id, model, substr(bucket, 1, 10)
+       ON CONFLICT(api_key_id, provider_id, model, bucket) DO UPDATE SET
+         prompt_tokens                 = usage_buckets.prompt_tokens + excluded.prompt_tokens,
+         completion_tokens             = usage_buckets.completion_tokens + excluded.completion_tokens,
+         total_tokens                  = usage_buckets.total_tokens + excluded.total_tokens,
+         credits_used                  = usage_buckets.credits_used + excluded.credits_used,
+         images                        = usage_buckets.images + excluded.images,
+         requests                      = usage_buckets.requests + excluded.requests,
+         cached_prompt_tokens          = usage_buckets.cached_prompt_tokens + excluded.cached_prompt_tokens,
+         cache_reported_prompt_tokens  = usage_buckets.cache_reported_prompt_tokens + excluded.cache_reported_prompt_tokens,
+         cache_reported_requests       = usage_buckets.cache_reported_requests + excluded.cache_reported_requests`,
+      [cutoff],
+    );
+    // Only the hours whose values are now in a day row:
+    run("DELETE FROM usage_buckets WHERE length(bucket) = 13 AND substr(bucket, 1, 10) < ?", [
+      cutoff,
+    ]);
+    db.exec("COMMIT");
+  } catch (err) {
+    db.exec("ROLLBACK");
+    throw err;
+  }
 }
 
 /**

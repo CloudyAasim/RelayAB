@@ -622,26 +622,24 @@ Realtime 客户端调到**。**只服务文本**：音频事件（`input_audio_b
     "byKey": [{"id": "<keyId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
     "byModel": [{"id": "deepseek-flash", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
     "byUser": [{"id": "<userId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
-    "byProvider": [{"id": "<providerId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
-    "source": "buckets",
-    "truncatedKeys": 0
+    "byProvider": [{"id": "<providerId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}]
   }
 }
 ```
 
 > `totals` / `breakdown` 是 v1 兼容字段；管理台「用量」页使用 `summary` / `series` / `by*`。
-> `source` 表示区间数字来自哪条路径：`buckets` 是逐小时预聚合的完整记录；
-> `retained-logs` 表示该区间没有聚合记录、退回到每密钥上限 1000 条的日志扫描，数字可能低估。
-> `truncatedKeys > 0` 表示有密钥的日志已达到每密钥上限，区间明细可能低估；
-> `series` 的 `bucket` 在 `grain=day` 时为 `YYYY-MM-DD`，`grain=hour` 时为 `YYYY-MM-DDTHH`。
+> 区间数字来自 `usage_buckets`：较早小时的数据会被**合并**成 UTC 日记录（累加所有计数后
+> 只删除已并入的那些小时行），所以任何区间在任何粒度上都是完整的，不会因为老化而低估。
+> 当区间要求小时粒度、但窗口内已经存在日粒度记录时，响应里的 `range.grain` 会降为 `day`，
+> 此时 `series` 的 `bucket` 为 `YYYY-MM-DD`，否则为 `YYYY-MM-DDTHH`。
 >
-> 性能：区间明细只会从每个密钥的日志里读到区间下界为止（日志按时间倒序），
+> 性能：区间明细只读 `usage_buckets`（预聚合表），
 > 计算结果在 Next 数据缓存中保留约 30 秒，所以快速切换区间/刷新会命中缓存。
 > 也就是说接口数据最长可能有约 30 秒的延迟。
 
 #### `GET /api/user/usage`
 参数同上（`range` / `from` / `to` / `tzOffset`），范围限定为当前登录账号的所有密钥。
-响应字段为 `range` / `summary` / `series` / `byKey` / `byModel` / `byProvider` / `source` / `truncatedKeys`
+响应字段为 `range` / `summary` / `series` / `byKey` / `byModel` / `byProvider` / `webSearch`
 （不含 `byUser`）。
 
 对应的界面：用户 `/dashboard`（用量区块），管理员 `/admin/usage`（可按 `userId` 下钻）。

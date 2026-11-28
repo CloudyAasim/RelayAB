@@ -33,7 +33,6 @@ import {
   sumAllTimeCached,
   type UsageReport,
 } from "@/lib/usage/load";
-import { MAX_LOGS_PER_KEY } from "@/lib/db/usage";
 import { assistantKeyLabel } from "@/lib/assistant-key-label";
 import { formatUserIdentity } from "@/lib/user-identity";
 import { formatCredits, formatNumber } from "@/lib/utils";
@@ -317,17 +316,9 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               value: formatUsageMetric(pace.average, metric),
               peak: formatUsageMetric(pace.peak, metric),
             })}
-            emptyLabel={report.source === "retained-logs" ? t("usage.emptyPruned", { max: MAX_LOGS_PER_KEY }) : t("usage.empty")}
+            emptyLabel={t("usage.empty")}
           />
         </Card>
-
-        {(report.truncatedKeys > 0 || report.source === "retained-logs") && (
-          <p className="mt-3 text-xs text-warning">
-            {report.source === "retained-logs"
-              ? t("usage.sourceRetainedLogs", { max: MAX_LOGS_PER_KEY })
-              : t("usage.truncated", { max: MAX_LOGS_PER_KEY })}
-          </p>
-        )}
 
         <Card className="mt-4 sm:mt-6">
           <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
@@ -335,7 +326,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
             rows={rows}
             headers={headers}
             emphasis={metric}
-            emptyLabel={report.source === "retained-logs" ? t("usage.emptyPruned", { max: MAX_LOGS_PER_KEY }) : t("usage.empty")}
+            emptyLabel={t("usage.empty")}
           />
         </Card>
       </SectionPageLayout.Content>

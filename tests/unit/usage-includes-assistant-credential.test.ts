@@ -323,9 +323,7 @@ describe("the universe also reaches a key that only has a lifetime counter", () 
 
     // The "all" total comes from the counter, so the money is still in the
     // figure at the top of the page. No time dimension survives it, so the
-    // breakdown cannot show it — which is exactly why the report has to say
-    // which path produced the figures instead of leaving a blank chart to be
-    // read as "nothing happened".
+    // breakdown cannot show it.
     const report = await loadUsageReport({
       keyIds: ids,
       tzOffsetMinutes: 480,
@@ -333,7 +331,6 @@ describe("the universe also reaches a key that only has a lifetime counter", () 
     });
     expect(report.summary.creditsUsed).toBe(4);
     expect(report.byKey).toHaveLength(0);
-    expect(report.source).toBe("retained-logs");
   });
 });
 

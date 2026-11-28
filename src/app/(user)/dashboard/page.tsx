@@ -23,7 +23,6 @@ import { groupModelsByKind, type ModelGroup } from "@/lib/admin/model-groups";
 import { listApiKeyIdsForUsage } from "@/lib/db/keys";
 import { getAssistantCredential } from "@/lib/db/assistant-keys";
 import { ASSISTANT_KEY_LABEL, assistantKeyLabel } from "@/lib/assistant-key-label";
-import { MAX_LOGS_PER_KEY } from "@/lib/db/usage";
 import { SectionPageLayout } from "@/components/layouts";
 import { UsageScopePicker } from "@/components/usage/UsageScopePicker";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
@@ -540,20 +539,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </div>
                 ) : (
                   <p className="border-t border-border pt-2.5 text-xs text-muted-foreground">
-                    {report.source === "retained-logs"
-                      ? t("usage.emptyPruned", { max: MAX_LOGS_PER_KEY })
-                      : t("usage.empty")}
+                    {t("usage.empty")}
                   </p>
                 )}
               </Card>
-
-              {(report.truncatedKeys > 0 || report.source === "retained-logs") && (
-                <p className="text-xs text-warning">
-                  {report.source === "retained-logs"
-                    ? t("usage.sourceRetainedLogs", { max: MAX_LOGS_PER_KEY })
-                    : t("usage.truncated", { max: MAX_LOGS_PER_KEY })}
-                </p>
-              )}
 
               {/*
                 No rows, no card. The table's own empty state was a bordered

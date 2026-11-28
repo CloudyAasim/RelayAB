@@ -5,8 +5,9 @@
  *                     &userId=&tzOffset=
  *
  * Deployment-wide usage report. Totals for `range=all` come from each key's
- * running counter (`UsageTotals` hash), so they stay accurate regardless of
- * the per-key log cap. Range and breakdown figures scan the retained logs.
+ * running counter (`UsageTotals` hash). Range and breakdown figures come from
+ * `usage_buckets`, whose older hours are merged into day rows rather than
+ * deleted — so every range is complete at whatever resolution it has aged into.
  *
  * The response keeps the v1 `totals` + `breakdown` shape and adds the richer
  * `summary` / `series` / `byKey` / `byModel` / `byUser` fields the usage page
@@ -70,10 +71,6 @@ export async function GET(req: Request): Promise<Response> {
       byProvider: report.byProvider,
       // A subset of the figures above, for the web-search card. Not additive.
       webSearch: report.webSearch,
-      // Which path produced the range figures: `buckets` is the kept record,
-      // `retained-logs` means the rows survived a per-key cap and may undercount.
-      source: report.source,
-      truncatedKeys: report.truncatedKeys,
     },
   });
 }
