@@ -98,12 +98,21 @@ export function optionAppearance(state: {
  * remove.
  *
  * This is an account-level decision - "may the assistant spend my quota on my
- * behalf" - so it lives in the settings screen next to the other things that
- * are about the account rather than about one screen. It used to sit in the
+ * behalf" - so it belongs with the account's keys: it is what the ⋮ menu of the
+ * assistant's own row in the dashboard key list opens, beside rows whose
+ * identity and lifetime are managed the same way. It used to sit in the
  * assistant's drawer, where it was buried under a model configuration and
- * looked like a per-conversation option.
+ * looked like a per-conversation option, and then on the settings screen, which
+ * had nothing to put it next to.
  */
-export function AccountCredentialPanel({ onChanged }: { onChanged?: () => void }) {
+export function AccountCredentialPanel({
+  onChanged,
+  plain = false,
+}: {
+  onChanged?: () => void;
+  /** Drop the card border: the caller already draws one (a modal). */
+  plain?: boolean;
+}) {
   const t = useT();
   const { data: state, loaded, busy, error, mutate } = useCredentialStore();
 
@@ -112,17 +121,13 @@ export function AccountCredentialPanel({ onChanged }: { onChanged?: () => void }
       const ok = await mutate(action);
       if (!ok) return;
       /**
-       * No `router.refresh()` here, and that used to be the bug.
-       *
-       * The refresh was there because the *admin's key list* is a server
-       * component, so a credential appearing or disappearing there would not move
-       * until the page was re-fetched. But this panel lives on the settings
-       * screen, which renders no key list — the reasoning was carried over from
-       * where the panel used to sit. Every change already reaches every mounted
-       * panel through the store, so the refresh bought nothing and cost a full
-       * re-render of the page: toggling the switch appeared to reload the
-       * screen, which reads as the site bouncing rather than as a setting
-       * changing.
+       * The panel itself never re-fetches the page. Every change already
+       * reaches every mounted panel through the store, so what a refresh adds
+       * is only the server-rendered surroundings — on the dashboard, the row's
+       * prefix and status badge, which the server draws. Whether that is worth
+       * a page render is the caller's call, hence `onChanged` rather than a
+       * `router.refresh()` in here: on the settings screen it was pure cost and
+       * looked like the site bouncing.
        */
       onChanged?.();
     },
@@ -142,7 +147,7 @@ export function AccountCredentialPanel({ onChanged }: { onChanged?: () => void }
 
   return (
     <div className="space-y-3">
-      <div className="rounded-lg border border-border p-3">
+      <div className={plain ? "" : "rounded-lg border border-border p-3"}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -356,10 +361,11 @@ export function CredentialChoice({
                 <>
                   {t("assistant.credential.modeAccountLocked")}{" "}
                   {state.created ? (
-                    // Created but switched off: the switch lives on the settings
-                    // screen, but the wall is here. Let the reader open it where
-                    // they hit it instead of sending them to another page to
-                    // find a control they have already used once.
+                    // Created but switched off: the switch lives in the
+                    // dashboard's key list, but the wall is here. Let the
+                    // reader open it where they hit it instead of sending them
+                    // to another page to find a control they have already used
+                    // once.
                     <button
                       type="button"
                       disabled={busy !== null}
@@ -369,8 +375,8 @@ export function CredentialChoice({
                       {t("assistant.credential.enableNow")}
                     </button>
                   ) : (
-                    <a href="/dashboard/settings" className="text-primary underline underline-offset-2">
-                      {t("settings.assistantCredential.title")}
+                    <a href="/dashboard" className="text-primary underline underline-offset-2">
+                      {t("assistant.credential.openInKeys")}
                     </a>
                   )}
                 </>
@@ -405,8 +411,8 @@ export function CredentialChoice({
                      the radio looking broken rather than unavailable. */
                   <>
                     {t("assistant.credential.modeAccountLocked")}{" "}
-                    <a href="/dashboard/settings" className="text-primary underline underline-offset-2">
-                      {t("settings.assistantCredential.title")}
+                    <a href="/dashboard" className="text-primary underline underline-offset-2">
+                      {t("assistant.credential.openInKeys")}
                     </a>
                   </>
                 )}

@@ -8,7 +8,6 @@ import { DisplayNameForm } from "./DisplayNameForm";
 import { TimezoneForm } from "./TimezoneForm";
 import { cachedGetUserById } from "@/lib/db/data-cache";
 import { DEFAULT_TIMEZONE } from "@/lib/db/types";
-import { AccountCredentialPanel } from "@/lib/assistant/CredentialPanel";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
@@ -22,20 +21,12 @@ export default async function SettingsPage() {
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("settings.title")}</SectionPageLayout.Title>
-      {/* No description: the four cards below are the settings, and each one
-          is titled. */}
+      {/* No description: the three cards below are the settings, and each one
+          is titled. The assistant's credential used to be a fourth card here;
+          it now lives in the ⋮ of its own row in the dashboard's key list,
+          beside the other credentials whose lifetime it shares. */}
       <SectionPageLayout.Content>
         <div className="space-y-6">
-          <Card>
-            {/* First, because it is the one that is easy to miss everywhere
-                else: it decides whether the assistant can spend your quota at
-                all, and the place you look for it is the assistant itself.
-
-                No description: the switch below says what it does, in more
-                detail than a line under the title could. */}
-            <CardHeader title={t("settings.assistantCredential.title")} />
-            <AccountCredentialPanel />
-          </Card>
           <Card>
             <CardHeader
               title={t("settings.profile.title")}

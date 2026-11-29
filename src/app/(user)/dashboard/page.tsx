@@ -47,6 +47,7 @@ import {
   type UserAllocation,
 } from "./CreateKeyButton";
 import { UserKeyActions } from "./UserKeyActions";
+import { AssistantKeyActions } from "./AssistantKeyActions";
 import { AllocationSummary } from "./AllocationSummary";
 import { Coins, Activity, Database } from "lucide-react";
 import {
@@ -290,69 +291,108 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           {/* API Keys list */}
           <Card padded={false} className="p-3 sm:p-4">
             <CardHeader title={t("dashboard.apiKeys.title")} />
-            {keys.length === 0 ? (
+            {keys.length === 0 && (
               /*
-                One line, not a 300px empty card. An account with no keys has
-                nothing to read in this table either; the only useful thing is
-                where the button is, and that is a sentence.
+                One line, not a 300px empty card. An account with no keys of
+                its own has nothing else to read in this table, but the table
+                still renders: the assistant's row is not one of `keys`, and
+                its ⋮ is the only place its credential can be created.
               */
-              <p className="rounded-md border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
+              <p className="mb-2 rounded-md border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">
                   {t("dashboard.apiKeys.empty.title")}
                 </span>
                 {" · "}
                 {t("dashboard.apiKeys.empty.hint")}
               </p>
-            ) : (
-              <div className="overflow-x-auto -mx-3 sm:mx-0">
-                <Table bare>
-                  <THead>
-                    <TR>
-                      <TH className="whitespace-nowrap">{t("admin.keys.create.label")}</TH>
-                      <TH className="whitespace-nowrap">{t("dashboard.table.key")}</TH>
-                      <TH className="hidden md:table-cell whitespace-nowrap">{t("dashboard.table.modelScope")}</TH>
-                      <TH className="hidden lg:table-cell whitespace-nowrap">{t("dashboard.table.lastUsed")}</TH>
-                      <TH className="hidden xl:table-cell whitespace-nowrap">{t("admin.keys.create.expiresAt")}</TH>
-                      <TH className="whitespace-nowrap text-center">{t("dashboard.table.status")}</TH>
-                      <TH className="whitespace-nowrap text-right">{t("common.actions")}</TH>
-                    </TR>
-                  </THead>
-                  <TBody>
-                    {keys.map((k) => (
-                      <TR key={k.id}>
-                        <TD className="font-medium">{k.label}</TD>
-                        <TD>
-                          <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                            {k.keyPrefix}
-                          </code>
-                        </TD>
-                        <TD className="hidden md:table-cell text-muted-foreground">
-                          {k.allowedModels.length > 0
-                            ? k.allowedModels.join(", ")
-                            : t("dashboard.table.inheritsAccount")}
-                        </TD>
-                        <TD className="hidden lg:table-cell text-muted-foreground">
-                          {formatDate(k.lastUsedAt, timeZone)}
-                        </TD>
-                        <TD className="hidden xl:table-cell text-muted-foreground">
-                          {formatDate(k.expiresAt, timeZone)}
-                        </TD>
-                        <TD className="text-center">
-                          {/* The status, once. It used to be a bare dot here
-                              and a badge in the actions cell — the same fact
-                              twice in one row, and the two disagreed about a
-                              key that was switched off or forced off. */}
-                          <KeyStatusBadge apiKey={k} />
-                        </TD>
-                        <TD className="text-right">
-                          <UserKeyActions apiKey={k} timeZone={timeZone} />
-                        </TD>
-                      </TR>
-                    ))}
-                  </TBody>
-                </Table>
-              </div>
             )}
+            <div className="overflow-x-auto -mx-3 sm:mx-0">
+              <Table bare>
+                <THead>
+                  <TR>
+                    <TH className="whitespace-nowrap">{t("admin.keys.create.label")}</TH>
+                    <TH className="whitespace-nowrap">{t("dashboard.table.key")}</TH>
+                    <TH className="hidden md:table-cell whitespace-nowrap">{t("dashboard.table.modelScope")}</TH>
+                    <TH className="hidden lg:table-cell whitespace-nowrap">{t("dashboard.table.lastUsed")}</TH>
+                    <TH className="hidden xl:table-cell whitespace-nowrap">{t("admin.keys.create.expiresAt")}</TH>
+                    <TH className="whitespace-nowrap text-center">{t("dashboard.table.status")}</TH>
+                    <TH className="whitespace-nowrap text-right">{t("common.actions")}</TH>
+                  </TR>
+                </THead>
+                <TBody>
+                  {keys.map((k) => (
+                    <TR key={k.id}>
+                      <TD className="font-medium">{k.label}</TD>
+                      <TD>
+                        <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                          {k.keyPrefix}
+                        </code>
+                      </TD>
+                      <TD className="hidden md:table-cell text-muted-foreground">
+                        {k.allowedModels.length > 0
+                          ? k.allowedModels.join(", ")
+                          : t("dashboard.table.inheritsAccount")}
+                      </TD>
+                      <TD className="hidden lg:table-cell text-muted-foreground">
+                        {formatDate(k.lastUsedAt, timeZone)}
+                      </TD>
+                      <TD className="hidden xl:table-cell text-muted-foreground">
+                        {formatDate(k.expiresAt, timeZone)}
+                      </TD>
+                      <TD className="text-center">
+                        {/* The status, once. It used to be a bare dot here
+                            and a badge in the actions cell — the same fact
+                            twice in one row, and the two disagreed about a
+                            key that was switched off or forced off. */}
+                        <KeyStatusBadge apiKey={k} />
+                      </TD>
+                      <TD className="text-right">
+                        <UserKeyActions apiKey={k} timeZone={timeZone} />
+                      </TD>
+                    </TR>
+                  ))}
+
+                  {/* The assistant's credential is a real key, charged to the
+                      same balance, but `keys` omits it on purpose: it must not
+                      count against `maxActiveKeys` and cannot be used as a
+                      bearer key. Omitting it from the list as well hid the one
+                      credential the assistant spends, so its row is drawn here
+                      explicitly — and always, because before it is created
+                      this row's ⋮ is the only way to create it. */}
+                  <TR key="assistant">
+                    <TD className="font-medium">{assistantRowLabel}</TD>
+                    <TD>
+                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                        {assistantCredential?.key.keyPrefix ?? "—"}
+                      </code>
+                    </TD>
+                    <TD className="hidden md:table-cell text-muted-foreground">
+                      {assistantCredential && assistantCredential.key.allowedModels.length > 0
+                        ? assistantCredential.key.allowedModels.join(", ")
+                        : t("dashboard.table.inheritsAccount")}
+                    </TD>
+                    <TD className="hidden lg:table-cell text-muted-foreground">
+                      {formatDate(assistantCredential?.key.lastUsedAt, timeZone)}
+                    </TD>
+                    <TD className="hidden xl:table-cell text-muted-foreground">
+                      {formatDate(assistantCredential?.key.expiresAt, timeZone)}
+                    </TD>
+                    <TD className="text-center">
+                      {assistantCredential ? (
+                        <KeyStatusBadge apiKey={assistantCredential.key} />
+                      ) : (
+                        <span className="text-xs text-muted-foreground">
+                          {t("assistant.credential.status.none")}
+                        </span>
+                      )}
+                    </TD>
+                    <TD className="text-right">
+                      <AssistantKeyActions />
+                    </TD>
+                  </TR>
+                </TBody>
+              </Table>
+            </div>
           </Card>
 
           {/* Usage: the trend, where the credits went, and the filters for both. */}

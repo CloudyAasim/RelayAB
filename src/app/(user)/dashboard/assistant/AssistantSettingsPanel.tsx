@@ -235,7 +235,7 @@ function CredentialNotice({
         </>
       )}
       {" "}
-      <Link href="/dashboard/settings" className="underline underline-offset-2">
+      <Link href="/dashboard" className="underline underline-offset-2">
         {t("assistant.settings.wayAccountGo")}
       </Link>
     </p>

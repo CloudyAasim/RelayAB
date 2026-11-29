@@ -538,14 +538,14 @@ describe("the thinking level offers this model's own words", () => {
 });
 
 describe("the account path says what it needs when the switch is off", () => {
-  it("— the switch lives in the settings screen, and the form has to say so", () => {
+  it("— the switch lives in the key list, and the form has to say so", () => {
     credential.created = false;
     const html = render({ initial: { baseUrl: "", model: "", accountModel: "gpt-4o", credentialMode: "account", hasApiKey: false } });
     expect(html, "no warning when the account credential is off").toContain(
-      "需要先在设置里创建并打开",
+      "需要先在仪表盘的接口密钥列表里创建并打开",
     );
     expect(html, "the warning has nowhere to send the reader").toContain(
-      "/dashboard/settings",
+      'href="/dashboard"',
     );
   });
 
@@ -598,7 +598,7 @@ describe("the two credential notices are one notice", () => {
 
     // Both send the reader where it is fixed. The search one used to have no
     // link at all.
-    const links = html.match(/href="\/dashboard\/settings"/g) ?? [];
+    const links = html.match(/href="\/dashboard"/g) ?? [];
     expect(links.length, "one of the notices has nowhere to send the reader").toBe(2);
   });
 
