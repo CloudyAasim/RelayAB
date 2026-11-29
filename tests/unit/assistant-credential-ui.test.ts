@@ -100,6 +100,25 @@ describe("credential UI: one key field, owned by the panel", () => {
     expect(dashboard).not.toMatch(/keys\.length === 0 \? \(/);
   });
 
+  it("puts every row's ⋮ in the same place in the action column", () => {
+    // The header is `text-right` and `table w-full` stretches the column wider
+    // than the button, so where the button sits inside the cell is a decision,
+    // not an accident. Both rows have to make it the same way: the assistant's
+    // button was a bare child of the right-aligned cell (pinned to the right
+    // edge) while the user rows' sat in a left-aligned flex box (pinned to the
+    // left edge), and the two looked like different columns.
+    const assistant = read("app/(user)/dashboard/AssistantKeyActions.tsx");
+    const user = read("app/(user)/dashboard/UserKeyActions.tsx");
+    for (const [name, source] of [
+      ["AssistantKeyActions", assistant],
+      ["UserKeyActions", user],
+    ] as const) {
+      expect(source, `${name} does not right-align its button`).toContain(
+        '<div className="flex items-center justify-end gap-2">',
+      );
+    }
+  });
+
   it("sets the state apart from the label it belongs to", () => {
     // "允许助手用我的账号调用 已开启" ran together as one phrase, so the state -
     // the part worth noticing - read as part of the title. A gap on the row and
