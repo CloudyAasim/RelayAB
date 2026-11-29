@@ -1414,6 +1414,7 @@ const zhCN: Dict = {
   "assistant.credential.which": "这次调用用哪把凭据",
   "assistant.credential.modeAccount": "用我的账号身份",
   "assistant.credential.modeAccountLocked": "需要先创建并开启助手凭据。",
+  "assistant.credential.openInKeys": "去接口密钥里开启",
   "assistant.credential.modeKey": "用我自己配置的密钥",
   "assistant.credential.keyLabel": "网关密钥",
   "assistant.credential.keyHint": "只对这一次请求有效，不会保存。适合你想随时删掉它来撤销访问的场景。",
@@ -1478,9 +1479,9 @@ const zhCN: Dict = {
   "assistant.error.noAccountModel": "还没有选模型。请到助手设置里选一个模型。",
   "assistant.error.noModel": "还没有填写模型名。请到助手设置里补上。",
   "assistant.error.credentialOff":
-    "「用我的账号身份」已关闭。请到设置里打开，或改用「用我自己配置的密钥」。",
+    "「用我的账号身份」已关闭。请在仪表盘的接口密钥列表里打开，或改用「用我自己配置的密钥」。",
   "assistant.error.credentialMissing":
-    "还没开启「用我的账号身份」。到设置里创建并打开，或改用「用我自己配置的密钥」。",
+    "还没开启「用我的账号身份」。到仪表盘的接口密钥列表里创建并打开，或改用「用我自己配置的密钥」。",
   "assistant.error.modelNotAllowed":
     "你选的模型现在不可用：{model}（已下线，或你的账号没有权限）。请到助手设置里换一个。",
   "assistant.error.noModels": "当前没有可用模型，请先让管理员配置提供商。",
@@ -1559,9 +1560,9 @@ const zhCN: Dict = {
   "assistant.settings.refreshing": "正在向各厂商要模型列表…",
   "assistant.settings.refreshHint": "向厂商重取模型列表，更新窗口与输出上限。",
   "assistant.settings.filledFromDeployment": "两个数已按本部署配置填好，可修改。",
-  "assistant.settings.wayAccountOff": "「用我的账号身份」需要先在设置里创建并打开，不需要密钥。",
+  "assistant.settings.wayAccountOff": "「用我的账号身份」需要先在仪表盘的接口密钥列表里创建并打开，不需要密钥。",
   "assistant.settings.wayAccountLoading": "正在检查账号凭据…",
-  "assistant.settings.wayAccountGo": "去设置里开启",
+  "assistant.settings.wayAccountGo": "去接口密钥里开启",
   "assistant.settings.wayTitle": "服务商",
   "assistant.credential.perTurnTitle": "这一轮用哪把网关密钥",
   "assistant.settings.wayAccount": "本账号",
@@ -3150,6 +3151,7 @@ const en: Dict = {
   "assistant.credential.which": "Which credential this call uses",
   "assistant.credential.modeAccount": "As my signed-in account",
   "assistant.credential.modeAccountLocked": "Create an assistant credential and switch it on first.",
+  "assistant.credential.openInKeys": "Turn it on in the key list",
   "assistant.credential.modeKey": "With a key I supply myself",
   "assistant.credential.keyLabel": "Gateway key",
   "assistant.credential.keyHint":
@@ -3215,9 +3217,9 @@ const en: Dict = {
   "assistant.error.noAccountModel": "No model picked yet. Pick one in the assistant settings.",
   "assistant.error.noModel": "No model name yet. Add it in the assistant settings.",
   "assistant.error.credentialOff":
-    "\"Use my account identity\" is switched off. Turn it on in settings, or use \"my own configured key\" instead.",
+    "\"Use my account identity\" is switched off. Turn it on in the key list on the dashboard, or use \"my own configured key\" instead.",
   "assistant.error.credentialMissing":
-    "\"Use my account identity\" is not switched on yet. Create and switch it on in settings, or use \"my own configured key\".",
+    "\"Use my account identity\" is not switched on yet. Create and switch it on in the key list on the dashboard, or use \"my own configured key\".",
   "assistant.error.modelNotAllowed":
     "The model you picked is no longer available: {model} (withdrawn, or your account has no access). Pick another one in the assistant settings.",
   "assistant.error.noModels": "No models are available — ask an administrator to configure a provider first.",
@@ -3299,9 +3301,9 @@ const en: Dict = {
   "assistant.settings.refreshing": "Asking each vendor…",
   "assistant.settings.refreshHint": "Re-fetches each vendor's model list and updates the windows and output caps.",
   "assistant.settings.filledFromDeployment": "Both numbers came from this deployment’s configuration.",
-  "assistant.settings.wayAccountOff": "“My account identity” must be switched on in settings first; it needs no key.",
+  "assistant.settings.wayAccountOff": "“My account identity” must first be created and switched on in the dashboard’s key list; it needs no key.",
   "assistant.settings.wayAccountLoading": "Checking your account credential…",
-  "assistant.settings.wayAccountGo": "Turn it on in settings",
+  "assistant.settings.wayAccountGo": "Turn it on in the key list",
   "assistant.settings.wayTitle": "Provider",
   "assistant.credential.perTurnTitle": "Gateway key for this turn",
   "assistant.settings.wayAccount": "This account",

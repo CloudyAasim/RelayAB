@@ -63,32 +63,38 @@ describe("credential UI: one key field, owned by the panel", () => {
     expect(MEDIA_TESTER).toMatch(/credentialMode === "account"/);
   });
 
-  it("keeps the account switch on the settings screen, not in a drawer", () => {
+  it("keeps the account switch in the key list, not on the settings screen", () => {
     // It is an account-level decision - may the assistant spend my quota on my
-    // behalf - so it belongs with the other account settings, where it was
-    // previously buried under a model configuration and read as a per-screen
-    // option.
-    const settings = readFileSync(join(process.cwd(), "src", "app", "(user)", "dashboard", "settings", "page.tsx"), "utf-8");
-    expect(settings).toContain("<AccountCredentialPanel");
+    // behalf - so it belongs beside the other credentials' rows, where it was
+    // previously buried under a model configuration (a drawer) and then stood
+    // alone on a settings screen with nothing to put next to it.
+    const actions = read("app/(user)/dashboard/AssistantKeyActions.tsx");
+    expect(actions, "the ⋮ does not open the credential panel").toContain("<AccountCredentialPanel plain");
+    const settings = read("app/(user)/dashboard/settings/page.tsx");
+    expect(settings, "the settings screen still mounts the account switch").not.toContain(
+      "<AccountCredentialPanel",
+    );
     expect(CHAT, "the assistant drawer still mounts the account switch").not.toContain("<AccountCredentialPanel");
   });
 
-  it("puts the credential card first, where the eye lands", () => {
-    // Asked for directly: it is the setting that is easy to miss everywhere
-    // else, and a fourth card below three of the usual ones is the fourth card.
-    const settings = readFileSync(join(process.cwd(), "src", "app", "(user)", "dashboard", "settings", "page.tsx"), "utf-8");
-    const first = settings.indexOf("<Card>");
-    expect(first, "the credential card is not the first one on the page").toBeGreaterThan(-1);
-    const panel = settings.indexOf("<AccountCredentialPanel");
-    const profile = settings.indexOf("settings.profile.title");
-    const timezone = settings.indexOf("settings.timezone.title");
-    const password = settings.indexOf("settings.password.title");
-    expect(panel).toBeGreaterThan(-1);
-    // Ahead of every other card, not merely somewhere on the page.
-    expect(panel).toBeLessThan(profile);
-    expect(panel).toBeLessThan(timezone);
-    expect(panel).toBeLessThan(password);
-    expect(settings.slice(first, panel)).toContain("settings.assistantCredential.title");
+  it("gives the assistant a row that exists before the credential does", () => {
+    // The row is drawn outside `keys` on purpose: that list omits the assistant
+    // credential (it must not count against maxActiveKeys). And it is drawn
+    // unconditionally, because before the credential is created this row's ⋮ is
+    // the only place it can be created - the settings card that used to do it is
+    // gone, so hiding the row would hide the way in.
+    const dashboard = read("app/(user)/dashboard/page.tsx");
+    expect(dashboard, "the dashboard does not render the assistant row").toContain("<AssistantKeyActions");
+    const mapEnd = dashboard.indexOf("</TBody>");
+    const row = dashboard.lastIndexOf('<TR key="assistant">', mapEnd);
+    expect(row, "the assistant row is missing").toBeGreaterThan(-1);
+    expect(row, "the assistant row is not drawn after the user's own keys").toBeGreaterThan(
+      dashboard.indexOf("{keys.map("),
+    );
+    // Nothing gates the row: the empty-state paragraph is the only thing that
+    // may depend on `keys.length`.
+    expect(dashboard).toMatch(/\{keys\.length === 0 && \(/);
+    expect(dashboard).not.toMatch(/keys\.length === 0 \? \(/);
   });
 
   it("sets the state apart from the label it belongs to", () => {
@@ -121,13 +127,15 @@ describe("credential UI: one key field, owned by the panel", () => {
     expect(choice).not.toContain("assistant.credential.remove");
   });
 
-  it("points at the settings screen from the option the reader is looking at", () => {
+  it("points at the key list from the option the reader is looking at", () => {
     // The hint belongs inside the disabled account option itself. A link parked
     // in a paragraph elsewhere left the radio looking broken rather than
-    // unavailable, which is the same misread the setting move was fixing.
+    // unavailable, which is the same misread the setting move was fixing. And
+    // its destination is the key list, where the switch now is - not the
+    // settings screen, which no longer carries it.
     const choice = PANEL.slice(PANEL.indexOf("export function CredentialChoice"));
     expect(choice).toContain("assistant.credential.modeAccountLocked");
-    expect(choice).toContain('href="/dashboard/settings"');
+    expect(choice).toContain('href="/dashboard"');
   });
 
   it("lets every capability spend the account, transcription included", () => {
@@ -527,7 +535,7 @@ describe("credential UI: one form, and a model on both paths", () => {
     expect(
       DICTS["zh-CN"]["assistant.error.credentialOff"],
       "the refusal does not send them to the switch",
-    ).toContain("设置");
+    ).toContain("接口密钥");
     // And the form says the same thing before they send anything.
     expect(SETTINGS_PANEL_SRC).toContain("assistant.settings.wayAccountOff");
   });
