@@ -180,9 +180,9 @@ export default async function SearchAdminPage() {
           <Table bare>
             <THead>
               <TR>
-                <TH>{t("admin.searchProviders.name")}</TH>
-                <TH>{t("admin.searchProviders.serviceId")}</TH>
-                <TH>{t("admin.searchProviders.kind")}</TH>
+                <TH className="whitespace-nowrap">{t("admin.searchProviders.name")}</TH>
+                <TH className="whitespace-nowrap">{t("admin.searchProviders.serviceId")}</TH>
+                <TH className="whitespace-nowrap">{t("admin.searchProviders.kind")}</TH>
                 {/* Nine columns is the widest table in the app, and at 1280px
                     they did not fit: the browser squeezed the headers until
                     「优先级」 was three characters stacked vertically and
@@ -193,18 +193,31 @@ export default async function SearchAdminPage() {
                     and the priority (a tie-breaker number) wait for a
                     genuinely wide window. The rest fits in 800 pixels, which
                     is what a 1280px screen has left after the rail. */}
-                <TH className="hidden 2xl:table-cell">{t("admin.searchProviders.baseUrl")}</TH>
-                <TH className="hidden 2xl:table-cell">{t("admin.searchProviders.priority")}</TH>
-                <TH>{t("admin.searchProviders.creditsPerCall")}</TH>
-                <TH className="hidden lg:table-cell">{t("admin.searchProviders.spec")}</TH>
-                <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-40 text-right">{t("common.actions")}</TH>
+                <TH className="hidden whitespace-nowrap 2xl:table-cell">
+                  {t("admin.searchProviders.baseUrl")}
+                </TH>
+                <TH className="hidden whitespace-nowrap text-right 2xl:table-cell">
+                  {t("admin.searchProviders.priority")}
+                </TH>
+                <TH className="whitespace-nowrap text-right">
+                  {t("admin.searchProviders.creditsPerCall")}
+                </TH>
+                <TH className="hidden whitespace-nowrap lg:table-cell">
+                  {t("admin.searchProviders.spec")}
+                </TH>
+                <TH className="whitespace-nowrap">{t("dashboard.table.status")}</TH>
+                <TH className="w-40 whitespace-nowrap text-right">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {providers.map((p) => (
-                <TR key={p.id}>
-                  <TD>
+                <TR
+                  key={p.id}
+                  className={
+                    defaultServiceId === p.serviceId ? "bg-primary/[0.04]" : undefined
+                  }
+                >
+                  <TD className="whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-foreground">{p.name}</span>
                       {/*
@@ -217,29 +230,44 @@ export default async function SearchAdminPage() {
                         <Badge tone="primary">{t("admin.searchProviders.defaultBadge")}</Badge>
                       )}
                     </div>
-                    <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
+                    <div className="mt-0.5 font-mono text-xs leading-tight text-muted-foreground/70">
+                      {p.id}
+                    </div>
                   </TD>
-                  <TD>
+                  <TD className="whitespace-nowrap">
                     {/* The name a client asks for. The one that answers is
                         marked below, so the two can be told apart. */}
-                    <code className="text-xs">{p.serviceId || "—"}</code>
-                  </TD>
-                  <TD>
-                    <Badge tone="primary">{kindLabel(t, p.kind)}</Badge>
-                  </TD>
-                  <TD className="hidden 2xl:table-cell text-muted-foreground">
-                    <code className="text-xs">
-                      {p.baseUrl || t("admin.searchProviders.defaultEndpoint")}
-                    </code>
-                    {p.hasApiKey && (
-                      <div className="mt-1 text-xs">{t("admin.searchProviders.keySet")}</div>
+                    {p.serviceId ? (
+                      <code className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs text-foreground/80">
+                        {p.serviceId}
+                      </code>
+                    ) : (
+                      <span className="text-muted-foreground">—</span>
                     )}
                   </TD>
-                  <TD className="hidden 2xl:table-cell text-muted-foreground">{p.priority}</TD>
-                  <TD className="text-muted-foreground">
+                  <TD className="whitespace-nowrap">
+                    <Badge tone="neutral">{kindLabel(t, p.kind)}</Badge>
+                  </TD>
+                  <TD className="hidden whitespace-nowrap text-muted-foreground 2xl:table-cell">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="max-w-[22rem] truncate font-mono text-xs"
+                        title={p.baseUrl || t("admin.searchProviders.defaultEndpoint")}
+                      >
+                        {p.baseUrl || t("admin.searchProviders.defaultEndpoint")}
+                      </span>
+                      {p.hasApiKey && (
+                        <span className="text-xs">{t("admin.searchProviders.keySet")}</span>
+                      )}
+                    </div>
+                  </TD>
+                  <TD className="hidden whitespace-nowrap text-right tabular-nums text-muted-foreground 2xl:table-cell">
+                    {p.priority}
+                  </TD>
+                  <TD className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
                     {p.creditsPerCall}
                   </TD>
-                  <TD className="hidden lg:table-cell">
+                  <TD className="hidden whitespace-nowrap lg:table-cell">
                     {p.spec ? (
                       <SpecBadge drift={specDrift(p.spec)} t={t} />
                     ) : (
@@ -248,29 +276,27 @@ export default async function SearchAdminPage() {
                       </span>
                     )}
                   </TD>
-                  <TD>
-                    <div className="flex flex-wrap items-center gap-1">
+                  <TD className="whitespace-nowrap">
+                    <div className="flex items-center gap-1.5">
                       <Badge tone={p.enabled ? "success" : "neutral"}>
                         {p.enabled
                           ? t("dashboard.status.enabled")
                           : t("dashboard.status.disabled")}
                       </Badge>
                       {unusable.get(p.id) && (
-                        <span
-                          className="text-xs text-destructive"
-                          title={unusable.get(p.id) ?? ""}
-                        >
-                          {t("admin.searchProviders.unusable")}
-                        </span>
+                        <Badge tone="danger">{t("admin.searchProviders.unusable")}</Badge>
                       )}
                     </div>
                     {unusable.get(p.id) && (
-                      <div className="mt-1 max-w-[16rem] text-xs text-destructive">
+                      <div
+                        className="mt-1 max-w-[16rem] truncate text-xs text-destructive"
+                        title={unusable.get(p.id) ?? ""}
+                      >
                         {unusable.get(p.id)}
                       </div>
                     )}
                   </TD>
-                  <TD className="text-right">
+                  <TD className="whitespace-nowrap text-right">
                     <SearchProviderActions
                       provider={p}
                       templates={TEMPLATE_OPTIONS}
