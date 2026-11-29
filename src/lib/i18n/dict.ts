@@ -912,8 +912,7 @@ const zhCN: Dict = {
   // Admin settings
   "admin.settings.title": "系统设置",
   "admin.searchProviders.title": "搜索提供商",
-  "admin.searchProviders.description":
-    "没有配置任何搜索提供商时，回退到环境变量里的搜索后端。",
+  "admin.searchProviders.description": "没有搜索提供商时，回退到环境变量里的后端。",
   "admin.searchProviders.new": "新增搜索提供商",
   "admin.searchProviders.formDesc": "SearXNG 只需要地址；Tavily 和 Brave 需要 API 密钥。",
   "admin.searchProviders.empty": "还没有搜索提供商",
@@ -921,7 +920,7 @@ const zhCN: Dict = {
   "admin.searchProviders.name": "名称",
   "admin.searchProviders.serviceId": "客户端名称",
   "admin.searchProviders.noDefault":
-    "**点名才算数**：客户端用 `service` 字段指定（目录在 GET /v1/search/services），助手账号在设置里各自选。没点名时用带「默认」标记的服务；没有默认且有多个可用，请求直接失败并列出选项。",
+    "**点名才算数**：客户端用 `service` 指定（目录见 GET /v1/search/services），助手账号在设置里各自选。不点名就用带「默认」标记的那个；没有默认且有多个可用时，请求直接失败并列出选项。",
   "admin.searchProviders.unusable": "不可用",
   "admin.searchProviders.defaultBadge": "默认",
   "admin.searchProviders.setDefault": "设为默认搜索服务",
@@ -2645,7 +2644,7 @@ const en: Dict = {
   "admin.settings.title": "Settings",
   "admin.searchProviders.title": "Search providers",
   "admin.searchProviders.description":
-    "Falls back to the environment-variable backend when no provider is configured.",
+    "With no search provider, the environment-variable backend answers.",
   "admin.searchProviders.new": "Add search provider",
   "admin.searchProviders.formDesc": "SearXNG needs only an address; Tavily and Brave need an API key.",
   "admin.searchProviders.empty": "No search providers yet",
@@ -2653,7 +2652,7 @@ const en: Dict = {
   "admin.searchProviders.name": "Name",
   "admin.searchProviders.serviceId": "Client name",
   "admin.searchProviders.noDefault":
-    "**Naming it is what counts**: a client names the service in the request (`service`; the catalogue is at GET /v1/search/services), and each account picks its own for the assistant in settings. With no name, the service marked as the default answers; with no default and several available, the request is refused and the options listed.",
+    "**Naming it is what counts**: a client names the service with `service` (catalogue at GET /v1/search/services), and each assistant account picks one in settings. With no name, the service marked as the default answers; with no default and several available, the request fails and lists the options.",
   "admin.searchProviders.unusable": "Cannot answer",
   "admin.searchProviders.defaultBadge": "Default",
   "admin.searchProviders.setDefault": "Make this the default search service",
