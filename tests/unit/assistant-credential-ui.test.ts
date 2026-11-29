@@ -88,8 +88,11 @@ describe("credential UI: one key field, owned by the panel", () => {
     const mapEnd = dashboard.indexOf("</TBody>");
     const row = dashboard.lastIndexOf('<TR key="assistant">', mapEnd);
     expect(row, "the assistant row is missing").toBeGreaterThan(-1);
-    expect(row, "the assistant row is not drawn after the user's own keys").toBeGreaterThan(
+    expect(row, "the assistant row is not drawn above the user's own keys").toBeLessThan(
       dashboard.indexOf("{keys.map("),
+    );
+    expect(row, "the assistant row is below the header it belongs to").toBeGreaterThan(
+      dashboard.indexOf("<TBody>"),
     );
     // Nothing gates the row: the empty-state paragraph is the only thing that
     // may depend on `keys.length`.

@@ -320,45 +320,17 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </TR>
                 </THead>
                 <TBody>
-                  {keys.map((k) => (
-                    <TR key={k.id}>
-                      <TD className="font-medium">{k.label}</TD>
-                      <TD>
-                        <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                          {k.keyPrefix}
-                        </code>
-                      </TD>
-                      <TD className="hidden md:table-cell text-muted-foreground">
-                        {k.allowedModels.length > 0
-                          ? k.allowedModels.join(", ")
-                          : t("dashboard.table.inheritsAccount")}
-                      </TD>
-                      <TD className="hidden lg:table-cell text-muted-foreground">
-                        {formatDate(k.lastUsedAt, timeZone)}
-                      </TD>
-                      <TD className="hidden xl:table-cell text-muted-foreground">
-                        {formatDate(k.expiresAt, timeZone)}
-                      </TD>
-                      <TD className="text-center">
-                        {/* The status, once. It used to be a bare dot here
-                            and a badge in the actions cell — the same fact
-                            twice in one row, and the two disagreed about a
-                            key that was switched off or forced off. */}
-                        <KeyStatusBadge apiKey={k} />
-                      </TD>
-                      <TD className="text-right">
-                        <UserKeyActions apiKey={k} timeZone={timeZone} />
-                      </TD>
-                    </TR>
-                  ))}
-
                   {/* The assistant's credential is a real key, charged to the
                       same balance, but `keys` omits it on purpose: it must not
                       count against `maxActiveKeys` and cannot be used as a
                       bearer key. Omitting it from the list as well hid the one
                       credential the assistant spends, so its row is drawn here
                       explicitly — and always, because before it is created
-                      this row's ⋮ is the only way to create it. */}
+                      this row's ⋮ is the only way to create it.
+
+                      First, not last: it is the account-level credential, the
+                      one that outlives every key below it, and it is the row a
+                      new account has before it has any key at all. */}
                   <TR key="assistant">
                     <TD className="font-medium">{assistantRowLabel}</TD>
                     <TD>
@@ -390,6 +362,38 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       <AssistantKeyActions />
                     </TD>
                   </TR>
+
+                  {keys.map((k) => (
+                    <TR key={k.id}>
+                      <TD className="font-medium">{k.label}</TD>
+                      <TD>
+                        <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
+                          {k.keyPrefix}
+                        </code>
+                      </TD>
+                      <TD className="hidden md:table-cell text-muted-foreground">
+                        {k.allowedModels.length > 0
+                          ? k.allowedModels.join(", ")
+                          : t("dashboard.table.inheritsAccount")}
+                      </TD>
+                      <TD className="hidden lg:table-cell text-muted-foreground">
+                        {formatDate(k.lastUsedAt, timeZone)}
+                      </TD>
+                      <TD className="hidden xl:table-cell text-muted-foreground">
+                        {formatDate(k.expiresAt, timeZone)}
+                      </TD>
+                      <TD className="text-center">
+                        {/* The status, once. It used to be a bare dot here
+                            and a badge in the actions cell — the same fact
+                            twice in one row, and the two disagreed about a
+                            key that was switched off or forced off. */}
+                        <KeyStatusBadge apiKey={k} />
+                      </TD>
+                      <TD className="text-right">
+                        <UserKeyActions apiKey={k} timeZone={timeZone} />
+                      </TD>
+                    </TR>
+                  ))}
                 </TBody>
               </Table>
             </div>
