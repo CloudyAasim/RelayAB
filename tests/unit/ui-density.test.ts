@@ -146,8 +146,11 @@ describe("a table too wide for a phone drops its quiet columns", () => {
     // headers until 「优先级」 was three characters stacked vertically and
     // 「每次调用积分」 was five — a header row 120 pixels tall with vertical
     // words in it. The endpoint and the priority now wait for 2xl.
+    //
+    // The class lists grew a `whitespace-nowrap` for the same reason as the
+    // overview table, but the breakpoint did not move.
     const search = read("src", "app", "(admin)", "admin", "search", "page.tsx");
-    expect(search).toContain('className="hidden 2xl:table-cell"');
+    expect(search).toContain('className="hidden whitespace-nowrap 2xl:table-cell"');
   });
 });
 
