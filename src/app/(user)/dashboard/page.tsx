@@ -413,27 +413,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </div>
 
             <div className="mt-3 space-y-3">
-              {/*
-                Web search is a side channel: most accounts never call it, and a
-                card that reads "0" on every visit still costs a third of the
-                fold. It appears once the chosen period actually has a call.
-              */}
-              {report.webSearch.summary.requests > 0 && (
-                <UsageWebSearchCard
-                  summary={report.webSearch.summary}
-                  totalCredits={report.summary.creditsUsed}
-                  labels={{
-                    title: t("usage.webSearch.title"),
-                    description: t("usage.webSearch.description"),
-                    calls: t("usage.webSearch.calls"),
-                    credits: t("usage.webSearch.credits"),
-                    share: t("usage.webSearch.share"),
-                    empty: t("usage.webSearch.empty"),
-                    subsetHint: t("usage.webSearch.subsetHint"),
-                  }}
-                />
-              )}
-
               <Card padded={false} className="space-y-2.5 p-3 sm:p-4">
                 <UsageScopePicker
                   basePath={BASE_PATH}
@@ -587,6 +566,27 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </p>
                 )}
               </Card>
+
+              {/*
+                Web search is a side channel: most accounts never call it, and a
+                card that reads "0" on every visit still costs a third of the
+                fold. It appears once the chosen period actually has a call.
+              */}
+              {report.webSearch.summary.requests > 0 && (
+                <UsageWebSearchCard
+                  summary={report.webSearch.summary}
+                  totalCredits={report.summary.creditsUsed}
+                  labels={{
+                    title: t("usage.webSearch.title"),
+                    description: t("usage.webSearch.description"),
+                    calls: t("usage.webSearch.calls"),
+                    credits: t("usage.webSearch.credits"),
+                    share: t("usage.webSearch.share"),
+                    empty: t("usage.webSearch.empty"),
+                    subsetHint: t("usage.webSearch.subsetHint"),
+                  }}
+                />
+              )}
 
               {/*
                 No rows, no card. The table's own empty state was a bordered

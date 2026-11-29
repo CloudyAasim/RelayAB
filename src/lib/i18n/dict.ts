@@ -1749,7 +1749,6 @@ const zhCN: Dict = {
   // only label is its title makes the reader guess; these are the sentences
   // that answer "what am I looking at, and what happens if I touch it".
   "usage.description": "数字来自用量日志，可能有轻微延迟。",
-  "admin.providers.description": "决定哪些模型可被调用、每家怎么计价。",
   "admin.keys.description": "密钥只显示一次，丢失只能重建。",
   "admin.modelNotes.description": "助手与用户文档都会读它。",
   "admin.mediaProviders.empty.description":
@@ -3494,8 +3493,6 @@ const en: Dict = {
   // it matters — what changing something here actually does.
   "usage.description":
     "The numbers come from the usage log, so they can lag by a moment.",
-  "admin.providers.description":
-    "Which models exist, and what each provider costs.",
   "admin.keys.description":
     "A key is shown once — if it is lost, it has to be replaced.",
   "admin.modelNotes.description": "The assistant and the user docs read them.",
