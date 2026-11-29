@@ -214,7 +214,6 @@ export default async function ProvidersPage() {
   return (
     <ProvidersShell
       active="models"
-      description={t("admin.providers.description")}
       actions={<CreateProviderButton />}
     >
       <Card>

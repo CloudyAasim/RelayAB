@@ -224,22 +224,6 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
           ]}
         />
 
-        <div className="mb-4 sm:mb-6">
-          <UsageWebSearchCard
-            summary={report.webSearch.summary}
-            totalCredits={report.summary.creditsUsed}
-            labels={{
-              title: t("usage.webSearch.title"),
-              description: t("usage.webSearch.description"),
-              calls: t("usage.webSearch.calls"),
-              credits: t("usage.webSearch.credits"),
-              share: t("usage.webSearch.share"),
-              empty: t("usage.webSearch.empty"),
-              subsetHint: t("usage.webSearch.subsetHint"),
-            }}
-          />
-        </div>
-
         <Card className="mb-4 space-y-3 sm:mb-6">
           <UsageScopePicker
             basePath={BASE_PATH}
@@ -319,6 +303,22 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
             emptyLabel={t("usage.empty")}
           />
         </Card>
+
+        <div className="mt-4 sm:mt-6">
+          <UsageWebSearchCard
+            summary={report.webSearch.summary}
+            totalCredits={report.summary.creditsUsed}
+            labels={{
+              title: t("usage.webSearch.title"),
+              description: t("usage.webSearch.description"),
+              calls: t("usage.webSearch.calls"),
+              credits: t("usage.webSearch.credits"),
+              share: t("usage.webSearch.share"),
+              empty: t("usage.webSearch.empty"),
+              subsetHint: t("usage.webSearch.subsetHint"),
+            }}
+          />
+        </div>
 
         <Card className="mt-4 sm:mt-6">
           <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
