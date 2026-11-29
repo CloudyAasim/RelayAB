@@ -33,7 +33,6 @@ import Link from "next/link";
 import {
   BarChart3,
   BookOpen,
-  Image as ImageIcon,
   KeyRound,
   LayoutDashboard,
   Server,
@@ -43,7 +42,6 @@ import {
   FileText,
   FlaskConical,
   Sparkles,
-  Search,
   Megaphone,
   type LucideIcon,
 } from "lucide-react";
@@ -65,6 +63,15 @@ interface NavItem {
   titleKey?: string;
   icon: LucideIcon;
   exact?: boolean;
+  /**
+   * Routes this entry also stands for.
+   *
+   * The three provider screens are one screen behind a tab bar; their old
+   * routes are kept because they are links people and docs already have. The
+   * sidebar has one entry, so it has to light up for all three — otherwise
+   * opening the media tab would look like leaving the section.
+   */
+  altHrefs?: string[];
 }
 
 interface NavSection {
@@ -100,9 +107,13 @@ export const ADMIN_NAV: NavSection[] = [
       { href: "/admin/users", labelKey: "nav.users", titleKey: "admin.users.title", icon: Users },
       { href: "/admin/keys", labelKey: "nav.keys", titleKey: "admin.keys.title", icon: KeyRound },
       { href: "/admin/usage", labelKey: "nav.usage", titleKey: "usage.title", icon: BarChart3 },
-      { href: "/admin/media-providers", labelKey: "nav.mediaProviders", titleKey: "admin.mediaProviders.title", icon: ImageIcon },
-      { href: "/admin/search", labelKey: "nav.searchProviders", titleKey: "admin.searchProviders.title", icon: Search },
-      { href: "/admin/providers", labelKey: "nav.providers", titleKey: "admin.providers.title", icon: Server },
+      {
+        href: "/admin/providers",
+        labelKey: "nav.providers",
+        titleKey: "admin.providers.hub.title",
+        icon: Server,
+        altHrefs: ["/admin/media-providers", "/admin/search"],
+      },
       // Its own page, at the same level: it is a list over every model the
       // deployment serves, not another field of the system settings.
       { href: "/admin/model-notes", labelKey: "admin.modelNotes.nav", titleKey: "admin.modelNotes.title", icon: FileText },
@@ -242,7 +253,10 @@ function SidebarShell({
                       <SidebarMenuButton
                         href={item.href}
                         icon={<Icon className="h-4 w-4" />}
-                        isActive={isNavItemActive(pathname, item.href, { exact: item.exact })}
+                        isActive={
+                          isNavItemActive(pathname, item.href, { exact: item.exact }) ||
+                          (item.altHrefs?.some((href) => isNavItemActive(pathname, href)) ?? false)
+                        }
                       >
                         {t(item.labelKey)}
                       </SidebarMenuButton>

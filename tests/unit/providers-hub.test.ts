@@ -1,0 +1,61 @@
+/**
+ * tests/unit/providers-hub.test.ts
+ *
+ * Model, media and search providers are three views of one thing, so they are
+ * one entry in the sidebar and one heading with a tab bar — not three separate
+ * entries that look unrelated.
+ *
+ * What has to stay true:
+ *  - all three routes still exist and are still reachable (docs and old links
+ *    point at them), each rendering its own table inside the shared shell,
+ *  - the sidebar has exactly one provider entry, and it lights up on all three
+ *    routes,
+ *  - and the tab bar's labels exist in both dictionaries.
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "fs";
+import { join } from "path";
+
+import { translate } from "@/lib/i18n/dict";
+
+const SRC = join(__dirname, "..", "..", "src");
+const read = (...parts: string[]) => readFileSync(join(SRC, ...parts), "utf-8");
+
+describe("provider hub", () => {
+  const pages = [
+    ["providers", "models"],
+    ["media-providers", "media"],
+    ["search", "search"],
+  ] as const;
+
+  it.each(pages)("route %s renders inside the shared shell", (dir, active) => {
+    const page = read("app", "(admin)", "admin", dir, "page.tsx");
+    expect(page).toContain('from "@/components/admin/ProvidersShell"');
+    expect(page).toContain(`active="${active}"`);
+    expect(page).toContain("<ProvidersShell");
+  });
+
+  it("sidebar has one entry that stands for all three routes", () => {
+    const layout = read("components", "layouts", "AuthenticatedLayout.tsx");
+    expect(layout).toContain('href: "/admin/providers"');
+    expect(layout).toContain('altHrefs: ["/admin/media-providers", "/admin/search"]');
+    expect(layout).not.toContain('href: "/admin/media-providers", labelKey');
+    expect(layout).not.toContain('href: "/admin/search", labelKey');
+    // The active check must consult altHrefs, or the media and search tabs
+    // would look like leaving the section.
+    expect(layout).toContain("item.altHrefs?.some");
+  });
+
+  it("tab labels exist in both dictionaries", () => {
+    for (const key of [
+      "admin.providers.hub.title",
+      "admin.providers.tabs.label",
+      "admin.providers.tabs.models",
+      "admin.providers.tabs.media",
+      "admin.providers.tabs.search",
+    ]) {
+      expect(translate("zh-CN", key)).not.toBe(key);
+      expect(translate("en", key)).not.toBe(key);
+    }
+  });
+});

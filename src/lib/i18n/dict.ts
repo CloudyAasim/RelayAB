@@ -662,6 +662,11 @@ const zhCN: Dict = {
   "admin.stat.tokens": "词元用量",
   "admin.dailyUsage.title": "每日用量（最近 7 天）",
   "admin.providers.title": "提供商管理",
+  "admin.providers.hub.title": "供应商",
+  "admin.providers.tabs.label": "供应商类型",
+  "admin.providers.tabs.models": "模型",
+  "admin.providers.tabs.media": "媒体",
+  "admin.providers.tabs.search": "搜索",
   "admin.providers.empty.title": "还没有配置提供商",
 
   // ===== Admin Users =====
@@ -2390,6 +2395,11 @@ const en: Dict = {
   "admin.stat.tokens": "Tokens used",
   "admin.dailyUsage.title": "Daily Usage (Last 7 Days)",
   "admin.providers.title": "Providers",
+  "admin.providers.hub.title": "Providers",
+  "admin.providers.tabs.label": "Provider type",
+  "admin.providers.tabs.models": "Models",
+  "admin.providers.tabs.media": "Media",
+  "admin.providers.tabs.search": "Search",
   "admin.providers.empty.title": "No providers configured",
 
   // ===== Admin Users =====

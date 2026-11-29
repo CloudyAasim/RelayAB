@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/Badge";
 import { CreateMediaProviderButton } from "./CreateMediaProviderButton";
 import { MediaProviderActions } from "./MediaProviderActions";
 import { getT } from "@/lib/i18n/server";
-import { SectionPageLayout } from "@/components/layouts";
+import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { Image as ImageIcon } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -44,116 +44,108 @@ export default async function MediaProvidersPage() {
   }));
 
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t("admin.mediaProviders.title")}</SectionPageLayout.Title>
-      <SectionPageLayout.Actions>
-        <CreateMediaProviderButton templates={templates} />
-      </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
-        {/*
-          No paragraph under the header: the description above already says it.
-          It used to be rendered twice — once as the page's description and once
-          here, the same sentence, a line apart.
-        */}
-        <Card>
-          {providers.length === 0 ? (
-            <EmptyState
-              icon={<ImageIcon className="h-5 w-5" />}
-              title={t("admin.mediaProviders.empty")}
-              description={t("admin.mediaProviders.empty.description")}
-            />
-          ) : (
-            <Table bare>
-              <THead>
-                <TR>
-                  <TH>{t("admin.mediaProviders.name")}</TH>
-                  <TH>{t("admin.mediaProviders.capabilities")}</TH>
-                  <TH>{t("admin.mediaProviders.baseUrl")}</TH>
-                  <TH>{t("admin.providers.table.models")}</TH>
-                  <TH>{t("dashboard.table.status")}</TH>
-                  <TH className="w-32 text-right">{t("common.actions")}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {providers.map((p) => (
-                  <TR key={p.id}>
-                    <TD>
-                      <div className="flex items-center gap-2 font-medium text-foreground">
-                        {p.name}
-                        {/* Only a passthrough provider is worth a badge: it is the
-                            one whose routes a client may use differ. */}
-                        {isPassthroughMode(p.mode) && (
+    <ProvidersShell
+      active="media"
+      actions={<CreateMediaProviderButton templates={templates} />}
+    >
+      <Card>
+        {providers.length === 0 ? (
+          <EmptyState
+            icon={<ImageIcon className="h-5 w-5" />}
+            title={t("admin.mediaProviders.empty")}
+            description={t("admin.mediaProviders.empty.description")}
+          />
+        ) : (
+          <Table bare>
+            <THead>
+              <TR>
+                <TH>{t("admin.mediaProviders.name")}</TH>
+                <TH>{t("admin.mediaProviders.capabilities")}</TH>
+                <TH>{t("admin.mediaProviders.baseUrl")}</TH>
+                <TH>{t("admin.providers.table.models")}</TH>
+                <TH>{t("dashboard.table.status")}</TH>
+                <TH className="w-32 text-right">{t("common.actions")}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {providers.map((p) => (
+                <TR key={p.id}>
+                  <TD>
+                    <div className="flex items-center gap-2 font-medium text-foreground">
+                      {p.name}
+                      {/* Only a passthrough provider is worth a badge: it is the
+                          one whose routes a client may use differ. */}
+                      {isPassthroughMode(p.mode) && (
+                        <Badge
+                          tone="neutral"
+                          title={
+                            p.passthroughPaths.length > 0
+                              ? p.passthroughPaths.join("、")
+                              : undefined
+                          }
+                        >
+                          {t(
+                            `admin.mediaProviders.mode.${canonicalMediaProviderMode(p.mode)}`,
+                          )}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
+                  </TD>
+                  <TD>
+                    {isPassthroughMode(p.mode) ? (
+                      // No spec routes are served, so listing capabilities
+                      // would describe something nobody can call.
+                      <span className="text-muted-foreground">—</span>
+                    ) : p.specs.length === 0 ? (
+                      <Badge tone="neutral">—</Badge>
+                    ) : (
+                      <div className="flex flex-wrap gap-1">
+                        {/*
+                          One badge per capability, not per spec. A provider
+                          may hold two specs of the same capability — a vendor
+                          that ships a v1 and a v2 API — and listing the specs
+                          one by one printed the same capability twice, side
+                          by side, with nothing to tell them apart.
+                        */}
+                        {servedCapabilities(p.specs).map((served) => (
                           <Badge
-                            tone="neutral"
+                            key={served.capability}
+                            tone="primary"
                             title={
-                              p.passthroughPaths.length > 0
-                                ? p.passthroughPaths.join("、")
+                              served.models.length > 0
+                                ? `${served.models.join("、")}`
                                 : undefined
                             }
                           >
-                            {t(
-                              `admin.mediaProviders.mode.${canonicalMediaProviderMode(p.mode)}`,
-                            )}
+                            {served.capability}
                           </Badge>
-                        )}
+                        ))}
                       </div>
-                      <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
-                    </TD>
-                    <TD>
-                      {isPassthroughMode(p.mode) ? (
-                        // No spec routes are served, so listing capabilities
-                        // would describe something nobody can call.
-                        <span className="text-muted-foreground">—</span>
-                      ) : p.specs.length === 0 ? (
-                        <Badge tone="neutral">—</Badge>
-                      ) : (
-                        <div className="flex flex-wrap gap-1">
-                          {/*
-                            One badge per capability, not per spec. A provider
-                            may hold two specs of the same capability — a vendor
-                            that ships a v1 and a v2 API — and listing the specs
-                            one by one printed the same capability twice, side
-                            by side, with nothing to tell them apart.
-                          */}
-                          {servedCapabilities(p.specs).map((served) => (
-                            <Badge
-                              key={served.capability}
-                              tone="primary"
-                              title={
-                                served.models.length > 0
-                                  ? `${served.models.join("、")}`
-                                  : undefined
-                              }
-                            >
-                              {served.capability}
-                            </Badge>
-                          ))}
-                        </div>
-                      )}
-                    </TD>
-                    <TD className="text-muted-foreground">
-                      <code className="text-xs">{p.baseUrl || "—"}</code>
-                    </TD>
-                    <TD className="text-muted-foreground">
-                      {t("common.models", { count: Object.keys(p.models).length })}
-                    </TD>
-                    <TD>
-                      <Badge tone={p.enabled ? "success" : "neutral"}>
-                        {p.enabled
-                          ? t("dashboard.status.enabled")
-                          : t("dashboard.status.disabled")}
-                      </Badge>
-                    </TD>
-                    <TD className="text-right">
-                      <MediaProviderActions provider={p} />
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </Card>
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+                    )}
+                  </TD>
+                  <TD className="text-muted-foreground">
+                    <code className="text-xs">{p.baseUrl || "—"}</code>
+                  </TD>
+                  <TD className="text-muted-foreground">
+                    {t("common.models", { count: Object.keys(p.models).length })}
+                  </TD>
+                  <TD>
+                    <Badge tone={p.enabled ? "success" : "neutral"}>
+                      {p.enabled
+                        ? t("dashboard.status.enabled")
+                        : t("dashboard.status.disabled")}
+                    </Badge>
+                  </TD>
+                  <TD className="text-right">
+                    <MediaProviderActions provider={p} />
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        )}
+      </Card>
+    </ProvidersShell>
   );
 }

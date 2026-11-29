@@ -198,7 +198,7 @@ function InterfaceCell({
     </div>
   );
 }
-import { SectionPageLayout } from "@/components/layouts";
+import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { Server } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -212,15 +212,11 @@ export default async function ProvidersPage() {
   const providers = await listProviders();
 
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t("admin.providers.title")}</SectionPageLayout.Title>
-      <SectionPageLayout.Description>
-        {t("admin.providers.description")}
-      </SectionPageLayout.Description>
-      <SectionPageLayout.Actions>
-        <CreateProviderButton />
-      </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
+    <ProvidersShell
+      active="models"
+      description={t("admin.providers.description")}
+      actions={<CreateProviderButton />}
+    >
       <Card>
         {providers.length === 0 ? (
           <EmptyState
@@ -293,7 +289,6 @@ export default async function ProvidersPage() {
           </Table>
         )}
       </Card>
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+    </ProvidersShell>
   );
 }
