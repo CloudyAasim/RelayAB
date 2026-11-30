@@ -190,7 +190,7 @@ CREATE INDEX IF NOT EXISTS idx_search_providers_enabled
 -- A plan is deliberately not a model provider: nothing here is routed by model
 -- name, and no price is attached to a call. It is a credentialed upstream
 -- account whose quota belongs to the vendor, and every request under
--- /api/v1/plans/<id>/... is forwarded verbatim to base_url. RelayAB swaps the
+-- /v1/... carrying that plan's key is forwarded verbatim to base_url. RelayAB swaps the
 -- credential in and streams the answer back, so the vendor's own quota
 -- endpoints (and its own errors) are what the client sees — a second accounting
 -- layer here would only disagree with the one being paid for.
@@ -981,6 +981,13 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // grantable keeps reaching all of them, so an upgrade cannot take a plan away
   // from a client that is already talking to one.
   { table: "users", column: "allowed_plans", type: "TEXT NOT NULL DEFAULT '[]'" },
+  // The plan a key belongs to. NULL for an ordinary relay key; set for a key
+  // minted on the plans page, which is a *second kind of credential* rather
+  // than a relay key with extra rights: it names the upstream account its
+  // requests go to, and it is never charged against the relay balance. Keeping
+  // it on the key is what lets a client be handed nothing but an address and a
+  // secret — the address is the ordinary `/v1`, the secret picks the plan.
+  { table: "api_keys", column: "plan_id", type: "TEXT" },
 ];
 
 function addColumnIfMissing(
@@ -1147,6 +1154,7 @@ export function rowToApiKey(row: Record<string, unknown>): ApiKey {
     forceDisabled: fromDbBool(row.force_disabled),
     enabled: fromDbBool(row.enabled),
     allowedModels: parseJson<string[]>(String(row.allowed_models ?? "[]"), []),
+    planId: row.plan_id ? String(row.plan_id) : null,
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at ?? null,
   });

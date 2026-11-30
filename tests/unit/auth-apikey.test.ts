@@ -32,6 +32,7 @@ function makeKey(overrides: Partial<ApiKey> = {}): ApiKey {
     enabled: true,
     forceDisabled: false,
     allowedModels: [],
+    planId: null,
     createdAt: "2026-09-01T00:00:00Z",
     lastUsedAt: null,
     ...overrides,
@@ -224,6 +225,31 @@ describe("checkKeyStatus", () => {
     });
     expect(r.ok).toBe(false);
     expect(r.reason).toBe("key_expired");
+  });
+
+  it("refuses a plan key on a surface that does not forward plans", () => {
+    // A plan key carries an empty `allowedModels`, which everywhere else means
+    // "no model restriction". If it were treated as an ordinary key it would
+    // reach every provider on this deployment's credit, which is the opposite
+    // of what it is for.
+    const r = checkKeyStatus({
+      key: makeKey({ planId: "plan_1" }),
+      user: makeUser({ quotaLimit: 1000 }),
+      now: NOW,
+    });
+    expect(r.ok).toBe(false);
+    expect(r.reason).toBe("plan_key_wrong_surface");
+  });
+
+  it("lets a plan key through where plans are forwarded, and never charges the pool", () => {
+    const r = checkKeyStatus({
+      key: makeKey({ planId: "plan_1" }),
+      // A spent pool must not lock the account out of an upstream it pays for.
+      user: makeUser({ quotaType: "credits", quotaLimit: 100, quotaUsed: 100 }),
+      now: NOW,
+      allowPlanKey: true,
+    });
+    expect(r.ok).toBe(true);
   });
 
   it("does not flag an unexpired key", () => {

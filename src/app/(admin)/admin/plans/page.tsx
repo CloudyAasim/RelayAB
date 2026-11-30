@@ -76,7 +76,11 @@ export default async function PlansPage() {
                     <code className="text-xs">{p.baseUrl || "—"}</code>
                   </TD>
                   <TD className="text-muted-foreground">
-                    <code className="text-xs">{`/api/v1/plans/${p.id}`}</code>
+                    {/* The endpoint is the deployment's ordinary `/v1` for
+                        every plan — the key, not the URL, picks the account.
+                        Showing a per-plan path here would teach the operator
+                        the model that was just retired. */}
+                    <code className="text-xs">{"/v1"}</code>
                   </TD>
                   <TD>
                     <Badge tone={p.enabled ? "success" : "neutral"}>

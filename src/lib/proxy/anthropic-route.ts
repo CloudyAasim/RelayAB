@@ -18,7 +18,8 @@
  * Keeping one implementation here means the two routes cannot drift.
  */
 import { NextResponse } from "next/server";
-import { authenticateBearer, reasonToHttp, resolveAuthHeader } from "@/lib/auth/apikey";
+import { authenticateBearer, checkKeyStatus, reasonToHttp, resolveAuthHeader } from "@/lib/auth/apikey";
+import { forwardIfPlanKey } from "@/lib/plans/forward";
 import { proxyAnthropicSurface } from "@/lib/proxy/anthropic-surface";
 import { proxyResultToResponse } from "@/lib/proxy/respond";
 import { validateAnthropicBody } from "@/lib/proxy/validate";
@@ -26,6 +27,24 @@ import type { ApiKey } from "@/lib/db/types";
 import { getUserById as lookupUserById } from "@/lib/db/users";
 
 export async function handleAnthropicMessages(req: Request): Promise<Response> {
+  // Authenticate before reading the body, because a plan key must reach the
+  // vendor with that body *byte for byte*: `req.json()` consumes the stream,
+  // and a forwarding handler that parsed it first would have nothing left to
+  // send. A relay key carries on to the model-routing path below.
+  const authHeader = resolveAuthHeader(req);
+  const auth = await authenticateBearer({ authHeader, allowPlanKey: true });
+
+  if (!auth.ok || !auth.key) {
+    const http = reasonToHttp(auth.reason);
+    return NextResponse.json(
+      { ok: false, error: { code: http.code, message: http.message } },
+      { status: http.status },
+    );
+  }
+
+  const forwarded = await forwardIfPlanKey(req, auth.key);
+  if (forwarded) return forwarded;
+
   let body: unknown;
   try {
     body = await req.json();
@@ -41,18 +60,17 @@ export async function handleAnthropicMessages(req: Request): Promise<Response> {
     typeof body === "object" && body !== null && "model" in body
       ? String((body as Record<string, unknown>).model ?? "")
       : "";
-  // Anthropic SDKs (and OnlyOffice's Anthropic template) send the key in
-  // `x-api-key`; OpenAI-style clients use `Authorization: Bearer`. Both
-  // carriers are normalised by `resolveAuthHeader`, which also honours the
-  // legacy `?api_key=` query-param style.
-  const authHeader = resolveAuthHeader(req);
-  const auth = await authenticateBearer({
-    authHeader,
+
+  // The model whitelist is checked here rather than inside `authenticateBearer`
+  // because the body — and therefore the model name — is only readable after
+  // the plan branch above has had its chance at the untouched stream.
+  const keyStatus = checkKeyStatus({
+    key: auth.key,
+    user: auth.user,
     requestedModel,
   });
-
-  if (!auth.ok || !auth.key) {
-    const http = reasonToHttp(auth.reason);
+  if (!keyStatus.ok) {
+    const http = reasonToHttp(keyStatus.reason);
     return NextResponse.json(
       { ok: false, error: { code: http.code, message: http.message } },
       { status: http.status },
@@ -62,8 +80,7 @@ export async function handleAnthropicMessages(req: Request): Promise<Response> {
   // Shape check - after auth, before the upstream round trip. Anthropic
   // requires max_tokens, and a body without it would otherwise be forwarded
   // and reported back as a 502 for the upstream 400.
-  const shapeError = validateAnthropicBody(body);
-  if (shapeError) {
+  const shapeError = validateAnthropicBody(body);  if (shapeError) {
     const { status, ...error } = shapeError;
     return NextResponse.json({ ok: false, error }, { status });
   }

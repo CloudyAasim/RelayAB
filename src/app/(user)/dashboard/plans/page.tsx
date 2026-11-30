@@ -1,23 +1,29 @@
 /**
- * The plans an account may use, and the URL to reach each of them.
+ * The plans an account may use — what is left, and the one address to call.
  *
- * Plans are configured by an operator under Providers → Plans and handed to an
- * account from the admin user editor; this page is the other end of that
- * grant — it is the only place a user can learn the address to put in a
- * client. Read straight from the database rather than through a `/v1` route:
- * `dashboard/models` does the same, and a second endpoint would only duplicate
- * the filtering below.
+ * A plan used to be reached at `/v1/plans/<planId>/…`, with the id in the URL.
+ * That put the plan's identity into the address, so a client configured for one
+ * plan could not be pointed at another without editing the URL, and the page
+ * had to hand out a different base per card.
+ *
+ * Now the address is the ordinary `/v1` and the *key* names the plan. This page
+ * therefore does three things: it shows how much of each plan is left (read
+ * from the vendor, because the subscription is what the user is paying for),
+ * it lets the account mint the key that selects the plan, and it shows the one
+ * base URL to paste into a client.
  */
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getUserById } from "@/lib/db/users";
 import { listPlans } from "@/lib/db/plans";
+import { listApiKeysByUser } from "@/lib/db/keys";
+import { readPlanQuota } from "@/lib/plans/quota";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
 import { EmptyState } from "@/components/ui/Table";
 import { Package } from "lucide-react";
-import { PlanCard } from "./PlanCard";
+import { PlanCard, type PlanQuotaView } from "./PlanCard";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +44,36 @@ export default async function PlansPage() {
   const allowed = fullUser?.allowedPlans ?? [];
   const visible = plans.filter((p) => allowed.includes(p.id));
 
+  // The account's own keys, to count how many already select each plan.
+  const { keys } = await listApiKeysByUser(sessionUser.id, { limit: 200 });
+  const keyCountByPlan = new Map<string, number>();
+  for (const k of keys) {
+    if (!k.planId) continue;
+    keyCountByPlan.set(k.planId, (keyCountByPlan.get(k.planId) ?? 0) + 1);
+  }
+
+  // Quotas are read concurrently: one vendor round trip each, and a slow plan
+  // should not delay the cards that already answered.
+  const quotas = await Promise.all(
+    visible.map(async (plan) => {
+      const q = await readPlanQuota(plan);
+      return [plan.id, q] as const;
+    }),
+  );
+  const quotaByPlan = new Map<string, PlanQuotaView>(
+    quotas.map(([id, q]) => [
+      id,
+      {
+        ok: q.ok,
+        path: q.path,
+        windows: q.windows,
+        unparsed: q.unparsed,
+        rawBody: q.rawBody,
+        error: q.error,
+      },
+    ]),
+  );
+
   const kindLabels: Record<string, string> = {
     minimax: t("admin.plans.kind.minimax"),
     custom: t("admin.plans.kind.custom"),
@@ -47,15 +83,28 @@ export default async function PlansPage() {
     copy: t("common.copy"),
     copied: t("docs.copy.copied"),
     copyFailed: t("docs.copy.failed"),
+    quotaTitle: t("dashboard.plans.quotaTitle"),
+    interval: t("dashboard.plans.quotaInterval"),
+    weekly: t("dashboard.plans.quotaWeekly"),
+    resetsAt: t("dashboard.plans.quotaResets"),
+    quotaUnavailable: t("dashboard.plans.quotaUnavailable"),
+    quotaRaw: t("dashboard.plans.quotaRaw"),
+    keyTitle: t("dashboard.plans.keyTitle"),
+    createKey: t("dashboard.plans.createKey"),
+    creating: t("dashboard.plans.creatingKey"),
+    keyOnce: t("dashboard.plans.keyOnce"),
+    keyDone: t("dashboard.plans.keyDone"),
+    noKeyYet: t("dashboard.plans.noKeyYet"),
+    keyLabel: t("dashboard.plans.keyLabel"),
+    addressLabel: t("dashboard.plans.addressLabel"),
+    addressHint: t("dashboard.plans.addressHint"),
   };
-  // Shared with the documentation page rather than written twice: a rule that
-  // is true of every plan belongs in one place, and the docs already say it.
+
   const notes = {
     auth: t("docs.plans.auth"),
     billing: t("docs.plans.billing"),
     client: t("dashboard.plans.client"),
   };
-  const idLabel = t("dashboard.plans.id");
 
   return (
     <SectionPageLayout>
@@ -71,38 +120,19 @@ export default async function PlansPage() {
             description={t("dashboard.plans.empty.desc")}
           />
         ) : (
-          /*
-           * One column, not a two-column grid. The addresses are long and
-           * cannot wrap mid-token without becoming unreadable, so side-by-side
-           * cards would clip them on anything narrower than a desktop.
-           */
           <div className="space-y-4">
             {visible.map((plan) => {
-              const openaiUrl = `${base}/v1/plans/${plan.id}`;
-              const anthropicUrl = `${openaiUrl}/anthropic`;
-              // The probe path is what the admin panel reads for remaining
-              // quota; handing it out means the account can check its own
-              // allowance instead of asking an operator. Only shown when there
-              // is a path to point at — a custom plan may not have one.
-              const probe = plan.probePath || (plan.kind === "minimax" ? "/v1/token_plan/remains" : "");
-              const quotaUrl = probe
-                ? `${openaiUrl}${probe.startsWith("/") ? probe : `/${probe}`}`
-                : undefined;
+              // One address for every plan. The key selects which upstream
+              // answers, so a client is configured once and the account's
+              // plans are interchangeable.
+              const baseUrl = `${base}/v1`;
 
               const endpoints = [
                 {
-                  label: t("dashboard.plans.openaiBase"),
-                  url: openaiUrl,
-                  example: t("dashboard.plans.example", { url: `${openaiUrl}/v1/chat/completions` }),
+                  label: t("dashboard.plans.baseUrl"),
+                  url: baseUrl,
+                  example: t("dashboard.plans.example", { url: `${baseUrl}/messages` }),
                 },
-                {
-                  label: t("dashboard.plans.anthropicBase"),
-                  url: anthropicUrl,
-                  example: t("dashboard.plans.example", { url: `${anthropicUrl}/v1/messages` }),
-                },
-                ...(quotaUrl
-                  ? [{ label: t("dashboard.plans.quota"), url: quotaUrl }]
-                  : []),
               ];
 
               return (
@@ -110,8 +140,10 @@ export default async function PlansPage() {
                   key={plan.id}
                   name={plan.name}
                   id={plan.id}
-                  idLabel={idLabel}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
+                  baseUrl={baseUrl}
+                  quota={quotaByPlan.get(plan.id) ?? null}
+                  keyCount={keyCountByPlan.get(plan.id) ?? 0}
                   endpoints={endpoints}
                   labels={cardLabels}
                   notes={notes}
