@@ -167,13 +167,13 @@ function UserConfigModal({
     new Set(user.allowedSearchProviders),
   );
   const [allSearch, setAllSearch] = useState(user.allowedSearchProviders.length === 0);
-  // Plans follow the same shape: `[]` means every enabled plan, and an empty
-  // selection is refused rather than submitted, because submitting it would
-  // read downstream as "all plans" — the opposite of what was clicked.
+  // Plans do not follow the models' shape: an empty array means "no plans at
+  // all", because a plan is a paid upstream account that is handed out one at a
+  // time. There is therefore no "every plan" shortcut — the empty array is the
+  // default and it grants nothing.
   const [selectedPlans, setSelectedPlans] = useState<Set<string>>(
     new Set(user.allowedPlans),
   );
-  const [allPlans, setAllPlans] = useState(user.allowedPlans.length === 0);
   const [maxActiveKeys, setMaxActiveKeys] = useState(String(user.maxActiveKeys));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -184,7 +184,6 @@ function UserConfigModal({
   // An empty search grant is not "none" but "all": submitting it unticked would
   // silently open every service to the account, the opposite of narrowing.
   const searchSelectionEmpty = !allSearch && selectedSearch.size === 0;
-  const planSelectionEmpty = !allPlans && selectedPlans.size === 0;
 
   function toggleModel(model: string) {
     setSelectedModels((prev) => {
@@ -249,7 +248,7 @@ function UserConfigModal({
           ...(resetUsage ? { quotaUsed: 0 } : {}),
           allowedModels: allModels ? [] : Array.from(selectedModels),
           allowedSearchProviders: allSearch ? [] : Array.from(selectedSearch),
-          allowedPlans: allPlans ? [] : Array.from(selectedPlans),
+          allowedPlans: Array.from(selectedPlans),
           maxActiveKeys: Number(maxActiveKeys),
         }),
       });
@@ -438,7 +437,7 @@ function UserConfigModal({
           )}
 
           {selectionEmpty && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-muted-foreground">
               {t("admin.users.allocation.modelSelectionEmpty")}
             </p>
           )}
@@ -494,7 +493,7 @@ function UserConfigModal({
           )}
 
           {searchSelectionEmpty && (
-            <p className="text-xs text-destructive">
+            <p className="text-xs text-muted-foreground">
               {t("admin.users.allocation.searchSelectionEmpty")}
             </p>
           )}
@@ -507,18 +506,9 @@ function UserConfigModal({
               <Package className="h-4 w-4 text-muted-foreground" />
               {t("admin.users.allocation.plansTitle")}
             </div>
-            <label className="flex items-center gap-2 text-xs text-foreground">
-              <input
-                type="checkbox"
-                checked={allPlans}
-                onChange={(e) => setAllPlans(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
-              />
-              {t("admin.users.allocation.allPlansToggle")}
-            </label>
           </div>
 
-          {allPlans ? null : plans.length === 0 ? (
+          {plans.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t("admin.users.allocation.noPlansConfigured")}
             </p>
@@ -544,11 +534,12 @@ function UserConfigModal({
             </div>
           )}
 
-          {planSelectionEmpty && (
-            <p className="text-xs text-destructive">
-              {t("admin.users.allocation.planSelectionEmpty")}
-            </p>
-          )}
+          {/* Stated for the whole section, not as a validation: ticked plans are
+              granted, nothing else is. Unlike models, an empty list here is
+              "none", so the absence of a warning is the point. */}
+          <p className="text-xs text-muted-foreground">
+            {t("admin.users.allocation.plansHint")}
+          </p>
         </section>
         <Input
           label={t("admin.users.allocation.maxActiveKeysLabel")}
@@ -570,11 +561,7 @@ function UserConfigModal({
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button
-            type="submit"
-            loading={saving}
-            disabled={selectionEmpty || searchSelectionEmpty || planSelectionEmpty}
-          >
+          <Button type="submit" loading={saving}>
             {t("common.save")}
           </Button>
         </div>

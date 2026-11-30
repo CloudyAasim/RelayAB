@@ -32,11 +32,11 @@ export default async function PlansPage() {
     resolvePublicUrl(),
   ]);
 
-  // Same semantics as `allowedModels` / `allowedSearchProviders`: an empty list
-  // is "no extra restriction", not "nothing at all" — an operator who never
-  // touched the setting must not silently lose the plans they configured.
+  // Unlike models and search services, an empty list here means "no plans":
+  // a plan is a paid upstream account the operator hands out one at a time, so
+  // the default is nothing until a plan is explicitly granted.
   const allowed = fullUser?.allowedPlans ?? [];
-  const visible = plans.filter((p) => allowed.length === 0 || allowed.includes(p.id));
+  const visible = plans.filter((p) => allowed.includes(p.id));
 
   const kindLabels: Record<string, string> = {
     minimax: t("admin.plans.kind.minimax"),
@@ -44,12 +44,18 @@ export default async function PlansPage() {
   };
 
   const cardLabels = {
-    baseUrl: t("dashboard.plans.baseUrl"),
     copy: t("common.copy"),
     copied: t("docs.copy.copied"),
     copyFailed: t("docs.copy.failed"),
   };
-  const hint = t("dashboard.plans.hint");
+  // Shared with the documentation page rather than written twice: a rule that
+  // is true of every plan belongs in one place, and the docs already say it.
+  const notes = {
+    auth: t("docs.plans.auth"),
+    billing: t("docs.plans.billing"),
+    client: t("dashboard.plans.client"),
+  };
+  const idLabel = t("dashboard.plans.id");
 
   return (
     <SectionPageLayout>
@@ -65,23 +71,54 @@ export default async function PlansPage() {
             description={t("dashboard.plans.empty.desc")}
           />
         ) : (
-          <>
-            <div className="grid gap-4 md:grid-cols-2">
-              {visible.map((plan) => (
+          /*
+           * One column, not a two-column grid. The addresses are long and
+           * cannot wrap mid-token without becoming unreadable, so side-by-side
+           * cards would clip them on anything narrower than a desktop.
+           */
+          <div className="space-y-4">
+            {visible.map((plan) => {
+              const openaiUrl = `${base}/v1/plans/${plan.id}`;
+              const anthropicUrl = `${openaiUrl}/anthropic`;
+              // The probe path is what the admin panel reads for remaining
+              // quota; handing it out means the account can check its own
+              // allowance instead of asking an operator. Only shown when there
+              // is a path to point at — a custom plan may not have one.
+              const probe = plan.probePath || (plan.kind === "minimax" ? "/v1/token_plan/remains" : "");
+              const quotaUrl = probe
+                ? `${openaiUrl}${probe.startsWith("/") ? probe : `/${probe}`}`
+                : undefined;
+
+              const endpoints = [
+                {
+                  label: t("dashboard.plans.openaiBase"),
+                  url: openaiUrl,
+                  example: t("dashboard.plans.example", { url: `${openaiUrl}/v1/chat/completions` }),
+                },
+                {
+                  label: t("dashboard.plans.anthropicBase"),
+                  url: anthropicUrl,
+                  example: t("dashboard.plans.example", { url: `${anthropicUrl}/v1/messages` }),
+                },
+                ...(quotaUrl
+                  ? [{ label: t("dashboard.plans.quota"), url: quotaUrl }]
+                  : []),
+              ];
+
+              return (
                 <PlanCard
                   key={plan.id}
                   name={plan.name}
+                  id={plan.id}
+                  idLabel={idLabel}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
-                  url={`${base}/v1/plans/${plan.id}`}
-                  hint={hint}
+                  endpoints={endpoints}
                   labels={cardLabels}
+                  notes={notes}
                 />
-              ))}
-            </div>
-            {/* Stated once for the whole page: it is a property of every plan,
-                and repeating it on each card would bury the URL. */}
-            <p className="mt-4 text-xs text-muted-foreground">{t("docs.plans.billing")}</p>
-          </>
+              );
+            })}
+          </div>
         )}
       </SectionPageLayout.Content>
     </SectionPageLayout>

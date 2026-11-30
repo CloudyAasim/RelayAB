@@ -1,0 +1,338 @@
+# 套餐透传协议（订阅账号 · protocolVersion 1）
+
+> 把 MiniMax Token Plan / M Plan 这类**订阅账号**接进中转站：客户端以为自己连的还是厂商，
+> 实际请求先被本机一个极简 MITM 代理改道到云端网关，由网关用官方 Key 完成认证，
+> 再把厂商的响应**原样**送回去。
+>
+> 云端网关在 RelayAB 里的位置：客户端入口 `/v1/plans/<planId>/…`，
+> 用户侧页面 `/dashboard/plans`，管理侧 `/admin/plans`。
+>
+> **本仓库只实现「云端聚合网关」这一侧。** 下面第 5 章描述的本地代理是客户端机器上的独立程序，
+> 不在本仓库范围内——那一章写的是它对网关的契约，不是本仓库的代码。
+
+**本协议只有一个版本（`protocolVersion 1`）。** 没有厂商专用分支、没有按机型分叉。
+
+---
+
+## 0. 本版相对 1.1 的修正
+
+原文（`MiniMax Code网关透传协议.txt` v1.1）的骨架是对的，以下几处与已核实的事实或本站的
+实际行为不符，本版已就地改正。**改动全部标注了理由**，没有为了好看而改措辞的地方保持原样。
+
+| # | 位置 | 1.1 的写法 | 本版 |
+|---|---|---|---|
+| 1 | 全篇域名 | 通篇以 `api.minimax.cn` 为主，把 `minimaxi` 当成另一种拼写 | 官方文档现在给的大陆域名是 `api.minimaxi.com`；`api.minimax.cn` 仍在应答但已不在文档里，只能当旧别名兜底。两者都列，优先文档里的那个 |
+| 2 | 本地 MITM 白名单 | 只列 `*.minimax.cn` 与 `*.minimax.io` 四台 | 补上 `agent.minimaxi.com`：大陆侧的 Code 网关就在这个域名下，漏掉等于大陆用户全部直连、改道形同没做 |
+| 3 | 3.1 路径 | 「必须命中 `/anthropic/v1/messages`」，读起来像所有请求都得走 `/anthropic` | 这条只对 **Anthropic 接口**成立。本站对厂商的每一个接口都原样透传，OpenAI 接口走 `/v1/chat/completions`，语音接口走 `/v1/t2a_v2`，它们各有各的正确路径 |
+| 4 | 3.5 头 | 只说别改写 `Authorization` / `Host` | 补一句：`X-Forwarded-Host` 是**本地代理写给网关**的，网关消费完必须丢掉，不能再转给厂商——否则等于把客户端的 Host 交给上游 |
+| 5 | 范围 | 未区分两侧 | 明确划分：第 3 章的兼容性标准由 RelayAB 实现（第 4 章逐条对照）；第 5 章的本地代理不在本仓库 |
+
+---
+
+## 1. 目标与约束
+
+### 1.1 链路
+
+```text
+MiniMax Code（客户端本机）
+  → 本地极简 MITM 代理（只改 API 流量）
+  → 云端聚合网关（RelayAB，持有官方 Key）
+  → MiniMax TokenPlan / MPlan 上游
+```
+
+### 1.2 已经确认、不需要再论证的前提
+
+1. 云端网关已经实现中转，问题不是「能不能中转」，而是「转得对不对」。
+2. MiniMax Code 只认官方 OAuth 与 Codex OAuth，**接不进自定义 OAuth**。
+3. MiniMax Code 也支持直接填官方 Key，所以 API 流量可以走 Key 方案。
+4. 自定义 Provider 覆盖不了 MiniMax 的全部模型，**不能只靠 custom_provider** 绕过去。
+5. 网关在云端，读不到客户端本地的 `auth.json`。
+6. MiniMax Code 会**无条件绕过** `localhost` / `127.0.0.1` / `::1`，本地代理不能只监听回环地址。
+7. 本方案只处理 API 流量，**不碰 OAuth**。
+8. 现有中转站未必满足第 3 章的兼容性标准，必须先审计；否则改道成功也只是把请求送到一个会拒绝它的地方。
+
+### 1.3 两侧的职责边界
+
+| 谁 | 负责 | 不负责 |
+|---|---|---|
+| 本地 MITM 代理 | 分流（API 域名终结 TLS、其余 TCP 直通）、改道到网关、逐块回写流式响应、日志脱敏 | 不持有 Key、不做认证决策、不解析请求体含义 |
+| 云端网关（RelayAB） | 拼接上游 URL、注入官方 Key、按上游增删认证头、补齐身份头、原样回写响应 | 不改协议形态、不翻译报文、不按模型计费、不记套餐消耗 |
+
+一句话：**本地只改「往哪儿发」，网关只改「用谁的凭据发」，两边都不改「发什么」。**
+
+---
+
+## 2. 为什么不碰 OAuth
+
+- Code 的 OAuth 入口写死为官方域名，自定义 OAuth 接不进去。
+- 若 MITM 了 OAuth 域名，可能破坏官方登录、设备码、令牌刷新——而这些故障用户会记在网关头上。
+- 所以 OAuth / 账号域名**一律 TCP 直通**，不终结 TLS；本地代理不读、不刷、不替换任何 OAuth 令牌。
+
+走 API 方案则只需一次改道：Code 带着官方 Key 形态的请求出门，网关换成自己持有的 Key，其余不变。
+
+---
+
+## 3. 云端网关的兼容性标准
+
+这一章是中转站能不能用的判据。**改道成功不等于请求成功**：只要下面任何一条不满足，
+上游照样会 401、协议错配或者流式中断。第 4 章是本仓库逐条的实现对照。
+
+### 3.1 协议路径：Anthropic 面必须命中 `/anthropic/v1/messages`
+
+MiniMax 对「Anthropic 兼容」判断的是**完整路径**，加个 `/anthropic` 前缀不等于落在对的端点上。
+
+| 判定 | 路径 |
+|---|---|
+| 对 | `https://api.minimax.io/anthropic/v1/messages` |
+| 对 | `https://api.minimaxi.com/anthropic/v1/messages` |
+| 错 | `https://api.minimax.io/v1/messages` |
+| 错 | `https://api.minimax.io/anthropic-compat/v1/messages` |
+
+发到 `/v1` 时上游会把协议推断成 `chat_completions`，而它在该路径下不认 Anthropic 形态的请求，
+结果是 401 或行为异常（能过认证但不回消息）。
+
+**审计动作**：看中转站拼接上游 URL 的逻辑，确认最终 path 是 `/anthropic/v1/messages`。
+如果 base URL 配的是 `https://api.minimax.io/anthropic`，那么转发时应当保留 `/v1/messages`。
+
+**修正说明**：这条只约束 Anthropic 面。同一个 Key 还能走 OpenAI 面
+（`/v1/chat/completions`）和语音面（`/v1/t2a_v2`），它们的正确路径恰恰**没有** `/anthropic`。
+把「必须 `/anthropic`」推广成通则，会把这两个面发射到错误端点。
+
+### 3.2 认证头：`Authorization: Bearer` 必须有，`x-api-key` 看路径
+
+MiniMax 现在要求 API Key 以 `Authorization: Bearer <key>` 发送，不再依赖 `x-api-key`。
+但两个上游对头的容忍度不同：
+
+| 上游路径 | 必须发送 | 必须移除 |
+|---|---|---|
+| 直连 Anthropic 面（`api.minimax.*` 下的 `/anthropic`） | `Authorization: Bearer <key>` | 无强制移除 |
+| Mavis Code 网关（`agent.minimax.*` 下的 `/mavis/`） | `Authorization: Bearer <key>` | **`x-api-key`** |
+
+Mavis 网关只要看到 `x-api-key` 就返回 `401 auth failed`，**哪怕 Bearer 完全正确**。
+所以这一条不是「改写」，是「删掉」。
+
+**审计动作**：中转站是否强制设置 `Authorization: Bearer <正确的 Key>`；
+目标是 Mavis 网关时是否移除了 `x-api-key`；有没有把下游客户端的 `Authorization` 意外透传上去
+（后者的典型症状是 Bearer 值看着对、实际是客户端自己的中转 Key）。
+
+### 3.3 身份头：应当保留，网关自构造请求时应当补齐
+
+MiniMax Code 发出的请求带一组身份头，上游可能据此做路由或风控：
+
+```text
+Authorization: Bearer <token>
+x-api-key: <placeholder / key>
+User-Agent: MiniMaxAgent
+X-Mavis-Agent-Id: main
+X-Mavis-Timezone-Offset: <offset>
+X-Mavis-Session-Id: <session>
+```
+
+中转站**不应主动剥离**这些头。网关自己构造请求时，至少补齐
+`User-Agent: MiniMaxAgent` 与 `X-Mavis-Agent-Id: main`：
+
+- `User-Agent` 不是 `MiniMaxAgent` 时会落到另一条路由规则上，行为不一定报错，但和 Code 自己发的不是一回事；
+- 客户端已经带了自己的值就**保留客户端的**——网关填的是空位，不是覆盖。
+
+### 3.4 流式响应：SSE 逐事件透传，不缓冲、不聚合
+
+Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_start`、
+`content_block_start` / `delta` / `stop`、`message_delta`、`message_stop`。网关必须：
+
+- 以 chunked 方式逐块回写，**不等待完整响应体**再返回；
+- 不修改 SSE 事件字段，尤其 `usage`——MiniMax 部分流把 `usage` 放在 `message_delta` 里，丢了客户端解析失败；
+- 不把流式响应聚合成一次性 JSON。
+
+缓冲或重写的表现是：Code 侧「无输出」「卡住」「JSON 解析错误」三选一。
+
+### 3.5 代理层不得篡改 `Authorization` 与 `Host`
+
+已有 401 案例里，根因多半是中间代理重写了 `Host` / `Authorization`，或者添加了重复头字段。网关必须：
+
+- 不对 `Authorization` 做大小写归一之外的任何修改；
+- 不注入重复的 `Authorization`（一个头多个值也算）；
+- 修改 `Host` 时，确保上游收到的 `Host` 与目标端点匹配——用 `fetch` 一类的实现天然正确，
+  因为它按 URL 生成 `Host`，而把客户端传来的 `Host` 直接转发才是错的。
+
+**修正说明**：`X-Forwarded-Host` 是本地代理**写给网关**的（见 5.3），网关用它知道「客户端原本以为自己在连谁」。
+它属于我们这一跳，不属于厂商那一跳，所以网关消费完之后**不得再转给厂商**。
+同类还有 `X-Forwarded-For` / `X-Forwarded-Proto`：那描述的是客户端的来源地址，
+转给厂商等于把客户端的网络位置交出去，而厂商从来不需要它。
+
+### 3.6 兼容性自检清单
+
+对任何中转站，逐项确认：
+
+1. Anthropic 面的最终上游 path 是 `/anthropic/v1/messages` 形态。
+2. 强制使用 `Authorization: Bearer <正确 Key>`，不依赖 `x-api-key`。
+3. 上游是 `agent.minimax.*` 的 `/mavis/` 路径时，**移除了** `x-api-key`。
+4. 保留或补齐 `User-Agent: MiniMaxAgent` / `X-Mavis-Agent-Id: main`。
+5. SSE 逐块透传，不缓冲、不聚合、不篡改 `usage`。
+6. 没有重复注入或错误改写 `Authorization`。
+7. 没有把 Anthropic 面的请求发往 `/v1`。
+8. 没有把 `X-Forwarded-*` 转发给厂商。
+
+---
+
+## 4. 本站实现对照（RelayAB）
+
+第 3 章的每一条在代码里的落点。**不是承诺，是当前代码的实际行为**——改这两处文件时请同步改这张表。
+
+| 条款 | 落点 | 做法 |
+|---|---|---|
+| 3.1 路径 | `src/lib/plans/proxy.ts` 的 `resolvePlanTarget` | 把客户端请求的后缀原样拼在套餐 `baseUrl` 的 path 后面，再校验结果没有离开套餐的 origin。厂商路径里的 `:`、点号、百分号不重新编码 |
+| 3.2 必须 Bearer | 同文件的 `planRequestHeaders` | 无条件 `headers.set("Authorization", "Bearer " + 解密后的套餐 Key)`，客户端送来的任何凭据形态都先被丢掉 |
+| 3.2 Mavis 移除 `x-api-key` | 同文件：`isMavisGateway()` | 目标是 `agent.minimax.*` 且 path 含 `/mavis/` 时，只在非 Mavis 目标上设置 `x-api-key` |
+| 3.3 身份头 | 同文件：`isMiniMaxHost()` 分支 | 只对 MiniMax 域名生效；客户端带了就保留，没带才补 `User-Agent: MiniMaxAgent` 与 `X-Mavis-Agent-Id: main` |
+| 3.4 SSE | `src/app/api/v1/plans/[plan]/[...path]/route.ts` | `new Response(upstream.body, …)`：body 是上游流本身，没有读取、没有拼接，逐块往下走 |
+| 3.5 不篡改头 | `proxy.ts` 的 `REQUEST_DROP` | `authorization` / `x-api-key` / `x-goog-api-key` / `cookie` / `host` / `content-length` / `x-forwarded-*` 等一律先丢弃再按规则重建；业务头（`content-type`、`anthropic-version`、`anthropic-beta` …）原样带过去 |
+| 凭据不进查询串 | `resolvePlanTarget` + `CREDENTIAL_QUERY` | `?api_key=` / `?key=` 被剔除，其余查询参数原样保留，顺序不变 |
+| 不越界 | `assertSafeSuffix` | 拒绝不以 `/` 开头、含 `..`（含 `%2e` / `%2f` / `%5c` 编码形态）、空段、反斜杠或 NUL 的路径；再校验最终 URL 的 origin 仍是套餐的 origin |
+
+**与套餐无关、但在同一条路由上的三件事**（新手最容易在这里找错方向）：
+
+- **不按模型计费。** 套餐的额度扣在厂商那边，网关这里没有第二个账本——多记一笔只会和厂商的账对不上。
+  路由因此**不读 `?model=`**，也没有模型映射。
+- **不设积分门槛。** 认证时 `skipQuotaCheck: true`：中转站余额为零不能把用户锁在自己已经付过钱的套餐外面。
+- **厂商的错误原样返回。** 上游说 `insufficient balance`，客户端看到的就是 `insufficient balance`，
+  不会被包成中转站自己的错误码。
+
+**谁能用哪个套餐**：认证解析出中转站 Key 的账号，再看该账号的 `allowedPlans`。
+**空列表等于没有权限**——套餐是一个个发下去的，沉默不是许可。
+
+**客户端拿到的地址**（`/dashboard/plans` 页面原样给出）：
+
+| 用途 | 形态 |
+|---|---|
+| OpenAI 面基址 | `<站点>/v1/plans/<planId>` |
+| Anthropic 面基址 | `<站点>/v1/plans/<planId>/anthropic` |
+| 剩余额度 | `<站点>/v1/plans/<planId><probePath>` |
+
+这三行是**给客户端填 base URL 用的**：真实请求路径是客户端自己追加的，例如在 Anthropic 面基址后面接
+`/v1/messages`，网关把它拼成 `…/anthropic/v1/messages` 之后发给厂商。所以套餐的 `baseUrl` 应当写到
+「厂商面」这一层为止，不要带 `/v1`——带了就会出现 `…/v1/v1/messages` 这种双版本路径。
+
+---
+
+## 5. 本地代理的契约（不在本仓库实现）
+
+这一章描述客户端机器上那个程序该做什么。本仓库没有它的代码，写在这里是为了让改道之后
+网关收到的东西是这份协议假设的样子。
+
+### 5.1 监听地址
+
+- 不能只监听 `127.0.0.1`（见 1.2 第 6 条，Code 会绕过回环地址）。
+- 监听 `0.0.0.0:PORT` 或本机局域网 IP:PORT。
+- 设 `HTTPS_PROXY=http://<本机局域网IP>:<PORT>`，并确保 `NO_PROXY` 不含该 IP。
+
+### 5.2 本地 CA 与证书
+
+- 自签一个本地 CA。
+- **只为 API 白名单域名**签发 SAN 证书，SAN 里不出现任何 OAuth / 账号域名。
+- 让 Code 信任它：`NODE_EXTRA_CA_CERTS=/path/to/local-ca.pem` 或 `SSL_CERT_FILE=/path/to/local-ca.pem`。
+
+### 5.3 CONNECT 处理
+
+```text
+收到 CONNECT host:443 后：
+  if host 在 API 白名单:
+      回复 200 Connection Established
+      用该域名的证书与客户端建立 TLS
+      解析其中的 HTTP 请求
+      转发到云端网关
+  else:
+      直接与目标 host:443 建 TCP 连接，双向 pipe，不终结 TLS
+```
+
+### 5.4 转发到网关的要求
+
+原始请求 `https://agent.minimaxi.com/mavis/api/v1/llm/v1/messages`，
+网关侧对应 `<网关域名>/v1/plans/<planId>/mavis/api/v1/llm/v1/messages`
+（套餐 `baseUrl` = `https://agent.minimaxi.com/mavis/api/v1/llm`）。
+
+必须做到：
+
+1. 保留方法、路径、查询参数、请求体。
+2. 保留 `Authorization`（由网关决定透传还是替换；本地不解析、不打印）。
+3. 增加 `X-Forwarded-Host: 原始 Host`——网关据此知道客户端原本以为连的是谁。
+4. `Host` 改为网关域名。
+5. 流式响应逐块回写，不缓存。
+6. 不压缩、不解压响应体。
+7. 日志脱敏：不记 `Authorization`、请求体、响应体。
+
+### 5.5 本地侧的检查清单（第 5 章范围）
+
+1. 只把 API 域名加进 MITM 白名单。
+2. OAuth / 账号域名走 TCP 直通，未终结 TLS。
+3. 证书 SAN 只含 API 域名。
+4. 监听非回环地址。
+5. `HTTPS_PROXY` 指向本地代理，`NO_PROXY` 不含本地代理 IP。
+6. `NODE_EXTRA_CA_CERTS` 或 `SSL_CERT_FILE` 指向本地 CA。
+7. 解密后的 API 请求转发到云端网关，方法 / 路径 / 查询 / body 一字不改。
+8. 流式响应逐块回写。
+9. 日志已脱敏。
+
+---
+
+## 6. 已验证的上游域名
+
+下表来自仓库里的探测脚本（`scripts/configure-minimax.ts`，注释记为对照
+`platform.minimax.io/docs` 核实）。**Key 只认一个区域，被拒时上游只回一个不区分地域的 401**，
+所以「这台域名是不是真 API」只能靠发一次请求看它认不认。
+
+| 区域 | 域名 | 是否仍在官方文档 |
+|---|---|---|
+| 国际 | `api.minimax.io` | 是 |
+| 大陆 | `api.minimaxi.com` | 是 |
+| 大陆旧别名 | `api.minimax.cn` | 否（仍在应答，只适合兜底） |
+
+Code 侧还有两台网关域名，它们**不一定**在官方文档里：
+
+- `agent.minimax.io` / `agent.minimaxi.com`——Mavis Code 网关，路径前缀 `/mavis/`；
+  这是 3.2 里那个必须移除 `x-api-key` 的上游。
+- 本地 MITM 白名单至少要覆盖上面全部四台：`api.minimax.io`、`api.minimaxi.com`、
+  `agent.minimax.io`、`agent.minimaxi.com`，以及仍在使用旧域名的客户端会访问的 `api.minimax.cn` / `agent.minimax.cn`。
+
+---
+
+## 7. 排查
+
+先分清是哪一跳坏了——三跳的症状不一样，改错地方会白修一轮。
+
+| 现象 | 多半在哪 | 怎么确认 |
+|---|---|---|
+| 请求根本没到网关 | 本地代理 | 网关日志里没有任何 `/v1/plans/` 记录；检查 MITM 白名单是否漏了这台域名 |
+| 到网关但 401 | 网关的 Key 或认证头 | 上游原文是 `auth failed` 时看目标是不是 `/mavis/`，`x-api-key` 是否还在；原文是 `authorized_error (1004)` 时是 Key 不对或者区域不对 |
+| 到网关、200，但 Code 长时间无输出 | 流式被缓冲 | 网关侧把响应 body 直接转了出去就不会缓冲；再看本地代理有没有读完整包再回写 |
+| Code 报 JSON 解析错误 | 响应被改写 | 中间有东西解析并重组了 SSE（补 `data:` 前缀、合并多行、重排字段） |
+| 能过认证，但不回消息 | 路径错了 | Anthropic 面的最终 path 不是 `/anthropic/v1/messages` |
+| 语音 / OpenAI 面 404 | 路径错了 | 这两面不该带 `/anthropic`，检查是不是被统一加了前缀 |
+| 提示余额不足 | 上游或网关额度 | 上游原文原样可见；若余额来自中转站而不是厂商，检查是不是把套餐请求按模型计费了 |
+
+---
+
+## 8. 非目标
+
+本协议**不**负责：
+
+1. 替代或修改 MiniMax Code 的官方 OAuth。
+2. 在本地读取、刷新、替换 OAuth 令牌。
+3. 在本地持有厂商 Key。
+4. 绕过上游风控。
+5. 保证上游无法区分官方直连与中转。
+6. 在网关侧为套餐做计费、计次或额度封顶（额度扣在厂商那边）。
+
+本协议**只**负责：把客户端发往厂商 API 域名的 HTTPS 请求透明改道到云端网关，
+由网关用官方 Key 完成认证并把响应原样送回去；OAuth 流量保持官方直连。
+
+---
+
+## 9. 安全
+
+1. 本地 CA 私钥必须保护——泄露即可伪造任意 HTTPS。
+2. 本地代理不要暴露公网，只监听受控网段。
+3. MITM 白名单最小化，**只拦 API 域名**。
+4. 日志脱敏：不记 `Authorization`、请求体、响应体。
+5. 不要把本地代理做成通用开放代理，必须限制目标域名与来源。
+6. 套餐的 Key 在网关侧加密存储；它不出现在任何日志、错误信息或客户端响应里。
+7. 确认订阅与中转行为符合厂商服务条款。
