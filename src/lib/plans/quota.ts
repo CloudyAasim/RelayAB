@@ -10,33 +10,55 @@
  * UI, because "how much is left" is what a user opens the plans page for, and
  * forwarding an endpoint does not render a number.
  *
- * Only MiniMax is supported. It publishes `GET /v1/token_plan/remains`, which
- * answers with `model_remains[]` — one entry per model group — carrying the
- * remaining share of the current 5-hour window and of the weekly window. Plans
- * of any other kind return `null` and the page shows the raw probe body the
- * admin already sees, rather than a guess.
+ * Only MiniMax is supported, through `GET /v1/token_plan/remains`, which answers
+ * with one `model_remains[]` row per model group.
+ *
+ * ## `status` decides, not the percentage
+ *
+ * A model the plan does not include is still returned — as `0/0` with
+ * `current_*_remaining_percent: 100`. Rendering that percentage is how a
+ * Token Plan Plus came to advertise 100% video quota while every video call was
+ * rejected with "usage limit exceeded". `current_interval_status` /
+ * `current_weekly_status` are the discriminator: `1` is an ordinary window,
+ * `3` means "not in this plan" (the same meaning the vendor's own CLI fix
+ * adopted in MiniMax-AI/cli#174). A `total == 0` heuristic would not do: a
+ * time-based plan legitimately reports `0/0` on models it *does* include.
  *
  * ## Tolerant on purpose
  *
- * The field set has already changed once in the vendor's own tooling (count
- * plans report `current_interval_usage_count` / `current_interval_total_count`,
- * which are *remaining*, not consumed; time plans report percentages and leave
- * the counts at 0). Rather than freeze one shape, every known field is optional
- * and a response that matches none of them degrades to `unparsed` — the page can
- * then show the JSON instead of an empty box that reads as "no quota left".
+ * The field set has already changed twice. Count plans report
+ * `current_interval_usage_count` / `current_interval_total_count` — and despite
+ * the name, `usage_count` is what is *left*, not what was consumed — while
+ * time plans report percentages and leave the counts at 0. Every known field is
+ * optional, and a body matching none of them degrades to `unparsed` so the page
+ * can show the JSON rather than an empty box that reads as "no quota left".
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
 import { planRequestHeaders, resolvePlanTarget, type PlanTarget } from "./proxy";
 import type { Plan } from "./types";
+
+/** `current_*_status` value meaning "this plan does not include the model". */
+export const PLAN_STATUS_NOT_INCLUDED = 3;
+
 /** One `model_remains` entry, normalised across the field sets seen so far. */
 export interface PlanQuotaWindow {
   /** The vendor's model group, e.g. `general`, `video`. */
   model: string;
+  /**
+   * Whether each window is part of this plan at all. `false` means the model is
+   * excluded and its percentage must not be shown; `undefined` means the vendor
+   * did not say, in which case the percentage is all there is.
+   */
+  intervalIncluded?: boolean;
+  weeklyIncluded?: boolean;
   /** Percent of the current 5-hour window still available, 0–100. */
   intervalPercent?: number;
   /** Percent of the current week still available, 0–100. */
   weeklyPercent?: number;
-  /** Remaining requests/counts in the current window, when the plan counts. */
+  /**
+   * Remaining / total units for count-based plans. Despite the vendor's field
+   * name, `*_usage_count` is the remainder.
+   */
   intervalRemaining?: number;
   intervalTotal?: number;
   weeklyRemaining?: number;
@@ -87,6 +109,19 @@ function iso(v: unknown): string | undefined {
 }
 
 /**
+ * Map a `current_*_status` value onto whether the window counts.
+ *
+ * Only `3` is known to mean "excluded"; every other value the vendor has been
+ * seen to send (`1`) is an ordinary window. An absent value is `undefined` so
+ * the caller knows the vendor said nothing rather than said "included".
+ */
+function includedFromStatus(v: unknown): boolean | undefined {
+  const status = num(v);
+  if (status === undefined) return undefined;
+  return status !== PLAN_STATUS_NOT_INCLUDED;
+}
+
+/**
  * Pull the windows out of MiniMax's `/v1/token_plan/remains` body.
  *
  * Returns `null` when the shape is not the one this module knows, so the caller
@@ -105,6 +140,8 @@ export function parseMiniMaxRemains(body: unknown): PlanQuotaWindow[] | null {
     if (!model) continue;
     windows.push({
       model,
+      intervalIncluded: includedFromStatus(r.current_interval_status),
+      weeklyIncluded: includedFromStatus(r.current_weekly_status),
       intervalPercent: num(r.current_interval_remaining_percent),
       weeklyPercent: num(r.current_weekly_remaining_percent),
       intervalRemaining: num(r.current_interval_usage_count),
@@ -200,6 +237,7 @@ export async function readPlanQuota(plan: Plan): Promise<PlanQuota> {
 
   return { ok: true, status: upstream.status, latencyMs, path: probePath, windows, unparsed: false };
 }
+
 /** The plan's credential, for callers that need it directly. */
 export function planCredential(plan: Plan): string {
   return decryptSecret(plan.encryptedApiKey);

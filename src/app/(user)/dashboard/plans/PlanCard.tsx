@@ -24,6 +24,13 @@ import { Check, Copy, KeyRound, Loader2, Sparkles } from "lucide-react";
 
 export interface QuotaWindow {
   model: string;
+  /**
+   * `false` when the plan does not bundle this model at all. The vendor still
+   * answers a percentage for such a row — that is exactly the lie this field
+   * exists to suppress — so nothing percentage-shaped is rendered for it.
+   */
+  intervalIncluded?: boolean;
+  weeklyIncluded?: boolean;
   intervalPercent?: number;
   weeklyPercent?: number;
   intervalRemaining?: number;
@@ -62,6 +69,12 @@ export interface PlanCardLabels {
   keyLabel: string;
   addressLabel: string;
   addressHint: string;
+  /** Model group → the name a reader recognises, e.g. `video` → 视频生成. */
+  modelNames: Record<string, string>;
+  /** Shown in place of both windows when the plan bundles none of this model. */
+  notInPlan: string;
+  /** Shown under the weekly bar when only the 5-hour window is excluded. */
+  intervalNotInPlan: string;
 }
 
 export interface PlanCardProps {
@@ -232,35 +245,72 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {labels.quotaTitle}
       </p>
-      {quota.windows.map((w) => {
-        const interval = percent(w.intervalPercent);
-        const weekly = percent(w.weeklyPercent);
-        const countBased =
-          interval === null &&
-          typeof w.intervalRemaining === "number" &&
-          typeof w.intervalTotal === "number" &&
-          w.intervalTotal > 0;
-        const intervalCountPct = countBased
-          ? Math.max(0, Math.min(100, (w.intervalRemaining! / w.intervalTotal!) * 100))
-          : null;
-        return (
-          <div key={w.model} className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-foreground">{w.model}</span>
-              {w.intervalResetsAt && (
-                <span className="text-xs text-muted-foreground">
-                  {labels.resetsAt} {new Date(w.intervalResetsAt).toLocaleString()}
-                </span>
-              )}
-            </div>
-            {interval !== null && <QuotaBar label={labels.interval} value={interval} />}
-            {interval === null && intervalCountPct !== null && (
-              <QuotaBar label={labels.interval} value={intervalCountPct} />
-            )}
-            {weekly !== null && <QuotaBar label={labels.weekly} value={weekly} />}
-          </div>
-        );
-      })}
+      {quota.windows.map((w) => (
+        <QuotaRow key={w.model} window={w} labels={labels} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * One model group's windows.
+ *
+ * The two windows are decided separately, because the vendor excludes them
+ * separately: a plan can bundle text and not video, and it is the per-window
+ * `status` that says so. A window the plan does not include is reported as
+ * such instead of as a percentage — its percentage is 100 for every excluded
+ * model, which is the one number it must never show.
+ */
+function QuotaRow({ window: w, labels }: { window: QuotaWindow; labels: PlanCardLabels }) {
+  const excluded = w.intervalIncluded === false && w.weeklyIncluded === false;
+
+  const interval =
+    w.intervalIncluded === false
+      ? null
+      : percent(w.intervalPercent) ??
+        (typeof w.intervalRemaining === "number" &&
+        typeof w.intervalTotal === "number" &&
+        w.intervalTotal > 0
+          ? Math.max(0, Math.min(100, (w.intervalRemaining / w.intervalTotal) * 100))
+          : null);
+
+  const weekly = w.weeklyIncluded === false ? null : percent(w.weeklyPercent);
+  const weeklyCount =
+    weekly === null &&
+    w.weeklyIncluded !== false &&
+    typeof w.weeklyRemaining === "number" &&
+    typeof w.weeklyTotal === "number" &&
+    w.weeklyTotal > 0
+      ? Math.max(0, Math.min(100, (w.weeklyRemaining / w.weeklyTotal) * 100))
+      : null;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-foreground">
+          {labels.modelNames[w.model] ?? w.model}
+        </span>
+        {w.intervalResetsAt && !excluded && (
+          <span className="text-xs text-muted-foreground">
+            {labels.resetsAt} {new Date(w.intervalResetsAt).toLocaleString()}
+          </span>
+        )}
+      </div>
+
+      {excluded ? (
+        <p className="text-xs text-muted-foreground">{labels.notInPlan}</p>
+      ) : (
+        <>
+          {interval !== null && <QuotaBar label={labels.interval} value={interval} />}
+          {weekly !== null && <QuotaBar label={labels.weekly} value={weekly} />}
+          {weekly === null && weeklyCount !== null && (
+            <QuotaBar label={labels.weekly} value={weeklyCount} />
+          )}
+          {w.intervalIncluded === false && (
+            <p className="text-xs text-muted-foreground">{labels.intervalNotInPlan}</p>
+          )}
+        </>
+      )}
     </div>
   );
 }
