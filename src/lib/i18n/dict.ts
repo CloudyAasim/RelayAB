@@ -721,18 +721,17 @@ const zhCN: Dict = {
   "admin.users.allocation.modelsTitle": "可访问的模型",
   "admin.users.allocation.allModelsToggle": "允许全部模型",
   "admin.users.allocation.noModelsConfigured": "还没有配置任何提供商，请先去提供商页面添加。",
-  "admin.users.allocation.modelSelectionEmpty": "请至少勾选一个模型，否则该用户无法调用任何东西。",
+  "admin.users.allocation.modelSelectionEmpty": "一个都不勾选，等于允许全部模型。仍然可以保存。",
   "admin.users.allocation.models": "可用模型",
   "admin.users.allocation.groupSelectAll": "本组全选",
   "admin.users.allocation.searchTitle": "可访问的搜索服务",
   "admin.users.allocation.allSearchServicesToggle": "允许全部搜索服务",
   "admin.users.allocation.noSearchServicesConfigured": "还没有配置搜索提供商。",
-  "admin.users.allocation.searchSelectionEmpty": "请至少勾选一个搜索服务。",
+  "admin.users.allocation.searchSelectionEmpty": "一个都不勾选，等于允许全部搜索服务。仍然可以保存。",
   // Plans are granted by id, because that is what the proxy matches on.
   "admin.users.allocation.plansTitle": "可访问的套餐",
-  "admin.users.allocation.allPlansToggle": "允许全部套餐",
   "admin.users.allocation.noPlansConfigured": "还没有配置任何套餐，请先去「供应商 → 套餐」添加。",
-  "admin.users.allocation.planSelectionEmpty": "请至少勾选一个套餐。",
+  "admin.users.allocation.plansHint": "勾选的套餐才会授权给该用户；一个都不勾选表示没有任何套餐。",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   // Neutral namespace: both surfaces render the same component, so the keys
@@ -801,10 +800,13 @@ const zhCN: Dict = {
     "添加一个订阅账号（例如 MiniMax Token Plan / M Plan），网关会把请求原样转发过去。",
   "admin.plans.name": "名称",
   "admin.plans.kind": "类型",
-  "admin.plans.kind.minimax": "MiniMax",
-  "admin.plans.kind.custom": "自定义",
+  "admin.plans.kind.minimax": "MiniMax Token Plan / M Plan",
+  "admin.plans.kind.custom": "自定义（不保证兼容性）",
+  "admin.plans.kind.hint":
+    "目前只验证了 MiniMax Token Plan / M Plan：两者走的是同一套原样透传，协议由客户端决定。选「自定义」也照常转发，但厂商的专有接口不保证兼容。",
   "admin.plans.baseUrl": "基础地址",
-  "admin.plans.baseUrl.hint": "订阅账号的上游地址，例如 https://api.minimax.io",
+  "admin.plans.baseUrl.hint":
+    "订阅账号的上游地址。MiniMax 海外用 https://api.minimax.io，中国大陆用 https://api.minimaxi.com；两地的密钥不能互换。",
   "admin.plans.apiKey": "上游 API Key",
   "admin.plans.priority": "优先级",
   "admin.plans.priority.hint": "数字越小越靠前，只影响列表顺序。",
@@ -1072,6 +1074,15 @@ const zhCN: Dict = {
   "admin.docs.provider.textProtocol": "规则怎么写：下面这一段就是文本适配协议原文（与仓库中的 docs/文本适配协议/README.md 同源），参数模式、裁决顺序、预设都在里面，可以整份复制给 AI。",
   "admin.docs.textProtocol.title": "文本适配协议全文",
   "admin.docs.textProtocol.desc": "普通（文本 / 对话）服务商的上游协议全文，与仓库里的文件同源。改一条规则不用改代码、不用重新部署；不配协议就是原样透传。",
+  "admin.docs.plans.title": "订阅套餐（原样透传）",
+  "admin.docs.plans.desc": "一个套餐就是一台真实的厂商账号：填它的 baseUrl 和 Key，客户端从 /v1/plans/<planId>/… 调哪个接口，网关就把哪个接口原样转过去，用套餐自己的凭据、花套餐自己的额度。",
+  "admin.docs.plans.point1": "不做翻译：方法、路径、查询、请求体、响应都原样透传；上游报什么错，客户端就看见什么错。",
+  "admin.docs.plans.point2": "不扣中转额度：套餐请求仍校验中转密钥（用来确认是谁在用），但跳过额度池——钱已经付给厂商，不该再被中转余额拦住。",
+  "admin.docs.plans.point3": "按用户授权：每个账号的可用套餐默认是空的，空列表等于没有套餐；在用户管理里逐个勾选。",
+  "admin.docs.plans.point4": "baseUrl 不要带 /v1：网关把请求路径直接接在它后面，带了就会拼出 …/v1/v1/messages。",
+  "admin.docs.plans.userPage": "用户侧的套餐页",
+  "admin.docs.plans.protocol.title": "套餐透传协议全文",
+  "admin.docs.plans.protocol.desc": "下面就是协议本身（与仓库中的 docs/套餐透传协议/README.md 同源），包含 MiniMax Code 经本地 MITM 时的上游兼容性标准，可整份复制给 AI。",
   "dashboard.models.tester.decidedBy": "以下裁决来自接口",
   "dashboard.models.tester.reasoningOff": "默认（不发送）",
   "dashboard.models.tester.thinkingVendorDefault": "默认（不发送）",
@@ -1129,8 +1140,9 @@ const zhCN: Dict = {
   "admin.docs.ops.desc": "在项目根目录执行。",
   // ===== 管理员文档导航（多页）=====
   "admin.docs.nav.overview": "概览",
-  "admin.docs.overview.hint": "用左侧目录按主题查阅：接入供应商、接口路由、路由与地址、模型映射、额度计费、媒体供应商、用量统计与排查。",
+  "admin.docs.overview.hint": "用左侧目录按主题查阅：接入供应商、订阅套餐、接口路由、路由与地址、模型映射、额度计费、媒体供应商、用量统计与排查。",
   "admin.docs.nav.providers": "接入供应商",
+  "admin.docs.nav.plans": "订阅套餐",
   "admin.docs.nav.faces": "接口路由",
   "admin.docs.nav.routes": "路由与地址",
   "admin.docs.nav.mapping": "模型映射",
@@ -1313,12 +1325,19 @@ const zhCN: Dict = {
   "license.compat.summary": "许可证兼容性汇总：MIT — 高度兼容 · Apache-2.0 — 高度兼容（保留 NOTICE） · ISC — 高度兼容 · 未知 — 视为受限。",
 
   // ===== 套餐 =====
-  // The card repeats `docs.plans.*` for the billing line; only what a granted
-  // user needs on this page is defined here.
+  // A card is a whole client setup — two protocol bases, the credential rule
+  // and what the plan does not bill — so the labels live here. The sentences
+  // that the documentation page also states are passed in from `docs.plans.*`
+  // rather than copied, except `client`, which names the field *on this card*
+  // instead of using the docs' `{openaiBase}` placeholder.
   "dashboard.plans.title": "我的套餐",
   "dashboard.plans.desc": "管理员开给你的上游订阅套餐。每个套餐都是一个独立的上游账号，用自己的 RelayAB 密钥就能直接访问。",
-  "dashboard.plans.baseUrl": "Base URL",
-  "dashboard.plans.hint": "把这个地址填进客户端的 Base URL，API Key 填你的 RelayAB 密钥。",
+  "dashboard.plans.id": "套餐 ID",
+  "dashboard.plans.openaiBase": "OpenAI 兼容地址",
+  "dashboard.plans.anthropicBase": "Anthropic 兼容地址",
+  "dashboard.plans.quota": "额度查询",
+  "dashboard.plans.example": "示例：{url}",
+  "dashboard.plans.client": "MiniMax Code 等客户端里，Base URL 填上面的 OpenAI 兼容地址，API Key 填你的 RelayAB 密钥。",
   "dashboard.plans.empty.title": "还没有可用的套餐",
   "dashboard.plans.empty.desc": "套餐由管理员开通，需要的话找管理员开一个。",
 
@@ -2513,18 +2532,17 @@ const en: Dict = {
   "admin.users.allocation.modelsTitle": "Model access",
   "admin.users.allocation.allModelsToggle": "Allow every model",
   "admin.users.allocation.noModelsConfigured": "No providers configured yet — add one on the Providers page first.",
-  "admin.users.allocation.modelSelectionEmpty": "Select at least one model, otherwise this account cannot call anything.",
+  "admin.users.allocation.modelSelectionEmpty": "With none ticked this account may use every model. Saving is still allowed.",
   "admin.users.allocation.models": "Allowed models",
   "admin.users.allocation.groupSelectAll": "Select all in this group",
   "admin.users.allocation.searchTitle": "Search access",
   "admin.users.allocation.allSearchServicesToggle": "Allow every search service",
   "admin.users.allocation.noSearchServicesConfigured": "No search providers configured.",
-  "admin.users.allocation.searchSelectionEmpty": "Select at least one search service.",
+  "admin.users.allocation.searchSelectionEmpty": "With none ticked this account may use every search service. Saving is still allowed.",
   // Plans are granted by id, because that is what the proxy matches on.
   "admin.users.allocation.plansTitle": "Plan access",
-  "admin.users.allocation.allPlansToggle": "Allow every plan",
   "admin.users.allocation.noPlansConfigured": "No plans configured yet — add one under Providers → Plans first.",
-  "admin.users.allocation.planSelectionEmpty": "Select at least one plan.",
+  "admin.users.allocation.plansHint": "Only the ticked plans are granted to this account; ticking nothing means no plans at all.",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   "models.summary.group.chat": "Text & chat models",
@@ -2591,10 +2609,13 @@ const en: Dict = {
     "Add a subscription account (MiniMax Token Plan / M Plan, ...) and the gateway forwards requests to it verbatim.",
   "admin.plans.name": "Name",
   "admin.plans.kind": "Kind",
-  "admin.plans.kind.minimax": "MiniMax",
-  "admin.plans.kind.custom": "Custom",
+  "admin.plans.kind.minimax": "MiniMax Token Plan / M Plan",
+  "admin.plans.kind.custom": "Custom (compatibility not guaranteed)",
+  "admin.plans.kind.hint":
+    "Only MiniMax Token Plan / M Plan are verified — both go through the same verbatim passthrough and the protocol is the client's choice. \"Custom\" is forwarded the same way, but the vendor's proprietary endpoints are not guaranteed to be compatible.",
   "admin.plans.baseUrl": "Base URL",
-  "admin.plans.baseUrl.hint": "Upstream address of the subscription, e.g. https://api.minimax.io",
+  "admin.plans.baseUrl.hint":
+    "Upstream address of the subscription. Use https://api.minimax.io for the international region and https://api.minimaxi.com for mainland China; keys are not interchangeable between the two.",
   "admin.plans.apiKey": "Upstream API key",
   "admin.plans.priority": "Priority",
   "admin.plans.priority.hint": "Lower sorts first; display order only.",
@@ -2866,6 +2887,15 @@ const en: Dict = {
   "admin.docs.provider.textProtocol": "How to write a rule: the block below is the text adapter protocol itself — the same README the repository holds under docs/. The parameter modes, the decision order and the presets are all in it, and the lot can be copied to an AI.",
   "admin.docs.textProtocol.title": "Full text adapter protocol",
   "admin.docs.textProtocol.desc": "The full protocol for ordinary (text/chat) providers, read from the same file the repository holds. Changing a rule is a JSON edit — no code change, no redeploy. No protocol means the request is forwarded as sent.",
+  "admin.docs.plans.title": "Subscription plans (verbatim passthrough)",
+  "admin.docs.plans.desc": "A plan is a real vendor account: enter its baseUrl and Key, and whatever endpoint a client calls under /v1/plans/<planId>/… is forwarded there unchanged, on the plan's own credential and against the plan's own quota.",
+  "admin.docs.plans.point1": "No translation: method, path, query, request body and response all pass through. Whatever error the vendor raises, the client sees.",
+  "admin.docs.plans.point2": "No relay quota charged: the relay key is still checked (that is how the caller is identified), but the balance pool is skipped — the money was already paid to the vendor.",
+  "admin.docs.plans.point3": "Granted per user: a user's plan list starts empty, and empty means no plan at all. Tick them one by one in user management.",
+  "admin.docs.plans.point4": "Do not put /v1 in baseUrl: the request path is appended directly, so it would yield …/v1/v1/messages.",
+  "admin.docs.plans.userPage": "The plan page users see",
+  "admin.docs.plans.protocol.title": "Full plan passthrough protocol",
+  "admin.docs.plans.protocol.desc": "The protocol itself, rendered from the same README the repository holds under docs/. It covers the upstream compatibility rules MiniMax Code needs when it goes through a local MITM, and the lot can be copied to an AI.",
   "dashboard.models.tester.decidedBy": "Decided by interface",
   "dashboard.models.tester.reasoningOff": "Default (not sent)",
   "dashboard.models.tester.thinkingVendorDefault": "Default (not sent)",
@@ -2923,8 +2953,9 @@ const en: Dict = {
   "admin.docs.ops.desc": "Run these from the project root.",
   // ===== Admin docs navigation (multi-page) =====
   "admin.docs.nav.overview": "Overview",
-  "admin.docs.overview.hint": "Use the outline on the left: adding a provider, the route table, routes & URLs, model mapping, quota & billing, media providers, usage stats and troubleshooting.",
+  "admin.docs.overview.hint": "Use the outline on the left: adding a provider, subscription plans, the route table, routes & URLs, model mapping, quota & billing, media providers, usage stats and troubleshooting.",
   "admin.docs.nav.providers": "Add a provider",
+  "admin.docs.nav.plans": "Subscription plans",
   "admin.docs.nav.faces": "Route table",
   "admin.docs.nav.routes": "Routes & URLs",
   "admin.docs.nav.mapping": "Model mapping",
@@ -3107,12 +3138,19 @@ const en: Dict = {
   "license.compat.summary": "License compatibility summary: MIT — highly compatible · Apache-2.0 — highly compatible (retain NOTICE) · ISC — highly compatible · Unknown — treated as restricted.",
 
   // ===== Plans =====
-  // The card repeats `docs.plans.*` for the billing line; only what a granted
-  // user needs on this page is defined here.
+  // A card is a whole client setup — two protocol bases, the credential rule
+  // and what the plan does not bill — so the labels live here. The sentences
+  // that the documentation page also states are passed in from `docs.plans.*`
+  // rather than copied, except `client`, which names the field *on this card*
+  // instead of using the docs' `{openaiBase}` placeholder.
   "dashboard.plans.title": "My plans",
   "dashboard.plans.desc": "Upstream subscription plans an administrator granted you. Each one is its own upstream account; your RelayAB key reaches it directly.",
-  "dashboard.plans.baseUrl": "Base URL",
-  "dashboard.plans.hint": "Use this address as the client's Base URL and your RelayAB key as the API key.",
+  "dashboard.plans.id": "Plan ID",
+  "dashboard.plans.openaiBase": "OpenAI-compatible base",
+  "dashboard.plans.anthropicBase": "Anthropic-compatible base",
+  "dashboard.plans.quota": "Quota check",
+  "dashboard.plans.example": "Example: {url}",
+  "dashboard.plans.client": "In MiniMax Code and similar clients, use the OpenAI-compatible base above as the Base URL and your RelayAB key as the API key.",
   "dashboard.plans.empty.title": "No plans yet",
   "dashboard.plans.empty.desc": "Plans are granted by an administrator — ask one to enable one for you.",
 

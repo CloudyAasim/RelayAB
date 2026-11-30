@@ -132,6 +132,13 @@ const AFTER = {
   "user:media":
     "实时模型目录用 list_gateway_models 取，那才是当前这张表的真实内容；" +
     "这一页里内嵌的目录组件是按页面渲染的界面，不是文档正文。",
+  // The plans protocol has no assistant tool of its own — unlike the media,
+  // search and text protocols, it is not a format to generate but a set of
+  // rules to obey — so the honest answer is that the text below is unreachable
+  // and the file is where to read it.
+  "admin:plans":
+    "这一页下半部分的「套餐透传协议全文」是一个仓库文件（docs/套餐透传协议/README.md）渲染出来的，" +
+    "read_docs 拿不到它，也没有对应的工具可读 —— 需要协议正文时，请管理员把那一页的内容贴过来，或直接读仓库里那份文件。",
 };
 
 /**
@@ -303,6 +310,8 @@ const TITLES = {
     "怎么用 AI 助手：它能体检和批量改配置、能核对厂商文档，以及它做不到什么（改动都要你确认、撤不回已生效的提案、看不到密钥）",
   "admin:providers":
     "服务商配置：新增、编辑、启用、优先级、格式，以及文本适配协议全文（普通服务商每个兼容接口的参数规则怎么写）",
+  "admin:plans":
+    "订阅套餐：把 MiniMax 的 Token Plan / M Plan 整条账号原样透传（/v1/plans/<planId>/…），不翻译、不扣中转额度、按用户授权，附协议全文",
   "admin:faces": "OpenAI 面与 Anthropic 面：分别接哪些模型、为什么要分",
   "admin:routes": "路由规则：一个模型名会走到哪个上游",
   "admin:mapping": "模型映射：客户端模型名 → 上游模型名",

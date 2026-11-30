@@ -9,6 +9,7 @@ import {
   BookOpen,
   Bot,
   Coins,
+  CreditCard,
   LifeBuoy,
   MessageSquare,
   Route,
@@ -89,6 +90,51 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
             description={t("admin.docs.textProtocol.desc")}
           />
           <ProtocolReference kind="text" />
+        </Card>
+      </div>
+    );
+  }
+
+  if (section === "plans") {
+    return (
+      <div className="space-y-4 sm:space-y-6">
+        <Card>
+          <CardHeader
+            title={
+              <CardTitle icon={<CreditCard className="h-4 w-4" />}>{t("admin.docs.plans.title")}</CardTitle>
+            }
+            description={t("admin.docs.plans.desc")}
+          />
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>{t("admin.docs.plans.point1")}</li>
+            <li>{t("admin.docs.plans.point2")}</li>
+            <li>{t("admin.docs.plans.point3")}</li>
+            <li>{t("admin.docs.plans.point4")}</li>
+          </ul>
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <Link href="/admin/plans" className="underline underline-offset-2">
+              {t("admin.docs.nav.plans")}
+            </Link>
+            <Link href="/dashboard/plans" className="underline underline-offset-2">
+              {t("admin.docs.plans.userPage")}
+            </Link>
+          </p>
+        </Card>
+
+        {/* The protocol, rendered from `docs/套餐透传协议/README.md` itself.
+            It is the only adapter protocol whose rules are 401s rather than
+            translations, so it is the one an operator reads before the first
+            request rather than after the first failure. */}
+        <Card>
+          <CardHeader
+            title={
+              <CardTitle icon={<FileCode className="h-4 w-4" />}>
+                {t("admin.docs.plans.protocol.title")}
+              </CardTitle>
+            }
+            description={t("admin.docs.plans.protocol.desc")}
+          />
+          <ProtocolReference kind="plans" />
         </Card>
       </div>
     );

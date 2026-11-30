@@ -55,10 +55,10 @@ async function handle(
   }
 
   // The relay key says *who* is asking; the plan whitelist says *which* plans
-  // that account may reach. An empty list means "no restriction", so an
-  // operator who never touched the setting does not lock anyone out.
+  // that account may reach. An empty list means "no plans": plans are handed
+  // out one at a time, so silence is not permission.
   const allowedPlans = auth.user?.allowedPlans ?? [];
-  if (allowedPlans.length > 0 && !allowedPlans.includes(planId)) {
+  if (!allowedPlans.includes(planId)) {
     return proxyError(403, "plan_not_allowed", `This account may not use plan '${planId}'`);
   }
 
@@ -85,7 +85,9 @@ async function handle(
 
   const method = req.method.toUpperCase();
   const hasBody = method !== "GET" && method !== "HEAD";
-  const headers = planRequestHeaders({ plan, incoming: req.headers });
+  // The target is passed in because the header policy is per-upstream: the
+  // Mavis gateway refuses `x-api-key` that the Anthropic surface expects.
+  const headers = planRequestHeaders({ plan, incoming: req.headers, target: target.url });
 
   let upstream: Response;
   try {

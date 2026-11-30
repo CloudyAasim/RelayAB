@@ -137,6 +137,10 @@ export function PlanForm({ plan, onSaved }: Props) {
         </Select>
       </div>
 
+      {/* Under the pair rather than under the select: the note is about the
+          kind, but half a column would wrap it into a paragraph nobody reads. */}
+      <p className="text-xs text-muted-foreground">{t("admin.plans.kind.hint")}</p>
+
       <Input
         label={t("admin.plans.baseUrl")}
         hint={t("admin.plans.baseUrl.hint")}

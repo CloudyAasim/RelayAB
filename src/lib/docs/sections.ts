@@ -124,6 +124,11 @@ export const INTEGRATION_GUIDE = "integration" satisfies GuideId;
 export const ADMIN_SECTION_IDS = [
   "overview",
   "providers",
+  // A subscription plan is an upstream account with its own quota, forwarded
+  // verbatim rather than shaped by the gateway. It sits beside providers
+  // because it is the other way an upstream gets configured, and it is the one
+  // whose header policy can 401 a request that a provider row would not.
+  "plans",
   "faces",
   "routes",
   "mapping",
@@ -234,6 +239,7 @@ export function userChapterAnswers(t: TFn): Record<string, string> {
 export function adminDocSections(t: TFn): DocSection[] {  return [
     { id: "overview", label: t("admin.docs.nav.overview") },
     { id: "providers", label: t("admin.docs.nav.providers") },
+    { id: "plans", label: t("admin.docs.nav.plans") },
     { id: "faces", label: t("admin.docs.nav.faces") },
     { id: "routes", label: t("admin.docs.nav.routes") },
     { id: "mapping", label: t("admin.docs.nav.mapping") },

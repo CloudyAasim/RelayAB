@@ -16,10 +16,17 @@
  *   - the vendor's upstream errors, which are returned untouched so a client
  *     sees exactly what the plan's quota state actually is.
  *
- * Both `Authorization: Bearer` and `x-api-key` are set on the way out. MiniMax
- * accepts either per endpoint, and setting both means a client that only ever
- * sends one of them still reaches the right surface with the plan's credential
- * rather than its own relay key.
+ * The header policy is the one written down in `docs/套餐透传协议/README.md`,
+ * which is also what the admin reference renders. Three rules there decide the
+ * shape of `planRequestHeaders`, and each of them exists because the vendor
+ * rejects the request without it:
+ *
+ *   - `Authorization: Bearer` is mandatory and is always set from the plan;
+ *   - the Mavis gateway rejects a request that carries `x-api-key` *as well*,
+ *     so that header is dropped for those upstreams rather than merely
+ *     rewritten;
+ *   - MiniMax routes on the Code client's identity headers (`User-Agent`,
+ *     `X-Mavis-Agent-Id`), which a plain SDK never sends.
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
 import type { Plan } from "./types";
@@ -47,10 +54,39 @@ const REQUEST_DROP = new Set([
   "x-api-key",
   "x-goog-api-key",
   "cookie",
+  // Set by whatever proxy sat in front of us, describing *our* hop rather than
+  // the vendor's. Forwarding them would hand the vendor a Host and a client
+  // address we did not author, and the protocol's rule is that the gateway
+  // consumes them — it is the one that knows the real target — not that it
+  // relays them.
+  "x-forwarded-host",
+  "x-forwarded-for",
+  "x-forwarded-proto",
 ]);
 
 /** Query params that carry a credential rather than vendor semantics. */
 const CREDENTIAL_QUERY = new Set(["api_key", "key"]);
+
+/**
+ * MiniMax's own hosts, in every spelling the vendor publishes: `.io` for the
+ * international site, `.com` (on `minimaxi`) for the mainland one, and the
+ * older `.cn` / `.minimax` pair still used by some clients.
+ */
+const MINIMAX_HOST = /(^|\.)minimaxi?\.(cn|io|com)$/i;
+
+function isMiniMaxHost(url: URL): boolean {
+  return MINIMAX_HOST.test(url.hostname);
+}
+
+/**
+ * The Mavis Code gateway — `agent.minimax.*` with a `/mavis/` path prefix — which
+ * is stricter than the direct API: it authenticates on `Authorization` alone and
+ * answers `401 auth failed` when `x-api-key` is present even alongside a
+ * correct bearer token.
+ */
+function isMavisGateway(url: URL): boolean {
+  return /^agent\.minimaxi?\./i.test(url.hostname) && url.pathname.includes("/mavis/");
+}
 
 /** A path segment that could escape the plan origin. */
 function assertSafeSuffix(suffix: string): void {
@@ -97,12 +133,22 @@ export function resolvePlanTarget(args: {
 }
 
 /**
- * Headers for the vendor call: the plan's credential in both shapes, and every
- * business header the client sent (`content-type`, `anthropic-version`,
- * `anthropic-beta`, `accept`, ...) carried through untouched.
+ * Headers for the vendor call: the plan's credential, and every business header
+ * the client sent (`content-type`, `anthropic-version`, `anthropic-beta`,
+ * `accept`, ...) carried through untouched.
+ *
+ * `target` is needed because the required header set depends on the upstream,
+ * not on the plan: the same account is reachable both through
+ * `api.minimax.*` under `/anthropic` and through the Mavis gateway, and the two
+ * disagree about which credential headers they tolerate.
  */
-export function planRequestHeaders(args: { plan: Plan; incoming: Headers }): Headers {
-  const { plan, incoming } = args;
+export function planRequestHeaders(args: {
+  plan: Plan;
+  incoming: Headers;
+  /** The resolved vendor URL, from `resolvePlanTarget`. */
+  target: URL;
+}): Headers {
+  const { plan, incoming, target } = args;
   const headers = new Headers();
   for (const [key, value] of incoming.entries()) {
     if (REQUEST_DROP.has(key.toLowerCase())) continue;
@@ -111,6 +157,19 @@ export function planRequestHeaders(args: { plan: Plan; incoming: Headers }): Hea
 
   const credential = decryptSecret(plan.encryptedApiKey);
   headers.set("Authorization", `Bearer ${credential}`);
-  headers.set("x-api-key", credential);
+
+  // The direct Anthropic surface accepts `x-api-key` and is what clients that
+  // only speak that shape expect, so it is kept everywhere except the one
+  // upstream that refuses it.
+  if (!isMavisGateway(target)) headers.set("x-api-key", credential);
+
+  // MiniMax Code's own requests carry these; a request from a plain SDK does
+  // not, and the vendor's routing may look for them. A client that sent its own
+  // value keeps it — we fill gaps, we do not rewrite.
+  if (isMiniMaxHost(target)) {
+    if (!headers.has("user-agent")) headers.set("User-Agent", "MiniMaxAgent");
+    if (!headers.has("x-mavis-agent-id")) headers.set("X-Mavis-Agent-Id", "main");
+  }
+
   return headers;
 }
