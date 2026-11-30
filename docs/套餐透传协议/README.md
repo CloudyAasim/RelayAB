@@ -47,7 +47,13 @@ MiniMax Code（客户端本机）
 3. MiniMax Code 也支持直接填官方 Key，所以 API 流量可以走 Key 方案。
 4. 自定义 Provider 覆盖不了 MiniMax 的全部模型，**不能只靠 custom_provider** 绕过去。
 5. 网关在云端，读不到客户端本地的 `auth.json`。
-6. MiniMax Code 会**无条件绕过** `localhost` / `127.0.0.1` / `::1`，本地代理不能只监听回环地址。
+6. ~~MiniMax Code 会无条件绕过 `localhost` / `127.0.0.1` / `::1`~~
+   **本版修正：此条不成立。** 实测（`RelayABridge/tests/loopback-proxy.test.ts`）把
+   `HTTPS_PROXY` 指向 `http://127.0.0.1:<port>`，`undici` 的
+   `EnvHttpProxyAgent` 与 `ProxyAgent` 都会正常发出 `CONNECT`，代理收到
+   `api.minimax.io:443`。回环地址**可以**用。
+   真正会让人误以为"被绕过"的是另一件事：**Node 内置的 `https` 模块不读
+   `HTTPS_PROXY`**（它没有代理支持），用它的客户端无论指向哪里都是直连。
 7. 本方案只处理 API 流量，**不碰 OAuth**。
 8. 现有中转站未必满足第 3 章的兼容性标准，必须先审计；否则改道成功也只是把请求送到一个会拒绝它的地方。
 
@@ -237,9 +243,73 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 
 ### 5.1 监听地址
 
-- 不能只监听 `127.0.0.1`（见 1.2 第 6 条，Code 会绕过回环地址）。
-- 监听 `0.0.0.0:PORT` 或本机局域网 IP:PORT。
-- 设 `HTTPS_PROXY=http://<本机局域网IP>:<PORT>`，并确保 `NO_PROXY` 不含该 IP。
+- **优先监听 `127.0.0.1`。** 见 1.2 第 6 条的修正：回环地址可用，且它不需要
+  用户去找本机局域网 IP——开发机的网卡列表里常混着 Hyper-V 交换机、
+  VirtualBox 仅主机网卡、VPN 隧道，猜错就是一个连不上的代理地址。
+- 只有当客户端确实跑在另一台机器上（或容器里）时，才监听 `0.0.0.0:PORT`
+  或指定网卡，并让用户**自己填**那个局域网 IP，不要替他猜。
+- 设 `HTTPS_PROXY=http://127.0.0.1:<PORT>`（同机）或
+  `http://<局域网IP>:<PORT>`（跨机），并确保 `NO_PROXY` 不含该地址。
+
+### 5.1.1 已针对 MiniMax Code 本体核实（2026-11-30）
+
+上面那条"前提检查"已经查实了。对照本机安装的
+`MiniMax Code/resources/app.asar`（Electron 应用），关键实现如下：
+
+| 位置 | 事实 |
+|---|---|
+| `dist/main/modules/local-runtime/utility/proxy-fetch.js` | 读取 `https_proxy` / `HTTPS_PROXY`（小写优先），用 undici 的 `EnvHttpProxyAgent` 建 dispatcher，再包一层 `fetch` |
+| `dist/main/modules/local-runtime/utility/entry.js` | 把这个 `fetch` 通过 `fetchImpl` 传进运行时；provider 层（含 Anthropic 客户端）用它发请求 |
+| `proxy-env.js` 的 `withLoopbackNoProxy` | 只把 `localhost` / `127.0.0.1` / `::1` 追加到 **`NO_PROXY`（目标排除列表）** |
+| `utility-process-manager.js` | 明确保留 `NODE_EXTRA_CA_CERTS`，注释称其为"supported enterprise-CA escape hatch" |
+
+由此得到三条对本方案的硬结论：
+
+1. **`HTTPS_PROXY` 确实生效**，且 Code 用的是 `EnvHttpProxyAgent`——正是
+   会走代理的那条路径。整个改道方案成立。
+2. **代理可以放在 `127.0.0.1`。** `withLoopbackNoProxy` 往 `NO_PROXY` 里加
+   loopback，意思是"发往 loopback 的请求不要走代理"，跟"代理本身在
+   loopback"是两回事，不冲突。
+3. **绝不能把 `127.0.0.1` / `localhost` 写进 `NO_PROXY`**——那会让被测域名
+   直连。反过来说，**绝不能让 API 域名出现在 `NO_PROXY` 里**，否则
+   `EnvHttpProxyAgent` 会跳过代理（实测见
+   `RelayABridge/tests/loopback-proxy.test.ts` 第三项）。
+
+**这份协议早期版本写的"Code 会绕过回环地址"因此是错的**，已在本版 §1.2
+第 6 条注明作废。
+
+### 5.1.2 实测受阻：Code 拿不到代理环境变量（2026-11-30）
+
+上面的源码分析说"代理机制存在且会用 loopback"，但**实测没能把代理变量送进
+Code 的进程**。记录现场，免得后来者重走一遍。
+
+| 启动方式 | Code 是否启动 | 是否经过代理 |
+|---|---|---|
+| 直接 `spawn()` / `Start-Process`，环境不变 | 否，`exit 0`，约 2 秒，日志零字节 | — |
+| `spawn()` / `Start-Process`，带 `HTTPS_PROXY` | 否，同上 | — |
+| `explorer.exe "…\MiniMax Code.exe"` | **是**（6 个进程，日志正常写） | **否** |
+| `explorer.exe` + 调用方环境含 `HTTPS_PROXY` | 是 | **否** |
+
+两点结论：
+
+1. **只有经由 ShellExecute 的启动（explorer）能起来**，直接 CreateProcess 一律
+   `exit 0`。这是 Code 自己的启动要求，与代理无关，但意味着"用脚本带环境变量
+   拉起来"这条路走不通。
+2. **explorer 拉起时不继承调用方的环境**——explorer 常驻进程有它自己的环境，
+   我们设的变量到不了 Code。Code 日志里 `"proxy_mode_hint":"unknown"` 正好印证。
+
+可行的做法只剩一个方向：**在 Code 启动之前，把代理变量写进它必然会继承的地方**
+（例如通过 `setx` 写入用户环境变量，或改 Windows 的 WinINET/系统代理设置），
+然后重启 explorer 让新环境生效。这两种都改变了用户机器的全局状态，属于需要
+明确同意的操作，本仓库的代码不做。
+
+**另一条更贴近设计的路**：Code 的 `proxy-env.js` 注释写明它会用
+`session.resolveProxy` 读**系统代理**并注入给运行时。也就是说，如果代理被配成
+Windows 系统代理（而不是环境变量），Code 启动时自己就会去读。这条路不需要改
+环境变量，值得先试。
+
+> 附：本机 Code 实际使用的 API 域名是 `agent.minimax.cn`（大陆区），
+> 不是 `.com`。MITM 白名单必须包含它。
 
 ### 5.2 本地 CA 与证书
 
@@ -281,7 +351,7 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 1. 只把 API 域名加进 MITM 白名单。
 2. OAuth / 账号域名走 TCP 直通，未终结 TLS。
 3. 证书 SAN 只含 API 域名。
-4. 监听非回环地址。
+4. 监听地址与客户端所在机器一致：同机用 `127.0.0.1`，跨机才用局域网 IP。
 5. `HTTPS_PROXY` 指向本地代理，`NO_PROXY` 不含本地代理 IP。
 6. `NODE_EXTRA_CA_CERTS` 或 `SSL_CERT_FILE` 指向本地 CA。
 7. 解密后的 API 请求转发到云端网关，方法 / 路径 / 查询 / body 一字不改。
