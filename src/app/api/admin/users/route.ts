@@ -23,6 +23,7 @@ const PostSchema = z.object({
   maxActiveKeys: z.number().int().nonnegative().optional(),
   allowedModels: z.array(z.string()).optional(),
   allowedSearchProviders: z.array(z.string()).optional(),
+  allowedPlans: z.array(z.string()).optional(),
 });
 
 export async function GET(req: Request): Promise<Response> {
@@ -87,6 +88,7 @@ export async function POST(req: Request): Promise<Response> {
       maxActiveKeys: parsed.data.maxActiveKeys,
       allowedModels: parsed.data.allowedModels,
       allowedSearchProviders: parsed.data.allowedSearchProviders,
+      allowedPlans: parsed.data.allowedPlans,
     });
     return NextResponse.json({
       ok: true,

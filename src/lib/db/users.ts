@@ -65,6 +65,8 @@ export interface CreateUserInput {
   allowedModels?: string[];
   /** The deployment's search services this account may use (see UserSchema). */
   allowedSearchProviders?: string[];
+  /** The subscription plans this account may reach (see UserSchema). */
+  allowedPlans?: string[];
 }
 
 export interface UpdateUserInput {
@@ -80,6 +82,7 @@ export interface UpdateUserInput {
   maxActiveKeys?: number;
   allowedModels?: string[];
   allowedSearchProviders?: string[];
+  allowedPlans?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -114,6 +117,7 @@ export async function createUser(input: CreateUserInput): Promise<User> {
     allowedModels: input.allowedModels ?? [],
     allowedSearchProviders:
       input.allowedSearchProviders ?? DEFAULT_USER_ALLOCATION.allowedSearchProviders,
+    allowedPlans: input.allowedPlans ?? DEFAULT_USER_ALLOCATION.allowedPlans,
   });
 
   // ATOMIC CONFLICT CHECK + INSERT.
@@ -128,8 +132,9 @@ export async function createUser(input: CreateUserInput): Promise<User> {
       `INSERT INTO users
          (id, username, password_hash, role, display_name, timezone,
           created_at, updated_at, last_login_at, quota_type, quota_limit,
-          quota_used, max_active_keys, allowed_models, allowed_search_providers)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+          quota_used, max_active_keys, allowed_models, allowed_search_providers,
+          allowed_plans)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         user.id,
         user.username,
@@ -146,6 +151,7 @@ export async function createUser(input: CreateUserInput): Promise<User> {
         user.maxActiveKeys,
         JSON.stringify(user.allowedModels),
         JSON.stringify(user.allowedSearchProviders),
+        JSON.stringify(user.allowedPlans),
       ],
     );
   } catch (err) {
@@ -241,6 +247,7 @@ export async function updateUser(
     allowedModels: patch.allowedModels ?? existing.allowedModels,
     allowedSearchProviders:
       patch.allowedSearchProviders ?? existing.allowedSearchProviders,
+    allowedPlans: patch.allowedPlans ?? existing.allowedPlans,
     updatedAt: now,
   };
   // Re-validate.
@@ -250,7 +257,8 @@ export async function updateUser(
     `UPDATE users SET
        display_name = ?, timezone = ?, role = ?, quota_type = ?,
        quota_limit = ?, quota_used = ?, max_active_keys = ?,
-       allowed_models = ?, allowed_search_providers = ?, updated_at = ?
+       allowed_models = ?, allowed_search_providers = ?, allowed_plans = ?,
+       updated_at = ?
      WHERE id = ?`,
     [
       validated.displayName,
@@ -262,6 +270,7 @@ export async function updateUser(
       validated.maxActiveKeys,
       JSON.stringify(validated.allowedModels),
       JSON.stringify(validated.allowedSearchProviders),
+      JSON.stringify(validated.allowedPlans),
       validated.updatedAt,
       userId,
     ],

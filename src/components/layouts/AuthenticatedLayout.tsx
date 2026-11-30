@@ -43,6 +43,7 @@ import {
   FlaskConical,
   Sparkles,
   Megaphone,
+  Package,
   type LucideIcon,
 } from "lucide-react";
 import { AnnouncementBanner } from "@/components/announcements/AnnouncementBanner";
@@ -87,6 +88,9 @@ export const USER_NAV: NavSection[] = [
       // is no second entry to send the reader somewhere the balance is repeated.
       { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: LayoutDashboard, exact: true },
       { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
+      // Next to the models because it answers the same question — what am I
+      // allowed to call — for the accounts that are billed upstream instead.
+      { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
       { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
       { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
       // The history the banner cannot show: a notice that has finished, or one
@@ -135,6 +139,7 @@ export const ADMIN_NAV: NavSection[] = [
     items: [
       { href: "/dashboard", labelKey: "nav.myDashboard", titleKey: "dashboard.title", icon: Wallet, exact: true },
       { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
+      { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
       { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
       { href: "/dashboard/announcements", labelKey: "announcements.title", titleKey: "announcements.title", icon: Megaphone },
       { href: "/dashboard/settings", labelKey: "nav.settings", titleKey: "settings.title", icon: Settings },

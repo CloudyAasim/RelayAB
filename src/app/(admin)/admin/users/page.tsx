@@ -5,6 +5,7 @@ import { listUsers } from "@/lib/db/users";
 import { listProviders } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
 import { listSearchProviders } from "@/lib/db/search-providers";
+import { listPlans } from "@/lib/db/plans";
 import { toPublicUser } from "@/lib/db/types";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -36,11 +37,12 @@ export default async function UsersPage() {
   const timeZone = timezoneToIana(user.timezone);
 
   const { t } = await getT();
-  const [{ users }, providers, mediaProviders, searchProviders] = await Promise.all([
+  const [{ users }, providers, mediaProviders, searchProviders, plans] = await Promise.all([
     listUsers({ limit: 200 }),
     listProviders({ enabledOnly: true }),
     listMediaProviders({ enabledOnly: true }),
     listSearchProviders({ enabledOnly: true }),
+    listPlans({ enabledOnly: true }),
   ]);
 
   // Media models are authorized through the same per-account whitelist, so
@@ -63,6 +65,16 @@ export default async function UsersPage() {
   const searchServices = searchProviders
     .filter((row) => row.serviceId.trim() !== "")
     .map((row) => ({ serviceId: row.serviceId, name: row.name, kind: row.kind }));
+
+  /**
+   * The plans an account can be granted.
+   *
+   * Only enabled plans are offered: a disabled plan already refuses traffic, so
+   * granting one would be a promise the catalogue does not keep. The id is what
+   * the proxy matches on (`allowedPlans` holds ids, not names), and `kind` lets
+   * the picker show what sort of account is behind each row.
+   */
+  const planOptions = plans.map((p) => ({ id: p.id, name: p.name, kind: p.kind }));
 
   const publicUsers = users.map(toPublicUser);
 
@@ -139,6 +151,7 @@ export default async function UsersPage() {
                           user={u}
                           modelGroups={modelGroups}
                           searchServices={searchServices}
+                          plans={planOptions}
                         />
                         <UserActions user={u} />
                       </div>

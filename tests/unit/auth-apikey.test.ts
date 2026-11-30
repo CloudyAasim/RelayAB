@@ -58,6 +58,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     maxActiveKeys: 0,
     allowedModels: [],
     allowedSearchProviders: [],
+    allowedPlans: [],
     ...overrides,
   };
 }

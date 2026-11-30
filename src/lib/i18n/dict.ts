@@ -84,6 +84,7 @@ const zhCN: Dict = {
   "nav.search": "网页搜索",
   "nav.searchProviders": "搜索提供商",
   "nav.providers": "提供商",
+  "nav.plans": "套餐",
   "nav.docs": "文档",
   "nav.userDocs": "用户文档",
   "nav.announcements": "公告",
@@ -727,6 +728,11 @@ const zhCN: Dict = {
   "admin.users.allocation.allSearchServicesToggle": "允许全部搜索服务",
   "admin.users.allocation.noSearchServicesConfigured": "还没有配置搜索提供商。",
   "admin.users.allocation.searchSelectionEmpty": "请至少勾选一个搜索服务。",
+  // Plans are granted by id, because that is what the proxy matches on.
+  "admin.users.allocation.plansTitle": "可访问的套餐",
+  "admin.users.allocation.allPlansToggle": "允许全部套餐",
+  "admin.users.allocation.noPlansConfigured": "还没有配置任何套餐，请先去「供应商 → 套餐」添加。",
+  "admin.users.allocation.planSelectionEmpty": "请至少勾选一个套餐。",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   // Neutral namespace: both surfaces render the same component, so the keys
@@ -1306,6 +1312,16 @@ const zhCN: Dict = {
   "license.warranty.body": "本软件按「原样」提供，不附带任何形式的明示或暗示保证。请参阅上方 MIT License 全文以了解完整的责任限制条款。",
   "license.compat.summary": "许可证兼容性汇总：MIT — 高度兼容 · Apache-2.0 — 高度兼容（保留 NOTICE） · ISC — 高度兼容 · 未知 — 视为受限。",
 
+  // ===== 套餐 =====
+  // The card repeats `docs.plans.*` for the billing line; only what a granted
+  // user needs on this page is defined here.
+  "dashboard.plans.title": "我的套餐",
+  "dashboard.plans.desc": "管理员开给你的上游订阅套餐。每个套餐都是一个独立的上游账号，用自己的 RelayAB 密钥就能直接访问。",
+  "dashboard.plans.baseUrl": "Base URL",
+  "dashboard.plans.hint": "把这个地址填进客户端的 Base URL，API Key 填你的 RelayAB 密钥。",
+  "dashboard.plans.empty.title": "还没有可用的套餐",
+  "dashboard.plans.empty.desc": "套餐由管理员开通，需要的话找管理员开一个。",
+
   // ===== 模型测试 =====
   "dashboard.models.title": "测试",
   "dashboard.models.tabs.text": "文本",
@@ -1852,6 +1868,7 @@ const en: Dict = {
   "nav.search": "Web search",
   "nav.searchProviders": "Search providers",
   "nav.providers": "Providers",
+  "nav.plans": "Plans",
   "nav.docs": "Docs",
   "nav.userDocs": "User Docs",
   "nav.announcements": "Announcements",
@@ -2503,6 +2520,11 @@ const en: Dict = {
   "admin.users.allocation.allSearchServicesToggle": "Allow every search service",
   "admin.users.allocation.noSearchServicesConfigured": "No search providers configured.",
   "admin.users.allocation.searchSelectionEmpty": "Select at least one search service.",
+  // Plans are granted by id, because that is what the proxy matches on.
+  "admin.users.allocation.plansTitle": "Plan access",
+  "admin.users.allocation.allPlansToggle": "Allow every plan",
+  "admin.users.allocation.noPlansConfigured": "No plans configured yet — add one under Providers → Plans first.",
+  "admin.users.allocation.planSelectionEmpty": "Select at least one plan.",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   "models.summary.group.chat": "Text & chat models",
@@ -3083,6 +3105,16 @@ const en: Dict = {
   "license.warranty.title": "Disclaimer",
   "license.warranty.body": "This software is provided \"as is\", without warranty of any kind, express or implied. See the full MIT License text above for complete limitation of liability.",
   "license.compat.summary": "License compatibility summary: MIT — highly compatible · Apache-2.0 — highly compatible (retain NOTICE) · ISC — highly compatible · Unknown — treated as restricted.",
+
+  // ===== Plans =====
+  // The card repeats `docs.plans.*` for the billing line; only what a granted
+  // user needs on this page is defined here.
+  "dashboard.plans.title": "My plans",
+  "dashboard.plans.desc": "Upstream subscription plans an administrator granted you. Each one is its own upstream account; your RelayAB key reaches it directly.",
+  "dashboard.plans.baseUrl": "Base URL",
+  "dashboard.plans.hint": "Use this address as the client's Base URL and your RelayAB key as the API key.",
+  "dashboard.plans.empty.title": "No plans yet",
+  "dashboard.plans.empty.desc": "Plans are granted by an administrator — ask one to enable one for you.",
 
   // ===== Model testing =====
   "nav.models": "Testing",

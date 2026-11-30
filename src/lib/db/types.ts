@@ -121,6 +121,10 @@ export type OpenAIFaceFormat = UpstreamFormat;
  *                     use, by their client-visible `serviceId`. `[]` = every
  *                     enabled one. A service's price is its own, so this is
  *                     also the list of vendors the account can be charged by.
+ *  - `allowedPlans`   the subscription plans this user may reach through
+ *                     `/v1/plans/<planId>`, by plan id. `[]` = every enabled
+ *                     one. A plan is a vendor account somebody else already
+ *                     pays for, so this list is a permission, not a price.
  */
 export const DEFAULT_USER_ALLOCATION = Object.freeze({
   quotaType: "credits" as QuotaType,
@@ -128,6 +132,7 @@ export const DEFAULT_USER_ALLOCATION = Object.freeze({
   maxActiveKeys: 0,  // 0 = no cap
   allowedModels: [] as string[],
   allowedSearchProviders: [] as string[],
+  allowedPlans: [] as string[],
 });
 
 export const UserSchema = z.object({
@@ -158,6 +163,9 @@ export const UserSchema = z.object({
     .array(z.string())
     .default([]),
   allowedSearchProviders: z
+    .array(z.string())
+    .default([]),
+  allowedPlans: z
     .array(z.string())
     .default([]),
 });
