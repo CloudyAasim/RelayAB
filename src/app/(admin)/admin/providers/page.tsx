@@ -130,17 +130,15 @@ function InterfaceCell({
   /**
    * How one interface is answered, in the words the route table uses.
    *
-   * Three answers, and the third one names the dialect: a row routed to
-   * another dialect has no upstream protocol of its own to name, and printing
-   * the vendor's protocol for it would describe a request the gateway never
-   * makes.
+   * Only a routed interface says anything. Passing the request through
+   * unchanged is the default and the common case: three badges that each end
+   * in 「原样透传」 spend most of their ink repeating one word three times, and
+   * a badge that repeats the norm reads as noise rather than as information.
+   * The word is still there — in the tooltip — so nothing is lost, and the
+   * badge that does carry a suffix is the one that differs.
    */
   const answerOf = (route: SurfaceRoute): string =>
-    route.kind === "passthrough"
-      ? labels.passthrough
-      : route.kind === "route"
-        ? labels.routedTo(route.dialect)
-        : "";
+    route.kind === "route" ? labels.routedTo(route.dialect) : "";
 
   /**
    * Simple's answer, in simple's own words: the client interfaces it answers.
@@ -153,9 +151,15 @@ function InterfaceCell({
       <div>
         <div className="flex flex-wrap items-center gap-1">
           {served.map(({ surface, route }) => (
-            <Badge key={surface.id} tone="info">
+            <Badge
+              key={surface.id}
+              tone="info"
+              title={route.kind === "passthrough" ? labels.passthrough : undefined}
+            >
               {surfaceLabel[surface.id]}
-              <span className="ml-1 opacity-70">· {answerOf(route)}</span>
+              {answerOf(route) && (
+                <span className="ml-1 opacity-70">· {answerOf(route)}</span>
+              )}
             </Badge>
           ))}
         </div>
@@ -189,9 +193,15 @@ function InterfaceCell({
   return (
     <div className="flex flex-wrap items-center gap-1">
       {served.map(({ surface, route }) => (
-        <Badge key={surface.id} tone="info">
+        <Badge
+          key={surface.id}
+          tone="info"
+          title={route.kind === "passthrough" ? labels.passthrough : undefined}
+        >
           {surfaceLabel[surface.id]}
-          <span className="ml-1 opacity-70">· {answerOf(route)}</span>
+          {answerOf(route) && (
+            <span className="ml-1 opacity-70">· {answerOf(route)}</span>
+          )}
           {ruleMark(surface.id)}
         </Badge>
       ))}
@@ -266,13 +276,25 @@ export default async function ProvidersPage() {
                       }}
                     />
                   </TD>
-                  <TD className="hidden lg:table-cell text-muted-foreground">
-                    <code className="text-xs">{p.baseUrl || "—"}</code>
+                  {/*
+                    One line, truncated. A vendor URL is the longest string in
+                    the row and it was setting the table's width: an endpoint
+                    with a path and a version pushed every other column into
+                    the squeeze that broke the headers. The whole address is a
+                    hover away, and the edit form still shows it in full.
+                  */}
+                  <TD className="hidden text-muted-foreground lg:table-cell">
+                    <code
+                      className="block max-w-[18rem] truncate text-xs"
+                      title={p.baseUrl || undefined}
+                    >
+                      {p.baseUrl || "—"}
+                    </code>
                   </TD>
-                  <TD className="text-muted-foreground">
+                  <TD className="whitespace-nowrap text-muted-foreground">
                     {t("common.models", { count: Object.keys(p.modelMapping).length })}
                   </TD>
-                  <TD>
+                  <TD className="whitespace-nowrap">
                     <Badge tone={p.enabled ? "success" : "neutral"}>
                       {p.enabled
                         ? t("dashboard.status.enabled")
