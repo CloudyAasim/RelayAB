@@ -975,6 +975,12 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // statement `allowed_models` makes — so every existing row keeps the access it
   // already had and an upgrade cannot quietly take search away from anybody.
   { table: "users", column: "allowed_search_providers", type: "TEXT NOT NULL DEFAULT '[]'" },
+  // Which subscription plans this account may reach, by plan id. Empty means
+  // "no additional restriction", like `allowed_models` and
+  // `allowed_search_providers` above: every row that existed before plans were
+  // grantable keeps reaching all of them, so an upgrade cannot take a plan away
+  // from a client that is already talking to one.
+  { table: "users", column: "allowed_plans", type: "TEXT NOT NULL DEFAULT '[]'" },
 ];
 
 function addColumnIfMissing(
@@ -1126,6 +1132,7 @@ export function rowToUser(row: Record<string, unknown>): User {
       String(row.allowed_search_providers ?? "[]"),
       [],
     ),
+    allowedPlans: parseJson<string[]>(String(row.allowed_plans ?? "[]"), []),
   });
 }
 

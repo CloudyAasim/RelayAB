@@ -54,6 +54,14 @@ async function handle(
     return proxyError(http.status, http.code, http.message);
   }
 
+  // The relay key says *who* is asking; the plan whitelist says *which* plans
+  // that account may reach. An empty list means "no restriction", so an
+  // operator who never touched the setting does not lock anyone out.
+  const allowedPlans = auth.user?.allowedPlans ?? [];
+  if (allowedPlans.length > 0 && !allowedPlans.includes(planId)) {
+    return proxyError(403, "plan_not_allowed", `This account may not use plan '${planId}'`);
+  }
+
   const url = new URL(req.url);
   /**
    * Everything after `/v1/plans/<planId>`.

@@ -29,6 +29,7 @@ function makeUser(over: Partial<User> = {}): User {
     maxActiveKeys: 0,
     allowedModels: [],
     allowedSearchProviders: [],
+    allowedPlans: [],
     ...over,
   };
 }

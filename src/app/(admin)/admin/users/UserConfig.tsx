@@ -12,7 +12,7 @@ import { CREDIT_SCALE } from "@/lib/quota/credits";
 import { formatUserIdentity } from "@/lib/user-identity";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { PublicUser } from "@/lib/db/types";
-import { Settings2, ListChecks, Pencil, Search, Wallet } from "lucide-react";
+import { Settings2, ListChecks, Package, Pencil, Search, Wallet } from "lucide-react";
 
 /** A search service the administrator can grant to an account. */
 export interface SearchServiceOption {
@@ -21,6 +21,16 @@ export interface SearchServiceOption {
   /** The operator's own label, shown to the administrator. */
   name: string;
   /** The vendor it talks to. */
+  kind: string;
+}
+
+/** A subscription plan the administrator can grant to an account. */
+export interface PlanOption {
+  /** The id that appears in the route: `/v1/plans/<id>`. */
+  id: string;
+  /** The operator's own label, shown to the administrator. */
+  name: string;
+  /** The vendor account behind it. */
   kind: string;
 }
 
@@ -87,10 +97,12 @@ export function UserConfigButton({
   user,
   modelGroups,
   searchServices,
+  plans,
 }: {
   user: PublicUser;
   modelGroups: ModelGroup[];
   searchServices: SearchServiceOption[];
+  plans: PlanOption[];
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -106,6 +118,7 @@ export function UserConfigButton({
           user={user}
           modelGroups={modelGroups}
           searchServices={searchServices}
+          plans={plans}
           onClose={() => setOpen(false)}
           onSaved={() => {
             setOpen(false);
@@ -121,12 +134,14 @@ function UserConfigModal({
   user,
   modelGroups,
   searchServices,
+  plans,
   onClose,
   onSaved,
 }: {
   user: PublicUser;
   modelGroups: ModelGroup[];
   searchServices: SearchServiceOption[];
+  plans: PlanOption[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -152,6 +167,13 @@ function UserConfigModal({
     new Set(user.allowedSearchProviders),
   );
   const [allSearch, setAllSearch] = useState(user.allowedSearchProviders.length === 0);
+  // Plans follow the same shape: `[]` means every enabled plan, and an empty
+  // selection is refused rather than submitted, because submitting it would
+  // read downstream as "all plans" — the opposite of what was clicked.
+  const [selectedPlans, setSelectedPlans] = useState<Set<string>>(
+    new Set(user.allowedPlans),
+  );
+  const [allPlans, setAllPlans] = useState(user.allowedPlans.length === 0);
   const [maxActiveKeys, setMaxActiveKeys] = useState(String(user.maxActiveKeys));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,6 +184,7 @@ function UserConfigModal({
   // An empty search grant is not "none" but "all": submitting it unticked would
   // silently open every service to the account, the opposite of narrowing.
   const searchSelectionEmpty = !allSearch && selectedSearch.size === 0;
+  const planSelectionEmpty = !allPlans && selectedPlans.size === 0;
 
   function toggleModel(model: string) {
     setSelectedModels((prev) => {
@@ -177,6 +200,15 @@ function UserConfigModal({
       const next = new Set(prev);
       if (next.has(serviceId)) next.delete(serviceId);
       else next.add(serviceId);
+      return next;
+    });
+  }
+
+  function togglePlan(planId: string) {
+    setSelectedPlans((prev) => {
+      const next = new Set(prev);
+      if (next.has(planId)) next.delete(planId);
+      else next.add(planId);
       return next;
     });
   }
@@ -217,6 +249,7 @@ function UserConfigModal({
           ...(resetUsage ? { quotaUsed: 0 } : {}),
           allowedModels: allModels ? [] : Array.from(selectedModels),
           allowedSearchProviders: allSearch ? [] : Array.from(selectedSearch),
+          allowedPlans: allPlans ? [] : Array.from(selectedPlans),
           maxActiveKeys: Number(maxActiveKeys),
         }),
       });
@@ -466,6 +499,57 @@ function UserConfigModal({
             </p>
           )}
         </section>
+
+        {/* ---- Plan access ---- */}
+        <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <Package className="h-4 w-4 text-muted-foreground" />
+              {t("admin.users.allocation.plansTitle")}
+            </div>
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={allPlans}
+                onChange={(e) => setAllPlans(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+              />
+              {t("admin.users.allocation.allPlansToggle")}
+            </label>
+          </div>
+
+          {allPlans ? null : plans.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {t("admin.users.allocation.noPlansConfigured")}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+              {plans.map((plan) => (
+                <label
+                  key={plan.id}
+                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
+                >
+                  <input
+                    type="checkbox"
+                    checked={selectedPlans.has(plan.id)}
+                    onChange={() => togglePlan(plan.id)}
+                    className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
+                  />
+                  <span className="truncate">{plan.name}</span>
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                    {plan.kind}
+                  </span>
+                </label>
+              ))}
+            </div>
+          )}
+
+          {planSelectionEmpty && (
+            <p className="text-xs text-destructive">
+              {t("admin.users.allocation.planSelectionEmpty")}
+            </p>
+          )}
+        </section>
         <Input
           label={t("admin.users.allocation.maxActiveKeysLabel")}
           type="number"
@@ -486,7 +570,11 @@ function UserConfigModal({
           <Button type="button" variant="ghost" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          <Button type="submit" loading={saving} disabled={selectionEmpty || searchSelectionEmpty}>
+          <Button
+            type="submit"
+            loading={saving}
+            disabled={selectionEmpty || searchSelectionEmpty || planSelectionEmpty}
+          >
             {t("common.save")}
           </Button>
         </div>
