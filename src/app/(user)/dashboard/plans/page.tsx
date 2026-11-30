@@ -98,6 +98,20 @@ export default async function PlansPage() {
     keyLabel: t("dashboard.plans.keyLabel"),
     addressLabel: t("dashboard.plans.addressLabel"),
     addressHint: t("dashboard.plans.addressHint"),
+    // The vendor keys its windows by internal group names. A reader is not
+    // expected to know that `general` means text and `video` means video
+    // generation, so each known group is named; an unknown one falls back to
+    // the vendor's own word rather than to a blank.
+    modelNames: {
+      general: t("dashboard.plans.model.general"),
+      video: t("dashboard.plans.model.video"),
+      text: t("dashboard.plans.model.general"),
+      speech: t("dashboard.plans.model.speech"),
+      music: t("dashboard.plans.model.music"),
+      image: t("dashboard.plans.model.image"),
+    },
+    notInPlan: t("dashboard.plans.quotaNotInPlan"),
+    intervalNotInPlan: t("dashboard.plans.quotaIntervalNotInPlan"),
   };
 
   const notes = {
