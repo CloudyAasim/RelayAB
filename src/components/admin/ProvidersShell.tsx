@@ -18,12 +18,13 @@ import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
 import { cn } from "@/lib/utils";
 
-export type ProvidersTab = "models" | "media" | "search";
+export type ProvidersTab = "models" | "media" | "search" | "plans";
 
 const TABS: { key: ProvidersTab; href: string; labelKey: string }[] = [
   { key: "models", href: "/admin/providers", labelKey: "admin.providers.tabs.models" },
   { key: "media", href: "/admin/media-providers", labelKey: "admin.providers.tabs.media" },
   { key: "search", href: "/admin/search", labelKey: "admin.providers.tabs.search" },
+  { key: "plans", href: "/admin/plans", labelKey: "admin.providers.tabs.plans" },
 ];
 
 export async function ProvidersShell({

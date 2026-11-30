@@ -19,6 +19,7 @@ import {
   Search,
   Layers,
   Radio,
+  Package,
 } from "lucide-react";
 
 interface Props {
@@ -869,6 +870,53 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
         {t("docs.help.contactAdmin")}
       </p>
     </div>
+    );
+  }
+
+  if (section === "plans") {
+    return (
+      <div className="space-y-4 sm:space-y-6">
+        <Card>
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                <Package className="h-4 w-4 text-muted-foreground" />
+                {t("docs.plans.title")}
+              </span>
+            }
+            description={t("docs.plans.desc")}
+          />
+          <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
+            <p>{t("docs.plans.line1")}</p>
+            <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
+              {t("docs.plans.endpoint")}
+            </p>
+            <CodeBlock
+              label={t("docs.plans.baseUrl")}
+              value={`${openaiBase}/plans/<PLAN_ID>`}
+            />
+            <p>{t("docs.plans.pathNote", { openaiBase })}</p>
+            <CodeBlock
+              label={t("docs.plans.example")}
+              value={`curl -X POST "${openaiBase}/plans/PLAN_ID/<上游路径>" \\
+  -H "Authorization: Bearer $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '<请求体照厂商文档原样填写>'`}
+            />
+            <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
+              {t("docs.plans.auth")}
+            </p>
+            <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
+              {t("docs.plans.billing")}
+            </p>
+            <p>{t("docs.plans.client", { openaiBase })}</p>
+          </div>
+        </Card>
+
+        <p className="py-2 text-center text-xs text-muted-foreground">
+          {t("docs.help.contactAdmin")}
+        </p>
+      </div>
     );
   }
 

@@ -61,8 +61,11 @@ export function MediaProviderActions({
 
   return (
     <>
+      {/* `justify-end`: the cell is `text-right` and `text-align` does not
+          move flex children, so the buttons used to sit at the left edge of a
+          column whose header sat at the right one. */}
       <div
-        className={`flex flex-row items-center gap-1 ${isPending ? "opacity-60" : ""}`}
+        className={`flex flex-row items-center justify-end gap-1 ${isPending ? "opacity-60" : ""}`}
       >
         <Button
           size="icon"

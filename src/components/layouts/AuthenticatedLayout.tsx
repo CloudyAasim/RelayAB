@@ -66,9 +66,9 @@ interface NavItem {
   /**
    * Routes this entry also stands for.
    *
-   * The three provider screens are one screen behind a tab bar; their old
-   * routes are kept because they are links people and docs already have. The
-   * sidebar has one entry, so it has to light up for all three — otherwise
+   * The provider screens are one screen behind a tab bar; their own routes
+   * are kept because they are links people and docs already have. The
+   * sidebar has one entry, so it has to light up for all of them — otherwise
    * opening the media tab would look like leaving the section.
    */
   altHrefs?: string[];
@@ -112,7 +112,7 @@ export const ADMIN_NAV: NavSection[] = [
         labelKey: "nav.providers",
         titleKey: "admin.providers.hub.title",
         icon: Server,
-        altHrefs: ["/admin/media-providers", "/admin/search"],
+        altHrefs: ["/admin/media-providers", "/admin/search", "/admin/plans"],
       },
       // Its own page, at the same level: it is a list over every model the
       // deployment serves, not another field of the system settings.

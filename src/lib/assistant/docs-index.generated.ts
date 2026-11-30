@@ -124,6 +124,12 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   },
   {
     surface: "user",
+    id: "plans",
+    summary: "订阅套餐透传：/v1/plans/[plan]/[...path] 把整个上游订阅账号原样转发（对话、语音等全部照厂商文档调），Base URL 怎么填",
+    keys: ["docs.plans.title","docs.plans.desc","docs.plans.line1","docs.plans.endpoint","docs.plans.baseUrl","docs.plans.pathNote","docs.plans.example","docs.plans.auth","docs.plans.billing","docs.plans.client","docs.help.contactAdmin"],
+  },
+  {
+    surface: "user",
     id: "media",
     summary: "媒体能力总览与模型目录：图片、视频、语音、音乐",
     keys: ["docs.media.title","docs.media.desc","docs.media.line1","docs.media.image","docs.media.edit","docs.media.jobs","docs.media.video","docs.media.tts","docs.media.stt","docs.media.translate","docs.media.music","docs.media.voices","docs.media.voicesNote","docs.media.voicePicker","docs.media.billing","docs.help.contactAdmin"],

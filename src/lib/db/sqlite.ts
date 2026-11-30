@@ -41,6 +41,7 @@ import {
   type UsageLog,
 } from "./types";
 import type { MediaProvider } from "../media/spec";
+import type { Plan } from "../plans/types";
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import {
   derivedFaceFlags,
@@ -183,6 +184,33 @@ CREATE TABLE IF NOT EXISTS search_providers (
 );
 CREATE INDEX IF NOT EXISTS idx_search_providers_enabled
   ON search_providers(enabled, priority);
+
+-- Subscription plans (MiniMax Token Plan / M Plan, and anything shaped like it).
+--
+-- A plan is deliberately not a model provider: nothing here is routed by model
+-- name, and no price is attached to a call. It is a credentialed upstream
+-- account whose quota belongs to the vendor, and every request under
+-- /api/v1/plans/<id>/... is forwarded verbatim to base_url. RelayAB swaps the
+-- credential in and streams the answer back, so the vendor's own quota
+-- endpoints (and its own errors) are what the client sees — a second accounting
+-- layer here would only disagree with the one being paid for.
+--
+-- probe_path is the endpoint the admin panel reads to show the remaining
+-- quota. It is a column rather than a constant because the next vendor with a
+-- plan will not spell it /v1/token_plan/remains.
+CREATE TABLE IF NOT EXISTS plans (
+  id                TEXT PRIMARY KEY,
+  name              TEXT NOT NULL,
+  kind              TEXT NOT NULL DEFAULT 'minimax',
+  base_url          TEXT NOT NULL,
+  encrypted_api_key TEXT NOT NULL,
+  enabled           INTEGER NOT NULL DEFAULT 1,
+  priority          INTEGER NOT NULL DEFAULT 1,
+  probe_path        TEXT NOT NULL DEFAULT '/v1/token_plan/remains',
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_plans_enabled ON plans(enabled, priority);
 
 CREATE TABLE IF NOT EXISTS usage_logs (
   id                TEXT PRIMARY KEY,
@@ -1222,6 +1250,24 @@ export function rowToMediaProvider(row: Record<string, unknown>): MediaProvider 
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   } as MediaProvider;
+}
+
+export function rowToPlan(row: Record<string, unknown>): Plan {
+  return {
+    id: String(row.id),
+    name: String(row.name),
+    kind: (typeof row.kind === "string" && row.kind ? row.kind : "custom") as Plan["kind"],
+    baseUrl: String(row.base_url),
+    encryptedApiKey: String(row.encrypted_api_key),
+    enabled: fromDbBool(row.enabled),
+    priority: Number(row.priority ?? 0),
+    probePath:
+      typeof row.probe_path === "string" && row.probe_path
+        ? row.probe_path
+        : "/v1/token_plan/remains",
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  };
 }
 
 // ---------------------------------------------------------------------------

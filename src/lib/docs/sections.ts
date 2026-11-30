@@ -71,6 +71,11 @@ const USER_SECTION_IDS = [
   "credits",
   "sdks",
   "media",
+  // A subscription plan is a whole upstream account passed through verbatim,
+  // not a model call the gateway shapes. It is documented beside media because
+  // both are "call the vendor's own surface through this relay", and a client
+  // author wiring up a Token Plan looks here.
+  "plans",
   // Two model calls that are not conversations. Their own chapter because
   // neither of them is a conversation, and filing them under "media" would be
   // wrong in the same way filing search under "endpoints" was.
@@ -172,6 +177,7 @@ const USER_LABEL_KEYS = [
   "docs.nav.credits",
   "docs.nav.sdks",
   "docs.nav.media",
+  "docs.nav.plans",
   "docs.nav.vectors",
   "docs.nav.catalog",
   // The operator's guide is not a chapter among these any more — it is one of
@@ -215,6 +221,7 @@ const CHAPTER_ANSWER_KEYS: Readonly<Record<string, string>> = {
   credits: "docs.chapter.answers.credits",
   sdks: "docs.chapter.answers.sdks",
   media: "docs.chapter.answers.media",
+  plans: "docs.chapter.answers.plans",
   vectors: "docs.chapter.answers.vectors",
 };
 

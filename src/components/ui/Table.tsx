@@ -1,9 +1,23 @@
 /**
  * Table — a data table on the Breeze skeleton.
  *
- * Look — hairline row separators, a quiet head (`bg-muted/50 text-muted-foreground
- * text-xs font-medium`), one hover surface (`hover:bg-muted/40`), and uniform
- * cells.
+ * Look — a tinted head band (`bg-muted/60 text-foreground/70 text-xs
+ * font-semibold`), hairline row separators at full `--border`, one hover
+ * surface (`hover:bg-muted/40`), and uniform cells.
+ *
+ * The separators used to be `divide-border/60`, and a 60% mix of the border
+ * token on a white card was invisible on most screens: rows merged into one
+ * block of text and the eye had to follow the padding to keep its place. The
+ * head is the other half of that problem — `text-muted-foreground` at
+ * `font-medium` is what Chinese body text already looks like on Windows,
+ * because the system face has no 500 weight and the browser quietly falls back
+ * to the regular one. `font-semibold` is the first weight the platform
+ * actually honours.
+ *
+ * A header cell never wraps. Table headers are one or two words, and when the
+ * browser squeezed a column it broke 「模型映射」 into four stacked glyphs
+ * rather than truncating anything: a header row 120 pixels tall. Making the
+ * cell single-line pushes the width onto the body, where it belongs.
  *
  * The cells are `px-3` on a phone and `px-4` from `sm` up: a four-column table
  * has to fit a 375px screen, and sixteen pixels of padding per column is
@@ -44,14 +58,14 @@ export function Table({
 
 export function THead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
+    <thead className="border-b border-border bg-muted/60">
       {children}
     </thead>
   );
 }
 
 export function TBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-border/60">{children}</tbody>;
+  return <tbody className="divide-y divide-border">{children}</tbody>;
 }
 
 export function TR({ children, className, ...rest }: HTMLAttributes<HTMLTableRowElement> & { children: ReactNode }) {
@@ -64,7 +78,13 @@ export function TR({ children, className, ...rest }: HTMLAttributes<HTMLTableRow
 
 export function TH({ children, className, ...rest }: HTMLAttributes<HTMLTableCellElement> & { children: ReactNode }) {
   return (
-    <th className={cn("px-3 py-3 text-xs font-medium text-muted-foreground sm:px-4", className)} {...rest}>
+    <th
+      className={cn(
+        "whitespace-nowrap px-3 py-3 align-middle text-xs font-semibold text-foreground/70 sm:px-4",
+        className,
+      )}
+      {...rest}
+    >
       {children}
     </th>
   );
