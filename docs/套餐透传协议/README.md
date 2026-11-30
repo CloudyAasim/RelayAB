@@ -4,8 +4,8 @@
 > 实际请求先被本机一个极简 MITM 代理改道到云端网关，由网关用官方 Key 完成认证，
 > 再把厂商的响应**原样**送回去。
 >
-> 云端网关在 RelayAB 里的位置：客户端入口 `/v1/plans/<planId>/…`，
-> 用户侧页面 `/dashboard/plans`，管理侧 `/admin/plans`。
+> 云端网关在 RelayAB 里的位置：客户端入口就是站点根地址下的 `/v1`（**由套餐密钥决定走哪个套餐**，
+> URL 里不带套餐标识），用户侧页面 `/dashboard/plans`，管理侧 `/admin/plans`。
 >
 > **本仓库只实现「云端聚合网关」这一侧。** 下面第 5 章描述的本地代理是客户端机器上的独立程序，
 > 不在本仓库范围内——那一章写的是它对网关的契约，不是本仓库的代码。
@@ -180,11 +180,11 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 
 | 条款 | 落点 | 做法 |
 |---|---|---|
-| 3.1 路径 | `src/lib/plans/proxy.ts` 的 `resolvePlanTarget` | 把客户端请求的后缀原样拼在套餐 `baseUrl` 的 path 后面，再校验结果没有离开套餐的 origin。厂商路径里的 `:`、点号、百分号不重新编码 |
+| 3.1 路径 | `src/lib/plans/proxy.ts` 的 `resolvePlanTarget` | 把客户端请求的路径（`/v1/...` 或 `/anthropic/...`）原样拼在套餐 `baseUrl` 的 path 后面，再校验结果没有离开套餐的 origin。厂商路径里的 `:`、点号、百分号不重新编码 |
 | 3.2 必须 Bearer | 同文件的 `planRequestHeaders` | 无条件 `headers.set("Authorization", "Bearer " + 解密后的套餐 Key)`，客户端送来的任何凭据形态都先被丢掉 |
 | 3.2 Mavis 移除 `x-api-key` | 同文件：`isMavisGateway()` | 目标是 `agent.minimax.*` 且 path 含 `/mavis/` 时，只在非 Mavis 目标上设置 `x-api-key` |
 | 3.3 身份头 | 同文件：`isMiniMaxHost()` 分支 | 只对 MiniMax 域名生效；客户端带了就保留，没带才补 `User-Agent: MiniMaxAgent` 与 `X-Mavis-Agent-Id: main` |
-| 3.4 SSE | `src/app/api/v1/plans/[plan]/[...path]/route.ts` | `new Response(upstream.body, …)`：body 是上游流本身，没有读取、没有拼接，逐块往下走 |
+| 3.4 SSE | `src/lib/plans/forward.ts` 的 `forwardToPlan` | `new Response(upstream.body, …)`：body 是上游流本身，没有读取、没有拼接，逐块往下走 |
 | 3.5 不篡改头 | `proxy.ts` 的 `REQUEST_DROP` | `authorization` / `x-api-key` / `x-goog-api-key` / `cookie` / `host` / `content-length` / `x-forwarded-*` 等一律先丢弃再按规则重建；业务头（`content-type`、`anthropic-version`、`anthropic-beta` …）原样带过去 |
 | 凭据不进查询串 | `resolvePlanTarget` + `CREDENTIAL_QUERY` | `?api_key=` / `?key=` 被剔除，其余查询参数原样保留，顺序不变 |
 | 不越界 | `assertSafeSuffix` | 拒绝不以 `/` 开头、含 `..`（含 `%2e` / `%2f` / `%5c` 编码形态）、空段、反斜杠或 NUL 的路径；再校验最终 URL 的 origin 仍是套餐的 origin |
@@ -197,20 +197,36 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 - **厂商的错误原样返回。** 上游说 `insufficient balance`，客户端看到的就是 `insufficient balance`，
   不会被包成中转站自己的错误码。
 
-**谁能用哪个套餐**：认证解析出中转站 Key 的账号，再看该账号的 `allowedPlans`。
-**空列表等于没有权限**——套餐是一个个发下去的，沉默不是许可。
+**谁能用哪个套餐**：套餐是**按密钥**确定的，不是按 URL。
+
+- 用户在自己的套餐页为某个套餐创建一把**套餐密钥**；只有该账号的 `allowedPlans` 里有这个套餐，
+  创建才会成功。**空列表等于没有权限**——套餐是一个个发下去的，沉默不是许可。
+- 请求到达网关后，认证解析出密钥对应的套餐（`ApiKey.planId`），整条请求就转给那个套餐的上游。
+- 套餐密钥**不扣中转额度**：额度付在厂商那边，中转余额为零也不该把用户锁在自己已付费的套餐外面。
+- 反过来，普通中转密钥**不能**走套餐；没有 `planId` 的密钥到达这里会被拒绝。
 
 **客户端拿到的地址**（`/dashboard/plans` 页面原样给出）：
 
 | 用途 | 形态 |
 |---|---|
-| OpenAI 面基址 | `<站点>/v1/plans/<planId>` |
-| Anthropic 面基址 | `<站点>/v1/plans/<planId>/anthropic` |
-| 剩余额度 | `<站点>/v1/plans/<planId><probePath>` |
+| 接口基址（所有套餐通用） | `<站点>/v1` |
 
-这三行是**给客户端填 base URL 用的**：真实请求路径是客户端自己追加的，例如在 Anthropic 面基址后面接
-`/v1/messages`，网关把它拼成 `…/anthropic/v1/messages` 之后发给厂商。所以套餐的 `baseUrl` 应当写到
-「厂商面」这一层为止，不要带 `/v1`——带了就会出现 `…/v1/v1/messages` 这种双版本路径。
+只有一行。这是与旧版 1.1 最大的差别：**地址不再携带套餐身份**。
+客户端填一次 `<站点>/v1`，换哪把套餐密钥就换哪个套餐，URL 不用改。
+
+网关收到的路径原样拼在套餐 `baseUrl` 后面。例如 Anthropic 客户端在基址后接 `/v1/messages`：
+
+| 套餐 `baseUrl` | 客户端请求 | 厂商最终收到的路径 |
+|---|---|---|
+| `https://api.minimax.io/anthropic` | `POST /v1/messages` | `/anthropic/v1/messages` |
+| `https://api.minimax.io` | `POST /anthropic/v1/messages` | `/anthropic/v1/messages` |
+
+所以套餐的 `baseUrl` 应当写到「厂商面」这一层为止，**不要带 `/v1`**——带了就会出现
+`…/v1/v1/messages` 这种双版本路径。
+
+**额度**：`/dashboard/plans` 直接读厂商的额度接口（MiniMax 为 `GET /v1/token_plan/remains`，
+路径由套餐的 `probePath` 决定），把 5 小时窗口与周窗口的剩余比例画成进度条。
+读不到可识别字段时页面显示厂商原始返回，而不是显示成 0——"没有额度"和"读不到"是两件事。
 
 ---
 
@@ -247,8 +263,8 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 ### 5.4 转发到网关的要求
 
 原始请求 `https://agent.minimaxi.com/mavis/api/v1/llm/v1/messages`，
-网关侧对应 `<网关域名>/v1/plans/<planId>/mavis/api/v1/llm/v1/messages`
-（套餐 `baseUrl` = `https://agent.minimaxi.com/mavis/api/v1/llm`）。
+网关侧对应 `<网关域名>/mavis/api/v1/llm/v1/messages`
+（客户端基址 = `<网关域名>/v1` 时路径为 `/v1/messages`；套餐 `baseUrl` = `https://agent.minimaxi.com/mavis/api/v1/llm`）。
 
 必须做到：
 
@@ -301,7 +317,7 @@ Code 侧还有两台网关域名，它们**不一定**在官方文档里：
 
 | 现象 | 多半在哪 | 怎么确认 |
 |---|---|---|
-| 请求根本没到网关 | 本地代理 | 网关日志里没有任何 `/v1/plans/` 记录；检查 MITM 白名单是否漏了这台域名 |
+| 请求根本没到网关 | 本地代理 | 网关日志里没有任何 `/v1/` 记录；检查 MITM 白名单是否漏了这台域名 |
 | 到网关但 401 | 网关的 Key 或认证头 | 上游原文是 `auth failed` 时看目标是不是 `/mavis/`，`x-api-key` 是否还在；原文是 `authorized_error (1004)` 时是 Key 不对或者区域不对 |
 | 到网关、200，但 Code 长时间无输出 | 流式被缓冲 | 网关侧把响应 body 直接转了出去就不会缓冲；再看本地代理有没有读完整包再回写 |
 | Code 报 JSON 解析错误 | 响应被改写 | 中间有东西解析并重组了 SSE（补 `data:` 前缀、合并多行、重排字段） |

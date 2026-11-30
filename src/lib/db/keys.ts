@@ -93,6 +93,11 @@ export interface CreateApiKeyInput {
   expiresAt?: string | null;
   /** Optional narrowing of the owner's model whitelist. */
   allowedModels?: string[];
+  /**
+   * Bind the key to a subscription plan. Set only by the plans page; an
+   * ordinary relay key leaves it `null` and keeps its model routing.
+   */
+  planId?: string | null;
 }
 
 export interface UpdateApiKeyInput {
@@ -101,6 +106,7 @@ export interface UpdateApiKeyInput {
   allowedModels?: string[];
   enabled?: boolean;
   forceDisabled?: boolean;
+  planId?: string | null;
 }
 
 export interface ApiKeyWithPlaintext {
@@ -135,6 +141,7 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<ApiKeyWith
     forceDisabled: false,
     enabled: true,
     allowedModels: input.allowedModels ?? [],
+    planId: input.planId ?? null,
     createdAt: now,
     lastUsedAt: null,
   });
@@ -152,8 +159,8 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<ApiKeyWith
     run(
       `INSERT INTO api_keys
          (id, user_id, label, key_hash, key_prefix, expires_at,
-          force_disabled, enabled, allowed_models, created_at, last_used_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+          force_disabled, enabled, allowed_models, plan_id, created_at, last_used_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
       [
         apiKey.id,
         apiKey.userId,
@@ -164,6 +171,7 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<ApiKeyWith
         toDbBool(apiKey.forceDisabled),
         toDbBool(apiKey.enabled),
         JSON.stringify(apiKey.allowedModels),
+        apiKey.planId,
         apiKey.createdAt,
         apiKey.lastUsedAt,
       ],
@@ -412,6 +420,7 @@ export async function updateApiKey(
       enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
       forceDisabled:
         patch.forceDisabled === undefined ? existing.forceDisabled : patch.forceDisabled,
+      planId: patch.planId === undefined ? existing.planId : patch.planId,
     });
 
     // Re-validate via ApiKeySchema above, then persist every mutable column in
@@ -421,7 +430,7 @@ export async function updateApiKey(
     run(
       `UPDATE api_keys
           SET label = ?, expires_at = ?, allowed_models = ?,
-              enabled = ?, force_disabled = ?
+              enabled = ?, force_disabled = ?, plan_id = ?
         WHERE id = ?`,
       [
         merged.label,
@@ -429,6 +438,7 @@ export async function updateApiKey(
         JSON.stringify(merged.allowedModels),
         toDbBool(merged.enabled),
         toDbBool(merged.forceDisabled),
+        merged.planId,
         keyId,
       ],
     );

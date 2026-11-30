@@ -23,6 +23,24 @@ import { openAiErrorType, proxyErrorBody, quotaHeaders } from "@/lib/proxy/error
 import { reasonToHttp } from "@/lib/auth/apikey";
 import type { User } from "@/lib/db/types";
 
+/**
+ * A real, enabled key in the test database, so a handler reaches the part of
+ * itself under test instead of stopping at authentication.
+ */
+async function seedRelayKey(): Promise<string> {
+  const { createApiKey } = await import("@/lib/db/keys");
+  const { createUser } = await import("@/lib/db/users");
+  const user = await createUser({
+    username: `shape_${Math.random().toString(36).slice(2, 10)}`,
+    password: "correct horse battery staple",
+    // A granted pool: the default is 0, which is "nothing allocated yet" and
+    // would answer 429 before the body is ever looked at.
+    quotaLimit: 1000,
+  });
+  const { plainKey } = await createApiKey({ userId: user.id, label: "shape" });
+  return plainKey;
+}
+
 /** The OpenAI-facing surface. The Anthropic routes are deliberately excluded. */
 const OPENAI_ROUTES: Record<string, () => Promise<Response>> = {
   "v1/chat/completions": async () => {
@@ -202,10 +220,17 @@ describe("the Anthropic surface keeps its own shape", () => {
     // is a different envelope. Routing it through the OpenAI builder would be a
     // regression dressed as a cleanup, so this pins the difference.
     const mod = await import("@/lib/proxy/anthropic-route");
+    // A *valid* key and a malformed body, so this reaches the body parse.
+    //
+    // The handler authenticates from the headers before reading the body now —
+    // a plan key's request has to reach the vendor with its stream unread — so
+    // an unauthenticated request would be answered 401 and never get to the
+    // malformed JSON this test is about.
+    const token = await seedRelayKey();
     const res = await mod.handleAnthropicMessages(
       new Request("https://relay.test/v1/messages", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
         body: "{",
       }),
     );

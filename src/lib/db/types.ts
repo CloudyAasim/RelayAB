@@ -122,7 +122,7 @@ export type OpenAIFaceFormat = UpstreamFormat;
  *                     enabled one. A service's price is its own, so this is
  *                     also the list of vendors the account can be charged by.
  *  - `allowedPlans`   the subscription plans this user may reach through
- *                     `/v1/plans/<planId>`, by plan id. `[]` = every enabled
+ *                     a plan key, by plan id. `[]` = no plan may be keyed.
  *                     one. A plan is a vendor account somebody else already
  *                     pays for, so this list is a permission, not a price.
  */
@@ -203,6 +203,17 @@ export const ApiKeySchema = z.object({
    * applies.
    */
   allowedModels: z.array(z.string()),
+  /**
+   * The subscription plan this key is bound to, or `null` for an ordinary
+   * relay key.
+   *
+   * The two are different credentials rather than one with extra rights: a
+   * plan key names the upstream account its traffic is forwarded to, and its
+   * requests never touch the relay balance. The binding lives on the key
+   * because that is what the client presents — the address it is given is the
+   * ordinary `/v1`, and the secret alone decides which vendor answers.
+   */
+  planId: z.string().min(1).nullable().default(null),
   createdAt: z.string(),
   lastUsedAt: z.string().nullable(),
 });
@@ -716,7 +727,13 @@ export type KeyValidationReason =
   | "key_expired"
   | "quota_exceeded_credits"
   | "quota_exceeded_tokens"
-  | "model_not_allowed";
+  | "model_not_allowed"
+  /**
+   * A plan key presented to a surface that does not forward plans. It is a
+   * different credential, not a relay key with a wider model list, so this is
+   * refused rather than treated as ordinary.
+   */
+  | "plan_key_wrong_surface";
 
 export interface KeyValidationResult {
   ok: boolean;

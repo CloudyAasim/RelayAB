@@ -8,8 +8,9 @@
  *
  * Flow: parse Bearer → look up key → validate → forward → record usage.
  */
-import { authenticateBearer, reasonToHttp, resolveAuthHeader } from "@/lib/auth/apikey";
+import { authenticateBearer, checkKeyStatus, reasonToHttp, resolveAuthHeader } from "@/lib/auth/apikey";
 import { proxyError } from "@/lib/proxy/errors";
+import { forwardIfPlanKey } from "@/lib/plans/forward";
 import { proxyChatCompletion } from "@/lib/proxy/chat";
 import { proxyResultToResponse } from "@/lib/proxy/respond";
 import { validateChatBody } from "@/lib/proxy/validate";
@@ -21,7 +22,26 @@ export const runtime = "nodejs";
 export const maxDuration = 300;
 
 export async function POST(req: Request): Promise<Response> {
-  // 1. Parse body.
+  // 1. Authenticate on the headers alone.
+  //
+  // The body is not read yet: a plan key's request is forwarded verbatim, so
+  // the stream has to still be unread when that branch hands it to `fetch`.
+  // For a relay key the model name only exists in the body, so that half of
+  // validation happens below, once there is something to read.
+  const auth = await authenticateBearer({
+    authHeader: resolveAuthHeader(req),
+    allowPlanKey: true,
+  });
+
+  if (!auth.ok || !auth.key) {
+    const http = reasonToHttp(auth.reason);
+    return proxyError(http.status, http.code, http.message);
+  }
+
+  const forwarded = await forwardIfPlanKey(req, auth.key);
+  if (forwarded) return forwarded;
+
+  // 2. Parse body.
   let body: unknown;
   try {
     body = await req.json();
@@ -29,18 +49,19 @@ export async function POST(req: Request): Promise<Response> {
     return proxyError(400, "bad_json", "Invalid JSON body");
   }
 
-  // 2. Authenticate.
   const requestedModel =
     typeof body === "object" && body !== null && "model" in body
       ? String((body as Record<string, unknown>).model ?? "")
       : "";
-  const auth = await authenticateBearer({
-    authHeader: resolveAuthHeader(req),
+
+  // Model whitelist, deferred from `authenticateBearer` for the same reason.
+  const keyStatus = checkKeyStatus({
+    key: auth.key,
+    user: auth.user,
     requestedModel,
   });
-
-  if (!auth.ok || !auth.key) {
-    const http = reasonToHttp(auth.reason);
+  if (!keyStatus.ok) {
+    const http = reasonToHttp(keyStatus.reason);
     return proxyError(http.status, http.code, http.message);
   }
 

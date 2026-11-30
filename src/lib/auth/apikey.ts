@@ -174,8 +174,19 @@ export function checkKeyStatus(args: {
    * still apply: a disabled or expired key cannot read anything either.
    */
   skipQuotaCheck?: boolean;
+  /**
+   * Whether a **plan key** may pass.
+   *
+   * A plan key is not a relay key: its traffic is forwarded to a subscription
+   * this deployment does not pay for, so it must never be allowed to spend the
+   * relay pool. Default is therefore deny — the five handlers that can answer a
+   * plan opt in and forward before this check is ever reached, and every other
+   * surface refuses the key instead of quietly treating it as an ordinary one
+   * with an unlimited model list.
+   */
+  allowPlanKey?: boolean;
 }): KeyValidationResult {
-  const { key, user, requestedModel, now = Date.now() } = args;
+  const { key, user, requestedModel, now = Date.now(), allowPlanKey = false } = args;
 
   // Admin override first: a force-disabled key must never serve traffic, even
   // if the `enabled` flag is still true (the admin API can set the flag on its
@@ -192,7 +203,15 @@ export function checkKeyStatus(args: {
     return { ok: false, reason: "key_expired", key };
   }
 
-  if (user && !args.skipQuotaCheck) {
+  if (key.planId && !allowPlanKey) {
+    return { ok: false, reason: "plan_key_wrong_surface", key, user };
+  }
+
+  if (user && !args.skipQuotaCheck && !key.planId) {
+    // A plan key is deliberately exempt: its traffic is paid for by the
+    // subscription it names, so an exhausted relay balance must not lock the
+    // account out of an upstream it already pays for. A relay key keeps the
+    // check — that is the one that spends this deployment's money.
     if (user.quotaUsed >= user.quotaLimit) {
       return {
         ok: false,
@@ -230,6 +249,11 @@ export async function authenticateBearer(args: {
   requestedModel?: string;
   /** See {@link checkKeyStatus}. For reads that cannot spend. */
   skipQuotaCheck?: boolean;
+  /**
+   * See {@link checkKeyStatus}. Set by the handlers that know how to answer a
+   * plan key; everything else leaves it off and refuses the key.
+   */
+  allowPlanKey?: boolean;
 }): Promise<KeyValidationResult> {
   const token = parseBearer(args.authHeader);
   if (!token) {
@@ -254,6 +278,7 @@ export async function authenticateBearer(args: {
     user: user ?? undefined,
     requestedModel: args.requestedModel,
     ...(args.skipQuotaCheck ? { skipQuotaCheck: true } : {}),
+    ...(args.allowPlanKey ? { allowPlanKey: true } : {}),
   });
   return { ...result, user: user ?? undefined };
 }
@@ -353,6 +378,13 @@ export function reasonToHttp(reason: string): { status: number; code: string; me
       };
     case "key_expired":
       return { status: 403, code: "key_expired", message: "This API key has expired" };
+    case "plan_key_wrong_surface":
+      return {
+        status: 403,
+        code: "plan_key_wrong_surface",
+        message:
+          "This key is bound to a subscription plan and only works on the plan passthrough surface",
+      };
     case "quota_exceeded_credits":
       return {
         // 429, not 403. The pool is empty rather than the request being forbidden,

@@ -26,7 +26,7 @@ export interface SearchServiceOption {
 
 /** A subscription plan the administrator can grant to an account. */
 export interface PlanOption {
-  /** The id that appears in the route: `/v1/plans/<id>`. */
+  /** The id a plan key is bound to; the key, not the URL, selects the plan. */
   id: string;
   /** The operator's own label, shown to the administrator. */
   name: string;

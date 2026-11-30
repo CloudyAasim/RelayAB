@@ -3,73 +3,130 @@
 /**
  * One plan, as its owner sees it.
  *
- * The card is the whole client setup — the two protocol bases a passthrough
- * gateway exposes, the credential rule, and what the plan does not bill — because
- * the page that used to hand out a single Base URL left the reader to work out
- * how their client's paths line up with the vendor's.
+ * Three things, and they are in the order the reader needs them:
  *
- * A client component only because of the copy buttons: the surrounding page is
- * a server component and cannot hold state (see `models/page.tsx` — a server
- * component that did passed every type check and was still refused by
- * `next build`).
+ *  1. **What is left.** A plan is a subscription the user is paying for
+ *     regardless of whether they use it, so "how much is left this window" is
+ *     why the page is opened. Read from the vendor, shown as a bar rather than
+ *     a number, because the two windows (5-hour and weekly) are percentages.
+ *  2. **The address and the key.** One address for every plan — the ordinary
+ *     `/v1` — because the key says which plan. This is the part that used to
+ *     be a different URL per plan.
+ *  3. **The key itself.** A plan key is minted here, once, and its plaintext is
+ *     shown once.
  */
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Check, Copy, KeyRound, Terminal, Wallet } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2, Sparkles } from "lucide-react";
 
-/** One address the client may be pointed at, and an example of a full call. */
-export interface PlanEndpoint {
-  label: string;
-  /** Already absolute and copyable. */
-  url: string;
-  /** One line under the box, e.g. the same address with a vendor path appended. */
-  example?: string;
+export interface QuotaWindow {
+  model: string;
+  intervalPercent?: number;
+  weeklyPercent?: number;
+  intervalRemaining?: number;
+  intervalTotal?: number;
+  weeklyRemaining?: number;
+  weeklyTotal?: number;
+  intervalResetsAt?: string;
+  weeklyResetsAt?: string;
+}
+
+export interface PlanQuotaView {
+  ok: boolean;
+  path: string;
+  windows: QuotaWindow[];
+  unparsed: boolean;
+  rawBody?: string;
+  error?: string;
 }
 
 export interface PlanCardLabels {
   copy: string;
   copied: string;
   copyFailed: string;
+  quotaTitle: string;
+  interval: string;
+  weekly: string;
+  resetsAt: string;
+  quotaUnavailable: string;
+  quotaRaw: string;
+  keyTitle: string;
+  createKey: string;
+  creating: string;
+  keyOnce: string;
+  keyDone: string;
+  noKeyYet: string;
+  keyLabel: string;
+  addressLabel: string;
+  addressHint: string;
 }
 
 export interface PlanCardProps {
   name: string;
-  /** The id in the route: `/v1/plans/<id>`. */
   id: string;
-  idLabel: string;
   kindLabel: string;
-  endpoints: PlanEndpoint[];
+  baseUrl: string;
+  quota: PlanQuotaView | null;
+  /** How many keys this account already holds for this plan. */
+  keyCount: number;
+  endpoints: { label: string; url: string; example?: string }[];
   labels: PlanCardLabels;
-  /**
-   * Statements shared with the documentation page rather than restated here,
-   * so that the two places cannot drift apart.
-   */
   notes: { auth: string; billing: string; client: string };
 }
 
 export function PlanCard({
   name,
   id,
-  idLabel,
   kindLabel,
+  baseUrl,
+  quota,
+  keyCount,
   endpoints,
   labels,
   notes,
 }: PlanCardProps) {
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
+  const [plainKey, setPlainKey] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function createKey() {
+    setCreating(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/user/plans/${id}/keys`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ label: name }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setError(data.error?.message ?? "failed");
+        return;
+      }
+      setPlainKey(data.data?.plainKey ?? null);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "failed");
+    } finally {
+      setCreating(false);
+    }
+  }
+
   return (
     <Card className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{name}</h3>
         <Badge tone="neutral">{kindLabel}</Badge>
-        <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
-          {idLabel}
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-            {id}
-          </code>
+        <span className="ml-auto text-xs text-muted-foreground">
+          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{baseUrl}</code>
         </span>
       </div>
+
+      <QuotaPanel quota={quota} labels={labels} />
 
       <div className="space-y-4">
         {endpoints.map((endpoint) => (
@@ -77,31 +134,144 @@ export function PlanCard({
         ))}
       </div>
 
+      <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
+          <span className="text-xs font-medium">{labels.keyTitle}</span>
+          {keyCount > 0 ? (
+            <Badge tone="success">{keyCount}</Badge>
+          ) : (
+            <span className="text-xs text-muted-foreground">{labels.noKeyYet}</span>
+          )}
+          <Button size="sm" variant="secondary" className="ml-auto" onClick={createKey} disabled={creating}>
+            {creating ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1 h-3.5 w-3.5" />}
+            {creating ? labels.creating : labels.createKey}
+          </Button>
+        </div>
+        {error && <p className="text-xs text-destructive break-words">{error}</p>}
+        {plainKey && (
+          <div className="space-y-1">
+            <p className="text-xs text-muted-foreground">{labels.keyOnce}</p>
+            <code className="block select-all break-all rounded-md border border-primary/30 bg-primary/[0.04] px-2.5 py-2 font-mono text-xs">
+              {plainKey}
+            </code>
+            <CopyLine value={plainKey} labels={labels} />
+          </div>
+        )}
+      </div>
+
       <div className="space-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
-        <p className="flex gap-2">
-          <KeyRound className="mt-px h-3.5 w-3.5 shrink-0" />
-          <span>{notes.auth}</span>
-        </p>
-        <p className="flex gap-2">
-          <Wallet className="mt-px h-3.5 w-3.5 shrink-0" />
-          <span>{notes.billing}</span>
-        </p>
-        <p className="flex gap-2">
-          <Terminal className="mt-px h-3.5 w-3.5 shrink-0" />
-          <span>{notes.client}</span>
-        </p>
+        <p>{notes.auth}</p>
+        <p>{notes.billing}</p>
+        <p>{notes.client}</p>
       </div>
     </Card>
   );
 }
 
-/**
- * A labelled address with its own copy button.
- *
- * State per row, not per card: one "Copied" that lights up next to three
- * different addresses would not say which one landed in the clipboard.
- */
-function EndpointBox({ endpoint, labels }: { endpoint: PlanEndpoint; labels: PlanCardLabels }) {
+function CopyLine({ value, labels }: { value: string; labels: PlanCardLabels }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(value);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        } catch {
+          alert(labels.copyFailed);
+        }
+      }}
+    >
+      {copied ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
+      {copied ? labels.copied : labels.copy}
+    </Button>
+  );
+}
+
+function percent(v: number | undefined): number | null {
+  if (typeof v !== "number" || !Number.isFinite(v)) return null;
+  return Math.max(0, Math.min(100, v));
+}
+
+function QuotaBar({ label, value }: { label: string; value: number }) {
+  const tone = value <= 10 ? "bg-destructive" : value <= 30 ? "bg-warning" : "bg-primary";
+  return (
+    <div className="space-y-1">
+      <div className="flex items-baseline justify-between text-xs">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-mono text-foreground">{Math.round(value)}%</span>
+      </div>
+      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+        <div className={`h-full rounded-full ${tone}`} style={{ width: `${value}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: PlanCardLabels }) {
+  if (!quota) return null;
+
+  if (!quota.ok || quota.windows.length === 0) {
+    return (
+      <div className="rounded-md border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+        <p>{labels.quotaUnavailable}</p>
+        {(quota.error || quota.rawBody) && (
+          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs">
+            {quota.error ?? quota.rawBody}
+          </pre>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        {labels.quotaTitle}
+      </p>
+      {quota.windows.map((w) => {
+        const interval = percent(w.intervalPercent);
+        const weekly = percent(w.weeklyPercent);
+        const countBased =
+          interval === null &&
+          typeof w.intervalRemaining === "number" &&
+          typeof w.intervalTotal === "number" &&
+          w.intervalTotal > 0;
+        const intervalCountPct = countBased
+          ? Math.max(0, Math.min(100, (w.intervalRemaining! / w.intervalTotal!) * 100))
+          : null;
+        return (
+          <div key={w.model} className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-foreground">{w.model}</span>
+              {w.intervalResetsAt && (
+                <span className="text-xs text-muted-foreground">
+                  {labels.resetsAt} {new Date(w.intervalResetsAt).toLocaleString()}
+                </span>
+              )}
+            </div>
+            {interval !== null && <QuotaBar label={labels.interval} value={interval} />}
+            {interval === null && intervalCountPct !== null && (
+              <QuotaBar label={labels.interval} value={intervalCountPct} />
+            )}
+            {weekly !== null && <QuotaBar label={labels.weekly} value={weekly} />}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function EndpointBox({
+  endpoint,
+  labels,
+}: {
+  endpoint: { label: string; url: string; example?: string };
+  labels: PlanCardLabels;
+}) {
   const [copied, setCopied] = useState(false);
 
   return (
@@ -139,9 +309,7 @@ function EndpointBox({ endpoint, labels }: { endpoint: PlanEndpoint; labels: Pla
       <code className="block select-all break-all rounded-md border border-border bg-muted/40 px-2.5 py-2 font-mono text-sm text-foreground">
         {endpoint.url}
       </code>
-      {endpoint.example && (
-        <p className="text-xs text-muted-foreground">{endpoint.example}</p>
-      )}
+      {endpoint.example && <p className="text-xs text-muted-foreground">{endpoint.example}</p>}
     </div>
   );
 }

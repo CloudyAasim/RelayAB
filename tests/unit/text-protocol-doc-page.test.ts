@@ -243,8 +243,13 @@ describe("the user documentation names every public endpoint", () => {
           const rest = child.replace(/^src\/app\/api\//, "").replace(/\/route\.ts$/, "");
           // The public surface is the proxy prefixes; everything else
           // under /api is the dashboard's own API.
-          if (rest.startsWith("v1/")) out.push(`/${rest}`);
-          else if (rest.startsWith("anthropic/")) out.push(`/${rest}`);
+          //
+          // A Next.js catch-all (`[...path]`) is not a path a client calls —
+          // it is the fallback behind every path under its prefix, and the
+          // prefix itself is already documented. Listing `/v1/[...path]` would
+          // demand a chapter about a syntax no client ever types.
+          if (rest.startsWith("v1/") && !rest.includes("[...")) out.push(`/${rest}`);
+          else if (rest.startsWith("anthropic/") && !rest.includes("[...")) out.push(`/${rest}`);
           // The Gemini surface. It was missing here, and a public endpoint the
           // guard does not look at is a public endpoint nobody has to document.
           //

@@ -12,7 +12,7 @@
  * Anthropic face, `x-api-key` removed on the Mavis gateway, Code's identity
  * headers filled in) are each of them a 401 when they are wrong, which makes it
  * the one protocol an operator most needs to read before wiring a client to
- * `/v1/plans/...`.
+ * `/v1` with a key bound to one plan.
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
