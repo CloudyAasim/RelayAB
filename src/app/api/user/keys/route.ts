@@ -48,7 +48,7 @@ export async function GET(): Promise<Response> {
       { status: 401 },
     );
   }
-  const { keys } = await listApiKeysByUser(me.id, { limit: 200 });
+  const { keys } = await listApiKeysByUser(me.id, { limit: 200, excludePlanKeys: true });
   return NextResponse.json({ ok: true, data: { keys } });
 }
 
@@ -89,7 +89,7 @@ export async function POST(req: Request): Promise<Response> {
 
   // Enforce maxActiveKeys (only if admin set a non-zero cap).
   if (fullUser.maxActiveKeys > 0) {
-    const { keys } = await listApiKeysByUser(me.id, { limit: 200 });
+    const { keys } = await listApiKeysByUser(me.id, { limit: 200, excludePlanKeys: true });
     const active = keys.filter((k) => k.enabled).length;
     if (active >= fullUser.maxActiveKeys) {
       return NextResponse.json(

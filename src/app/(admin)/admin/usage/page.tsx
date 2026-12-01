@@ -75,7 +75,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
 
   const [{ t }, allKeys, userPage, universeIds] = await Promise.all([
     getT(),
-    listAllApiKeys(),
+    listAllApiKeys({ excludePlanKeys: true }),
     listUsers({ limit: 200 }),
     // The report's universe, not the picker's: a key deleted after it was
     // charged keeps its ledger rows, so reading ids from `allKeys` alone made

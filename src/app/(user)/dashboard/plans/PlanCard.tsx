@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Check, Copy, KeyRound, Loader2, Sparkles } from "lucide-react";
+import type { PlanUsageSummary } from "@/lib/plans/usage";
 
 export interface QuotaWindow {
   model: string;
@@ -51,6 +52,22 @@ export interface PlanQuotaView {
   error?: string;
 }
 
+export interface PlanKeyView {
+  id: string;
+  label: string;
+  prefix: string;
+  enabled: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string | null;
+}
+
+export interface PlanUsageView {
+  today: PlanUsageSummary;
+  week: PlanUsageSummary;
+  all: PlanUsageSummary;
+}
+
 export interface PlanCardLabels {
   copy: string;
   copied: string;
@@ -74,6 +91,19 @@ export interface PlanCardLabels {
   notInPlan: string;
   /** Shown under the weekly bar when only the 5-hour window is excluded. */
   intervalNotInPlan: string;
+  usageTitle: string;
+  usageToday: string;
+  usage7d: string;
+  usageAll: string;
+  usageRequests: string;
+  usageFromVendor: string;
+  keyEnable: string;
+  keyDisable: string;
+  keyDelete: string;
+  keyDeleteConfirm: string;
+  keyExpires: string;
+  keyLastUsed: string;
+  keyNeverUsed: string;
 }
 
 export interface PlanCardProps {
@@ -83,6 +113,8 @@ export interface PlanCardProps {
   quota: PlanQuotaView | null;
   /** How many keys this account already holds for this plan. */
   keyCount: number;
+  keys: PlanKeyView[];
+  usage: PlanUsageView | null;
   endpoints: { label: string; url: string; example?: string }[];
   labels: PlanCardLabels;
   notes: { auth: string; billing: string; client: string };
@@ -94,6 +126,8 @@ export function PlanCard({
   kindLabel,
   quota,
   keyCount,
+  keys,
+  usage,
   endpoints,
   labels,
   notes,
@@ -102,6 +136,30 @@ export function PlanCard({
   const [creating, setCreating] = useState(false);
   const [plainKey, setPlainKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+
+  async function manageKey(keyId: string, action: "toggle" | "delete", enabled?: boolean) {
+    if (action === "delete" && !confirm(labels.keyDeleteConfirm)) return;
+    setBusyKey(keyId);
+    setError(null);
+    try {
+      const res = await fetch(`/api/user/plans/${id}/keys/${keyId}`, {
+        method: action === "delete" ? "DELETE" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        ...(action === "delete" ? {} : { body: JSON.stringify({ enabled }) }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        setError(data.error?.message ?? "failed");
+        return;
+      }
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "failed");
+    } finally {
+      setBusyKey(null);
+    }
+  }
 
   async function createKey() {
     setCreating(true);
@@ -141,6 +199,8 @@ export function PlanCard({
         ))}
       </div>
 
+      {usage && <UsagePanel usage={usage} labels={labels} />}
+
       <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
         <div className="flex flex-wrap items-center gap-2">
           <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
@@ -164,6 +224,46 @@ export function PlanCard({
             </code>
             <CopyLine value={plainKey} labels={labels} />
           </div>
+        )}
+        {keys.length > 0 && (
+          <ul className="divide-y divide-border rounded-md border border-border">
+            {keys.map((key) => (
+              <li key={key.id} className="flex flex-wrap items-center gap-2 px-2.5 py-2 text-xs">
+                <span className={key.enabled ? "font-medium" : "font-medium text-muted-foreground line-through"}>
+                  {key.label}
+                </span>
+                <code className="font-mono text-muted-foreground">{key.prefix}…</code>
+                <span className="text-muted-foreground">
+                  {key.lastUsedAt
+                    ? `${labels.keyLastUsed} ${key.lastUsedAt.slice(0, 10)}`
+                    : labels.keyNeverUsed}
+                </span>
+                {key.expiresAt && (
+                  <span className="text-muted-foreground">
+                    {labels.keyExpires} {key.expiresAt.slice(0, 10)}
+                  </span>
+                )}
+                <span className="ml-auto flex items-center gap-1">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busyKey === key.id}
+                    onClick={() => manageKey(key.id, "toggle", !key.enabled)}
+                  >
+                    {key.enabled ? labels.keyDisable : labels.keyEnable}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    disabled={busyKey === key.id}
+                    onClick={() => manageKey(key.id, "delete")}
+                  >
+                    {labels.keyDelete}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
       </div>
 
@@ -356,4 +456,44 @@ function EndpointBox({
       {endpoint.example && <p className="text-xs text-muted-foreground">{endpoint.example}</p>}
     </div>
   );
+}
+
+/**
+ * What this plan actually served, as the vendor reported it.
+ *
+ * Deliberately separate from the quota bars above: quota is what the vendor says
+ * is left, usage is what the calls spent. Neither is the relay's credit ledger,
+ * and this panel never shows that number.
+ */
+function UsagePanel({ usage, labels }: { usage: PlanUsageView; labels: PlanCardLabels }) {
+  const rows = [
+    [labels.usageToday, usage.today],
+    [labels.usage7d, usage.week],
+    [labels.usageAll, usage.all],
+  ] as const;
+  return (
+    <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          {labels.usageTitle}
+        </p>
+        <span className="text-xs text-muted-foreground">{labels.usageFromVendor}</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {rows.map(([label, value]) => (
+          <div key={label} className="rounded border border-border/60 px-2 py-1.5">
+            <p className="text-xs text-muted-foreground">{label}</p>
+            <p className="font-mono text-sm">{formatTokens(value.totalTokens)}</p>
+            <p className="text-xs text-muted-foreground">
+              {labels.usageRequests}: {formatTokens(value.requests)}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function formatTokens(n: number): string {
+  return new Intl.NumberFormat().format(n);
 }
