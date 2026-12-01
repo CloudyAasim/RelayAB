@@ -143,3 +143,7 @@ jobs:
           # code instead — and fail, because the Dokku app's own history is on
           # master and the push is rejected as non-fast-forward.
           branch: server
+          # One-off: the repository history was rewritten (personal domain
+          # removed), so this push is not a fast-forward of what Dokku holds.
+          # Removed again in the next commit.
+          git_push_flags: --force
