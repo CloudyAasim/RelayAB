@@ -207,13 +207,27 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
               // host is the catch-all: it answers on whichever domain the
               // request arrived at, so it is shown as this deployment's own
               // address rather than inventing a host for it.
-              const endpoints = upstreamsOf(plan).map((u) => {
-                const url = u.host ? `https://${u.host}/v1` : `${base}/v1`;
-                return {
-                  label: t("dashboard.plans.baseUrl"),
-                  url,
-                  example: t("dashboard.plans.example", { url: `${url}/messages` }),
-                };
+              // Two real surfaces, each with a path that exists. The old example
+              // (/v1/messages) was neither: it was the OpenAI base with an
+              // Anthropic suffix, and a client copying it got a 404.
+              const endpoints = upstreamsOf(plan).flatMap((u) => {
+                const gateway = u.host ? `https://${u.host}` : base;
+                return [
+                  {
+                    label: t("dashboard.plans.endpoint.anthropic"),
+                    url: `${gateway}/anthropic`,
+                    example: t("dashboard.plans.example", {
+                      url: `${gateway}/anthropic/v1/messages`,
+                    }),
+                  },
+                  {
+                    label: t("dashboard.plans.endpoint.openai"),
+                    url: `${gateway}/v1`,
+                    example: t("dashboard.plans.example", {
+                      url: `${gateway}/v1/chat/completions`,
+                    }),
+                  },
+                ];
               });
 
               return (
