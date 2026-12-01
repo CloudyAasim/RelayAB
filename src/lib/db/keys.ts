@@ -313,6 +313,7 @@ export async function listApiKeyIdsForUsage(userId: string): Promise<string[]> {
      SELECT api_key_id AS id FROM usage_buckets
        WHERE user_id = ?
          AND api_key_id NOT IN (SELECT id FROM api_keys WHERE plan_id IS NOT NULL)
+         AND api_key_id NOT IN (SELECT api_key_id FROM usage_buckets WHERE provider_id LIKE 'plan:%')
      ORDER BY 1 ASC`,
     [userId, userId],
     (row) => ({ id: String(row.id) }),
@@ -351,9 +352,11 @@ export async function listAllApiKeyIdsForUsage(
      UNION
      SELECT api_key_id AS id FROM usage_buckets
        WHERE api_key_id NOT IN (SELECT id FROM api_keys WHERE plan_id IS NOT NULL)
+         AND api_key_id NOT IN (SELECT api_key_id FROM usage_buckets WHERE provider_id LIKE 'plan:%')
      UNION
      SELECT api_key_id AS id FROM usage_totals
        WHERE api_key_id NOT IN (SELECT id FROM api_keys WHERE plan_id IS NOT NULL)
+         AND api_key_id NOT IN (SELECT api_key_id FROM usage_buckets WHERE provider_id LIKE 'plan:%')
      ORDER BY 1 ASC`,
     [],
     (row) => ({ id: String(row.id) }),

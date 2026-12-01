@@ -10,6 +10,7 @@
 import { describe, it, expect } from "vitest";
 import {
   classifyHost,
+  pathAllowedOn,
   hostnameOf,
   hostnameOfUrl,
   isPublicApiPath,
@@ -114,6 +115,28 @@ describe("surface decision", () => {
     expect(pathAllowed("console", "/dashboard/plans")).toBe(true);
     expect(pathAllowed("console", "/api/user/keys")).toBe(true);
     expect(pathAllowed("console", "/_next/static/chunk.js")).toBe(true);
+  });
+
+  it("gates the encoded spelling the router will decode", () => {
+    // The console once reached the API through /api/%76%31/... because only the
+    // raw path was checked. The decoded path is what Next dispatches on.
+    expect(
+      pathAllowedOn("console", "/api/%76%31/chat/completions", "/api/v1/chat/completions"),
+    ).toBe(false);
+    expect(
+      pathAllowedOn("console", "/api/%61nthropic/v1/messages", "/api/anthropic/v1/messages"),
+    ).toBe(false);
+    // On the API host an encoded API path is still the API.
+    expect(pathAllowedOn("api", "/api/%76%31/models", "/api/v1/models")).toBe(true);
+    // Plain paths behave as before.
+    expect(pathAllowedOn("console", "/login", "/login")).toBe(true);
+    expect(pathAllowedOn("api", "/v1/models", "/v1/models")).toBe(true);
+  });
+
+  it("classifies declared plan hosts as the API surface", () => {
+    const withPlans = { ...MAP, extraApiHosts: ["agent.example.com"] };
+    expect(classifyHost("agent.example.com", withPlans)).toBe("api");
+    expect(classifyHost("agent.example.com", MAP)).toBe("unknown");
   });
 
   it("refuses an unlisted host", () => {

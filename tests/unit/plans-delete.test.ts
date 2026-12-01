@@ -13,7 +13,15 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { __resetDbForTest } from "@/lib/db/sqlite";
 import { createPlan, deletePlan, getPlanById } from "@/lib/db/plans";
-import { createApiKey, getApiKeyById, listAllApiKeys } from "@/lib/db/keys";
+import {
+  createApiKey,
+  deleteApiKey,
+  getApiKeyById,
+  listAllApiKeys,
+  listApiKeyIdsForUsage,
+} from "@/lib/db/keys";
+import { recordUsage } from "@/lib/db/usage";
+import { planProviderId } from "@/lib/plans/usage";
 import { createUser } from "@/lib/db/users";
 
 async function seed() {
@@ -51,6 +59,29 @@ describe("deletePlan", () => {
     expect(await getApiKeyById(keeperKey.key.id)).not.toBeNull();
     expect(await getApiKeyById(ordinary.key.id)).not.toBeNull();
     expect((await listAllApiKeys()).length).toBe(2);
+  });
+
+  it("keeps plan traffic out of relay usage after the key is deleted", async () => {
+    const { user, doomedKey } = await seed();
+    await recordUsage({
+      apiKeyId: doomedKey.key.id,
+      userId: user.id,
+      providerId: planProviderId("plan-x"),
+      model: "m",
+      upstreamModel: "m",
+      promptTokens: 5,
+      completionTokens: 3,
+      creditsUsed: 0,
+      status: "success",
+    });
+
+    // While the key exists, the plan_id subquery excludes it.
+    expect(await listApiKeyIdsForUsage(user.id)).not.toContain(doomedKey.key.id);
+
+    // After the key row is gone, the exclusion must still hold — otherwise the
+    // plan's vendor traffic reappears as relay usage.
+    await deleteApiKey(doomedKey.key.id);
+    expect(await listApiKeyIdsForUsage(user.id)).not.toContain(doomedKey.key.id);
   });
 
   it("reports false for a plan that does not exist", async () => {

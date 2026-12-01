@@ -61,6 +61,14 @@ export function ssePassthrough(
   };
 
   const onAbort = (): void => {
+    cleanup();
+    // A trailing frame that arrived without its newline is still a frame; the
+    // cancel path below flushes it, so the abort path must too or that usage
+    // frame is lost every time a client disconnects at the wrong byte.
+    if (pending) {
+      opts.onLine(pending);
+      pending = "";
+    }
     void reader.cancel().catch(() => {});
     void settleOnce("aborted");
   };
