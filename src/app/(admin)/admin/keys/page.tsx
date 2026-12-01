@@ -3,6 +3,7 @@ export const dynamic = "force-dynamic";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listAllApiKeys } from "@/lib/db/keys";
 import { ASSISTANT_KEY_LABEL, assistantKeyLabel } from "@/lib/assistant-key-label";
+import { listPlans } from "@/lib/db/plans";
 import { listUsers } from "@/lib/db/users";
 import { Card } from "@/components/ui/Card";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
@@ -23,7 +24,7 @@ import { SectionPageLayout } from "@/components/layouts";
 import { CreateKeyButton } from "./CreateKeyButton";
 import { KeyActions } from "./KeyActions";
 import { KeyGroup } from "./KeyGroup";
-import { KeyRound } from "lucide-react";
+import { KeyRound, Package } from "lucide-react";
 
 export default async function KeysPage() {
   const user = await getCurrentUser();
@@ -33,10 +34,24 @@ export default async function KeysPage() {
   const timeZone = timezoneToIana(user.timezone);
 
   const { t } = await getT();
-  const [{ users }, keys] = await Promise.all([
+  const [{ users }, allKeys, plans] = await Promise.all([
     listUsers({ limit: 200 }),
-    listAllApiKeys({ excludePlanKeys: true }),
+    // Both classes of key live here now, in two sections: an operator revokes a
+    // plan key from the same page as any other, and the split keeps them from
+    // being read as one list.
+    listAllApiKeys(),
+    listPlans(),
   ]);
+  const keys = allKeys.filter((k) => !k.planId);
+  const planKeys = allKeys.filter((k) => k.planId);
+  const planNameById = new Map(plans.map((p) => [p.id, p.name]));
+  const planGroups = new Map<string, typeof planKeys>();
+  for (const key of planKeys) {
+    const planId = key.planId as string;
+    const bucket = planGroups.get(planId);
+    if (bucket) bucket.push(key);
+    else planGroups.set(planId, [key]);
+  }
 
   const userLabelById = new Map(
     users.map((u) => [u.id, formatUserIdentity(u.username, u.displayName)]),
@@ -87,6 +102,9 @@ export default async function KeysPage() {
         <CreateKeyButton users={users.map((u) => ({ id: u.id, username: u.username, displayName: u.displayName }))} />
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
+        <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+          {t("admin.keys.section.keys")}
+        </h2>
         <Card padded={false} className="overflow-hidden">
           {keys.length === 0 ? (
             <div className="p-4 sm:p-6">
@@ -169,6 +187,64 @@ export default async function KeysPage() {
                   </KeyGroup>
                 );
               })}
+            </div>
+          )}
+        </Card>
+
+        <h2 className="mb-2 mt-6 text-sm font-medium text-muted-foreground">
+          {t("admin.keys.section.plans")}
+        </h2>
+        <Card padded={false} className="overflow-hidden">
+          {planKeys.length === 0 ? (
+            <div className="p-4 sm:p-6">
+              <EmptyState
+                icon={<Package className="h-5 w-5" />}
+                title={t("admin.keys.plans.empty")}
+              />
+            </div>
+          ) : (
+            <div className="divide-y divide-border">
+              {[...planGroups.entries()].map(([planId, groupKeys]) => (
+                <KeyGroup
+                  key={planId}
+                  label={planNameById.get(planId) ?? planId}
+                  meta={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
+                  countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
+                  toggleHint={t("admin.keys.groups.toggle")}
+                >
+                  <Table bare>
+                    <THead>
+                      <TR>
+                        <TH>{t("admin.keys.table.owner")}</TH>
+                        <TH>{t("admin.keys.create.label")}</TH>
+                        <TH>{t("dashboard.table.status")}</TH>
+                        <TH className="w-20 text-right">{t("common.actions")}</TH>
+                      </TR>
+                    </THead>
+                    <TBody>
+                      {groupKeys.map((k) => (
+                        <TR key={k.id}>
+                          <TD className="text-muted-foreground">
+                            {userLabelById.get(k.userId) ?? k.userId}
+                          </TD>
+                          <TD>
+                            <div className="font-medium">{assistantKeyLabel(k.label, t)}</div>
+                            <div className="font-mono text-xs text-muted-foreground">
+                              {k.keyPrefix}…
+                            </div>
+                          </TD>
+                          <TD>
+                            <KeyStatusBadge apiKey={k} />
+                          </TD>
+                          <TD className="text-right">
+                            <KeyActions apiKey={k} />
+                          </TD>
+                        </TR>
+                      ))}
+                    </TBody>
+                  </Table>
+                </KeyGroup>
+              ))}
             </div>
           )}
         </Card>
