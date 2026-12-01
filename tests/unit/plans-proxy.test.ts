@@ -5,9 +5,9 @@
  * `docs/套餐透传协议/README.md`.
  *
  * These are not style assertions: each case here is a request the vendor
- * actually rejects when it is wrong. `x-api-key` on the Mavis gateway is a 401
- * even with a correct bearer token, and a `User-Agent` that is not
- * `MiniMaxAgent` reaches a different routing rule than MiniMax Code itself.
+ * actually rejects when it is wrong. A missing credential header is a 401, and a
+ * `User-Agent` that is not `MiniMaxAgent` reaches a different routing rule than
+ * MiniMax Code itself.
  */
 import { describe, it, expect } from "vitest";
 import { encryptSecret } from "@/lib/crypto/secrets";
@@ -51,7 +51,7 @@ function headersFor(baseUrl: string, suffix: string, incoming: Record<string, st
  */
 describe("multi-upstream selection", () => {
   const UPSTREAMS: PlanUpstream[] = [
-    { id: "agent", host: "agent.example.com", baseUrl: "https://agent.minimax.cn/mavis/api/v1/llm" },
+    { id: "agent", host: "agent.example.com", baseUrl: "https://api.minimax.cn/anthropic" },
     { id: "api", host: "api.example.com", baseUrl: "https://api.minimaxi.com" },
     { id: "fallback", host: "", baseUrl: "https://api.minimax.io" },
   ];
@@ -121,7 +121,7 @@ describe("multi-upstream selection", () => {
         search: new URLSearchParams(),
         host: "agent.example.com",
       }).url;
-      expect(url.toString()).toBe("https://agent.minimax.cn/mavis/api/v1/llm/v1/messages");
+      expect(url.toString()).toBe("https://api.minimax.cn/anthropic/v1/messages");
     });
 
     it("refuses a Host the plan is not bound to, naming the ones it is", () => {
@@ -153,12 +153,11 @@ describe("resolvePlanTarget", () => {
     expect(resolve("https://api.minimax.io", "/anthropic/v1/messages").toString()).toBe(
       "https://api.minimax.io/anthropic/v1/messages",
     );
-    // A base that already carries a prefix keeps it — this is how the Mavis
-    // gateway is configured (`https://agent.minimaxi.com/mavis/api/v1/llm`),
-    // with no version segment of its own. A base that also carried `/v1` would
-    // produce `…/v1/v1/messages`, which is why the protocol says not to.
-    expect(resolve("https://agent.minimaxi.com/mavis/api/v1/llm", "/v1/messages").toString()).toBe(
-      "https://agent.minimaxi.com/mavis/api/v1/llm/v1/messages",
+    // A base that already carries a prefix keeps it. A base that also carried
+    // `/v1` would produce `…/v1/v1/messages`, which is why the protocol says not
+    // to put a version segment in a plan base.
+    expect(resolve("https://api.minimax.cn/anthropic", "/v1/messages").toString()).toBe(
+      "https://api.minimax.cn/anthropic/v1/messages",
     );
   });
 
@@ -203,15 +202,16 @@ describe("planRequestHeaders", () => {
     expect(headers.get("x-api-key")).toBe(KEY);
   });
 
-  it("removes x-api-key on the Mavis gateway instead of rewriting it", () => {
+  it("sets x-api-key on every upstream, with no per-host exceptions", () => {
+    // The app no longer adapts to the Mavis gateway, so there is no target that
+    // gets a different credential shape: every plan call carries both headers.
     const headers = headersFor(
-      "https://agent.minimax.io/mavis/api/v1/llm/v1",
-      "/v1/messages",
-      { "X-Mavis-Agent-Id": "main", "User-Agent": "MiniMaxAgent" },
+      "https://api.minimaxi.com",
+      "/anthropic/v1/messages",
+      { "User-Agent": "MiniMaxAgent" },
     );
     expect(headers.get("authorization")).toBe(`Bearer ${KEY}`);
-    // Present alongside a valid bearer is exactly the shape that 401s.
-    expect(headers.has("x-api-key")).toBe(false);
+    expect(headers.get("x-api-key")).toBe(KEY);
   });
 
   it("never forwards the relay key the client authenticated with", () => {
@@ -226,10 +226,11 @@ describe("planRequestHeaders", () => {
     expect([...headers.values()].some((v) => v.includes("sk-relay-key"))).toBe(false);
   });
 
-  it("fills Code's identity headers for MiniMax when the client sent none", () => {
+  it("fills Code's user agent for MiniMax when the client sent none", () => {
     const headers = headersFor("https://api.minimax.io", "/anthropic/v1/messages");
     expect(headers.get("user-agent")).toBe("MiniMaxAgent");
-    expect(headers.get("x-mavis-agent-id")).toBe("main");
+    // The Mavis-only identity header is not invented for the plain API.
+    expect(headers.has("x-mavis-agent-id")).toBe(false);
   });
 
   it("keeps the client's own identity headers rather than overwriting them", () => {

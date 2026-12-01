@@ -22,11 +22,10 @@
  * rejects the request without it:
  *
  *   - `Authorization: Bearer` is mandatory and is always set from the plan;
- *   - the Mavis gateway rejects a request that carries `x-api-key` *as well*,
- *     so that header is dropped for those upstreams rather than merely
- *     rewritten;
- *   - MiniMax routes on the Code client's identity headers (`User-Agent`,
- *     `X-Mavis-Agent-Id`), which a plain SDK never sends.
+ *   - the plain API also accepts `x-api-key`, which is set as well so clients
+ *     that only speak that shape work unchanged;
+ *   - MiniMax routing may look at the client's `User-Agent`; a plain SDK never
+ *     sends one, so a default fills the gap.
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
 import {
@@ -86,16 +85,6 @@ function isMiniMaxHost(url: URL): boolean {
   return MINIMAX_HOST.test(url.hostname);
 }
 
-/**
- * The Mavis Code gateway — `agent.minimax.*` with a `/mavis/` path prefix — which
- * is stricter than the direct API: it authenticates on `Authorization` alone and
- * answers `401 auth failed` when `x-api-key` is present even alongside a
- * correct bearer token.
- */
-function isMavisGateway(url: URL): boolean {
-  return /^agent\.minimaxi?\./i.test(url.hostname) && url.pathname.includes("/mavis/");
-}
-
 /** A path segment that could escape the plan origin. */
 function assertSafeSuffix(suffix: string): void {
   if (!suffix.startsWith("/")) throw new Error("plan path must start with /");
@@ -115,11 +104,10 @@ function assertSafeSuffix(suffix: string): void {
  * Resolve the vendor URL for a plan call.
  *
  * `host` is the gateway Host the client dialled. It decides *which* of the
- * plan's upstreams answers — `agent.example.com` may forward to the Mavis
- * gateway while `api.example.com` forwards to the direct API, and the two want
- * different paths and different headers for the same conversation. A host that
- * matches no upstream is refused by name rather than silently served by the
- * wrong account, because the client would only see the vendor's 404/401.
+ * plan's upstreams answers — a deployment may bind several vendor surfaces to
+ * different domains, and each wants its own base URL. A host that matches no
+ * upstream is refused by name rather than silently served by the wrong account,
+ * because the client would only see the vendor's 404/401.
  *
  * The suffix arrives raw (Next hands back decoded segments), so it is appended
  * to the chosen upstream's base path rather than built from `params` — a vendor
@@ -166,10 +154,10 @@ export function resolvePlanTarget(args: {
  * the client sent (`content-type`, `anthropic-version`, `anthropic-beta`,
  * `accept`, ...) carried through untouched.
  *
- * `target` is needed because the required header set depends on the upstream,
- * not on the plan: the same account is reachable both through
- * `api.minimax.*` under `/anthropic` and through the Mavis gateway, and the two
- * disagree about which credential headers they tolerate.
+ * The plain API accepts both `Authorization` and `x-api-key`, so both are set:
+ * clients come in both shapes, and the vendor tolerates the pair. The Mavis
+ * gateway (`agent.minimax.*`) is deliberately not supported — it answers OAuth
+ * session tokens only, so no plan credential can be sent to it.
  */
 export function planRequestHeaders(args: {
   plan: Plan;
@@ -187,17 +175,15 @@ export function planRequestHeaders(args: {
   const credential = decryptSecret(plan.encryptedApiKey);
   headers.set("Authorization", `Bearer ${credential}`);
 
-  // The direct Anthropic surface accepts `x-api-key` and is what clients that
-  // only speak that shape expect, so it is kept everywhere except the one
-  // upstream that refuses it.
-  if (!isMavisGateway(target)) headers.set("x-api-key", credential);
+  // The Anthropic surface accepts `x-api-key` and is what clients that only
+  // speak that shape expect.
+  headers.set("x-api-key", credential);
 
   // MiniMax Code's own requests carry these; a request from a plain SDK does
   // not, and the vendor's routing may look for them. A client that sent its own
   // value keeps it — we fill gaps, we do not rewrite.
-  if (isMiniMaxHost(target)) {
-    if (!headers.has("user-agent")) headers.set("User-Agent", "MiniMaxAgent");
-    if (!headers.has("x-mavis-agent-id")) headers.set("X-Mavis-Agent-Id", "main");
+  if (isMiniMaxHost(target) && !headers.has("user-agent")) {
+    headers.set("User-Agent", "MiniMaxAgent");
   }
 
   return headers;

@@ -104,19 +104,17 @@ Dokku 会在**首次部署时自动生成一个 64 字符的加密安全随机�
 
 ## 5. 绑域名 + 签证书
 
-Dokku 全局域名只决定**子域名规则**，应用本身还要单独绑定。三个名字指向
-同一个 app —— 控制台、API、套餐的 agent 上游，代码完全一样，区别只在
-应用读到的 `Host`：
+Dokku 全局域名只决定**子域名规则**，应用本身还要单独绑定。两个名字指向
+同一个 app —— 控制台与 API，代码完全一样，区别只在应用读到的 `Host`：
 
 ```bash
-dokku domains:set relay-ab api.example.com platform.example.com agent.example.com
+dokku domains:set relay-ab api.example.com platform.example.com
 ```
 
 | 域名 | 用途 |
 |---|---|
 | `api.example.com` | 用户填进客户端的 API 地址（`RELAY_PUBLIC_URL`） |
 | `platform.example.com` | 控制面板（`RELAY_CONSOLE_URL`） |
-| `agent.example.com` | 套餐的 agent 侧上游，绑定关系见套餐设置 |
 
 确保 DNS 的 A 记录已指向这台服务器。签 Let's Encrypt 证书：
 
@@ -131,22 +129,18 @@ sudo dokku letsencrypt:cron-job --add
 
 ### 5.1 把套餐的上游绑到域名上
 
-三个域名不是三套服务，是同一份代码读到不同的 `Host`。套餐的上游表就是**按 `Host`
+每个域名只是同一份代码读到不同的 `Host`。套餐的上游表就是**按 `Host`
 选行**的，一行一个域名（控制面板 → 套餐 → 上游地址，每行填本站域名 + 厂商地址）：
 
 | 本站域名 | 厂商地址 |
 |---|---|
-| `agent.example.com` | `https://agent.minimax.cn/mavis/api/v1/llm` |
 | `api.example.com` | `https://api.minimax.cn` |
 | （留空） | 兜底：其余域名走这一行 |
 
-`agent` 这一行填厂商网关还是普通 API，取决于套餐凭据有没有 Mavis 权限：实测
-TokenPlan 凭据在 `agent.minimax.*/mavis/` 上直接 401，于是把它指到
-`https://api.minimax.cn/anthropic`，字段照样保留，客户端基址不变。
-
-客户端基址一律填 `https://<本站域名>/v1`，**不要带厂商前缀** —— 网关只重写
-`/v1`、`/anthropic`、`/v1beta` 三个前缀，带前缀的地址在网关就 404。厂商的路径
-前缀属于上游的 baseUrl。
+**不再有 `agent` 行。** Mavis 网关（`agent.minimax.*`）只接受 OAuth 会话令牌：
+实测 API Key 在 `Authorization` 下得到 `401 auth failed`，在 `x-api-key` 下得到
+`401 token is required`（与匿名相同）。所以凭据方案对它无意义，产品侧也不再适配；
+若仍留着旧的 `agent` 行，只会让发到该域名的请求得到厂商的 401。
 
 选中顺序：`Host` 精确匹配 → 兜底行 → 400 `invalid_path`。绑定关系存在数据库的
 `plans.upstreams` 列里，不在环境变量里，所以改绑定不用重新部署。
