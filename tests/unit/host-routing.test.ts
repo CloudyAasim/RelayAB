@@ -57,8 +57,22 @@ describe("path classification", () => {
   });
 
   it("keeps the build's own assets and the health probe common to both", () => {
-    for (const path of ["/_next/static/chunk.js", "/healthz", "/favicon.ico"]) {
+    for (const path of ["/_next/static/chunk.js", "/_next/image", "/healthz", "/favicon.ico"]) {
       expect(isSharedPath(path), path).toBe(true);
+    }
+  });
+
+  it("does not treat page-data routes as assets", () => {
+    // /_next/data/<build>/... carries page props; it belongs to the console.
+    expect(isSharedPath("/_next/data/build-1/dashboard.json")).toBe(false);
+    expect(isPublicApiPath("/_next/data/build-1/dashboard.json")).toBe(false);
+  });
+
+  it("treats Next's internal API spelling as the public API too", () => {
+    // The console once reached model calls through /api/anthropic/... because
+    // only the pretty prefix was blocked. Both spellings are API traffic.
+    for (const path of ["/api/v1/chat/completions", "/api/anthropic/v1/messages", "/api/v1beta/models/x"]) {
+      expect(isPublicApiPath(path), path).toBe(true);
     }
   });
 });
@@ -91,6 +105,10 @@ describe("surface decision", () => {
     expect(pathAllowed("console", "/v1/messages")).toBe(false);
     expect(pathAllowed("console", "/anthropic/v1/messages")).toBe(false);
     expect(pathAllowed("console", "/v1beta/models/x")).toBe(false);
+    // The internal spelling must be refused too — this was the live bypass.
+    expect(pathAllowed("console", "/api/v1/chat/completions")).toBe(false);
+    expect(pathAllowed("console", "/api/anthropic/v1/messages")).toBe(false);
+    expect(pathAllowed("console", "/api/v1beta/models/x")).toBe(false);
     // The console's own routes stay: they are how the panel works.
     expect(pathAllowed("console", "/login")).toBe(true);
     expect(pathAllowed("console", "/dashboard/plans")).toBe(true);
@@ -107,5 +125,6 @@ describe("surface decision", () => {
     // artifacts and a status line, not either surface's content.
     expect(pathAllowed("unknown", "/_next/static/chunk.js")).toBe(true);
     expect(pathAllowed("unknown", "/healthz")).toBe(true);
+    expect(pathAllowed("unknown", "/_next/data/build-1/x.json")).toBe(false);
   });
 });

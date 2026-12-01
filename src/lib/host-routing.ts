@@ -18,11 +18,32 @@
 
 export type Surface = "api" | "console" | "unknown";
 
-/** Paths that are the public API, by client-visible prefix. */
-export const PUBLIC_API_PREFIXES = ["/v1", "/anthropic", "/v1beta"] as const;
+/**
+ * Paths that are the public API.
+ *
+ * The client-visible spellings are `/v1`, `/anthropic`, `/v1beta`, but Next
+ * also answers the same handlers at their internal spelling (`/api/v1/...`,
+ * `/api/anthropic/...`). Both are listed: blocking only the pretty form left
+ * the console domain able to reach model calls through the internal one —
+ * verified against the live deployment, not assumed.
+ */
+export const PUBLIC_API_PREFIXES = [
+  "/v1",
+  "/anthropic",
+  "/v1beta",
+  "/api/v1",
+  "/api/anthropic",
+  "/api/v1beta",
+] as const;
 
-/** Paths both surfaces may serve: the build's own assets and the health probe. */
-export const SHARED_PREFIXES = ["/_next", "/healthz", "/favicon.ico"] as const;
+/**
+ * Paths both surfaces may serve: the build's own assets and the health probe.
+ *
+ * `/_next/static` and `/_next/image` only — not `/_next` as a whole, because
+ * `/_next/data/<build>/...` carries page props and is the console's data, not
+ * an asset.
+ */
+export const SHARED_PREFIXES = ["/_next/static", "/_next/image", "/healthz", "/favicon.ico"] as const;
 
 function onBoundary(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
