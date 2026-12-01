@@ -41,10 +41,22 @@ const HOP_BY_HOP = new Set([
   "upgrade",
   "host",
   "content-length",
-  // The relay's own credential, never the vendor's.
+  // The relay's own credential, never the vendor's. `resolveAuthHeader` also
+  // accepts these two headers, so leaving them in forwarded a valid relay key
+  // to the vendor's logs.
   "authorization",
+  "x-api-key",
+  "x-goog-api-key",
   "cookie",
+  // Hop metadata from our proxy, not the client's.
+  "x-forwarded-for",
+  "x-forwarded-host",
+  "x-forwarded-port",
+  "x-forwarded-proto",
 ]);
+
+/** Query parameters that carry a credential rather than a request. */
+const CREDENTIAL_QUERY = new Set(["api_key", "key"]);
 
 /** A path segment that could escape the provider origin. */
 function isUnsafeSegment(segment: string): boolean {
@@ -85,8 +97,12 @@ export function resolveRawTarget(args: {
   const url = new URL(`${base.pathname.replace(/\/$/, "")}${suffix}`, base.origin);
   if (url.origin !== base.origin) throw new Error("raw path escapes the provider origin");
 
-  // The client's query string is the vendor's query string.
-  for (const [key, value] of search.entries()) url.searchParams.append(key, value);
+  // The client's query string is the vendor's query string — except the
+  // parameters that carried the relay key into this handler.
+  for (const [key, value] of search.entries()) {
+    if (CREDENTIAL_QUERY.has(key.toLowerCase())) continue;
+    url.searchParams.append(key, value);
+  }
 
   const headers = new Headers();
   for (const [key, value] of Object.entries(spec?.transport.headers ?? {})) {

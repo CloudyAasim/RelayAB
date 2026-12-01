@@ -31,6 +31,7 @@
  * otherwise leak upstream (see `planRequestHeaders`).
  */
 import type { ApiKey } from "@/lib/db/types";
+import { touchApiKeyLastUsed } from "@/lib/db/keys";
 import { getPlanById } from "@/lib/db/plans";
 import { proxyError } from "@/lib/proxy/errors";
 import { rawResponseHeaders } from "@/lib/media/passthrough";
@@ -131,6 +132,14 @@ export async function forwardToPlan(
       "upstream_unreachable",
       err instanceof Error ? err.message : "upstream request failed",
     );
+  }
+
+  // "Last used" is a fact about the key, not about the body: record it for any
+  // successful call, including ones whose vendor usage this relay cannot read.
+  if (upstream.ok) {
+    void touchApiKeyLastUsed(key.id).catch((err) => {
+      console.error("[relayab] plan key last-used update failed:", err);
+    });
   }
 
   const responseHeaders = rawResponseHeaders(upstream.headers);

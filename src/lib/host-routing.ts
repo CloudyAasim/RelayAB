@@ -80,6 +80,15 @@ export function hostnameOfUrl(value: string | null | undefined): string {
 export interface HostMap {
   apiHost: string;
   consoleHost: string;
+  /**
+   * Additional hostnames that belong to the API surface.
+   *
+   * A plan may bind its upstream to its own domain (`agent.example.com`), and
+   * that domain answers model calls by design. Without this list the host gate
+   * would refuse it before plan routing ever ran, so those hosts are declared
+   * here (from RELAY_PLAN_HOSTS) and classified as API.
+   */
+  extraApiHosts?: readonly string[];
 }
 
 /** True when both surfaces are configured; otherwise the split is off. */
@@ -92,6 +101,7 @@ export function classifyHost(host: string | null | undefined, map: HostMap): Sur
   if (!h) return "unknown";
   if (h === map.apiHost) return "api";
   if (h === map.consoleHost) return "console";
+  if (map.extraApiHosts?.includes(h)) return "api";
   return "unknown";
 }
 
@@ -103,4 +113,26 @@ export function pathAllowed(surface: Surface, pathname: string): boolean {
   // An unknown host is refused outright: the default server must not become a
   // third door into either surface.
   return false;
+}
+
+/**
+ * The gate, applied to the path as written **and** as the router will decode it.
+ *
+ * Next matches routes on the percent-decoded path, so `/api/%76%31/models`
+ * reaches the same handler as `/api/v1/models`. Checking only the raw spelling
+ * let the console domain through that exact request — found by review, not by
+ * the tests, which called `pathAllowed` directly and never saw a round trip.
+ *
+ * The two surfaces combine the checks differently, because a false positive and
+ * a false negative are not equally bad:
+ *   - console: must be allowed under **both** spellings (a decoded API path
+ *     must not slip through in encoded form);
+ *   - api: allowed if **either** spelling is API traffic (an encoded API path
+ *     is still the API).
+ */
+export function pathAllowedOn(surface: Surface, rawPath: string, decodedPath: string): boolean {
+  if (surface !== "console") {
+    return pathAllowed(surface, rawPath) || pathAllowed(surface, decodedPath);
+  }
+  return pathAllowed(surface, rawPath) && pathAllowed(surface, decodedPath);
 }

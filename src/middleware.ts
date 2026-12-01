@@ -54,7 +54,14 @@ function cleanDoubleV1Path(path: string): string {
  * as defence in depth (the handlers also read cookies, which makes them
  * dynamic, but an explicit header is cheap and unambiguous).
  */
-const NO_STORE_API_PREFIXES = ["/api/auth", "/api/admin", "/api/user"] as const;
+const NO_STORE_API_PREFIXES = [
+  "/api/auth",
+  "/api/admin",
+  "/api/user",
+  // Assistant threads and artifacts are per-user too; without this a shared
+  // cache in front of the app could serve one account's list to another.
+  "/api/assistant",
+] as const;
 
 function isNoStoreApiPath(pathname: string): boolean {
   return NO_STORE_API_PREFIXES.some(
@@ -177,8 +184,9 @@ export function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Skip static assets and Next internals.
-  matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|fonts/|.*\\.(?:png|svg|ico|webp|woff2?)$).*)",
-  ],
+  // Only true static assets skip the gate. The old extension-based skip
+  // (`*.png` and friends) let any API route carrying such a suffix — e.g.
+  // `/api/v1/raw/openai/images/x.png` — be served on the console host without
+  // the host check ever running.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|fonts/).*)"],
 };

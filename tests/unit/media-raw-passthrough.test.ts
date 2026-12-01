@@ -148,6 +148,30 @@ describe("raw media passthrough", () => {
     expect(seen[0].body).toContain("a cat");
   });
 
+  it("never forwards the relay key in x-api-key, x-goog-api-key or the query", async () => {
+    const { plain, providerId } = await seed();
+    const res = await call(rawPOST, {
+      plain,
+      providerId,
+      sub: "/v1/image_generation",
+      query: `model=image-01&api_key=${plain}&key=${plain}`,
+      body: JSON.stringify({ prompt: "a cat" }),
+      // The same key in the two carriers resolveAuthHeader also accepts.
+      headers: { "x-api-key": plain, "x-goog-api-key": plain },
+    });
+    expect(res.status).toBe(201);
+
+    const [sent] = seen;
+    expect(sent.headers.get("x-api-key")).toBeNull();
+    expect(sent.headers.get("x-goog-api-key")).toBeNull();
+    expect(sent.headers.get("authorization")).toBe("Bearer vendor-key");
+    // The credential query params are stripped; request params stay.
+    expect(sent.url).toContain("model=image-01");
+    expect(sent.url).not.toContain("api_key");
+    expect(sent.url).not.toContain(`key=${plain}`);
+    expect(sent.url).not.toContain(plain);
+  });
+
   it("bills the submit once and not the polls", async () => {
     const { plain, providerId, keyId } = await seed();
 

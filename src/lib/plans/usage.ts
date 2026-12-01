@@ -111,7 +111,10 @@ export function createSseUsageCollector(): {
       dataBuf += (dataBuf ? "\n" : "") + line.slice(5).trim();
       return;
     }
-    if (line === "") handleEvent();
+    // A CRLF (or bare CR) frame separator arrives as a line whose only content
+    // is whitespace; treating only "" as the separator merged every event into
+    // one unparseable buffer and recorded nothing.
+    if (line.trim() === "") handleEvent();
   };
 
   return {

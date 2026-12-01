@@ -44,6 +44,43 @@ const host = process.env.RELAYAB_HOST ?? "0.0.0.0";
 
 /** The public path of the realtime surface. */
 const REALTIME_PATH = "/v1/realtime";
+
+/**
+ * Whether this request may reach the realtime bridge.
+ *
+ * The bridge is mounted on the raw HTTP server, before Next and therefore
+ * before the middleware that enforces the panel/API split. Without this check
+ * the console domain could open model sessions at /v1/realtime while every
+ * other API path on that host returned 404.
+ *
+ * Mirrors the middleware's rule: both variables set means strict; only the API
+ * host (and declared plan hosts) may connect; a malformed pair fails closed.
+ */
+function realtimeHostAllowed(req) {
+  const rawApi = (process.env.RELAY_PUBLIC_URL ?? "").trim();
+  const rawConsole = (process.env.RELAY_CONSOLE_URL ?? "").trim();
+  if (!rawApi && !rawConsole) return true;
+  const hostnameOf = (value) => {
+    try {
+      return new URL(value).hostname.toLowerCase();
+    } catch {
+      return "";
+    }
+  };
+  const apiHost = hostnameOf(rawApi);
+  const consoleHost = hostnameOf(rawConsole);
+  if (!apiHost || !consoleHost) return false;
+  const extra = (process.env.RELAY_PLAN_HOSTS ?? "")
+    .split(",")
+    .map((host) => host.trim().toLowerCase())
+    .filter(Boolean);
+  const host = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase()
+    .replace(/:[0-9]+$/, "");
+  return host === apiHost || extra.includes(host);
+}
 /** Where the bridge puts itself. */
 const BRIDGE_KEY = "__relayabRealtimeBridge";
 
@@ -149,6 +186,11 @@ async function bridgeRealtime(req, socket, head) {
 const server = http.createServer((req, res) => {
   const path = (req.url ?? "").split("?")[0];
   if (path === REALTIME_PATH) {
+    if (!realtimeHostAllowed(req)) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.end("Not Found");
+      return;
+    }
     upgradeRequired(res);
     return;
   }
@@ -162,6 +204,10 @@ server.on("clientError", (err, socket) => {
 
 server.on("upgrade", (req, socket, head) => {
   const path = (req.url ?? "").split("?")[0];
+  if (path === REALTIME_PATH && !realtimeHostAllowed(req)) {
+    socket.end("HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n");
+    return;
+  }
   if (path !== REALTIME_PATH) {
     // Not ours. Next.js keeps its own upgrade handling (the dev server's
     // hot-reload socket lives here).
