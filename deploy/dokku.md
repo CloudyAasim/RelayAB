@@ -116,6 +116,18 @@ dokku domains:set relay-ab api.example.com platform.example.com
 | `api.example.com` | 用户填进客户端的 API 地址（`RELAY_PUBLIC_URL`） |
 | `platform.example.com` | 控制面板（`RELAY_CONSOLE_URL`） |
 
+**分离两个域名（可选但推荐）。** 两个环境变量同时设置时，中间件会强制分域：
+`RELAY_PUBLIC_URL` 的主机只应答 `/v1`、`/anthropic`、`/v1beta` 与 `/healthz`，
+`RELAY_CONSOLE_URL` 的主机拒绝这三组前缀，其余主机一律 404（静态资源与
+`/healthz` 除外）。只设其中一个时保持单域名行为，不做任何拒绝。
+
+```bash
+dokku config:set relay-ab   RELAY_PUBLIC_URL=https://api.example.com   RELAY_CONSOLE_URL=https://platform.example.com
+```
+
+这两个值必须与控制面板「系统设置」里的两个域名一致：面板设置决定页面上写出的
+链接，环境变量决定允许访问哪一边；不一致时链接会指向一个被中间件拒绝的主机。
+
 确保 DNS 的 A 记录已指向这台服务器。签 Let's Encrypt 证书：
 
 ```bash
