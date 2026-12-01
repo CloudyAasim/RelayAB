@@ -23,6 +23,7 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Check, Copy, KeyRound, Loader2, Sparkles } from "lucide-react";
 import type { PlanUsageSummary } from "@/lib/plans/usage";
+import { formatNumber } from "@/lib/utils";
 
 export interface QuotaWindow {
   model: string;
@@ -483,17 +484,13 @@ function UsagePanel({ usage, labels }: { usage: PlanUsageView; labels: PlanCardL
         {rows.map(([label, value]) => (
           <div key={label} className="rounded border border-border/60 px-2 py-1.5">
             <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="font-mono text-sm">{formatTokens(value.totalTokens)}</p>
+            <p className="font-mono text-sm">{formatNumber(value.totalTokens)}</p>
             <p className="text-xs text-muted-foreground">
-              {labels.usageRequests}: {formatTokens(value.requests)}
+              {labels.usageRequests}: {formatNumber(value.requests)}
             </p>
           </div>
         ))}
       </div>
     </div>
   );
-}
-
-function formatTokens(n: number): string {
-  return new Intl.NumberFormat().format(n);
 }
