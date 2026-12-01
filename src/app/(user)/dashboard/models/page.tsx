@@ -7,6 +7,7 @@ import { loadSearchConfig } from "@/lib/search/config";
 import { searchServices } from "@/lib/search/resolve";
 import { listSearchProviders } from "@/lib/db/search-providers";
 import { getT } from "@/lib/i18n/server";
+import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
 import { ModelsWorkspace } from "./ModelsWorkspace";
 
@@ -21,11 +22,15 @@ export default async function ModelsPage() {
   const sessionUser = await getCurrentUser();
   if (!sessionUser) redirect("/login");
 
-  const [{ t }, fullUser, catalog, settings] = await Promise.all([
+  const [{ t }, fullUser, catalog, settings, apiBase] = await Promise.all([
     getT(),
     getUserById(sessionUser.id),
     cachedBuildModelCatalog(),
     getSettings(),
+    // The testers call the gateway directly with the user's key, so they must
+    // address the API domain — not whichever host the panel is served from.
+    // The two are the same today and are meant to split later.
+    resolvePublicUrl(),
   ]);
 
   // Only an administrator can run the search probe; the route enforces it too,
@@ -143,6 +148,7 @@ export default async function ModelsPage() {
           else. */}
       <SectionPageLayout.Content>
         <ModelsWorkspace
+          apiBase={apiBase}
           catalogChatModels={catalogChatModels}
           catalogMediaModels={catalogMediaModels}
           rawLabels={rawLabels}

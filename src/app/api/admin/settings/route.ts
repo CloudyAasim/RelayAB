@@ -65,6 +65,7 @@ const DocPageSchema = z
 const UpdateSchema = z
   .object({
     publicUrl: z.string().url().optional(),
+    consoleUrl: z.string().url().optional(),
     siteName: z.string().max(120).optional(),
     siteDescription: z.string().max(500).optional(),
     supportContact: z.string().max(500).optional(),
@@ -117,6 +118,7 @@ export async function GET(): Promise<Response> {
         // stored setting — an operator editing the field should know which
         // one they are actually changing.
         envPublicUrl: cfg.RELAY_PUBLIC_URL ?? null,
+        envConsoleUrl: cfg.RELAY_CONSOLE_URL ?? null,
         // Which models exist, so the notes editor can offer the real ids
         // instead of making the operator type them from memory.
         models: catalog.models.map((m) => ({ id: m.id, kind: m.kind, displayName: m.displayName })),

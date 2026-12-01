@@ -40,6 +40,7 @@ type MediaModel = React.ComponentProps<typeof MediaTester>["models"][number];
 type Tab = "text" | "media" | "search";
 
 export function ModelsWorkspace({
+  apiBase,
   catalogChatModels,
   catalogMediaModels,
   gatewayLabels,
@@ -52,6 +53,8 @@ export function ModelsWorkspace({
   tabLabels,
   searchTest,
 }: {
+  /** API base the testers address; the panel host is only a fallback. */
+  apiBase: string;
   catalogChatModels: string[];
   catalogMediaModels: MediaModel[];
   gatewayLabels: GatewayLabels;
@@ -143,6 +146,7 @@ export function ModelsWorkspace({
       {tab === "text" && (
         <ModelTester
           embedded
+          apiBase={apiBase}
           chatModels={chatModels}
           labels={gatewayLabels}
           otherLabels={probeLabels}
@@ -152,7 +156,7 @@ export function ModelsWorkspace({
       )}
 
       {tab === "media" && (
-        <MediaTester embedded models={mediaModels} labels={mediaLabels} />
+        <MediaTester embedded apiBase={apiBase} models={mediaModels} labels={mediaLabels} />
       )}
 
       {tab === "search" && (

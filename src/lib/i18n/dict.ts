@@ -1082,11 +1082,12 @@ const zhCN: Dict = {
   "admin.search.recent.credits": "积分",
   "admin.search.recent.success": "成功",
   "admin.search.recent.error": "失败",
-  "admin.settings.publicUrl": "公开访问地址",
+  "admin.settings.publicUrl": "标准 API 域名",
+  "admin.settings.publicUrlHint": "客户端填写的接口地址，AI 助手、模型测试等内部调用也默认使用它。只填协议与域名，不要带 /v1。",
   "admin.settings.envConfigured": "环境变量已配置",
   "admin.settings.envOverride": "数据库设置会覆盖环境变量配置。",
-  "admin.settings.consoleUrl": "控制面板地址",
-  "admin.settings.consoleUrlHint": "由 RELAY_CONSOLE_URL 决定；不设时与「公开访问地址」同主机。这一项只能改环境变量，不在本页编辑。",
+  "admin.settings.consoleUrl": "控制面板域名",
+  "admin.settings.consoleUrlHint": "登录、文档、站点地图等绝对链接使用的地址；不填时与环境变量 RELAY_CONSOLE_URL 或标准 API 域名相同。会话 Cookie 绑定主机，改动后需要重新登录。",
 
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "管理员文档",
@@ -2951,11 +2952,12 @@ const en: Dict = {
   "admin.search.recent.credits": "Credits",
   "admin.search.recent.success": "Success",
   "admin.search.recent.error": "Failed",
-  "admin.settings.publicUrl": "Public URL",
+  "admin.settings.publicUrl": "Standard API domain",
+  "admin.settings.publicUrlHint": "The endpoint clients use; the AI assistant, model testers and other internal callers default to it too. Scheme and host only, without /v1.",
   "admin.settings.envConfigured": "Environment variable configured",
   "admin.settings.envOverride": "Database settings will override environment variable.",
-  "admin.settings.consoleUrl": "Console URL",
-  "admin.settings.consoleUrlHint": "Comes from RELAY_CONSOLE_URL; same host as the public URL when unset. Env-only — not editable here.",
+  "admin.settings.consoleUrl": "Console domain",
+  "admin.settings.consoleUrlHint": "Used for absolute links (sign-in, docs, sitemap). Falls back to RELAY_CONSOLE_URL, then to the standard API domain. Session cookies are host-scoped, so changing it signs users out.",
 
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "Admin Docs",

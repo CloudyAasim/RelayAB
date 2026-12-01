@@ -105,6 +105,8 @@ interface Labels {
 }
 
 interface Props {
+  /** API base to address; defaults to the page's own origin. */
+  apiBase?: string;
   models: MediaModelOption[];
   labels: Labels;
 }
@@ -201,6 +203,7 @@ function ArtifactDownload({ src, filename, label }: { src: string; filename: str
 }
 
 export function MediaTester({
+  apiBase,
   models,
   labels,
   embedded = false,
@@ -359,7 +362,7 @@ export function MediaTester({
     setVoice(applicableVoiceList[0].id);
   }, [capability, voices, voiceCustom, applicableVoiceList, voice]);
 
-  const base = typeof window !== "undefined" ? window.location.origin : "";
+  const base = apiBase || (typeof window !== "undefined" ? window.location.origin : "");
   const auth = { "Content-Type": "application/json", Authorization: `Bearer ${relayKey.trim()}` };
 
   async function run() {
