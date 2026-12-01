@@ -22,6 +22,13 @@ import {
 } from "@/lib/http/cors";
 import { usageViewCookieName, usageViewFromParams } from "@/lib/usage/view-prefs";
 import { isKnownDocsPath } from "@/lib/docs/sections";
+import {
+  classifyHost,
+  hostnameOfUrl,
+  pathAllowed,
+  splitConfigured,
+  type HostMap,
+} from "@/lib/host-routing";
 
 /**
  * Strip a duplicate /v1/ segment from the start of a URL path.
@@ -77,9 +84,37 @@ function stampResponse(
   return response;
 }
 
+/**
+ * The two hosts, when the operator has declared both.
+ *
+ * Both must be set before anything is refused: a deployment with only one
+ * configured is a single-host install, and gating it would take the site down
+ * the first time someone opened the "wrong" address.
+ */
+function hostSplit(): HostMap | null {
+  const map: HostMap = {
+    apiHost: hostnameOfUrl(process.env.RELAY_PUBLIC_URL),
+    consoleHost: hostnameOfUrl(process.env.RELAY_CONSOLE_URL),
+  };
+  return splitConfigured(map) ? map : null;
+}
+
 export function middleware(request: NextRequest) {
   const url = request.nextUrl;
   const cleanPath = cleanDoubleV1Path(url.pathname);
+
+  // Panel and API are separate products on separate domains. The API host may
+  // answer only the public API, and the console host may not answer it at all;
+  // any other hostname is refused rather than becoming a third door in.
+  const split = hostSplit();
+  if (split) {
+    const host =
+      request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+    const surface = classifyHost(host, split);
+    if (!pathAllowed(surface, cleanPath)) {
+      return new NextResponse("Not Found", { status: 404 });
+    }
+  }
 
   // Unknown docs slug → back to that surface's index. Done here (not in the
   // page) because the authenticated docs areas stream: once the response has

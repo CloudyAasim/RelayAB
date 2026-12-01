@@ -1,0 +1,85 @@
+/**
+ * src/lib/host-routing.ts
+ *
+ * Which surface a request may reach, decided by the host it arrived on.
+ *
+ * The deployment serves one Next.js build on two domains. That is fine until
+ * the two are meant to be separate products: the API host must not open the
+ * console, and the console host must not answer model calls. This module is the
+ * single table both the middleware and the tests read, so the split cannot be
+ * described one way in code and tested another.
+ *
+ * The public API paths are the ones `next.config.mjs` rewrites (`/v1`,
+ * `/anthropic`, `/v1beta`); middleware runs before the rewrite, so those are
+ * the spellings seen here. Everything else belongs to the console — including
+ * its own `/api/*` routes, which exist to serve the panel and are not part of
+ * the public API.
+ */
+
+export type Surface = "api" | "console" | "unknown";
+
+/** Paths that are the public API, by client-visible prefix. */
+export const PUBLIC_API_PREFIXES = ["/v1", "/anthropic", "/v1beta"] as const;
+
+/** Paths both surfaces may serve: the build's own assets and the health probe. */
+export const SHARED_PREFIXES = ["/_next", "/healthz", "/favicon.ico"] as const;
+
+function onBoundary(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+export function isPublicApiPath(pathname: string): boolean {
+  return PUBLIC_API_PREFIXES.some((prefix) => onBoundary(pathname, prefix));
+}
+
+export function isSharedPath(pathname: string): boolean {
+  return SHARED_PREFIXES.some((prefix) => onBoundary(pathname, prefix));
+}
+
+/** A host as it is compared: lower-case, no port, no trailing DNS root dot. */
+export function hostnameOf(host: string | null | undefined): string {
+  const raw = (host ?? "").trim().toLowerCase();
+  if (!raw) return "";
+  const bracketed = raw.startsWith("[");
+  const end = bracketed ? raw.indexOf("]") + 1 : raw.indexOf(":");
+  const name = end > 0 ? raw.slice(0, end) : raw;
+  return name.endsWith(".") ? name.slice(0, -1) : name;
+}
+
+/** The hostname of a configured base URL, or "" when it is not a URL. */
+export function hostnameOfUrl(value: string | null | undefined): string {
+  if (!value) return "";
+  try {
+    return hostnameOf(new URL(value).host);
+  } catch {
+    return "";
+  }
+}
+
+export interface HostMap {
+  apiHost: string;
+  consoleHost: string;
+}
+
+/** True when both surfaces are configured; otherwise the split is off. */
+export function splitConfigured(map: HostMap): boolean {
+  return map.apiHost.length > 0 && map.consoleHost.length > 0;
+}
+
+export function classifyHost(host: string | null | undefined, map: HostMap): Surface {
+  const h = hostnameOf(host);
+  if (!h) return "unknown";
+  if (h === map.apiHost) return "api";
+  if (h === map.consoleHost) return "console";
+  return "unknown";
+}
+
+/** Whether a surface may answer this path. */
+export function pathAllowed(surface: Surface, pathname: string): boolean {
+  if (isSharedPath(pathname)) return true;
+  if (surface === "api") return isPublicApiPath(pathname);
+  if (surface === "console") return !isPublicApiPath(pathname);
+  // An unknown host is refused outright: the default server must not become a
+  // third door into either surface.
+  return false;
+}
