@@ -2312,7 +2312,7 @@ async function getMyUsage(ctx: ToolContext): Promise<ToolResult> {
   // stays cheap on every authenticated request. Quota and allocation live on
   // the full row, so this has to go back for it.
   const full = await getUserById(ctx.user.id);
-  const { keys } = await listApiKeysByUser(ctx.user.id, { limit: 100 });
+  const { keys } = await listApiKeysByUser(ctx.user.id, { limit: 100, excludePlanKeys: true });
   const enabled = keys.filter((k) => k.enabled);
   /**
    * Two different sets, on purpose.
