@@ -420,6 +420,18 @@ Code 侧还有两台网关域名，它们**不一定**在官方文档里：
 - 本地 MITM 白名单至少要覆盖上面全部四台：`api.minimax.io`、`api.minimaxi.com`、
   `agent.minimax.io`、`agent.minimaxi.com`，以及仍在使用旧域名的客户端会访问的 `api.minimax.cn` / `agent.minimax.cn`。
 
+实测补充（真实套餐凭据，网关 `/healthz` revision `403848e`）：
+
+- `agent.minimax.io` 不直接应答，任何请求都 307 到 `agent.minimaxi.com`——白名单
+  两台都要有，否则跳转之后客户端就直连出去了。
+- TokenPlan 凭据**没有 Mavis 权限**：`agent.minimax.cn/mavis/...` 一律 401
+  `auth failed`，换 `x-api-key` 也一样。所以这个套餐的 `agent` 上游改指
+  `https://api.minimax.cn/anthropic`，客户端基址仍是 `https://<网关域名>/v1`，
+  只是不再经过 `/mavis/`。
+- 可用模型 id 是 `MiniMax-M2.5`。`MiniMax-M2`、`MiniMax-M2.1`、`MiniMax-Text-01`
+  都回 404 `(2069) The model ... is no longer available`，`abab6.5s-chat` 回 400
+  unknown model。网关看不到这类错误的原因：请求体原样透传，模型名只有厂商知道对错。
+
 ---
 
 ## 7. 排查

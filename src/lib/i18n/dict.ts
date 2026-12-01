@@ -806,12 +806,13 @@ const zhCN: Dict = {
     "目前只验证了 MiniMax Token Plan / M Plan：两者走的是同一套原样透传，协议由客户端决定。选「自定义」也照常转发，但厂商的专有接口不保证兼容。",
   "admin.plans.baseUrl": "基础地址",
   "admin.plans.baseUrl.hint":
-    "订阅账号的上游地址，填完整地址（含厂商的路径前缀，例如 https://agent.minimax.cn/mavis/api/v1/llm）。MiniMax 海外用 https://api.minimax.io，中国大陆用 https://api.minimaxi.com；两地的密钥不能互换。",
+    "订阅账号的上游地址，填完整地址（含厂商的路径前缀，例如 https://agent.minimax.cn/mavis/api/v1/llm）。MiniMax 海外用 https://api.minimax.io，中国大陆用 https://api.minimaxi.com；两地的密钥不能互换。填凭据实际能应答的那个面：部分 Token Plan 凭据没有 Mavis 权限，/mavis/ 下一律 401，这时填 https://api.minimax.cn/anthropic。",
   "admin.plans.upstreams": "上游地址",
   "admin.plans.upstreams.hint":
     "一个套餐可以对应多个上游：每个本站域名绑定一个厂商地址，请求按 Host 选中对应地址后原样转发。没有绑定域名的行是兜底，接住发到本站其他域名的请求。",
   "admin.plans.upstream.host": "本站域名",
-  "admin.plans.upstream.host.hint": "只填主机名，例如 agent.example.com；留空表示兜底。",
+  "admin.plans.upstream.host.hint":
+    "只填主机名，例如 agent.example.com；留空表示兜底。必须是已经解析到本站、并且签过证书的域名，否则这一行永远匹配不到。",
   "admin.plans.upstream.baseUrl": "上游地址",
   "admin.plans.upstream.clientUrl": "客户端接入：{url}",
   "admin.plans.upstream.catchAll": "未绑定域名（兜底）",
@@ -2646,13 +2647,13 @@ const en: Dict = {
     "Only MiniMax Token Plan / M Plan are verified — both go through the same verbatim passthrough and the protocol is the client's choice. \"Custom\" is forwarded the same way, but the vendor's proprietary endpoints are not guaranteed to be compatible.",
   "admin.plans.baseUrl": "Base URL",
   "admin.plans.baseUrl.hint":
-    "Upstream address of the subscription, including the vendor's own path prefix (for example https://agent.minimax.cn/mavis/api/v1/llm). Use https://api.minimax.io for the international region and https://api.minimaxi.com for mainland China; keys are not interchangeable between the two.",
+    "Upstream address of the subscription, including the vendor's own path prefix (for example https://agent.minimax.cn/mavis/api/v1/llm). Use https://api.minimax.io for the international region and https://api.minimaxi.com for mainland China; keys are not interchangeable between the two. Fill the surface the credential actually answers on: some Token Plan credentials have no Mavis entitlement and always get 401 under /mavis/ — use https://api.minimax.cn/anthropic for those.",
   "admin.plans.upstreams": "Upstream addresses",
   "admin.plans.upstreams.hint":
     "A plan may hold several upstreams: each row binds one of this deployment's domains to one vendor address, and a request is forwarded verbatim to the address its Host names. A row with no domain is the catch-all and takes whatever arrives on the other domains.",
   "admin.plans.upstream.host": "Deployment domain",
   "admin.plans.upstream.host.hint":
-    "Hostname only, e.g. agent.example.com; leave blank for the catch-all.",
+    "Hostname only, e.g. agent.example.com; leave blank for the catch-all. It must already resolve to this deployment and have a certificate, or the row never matches.",
   "admin.plans.upstream.baseUrl": "Upstream address",
   "admin.plans.upstream.clientUrl": "Clients use: {url}",
   "admin.plans.upstream.catchAll": "No domain (catch-all)",

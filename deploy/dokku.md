@@ -137,8 +137,12 @@ sudo dokku letsencrypt:cron-job --add
 | 本站域名 | 厂商地址 |
 |---|---|
 | `agent.example.com` | `https://agent.minimax.cn/mavis/api/v1/llm` |
-| `api.example.com` | `https://api.minimaxi.com` |
+| `api.example.com` | `https://api.minimax.cn` |
 | （留空） | 兜底：其余域名走这一行 |
+
+`agent` 这一行填厂商网关还是普通 API，取决于套餐凭据有没有 Mavis 权限：实测
+TokenPlan 凭据在 `agent.minimax.*/mavis/` 上直接 401，于是把它指到
+`https://api.minimax.cn/anthropic`，字段照样保留，客户端基址不变。
 
 客户端基址一律填 `https://<本站域名>/v1`，**不要带厂商前缀** —— 网关只重写
 `/v1`、`/anthropic`、`/v1beta` 三个前缀，带前缀的地址在网关就 404。厂商的路径
