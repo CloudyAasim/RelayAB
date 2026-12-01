@@ -22,8 +22,11 @@ import { getUserById } from "@/lib/db/users";
 import { listPlans } from "@/lib/db/plans";
 import { listApiKeysByUser } from "@/lib/db/keys";
 import { readPlanQuota } from "@/lib/plans/quota";
-import { sumPlanUsage, type PlanUsageSummary } from "@/lib/plans/usage";
-import { resolveRange } from "@/lib/usage/report";
+import { formatUsageMetric, resolveRange, usagePace } from "@/lib/usage/report";
+import { loadUsageReportCached } from "@/lib/usage/load";
+import { UsageBarChart } from "@/components/usage/UsageBarChart";
+import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
+import { Card } from "@/components/ui/Card";
 import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
 import { upstreamsOf } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
@@ -31,11 +34,15 @@ import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
 import { EmptyState } from "@/components/ui/Table";
 import { Package } from "lucide-react";
-import { PlanCard, type PlanQuotaView, type PlanUsageView } from "./PlanCard";
+import { PlanCard, type PlanQuotaView } from "./PlanCard";
 
 export const dynamic = "force-dynamic";
 
-export default async function PlansPage() {
+interface PlansPageProps {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function PlansPage({ searchParams }: PlansPageProps) {
   const sessionUser = await getCurrentUser();
   if (!sessionUser) redirect("/login");
 
@@ -54,10 +61,13 @@ export default async function PlansPage() {
 
   // Plan keys are listed per plan, here and nowhere else. Plan usage is summed
   // from the vendor's own counts (see lib/plans/usage.ts) and does not touch the
-  // relay's credits.
+  // relay's credits. The chart and its range picker are the usage page's own
+  // components — this page only supplies which keys belong to which plan.
   const tzOffsetMinutes = timezoneOffsetMinutes(sessionUser.timezone);
-  const rangeOf = (key: "today" | "7d" | "all") =>
-    resolveRange({ key, tzOffsetMinutes });
+  const sp = await searchParams;
+  const first = (value: string | string[] | undefined) =>
+    typeof value === "string" ? value : undefined;
+  const range = resolveRange({ key: first(sp.range), tzOffsetMinutes });
 
   const planKeyIds = new Map<string, string[]>();
   const planKeys = new Map<string, Awaited<ReturnType<typeof listApiKeysByUser>>["keys"]>();
@@ -72,16 +82,20 @@ export default async function PlansPage() {
     }),
   );
 
-  const planUsage = new Map<string, PlanUsageView>();
+  const planReports = new Map<string, Awaited<ReturnType<typeof loadUsageReportCached>>>();
   await Promise.all(
     visible.map(async (plan) => {
       const ids = planKeyIds.get(plan.id) ?? [];
-      const [today, week, all] = await Promise.all([
-        sumPlanUsage(ids, rangeOf("today")),
-        sumPlanUsage(ids, rangeOf("7d")),
-        sumPlanUsage(ids),
-      ]);
-      planUsage.set(plan.id, { today, week, all });
+      if (ids.length === 0) return;
+      planReports.set(
+        plan.id,
+        await loadUsageReportCached({
+          keyIds: ids,
+          tzOffsetMinutes,
+          range,
+          includeUsers: false,
+        }),
+      );
     }),
   );
 
@@ -124,17 +138,9 @@ export default async function PlansPage() {
     quotaRaw: t("dashboard.plans.quotaRaw"),
     keyTitle: t("dashboard.plans.keyTitle"),
     createKey: t("dashboard.plans.createKey"),
-    creating: t("dashboard.plans.creatingKey"),
-    keyOnce: t("dashboard.plans.keyOnce"),
-    keyDone: t("dashboard.plans.keyDone"),
     noKeyYet: t("dashboard.plans.noKeyYet"),
     keyLabel: t("dashboard.plans.keyLabel"),
     usageTitle: t("dashboard.plans.usageTitle"),
-    usageFromVendor: t("dashboard.plans.usageFromVendor"),
-    usageToday: t("dashboard.plans.usageToday"),
-    usage7d: t("dashboard.plans.usage7d"),
-    usageAll: t("dashboard.plans.usageAll"),
-    usageRequests: t("dashboard.plans.usageRequests"),
     keyEnabled: t("dashboard.plans.keyEnabled"),
     keyDisabled: t("dashboard.plans.keyDisabled"),
     keyStatus: t("dashboard.plans.keyStatus"),
@@ -171,6 +177,23 @@ export default async function PlansPage() {
         {t("dashboard.plans.desc")}
       </SectionPageLayout.Description>
       <SectionPageLayout.Content>
+        {visible.length > 0 && (
+          <Card className="mb-4 sm:mb-6">
+            <UsageViewTabs
+              basePath="/dashboard/plans"
+              params={{}}
+              param="range"
+              active={range.key}
+              label={t("usage.range.label")}
+              options={[
+                { value: "today", label: t("usage.range.today") },
+                { value: "7d", label: t("usage.range.7d") },
+                { value: "30d", label: t("usage.range.30d") },
+                { value: "all", label: t("usage.range.all") },
+              ]}
+            />
+          </Card>
+        )}
         {visible.length === 0 ? (
           <EmptyState
             icon={<Package className="h-5 w-5" />}
@@ -203,7 +226,39 @@ export default async function PlansPage() {
                   keyCount={(planKeys.get(plan.id) ?? []).length}
                   keys={planKeys.get(plan.id) ?? []}
                   timeZone={timezoneToIana(sessionUser.timezone)}
-                  usage={planUsage.get(plan.id) ?? null}
+                  usageSlot={
+                    planReports.get(plan.id) ? (
+                      <UsageBarChart
+                        points={planReports.get(plan.id)!.series}
+                        grain={range.grain}
+                        metric="tokens"
+                        metricLabel={t("usage.table.tokens")}
+                        summary={planReports.get(plan.id)!.summary}
+                        labels={{
+                          credits: t("usage.table.credits"),
+                          tokens: t("usage.table.tokens"),
+                          requests: t("usage.table.requests"),
+                          images: t("usage.table.images"),
+                        }}
+                        paceLabel={t("usage.chart.average", {
+                          unit: t(
+                            range.grain === "hour"
+                              ? "usage.chart.grainHour"
+                              : "usage.chart.grainDay",
+                          ),
+                          value: formatUsageMetric(
+                            usagePace(planReports.get(plan.id)!.series, "tokens").average,
+                            "tokens",
+                          ),
+                          peak: formatUsageMetric(
+                            usagePace(planReports.get(plan.id)!.series, "tokens").peak,
+                            "tokens",
+                          ),
+                        })}
+                        emptyLabel={t("usage.empty")}
+                      />
+                    ) : null
+                  }
                   endpoints={endpoints}
                   labels={cardLabels}
                   notes={notes}

@@ -17,16 +17,15 @@
  *     shown once.
  */
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
-import { Check, Copy, KeyRound, Loader2, Sparkles } from "lucide-react";
-import type { PlanUsageSummary } from "@/lib/plans/usage";
+import { Check, Copy, KeyRound } from "lucide-react";
+import type { ReactNode } from "react";
 import type { ApiKey } from "@/lib/db/types";
-import { formatNumber } from "@/lib/utils";
 import { UserKeyActions } from "../UserKeyActions";
+import { CreateKeyButton } from "../CreateKeyButton";
 
 export interface QuotaWindow {
   model: string;
@@ -56,12 +55,6 @@ export interface PlanQuotaView {
   error?: string;
 }
 
-export interface PlanUsageView {
-  today: PlanUsageSummary;
-  week: PlanUsageSummary;
-  all: PlanUsageSummary;
-}
-
 export interface PlanCardLabels {
   copy: string;
   copied: string;
@@ -74,9 +67,6 @@ export interface PlanCardLabels {
   quotaRaw: string;
   keyTitle: string;
   createKey: string;
-  creating: string;
-  keyOnce: string;
-  keyDone: string;
   noKeyYet: string;
   keyLabel: string;
   /** Model group → the name a reader recognises, e.g. `video` → 视频生成. */
@@ -86,11 +76,6 @@ export interface PlanCardLabels {
   /** Shown under the weekly bar when only the 5-hour window is excluded. */
   intervalNotInPlan: string;
   usageTitle: string;
-  usageToday: string;
-  usage7d: string;
-  usageAll: string;
-  usageRequests: string;
-  usageFromVendor: string;
   keyEnabled: string;
   keyDisabled: string;
   keyExpires: string;
@@ -109,7 +94,8 @@ export interface PlanCardProps {
   keyCount: number;
   /** The plan's keys, managed by the same component as ordinary keys. */
   keys: ApiKey[];
-  usage: PlanUsageView | null;
+  /** The usage chart, rendered by the page with the shared usage components. */
+  usageSlot?: ReactNode;
   /** IANA zone for the key rows' timestamps. */
   timeZone?: string;
   endpoints: { label: string; url: string; example?: string }[];
@@ -124,39 +110,12 @@ export function PlanCard({
   quota,
   keyCount,
   keys,
-  usage,
+  usageSlot,
   timeZone,
   endpoints,
   labels,
   notes,
 }: PlanCardProps) {
-  const router = useRouter();
-  const [creating, setCreating] = useState(false);
-  const [plainKey, setPlainKey] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  async function createKey() {
-    setCreating(true);
-    setError(null);
-    try {
-      const res = await fetch(`/api/user/plans/${id}/keys`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ label: name }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(data.error?.message ?? "failed");
-        return;
-      }
-      setPlainKey(data.data?.plainKey ?? null);
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "failed");
-    } finally {
-      setCreating(false);
-    }
-  }
 
   return (
     <Card className="flex flex-col gap-4">
@@ -173,7 +132,14 @@ export function PlanCard({
         ))}
       </div>
 
-      {usage && <UsagePanel usage={usage} labels={labels} />}
+      {usageSlot && (
+        <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            {labels.usageTitle}
+          </p>
+          {usageSlot}
+        </div>
+      )}
 
       <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -184,21 +150,15 @@ export function PlanCard({
           ) : (
             <span className="text-xs text-muted-foreground">{labels.noKeyYet}</span>
           )}
-          <Button size="sm" variant="secondary" className="ml-auto" onClick={createKey} disabled={creating}>
-            {creating ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : <Sparkles className="mr-1 h-3.5 w-3.5" />}
-            {creating ? labels.creating : labels.createKey}
-          </Button>
+          <span className="ml-auto">
+            <CreateKeyButton
+              allocation={null}
+              endpoint={`/api/user/plans/${id}/keys`}
+              label={labels.createKey}
+            />
+          </span>
         </div>
-        {error && <p className="text-xs text-destructive break-words">{error}</p>}
-        {plainKey && (
-          <div className="space-y-1">
-            <p className="text-xs text-muted-foreground">{labels.keyOnce}</p>
-            <code className="block select-all break-all rounded-md border border-primary/30 bg-primary/[0.04] px-2.5 py-2 font-mono text-xs">
-              {plainKey}
-            </code>
-            <CopyLine value={plainKey} labels={labels} />
-          </div>
-        )}
+
         {keys.length > 0 && (
           <Table bare>
             <THead>
@@ -242,28 +202,6 @@ export function PlanCard({
         <p>{notes.client}</p>
       </div>
     </Card>
-  );
-}
-
-function CopyLine({ value, labels }: { value: string; labels: PlanCardLabels }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch {
-          alert(labels.copyFailed);
-        }
-      }}
-    >
-      {copied ? <Check className="mr-1 h-3.5 w-3.5" /> : <Copy className="mr-1 h-3.5 w-3.5" />}
-      {copied ? labels.copied : labels.copy}
-    </Button>
   );
 }
 
@@ -423,42 +361,6 @@ function EndpointBox({
         {endpoint.url}
       </code>
       {endpoint.example && <p className="text-xs text-muted-foreground">{endpoint.example}</p>}
-    </div>
-  );
-}
-
-/**
- * What this plan actually served, as the vendor reported it.
- *
- * Deliberately separate from the quota bars above: quota is what the vendor says
- * is left, usage is what the calls spent. Neither is the relay's credit ledger,
- * and this panel never shows that number.
- */
-function UsagePanel({ usage, labels }: { usage: PlanUsageView; labels: PlanCardLabels }) {
-  const rows = [
-    [labels.usageToday, usage.today],
-    [labels.usage7d, usage.week],
-    [labels.usageAll, usage.all],
-  ] as const;
-  return (
-    <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          {labels.usageTitle}
-        </p>
-        <span className="text-xs text-muted-foreground">{labels.usageFromVendor}</span>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        {rows.map(([label, value]) => (
-          <div key={label} className="rounded border border-border/60 px-2 py-1.5">
-            <p className="text-xs text-muted-foreground">{label}</p>
-            <p className="font-mono text-sm">{formatNumber(value.totalTokens)}</p>
-            <p className="text-xs text-muted-foreground">
-              {labels.usageRequests}: {formatNumber(value.requests)}
-            </p>
-          </div>
-        ))}
-      </div>
     </div>
   );
 }
