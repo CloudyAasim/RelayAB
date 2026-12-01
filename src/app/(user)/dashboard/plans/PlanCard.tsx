@@ -21,9 +21,12 @@ import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { Check, Copy, KeyRound, Loader2, Sparkles } from "lucide-react";
 import type { PlanUsageSummary } from "@/lib/plans/usage";
+import type { ApiKey } from "@/lib/db/types";
 import { formatNumber } from "@/lib/utils";
+import { UserKeyActions } from "../UserKeyActions";
 
 export interface QuotaWindow {
   model: string;
@@ -51,16 +54,6 @@ export interface PlanQuotaView {
   unparsed: boolean;
   rawBody?: string;
   error?: string;
-}
-
-export interface PlanKeyView {
-  id: string;
-  label: string;
-  prefix: string;
-  enabled: boolean;
-  createdAt: string;
-  lastUsedAt: string | null;
-  expiresAt: string | null;
 }
 
 export interface PlanUsageView {
@@ -98,13 +91,13 @@ export interface PlanCardLabels {
   usageAll: string;
   usageRequests: string;
   usageFromVendor: string;
-  keyEnable: string;
-  keyDisable: string;
-  keyDelete: string;
-  keyDeleteConfirm: string;
+  keyEnabled: string;
+  keyDisabled: string;
   keyExpires: string;
   keyLastUsed: string;
   keyNeverUsed: string;
+  keyStatus: string;
+  keyActions: string;
 }
 
 export interface PlanCardProps {
@@ -114,8 +107,11 @@ export interface PlanCardProps {
   quota: PlanQuotaView | null;
   /** How many keys this account already holds for this plan. */
   keyCount: number;
-  keys: PlanKeyView[];
+  /** The plan's keys, managed by the same component as ordinary keys. */
+  keys: ApiKey[];
   usage: PlanUsageView | null;
+  /** IANA zone for the key rows' timestamps. */
+  timeZone?: string;
   endpoints: { label: string; url: string; example?: string }[];
   labels: PlanCardLabels;
   notes: { auth: string; billing: string; client: string };
@@ -129,6 +125,7 @@ export function PlanCard({
   keyCount,
   keys,
   usage,
+  timeZone,
   endpoints,
   labels,
   notes,
@@ -137,30 +134,6 @@ export function PlanCard({
   const [creating, setCreating] = useState(false);
   const [plainKey, setPlainKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-
-  async function manageKey(keyId: string, action: "toggle" | "delete", enabled?: boolean) {
-    if (action === "delete" && !confirm(labels.keyDeleteConfirm)) return;
-    setBusyKey(keyId);
-    setError(null);
-    try {
-      const res = await fetch(`/api/user/plans/${id}/keys/${keyId}`, {
-        method: action === "delete" ? "DELETE" : "PATCH",
-        headers: { "Content-Type": "application/json" },
-        ...(action === "delete" ? {} : { body: JSON.stringify({ enabled }) }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(data.error?.message ?? "failed");
-        return;
-      }
-      router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "failed");
-    } finally {
-      setBusyKey(null);
-    }
-  }
 
   async function createKey() {
     setCreating(true);
@@ -227,44 +200,39 @@ export function PlanCard({
           </div>
         )}
         {keys.length > 0 && (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {keys.map((key) => (
-              <li key={key.id} className="flex flex-wrap items-center gap-2 px-2.5 py-2 text-xs">
-                <span className={key.enabled ? "font-medium" : "font-medium text-muted-foreground line-through"}>
-                  {key.label}
-                </span>
-                <code className="font-mono text-muted-foreground">{key.prefix}…</code>
-                <span className="text-muted-foreground">
-                  {key.lastUsedAt
-                    ? `${labels.keyLastUsed} ${key.lastUsedAt.slice(0, 10)}`
-                    : labels.keyNeverUsed}
-                </span>
-                {key.expiresAt && (
-                  <span className="text-muted-foreground">
-                    {labels.keyExpires} {key.expiresAt.slice(0, 10)}
-                  </span>
-                )}
-                <span className="ml-auto flex items-center gap-1">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busyKey === key.id}
-                    onClick={() => manageKey(key.id, "toggle", !key.enabled)}
-                  >
-                    {key.enabled ? labels.keyDisable : labels.keyEnable}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    disabled={busyKey === key.id}
-                    onClick={() => manageKey(key.id, "delete")}
-                  >
-                    {labels.keyDelete}
-                  </Button>
-                </span>
-              </li>
-            ))}
-          </ul>
+          <Table bare>
+            <THead>
+              <TR>
+                <TH>{labels.keyLabel}</TH>
+                <TH>{labels.keyStatus}</TH>
+                <TH>{labels.keyLastUsed}</TH>
+                <TH className="hidden sm:table-cell">{labels.keyExpires}</TH>
+                <TH className="w-20 text-right">{labels.keyActions}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {keys.map((key) => (
+                <TR key={key.id}>
+                  <TD>
+                    <div className="font-medium">{key.label}</div>
+                    <div className="font-mono text-xs text-muted-foreground">{key.keyPrefix}…</div>
+                  </TD>
+                  <TD className="text-muted-foreground">
+                    {key.enabled ? labels.keyEnabled : labels.keyDisabled}
+                  </TD>
+                  <TD className="text-muted-foreground">
+                    {key.lastUsedAt ? key.lastUsedAt.slice(0, 10) : labels.keyNeverUsed}
+                  </TD>
+                  <TD className="hidden text-muted-foreground sm:table-cell">
+                    {key.expiresAt ? key.expiresAt.slice(0, 10) : "—"}
+                  </TD>
+                  <TD className="text-right">
+                    <UserKeyActions apiKey={key} timeZone={timeZone} />
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
         )}
       </div>
 

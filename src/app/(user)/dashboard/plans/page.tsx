@@ -24,19 +24,14 @@ import { listApiKeysByUser } from "@/lib/db/keys";
 import { readPlanQuota } from "@/lib/plans/quota";
 import { sumPlanUsage, type PlanUsageSummary } from "@/lib/plans/usage";
 import { resolveRange } from "@/lib/usage/report";
-import { timezoneOffsetMinutes } from "@/lib/timezone";
+import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
 import { upstreamsOf } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
 import { EmptyState } from "@/components/ui/Table";
 import { Package } from "lucide-react";
-import {
-  PlanCard,
-  type PlanKeyView,
-  type PlanQuotaView,
-  type PlanUsageView,
-} from "./PlanCard";
+import { PlanCard, type PlanQuotaView, type PlanUsageView } from "./PlanCard";
 
 export const dynamic = "force-dynamic";
 
@@ -65,7 +60,7 @@ export default async function PlansPage() {
     resolveRange({ key, tzOffsetMinutes });
 
   const planKeyIds = new Map<string, string[]>();
-  const planKeyViews = new Map<string, PlanKeyView[]>();
+  const planKeys = new Map<string, Awaited<ReturnType<typeof listApiKeysByUser>>["keys"]>();
   await Promise.all(
     visible.map(async (plan) => {
       const { keys } = await listApiKeysByUser(sessionUser.id, {
@@ -73,18 +68,7 @@ export default async function PlansPage() {
         limit: 200,
       });
       planKeyIds.set(plan.id, keys.map((k) => k.id));
-      planKeyViews.set(
-        plan.id,
-        keys.map((k) => ({
-          id: k.id,
-          label: k.label,
-          prefix: k.keyPrefix,
-          enabled: k.enabled,
-          createdAt: k.createdAt,
-          lastUsedAt: k.lastUsedAt ?? null,
-          expiresAt: k.expiresAt ?? null,
-        })),
-      );
+      planKeys.set(plan.id, keys);
     }),
   );
 
@@ -151,10 +135,10 @@ export default async function PlansPage() {
     usage7d: t("dashboard.plans.usage7d"),
     usageAll: t("dashboard.plans.usageAll"),
     usageRequests: t("dashboard.plans.usageRequests"),
-    keyEnable: t("dashboard.plans.keyEnable"),
-    keyDisable: t("dashboard.plans.keyDisable"),
-    keyDelete: t("dashboard.plans.keyDelete"),
-    keyDeleteConfirm: t("dashboard.plans.keyDeleteConfirm"),
+    keyEnabled: t("dashboard.plans.keyEnabled"),
+    keyDisabled: t("dashboard.plans.keyDisabled"),
+    keyStatus: t("dashboard.plans.keyStatus"),
+    keyActions: t("common.actions"),
     keyExpires: t("dashboard.plans.keyExpires"),
     keyLastUsed: t("dashboard.plans.keyLastUsed"),
     keyNeverUsed: t("dashboard.plans.keyNeverUsed"),
@@ -216,8 +200,9 @@ export default async function PlansPage() {
                   id={plan.id}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
                   quota={quotaByPlan.get(plan.id) ?? null}
-                  keyCount={(planKeyViews.get(plan.id) ?? []).length}
-                  keys={planKeyViews.get(plan.id) ?? []}
+                  keyCount={(planKeys.get(plan.id) ?? []).length}
+                  keys={planKeys.get(plan.id) ?? []}
+                  timeZone={timezoneToIana(sessionUser.timezone)}
                   usage={planUsage.get(plan.id) ?? null}
                   endpoints={endpoints}
                   labels={cardLabels}
