@@ -49,7 +49,7 @@ export const cachedGetUserById = cache(async (userId: string): Promise<User | nu
  */
 export const cachedListApiKeysByUser = cache(
   async (userId: string, limit = 200): Promise<{ keys: ApiKey[]; nextCursor: string | null }> => {
-    return _listApiKeysByUser(userId, { limit });
+    return _listApiKeysByUser(userId, { limit, excludePlanKeys: true });
   }
 );
 

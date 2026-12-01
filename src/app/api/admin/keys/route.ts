@@ -31,7 +31,7 @@ export async function GET(req: Request): Promise<Response> {
 
   const keys = userId
     ? (await listApiKeysByUser(userId)).keys
-    : await listAllApiKeys({ enabledOnly });
+    : await listAllApiKeys({ enabledOnly, excludePlanKeys: true });
 
   return NextResponse.json({ ok: true, data: { keys } });
 }

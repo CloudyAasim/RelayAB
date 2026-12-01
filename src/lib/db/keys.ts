@@ -240,24 +240,35 @@ export async function getApiKeyByPlaintext(plaintext: string): Promise<ApiKey | 
  */
 export async function listApiKeysByUser(
   userId: string,
-  opts: { limit?: number; cursor?: string } = {},
+  opts: {
+    limit?: number;
+    cursor?: string;
+    /** Only keys that select this plan (the plan page's own list). */
+    planId?: string;
+    /** Hide plan keys, which belong to the plans page rather than here. */
+    excludePlanKeys?: boolean;
+  } = {},
 ): Promise<{ keys: ApiKey[]; nextCursor: string | null }> {
   const limit = Math.max(1, Math.min(opts.limit ?? 50, 200));
-  const excluded = "id NOT IN (SELECT api_key_id FROM assistant_keys WHERE user_id = ?)";
-
-  // Fetch one extra row to learn whether another page exists without a second
-  // COUNT query.
-  const rows = opts.cursor
-    ? getAll(
-        `SELECT * FROM api_keys WHERE user_id = ? AND ${excluded} AND id > ? ORDER BY id ASC LIMIT ?`,
-        [userId, userId, opts.cursor, limit + 1],
-        rowToApiKey,
-      )
-    : getAll(
-        `SELECT * FROM api_keys WHERE user_id = ? AND ${excluded} ORDER BY id ASC LIMIT ?`,
-        [userId, userId, limit + 1],
-        rowToApiKey,
-      );
+  const where = [
+    "user_id = ?",
+    "id NOT IN (SELECT api_key_id FROM assistant_keys WHERE user_id = ?)",
+  ];
+  const params: unknown[] = [userId, userId];
+  // Plan keys are managed on the plans page, never among ordinary keys.
+  if (opts.planId) {
+    where.push("plan_id = ?");
+    params.push(opts.planId);
+  } else if (opts.excludePlanKeys) {
+    where.push("plan_id IS NULL");
+  }
+  const filter = where.join(" AND ");
+  const tail = opts.cursor ? " AND id > ?" : "";
+  const rows = getAll(
+    `SELECT * FROM api_keys WHERE ${filter}${tail} ORDER BY id ASC LIMIT ?`,
+    [...params, ...(opts.cursor ? [opts.cursor] : []), limit + 1],
+    rowToApiKey,
+  );
 
   const hasMore = rows.length > limit;
   const keys = hasMore ? rows.slice(0, limit) : rows;
@@ -297,9 +308,11 @@ export async function listApiKeysByUser(
 export async function listApiKeyIdsForUsage(userId: string): Promise<string[]> {
   if (!userId) return [];
   const rows = await getAll<{ id: string }>(
-    `SELECT id FROM api_keys WHERE user_id = ?
+    `SELECT id FROM api_keys WHERE user_id = ? AND plan_id IS NULL
      UNION
-     SELECT api_key_id AS id FROM usage_buckets WHERE user_id = ?
+     SELECT api_key_id AS id FROM usage_buckets
+       WHERE user_id = ?
+         AND api_key_id NOT IN (SELECT id FROM api_keys WHERE plan_id IS NOT NULL)
      ORDER BY 1 ASC`,
     [userId, userId],
     (row) => ({ id: String(row.id) }),
@@ -334,11 +347,13 @@ export async function listAllApiKeyIdsForUsage(
 ): Promise<string[]> {
   if (opts.userId) return listApiKeyIdsForUsage(opts.userId);
   const rows = await getAll<{ id: string }>(
-    `SELECT id FROM api_keys
+    `SELECT id FROM api_keys WHERE plan_id IS NULL
      UNION
      SELECT api_key_id AS id FROM usage_buckets
+       WHERE api_key_id NOT IN (SELECT id FROM api_keys WHERE plan_id IS NOT NULL)
      UNION
      SELECT api_key_id AS id FROM usage_totals
+       WHERE api_key_id NOT IN (SELECT id FROM api_keys WHERE plan_id IS NOT NULL)
      ORDER BY 1 ASC`,
     [],
     (row) => ({ id: String(row.id) }),
@@ -361,6 +376,10 @@ export async function listAllApiKeys(opts: {
   limit?: number;
   userId?: string;
   enabledOnly?: boolean;
+  /** Only keys that select this plan (plan statistics). */
+  planId?: string;
+  /** Hide plan keys; the admin keys page manages ordinary keys only. */
+  excludePlanKeys?: boolean;
 } = {}): Promise<ApiKey[]> {
   const where: string[] = [];
   const params: unknown[] = [];
@@ -368,6 +387,12 @@ export async function listAllApiKeys(opts: {
   if (opts.userId) {
     where.push("user_id = ?");
     params.push(opts.userId);
+  }
+  if (opts.planId) {
+    where.push("plan_id = ?");
+    params.push(opts.planId);
+  } else if (opts.excludePlanKeys) {
+    where.push("plan_id IS NULL");
   }
   if (opts.enabledOnly) {
     // Stated as a literal rather than a parameter: `enabled` is an INTEGER

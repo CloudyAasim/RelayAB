@@ -22,13 +22,21 @@ import { getUserById } from "@/lib/db/users";
 import { listPlans } from "@/lib/db/plans";
 import { listApiKeysByUser } from "@/lib/db/keys";
 import { readPlanQuota } from "@/lib/plans/quota";
+import { sumPlanUsage, type PlanUsageSummary } from "@/lib/plans/usage";
+import { resolveRange } from "@/lib/usage/report";
+import { timezoneOffsetMinutes } from "@/lib/timezone";
 import { upstreamsOf } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
 import { EmptyState } from "@/components/ui/Table";
 import { Package } from "lucide-react";
-import { PlanCard, type PlanQuotaView } from "./PlanCard";
+import {
+  PlanCard,
+  type PlanKeyView,
+  type PlanQuotaView,
+  type PlanUsageView,
+} from "./PlanCard";
 
 export const dynamic = "force-dynamic";
 
@@ -49,13 +57,49 @@ export default async function PlansPage() {
   const allowed = fullUser?.allowedPlans ?? [];
   const visible = plans.filter((p) => allowed.includes(p.id));
 
-  // The account's own keys, to count how many already select each plan.
-  const { keys } = await listApiKeysByUser(sessionUser.id, { limit: 200 });
-  const keyCountByPlan = new Map<string, number>();
-  for (const k of keys) {
-    if (!k.planId) continue;
-    keyCountByPlan.set(k.planId, (keyCountByPlan.get(k.planId) ?? 0) + 1);
-  }
+  // Plan keys are listed per plan, here and nowhere else. Plan usage is summed
+  // from the vendor's own counts (see lib/plans/usage.ts) and does not touch the
+  // relay's credits.
+  const tzOffsetMinutes = timezoneOffsetMinutes(sessionUser.timezone);
+  const rangeOf = (key: "today" | "7d" | "all") =>
+    resolveRange({ key, tzOffsetMinutes });
+
+  const planKeyIds = new Map<string, string[]>();
+  const planKeyViews = new Map<string, PlanKeyView[]>();
+  await Promise.all(
+    visible.map(async (plan) => {
+      const { keys } = await listApiKeysByUser(sessionUser.id, {
+        planId: plan.id,
+        limit: 200,
+      });
+      planKeyIds.set(plan.id, keys.map((k) => k.id));
+      planKeyViews.set(
+        plan.id,
+        keys.map((k) => ({
+          id: k.id,
+          label: k.label,
+          prefix: k.keyPrefix,
+          enabled: k.enabled,
+          createdAt: k.createdAt,
+          lastUsedAt: k.lastUsedAt ?? null,
+          expiresAt: k.expiresAt ?? null,
+        })),
+      );
+    }),
+  );
+
+  const planUsage = new Map<string, PlanUsageView>();
+  await Promise.all(
+    visible.map(async (plan) => {
+      const ids = planKeyIds.get(plan.id) ?? [];
+      const [today, week, all] = await Promise.all([
+        sumPlanUsage(ids, rangeOf("today")),
+        sumPlanUsage(ids, rangeOf("7d")),
+        sumPlanUsage(ids),
+      ]);
+      planUsage.set(plan.id, { today, week, all });
+    }),
+  );
 
   // Quotas are read concurrently: one vendor round trip each, and a slow plan
   // should not delay the cards that already answered.
@@ -101,6 +145,19 @@ export default async function PlansPage() {
     keyDone: t("dashboard.plans.keyDone"),
     noKeyYet: t("dashboard.plans.noKeyYet"),
     keyLabel: t("dashboard.plans.keyLabel"),
+    usageTitle: t("dashboard.plans.usageTitle"),
+    usageFromVendor: t("dashboard.plans.usageFromVendor"),
+    usageToday: t("dashboard.plans.usageToday"),
+    usage7d: t("dashboard.plans.usage7d"),
+    usageAll: t("dashboard.plans.usageAll"),
+    usageRequests: t("dashboard.plans.usageRequests"),
+    keyEnable: t("dashboard.plans.keyEnable"),
+    keyDisable: t("dashboard.plans.keyDisable"),
+    keyDelete: t("dashboard.plans.keyDelete"),
+    keyDeleteConfirm: t("dashboard.plans.keyDeleteConfirm"),
+    keyExpires: t("dashboard.plans.keyExpires"),
+    keyLastUsed: t("dashboard.plans.keyLastUsed"),
+    keyNeverUsed: t("dashboard.plans.keyNeverUsed"),
     // The vendor keys its windows by internal group names. A reader is not
     // expected to know that `general` means text and `video` means video
     // generation, so each known group is named; an unknown one falls back to
@@ -159,7 +216,9 @@ export default async function PlansPage() {
                   id={plan.id}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
                   quota={quotaByPlan.get(plan.id) ?? null}
-                  keyCount={keyCountByPlan.get(plan.id) ?? 0}
+                  keyCount={(planKeyViews.get(plan.id) ?? []).length}
+                  keys={planKeyViews.get(plan.id) ?? []}
+                  usage={planUsage.get(plan.id) ?? null}
                   endpoints={endpoints}
                   labels={cardLabels}
                   notes={notes}

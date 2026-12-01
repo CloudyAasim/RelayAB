@@ -26,6 +26,39 @@ const PostSchema = z.object({
   expiresAt: z.string().nullable().optional(),
 });
 
+export async function GET(
+  _req: Request,
+  ctx: { params: Promise<{ plan: string }> },
+): Promise<Response> {
+  const { user: me } = await lookupCurrentUser();
+  if (!me) {
+    return NextResponse.json(
+      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
+      { status: 401 },
+    );
+  }
+
+  const { plan: planId } = await ctx.params;
+  const plan = await getPlanById(planId);
+  if (!plan || !plan.enabled) {
+    return NextResponse.json(
+      { ok: false, error: { code: "plan_not_found", message: `No enabled plan '${planId}'` } },
+      { status: 404 },
+    );
+  }
+
+  const fullUser = await getUserById(me.id);
+  if (!fullUser || !fullUser.allowedPlans.includes(planId)) {
+    return NextResponse.json(
+      { ok: false, error: { code: "plan_not_allowed", message: "This plan is not granted to you" } },
+      { status: 403 },
+    );
+  }
+
+  const { keys } = await listApiKeysByUser(me.id, { planId, limit: 200 });
+  return NextResponse.json({ ok: true, data: { keys, planId } });
+}
+
 export async function POST(
   req: Request,
   ctx: { params: Promise<{ plan: string }> },

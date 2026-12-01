@@ -39,7 +39,7 @@ export default async function AdminOverviewPage() {
   const [{ t }, { users }, keys, providers, usageKeyIds] = await Promise.all([
     getT(),
     listUsers({ limit: 200 }),
-    listAllApiKeys({}),
+    listAllApiKeys({ excludePlanKeys: true }),
     listProviders(),
     // Spending is read over every id the money passed through, deleted keys
     // included; `keys` stays the management list the key counter is drawn from.

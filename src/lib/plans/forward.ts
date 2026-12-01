@@ -34,7 +34,14 @@ import type { ApiKey } from "@/lib/db/types";
 import { getPlanById } from "@/lib/db/plans";
 import { proxyError } from "@/lib/proxy/errors";
 import { rawResponseHeaders } from "@/lib/media/passthrough";
+import { ssePassthrough } from "@/lib/proxy/stream-tap";
 import { planRequestHeaders, resolvePlanTarget, type PlanTarget } from "./proxy";
+import {
+  createSseUsageCollector,
+  recordPlanUsage,
+  usageFromJson,
+  type PlanUsageTokens,
+} from "./usage";
 import type { Plan } from "./types";
 
 /**
@@ -80,6 +87,7 @@ export async function planFor(
 export async function forwardToPlan(
   req: Request,
   plan: Plan,
+  key: ApiKey,
   pathname: string = publicPathOf(req),
 ): Promise<Response> {
   const search = new URL(req.url).searchParams;
@@ -102,12 +110,17 @@ export async function forwardToPlan(
   const hasBody = method !== "GET" && method !== "HEAD";
   const headers = planRequestHeaders({ plan, incoming: req.headers, target: target.url });
 
+  // Read the body once: the proxy needs the bytes to forward them, and the plan
+  // page needs the model name to label the usage row.
+  const bodyBytes = hasBody ? Buffer.from(await req.arrayBuffer()) : null;
+  const model = modelFromBody(bodyBytes);
+
   let upstream: Response;
   try {
     upstream = await fetch(target.url.toString(), {
       method,
       headers,
-      ...(hasBody ? { body: await req.arrayBuffer() } : {}),
+      ...(bodyBytes ? { body: bodyBytes } : {}),
       signal: req.signal,
       // The vendor's own redirects are the client's business, not a proxy's.
       redirect: "manual",
@@ -120,11 +133,68 @@ export async function forwardToPlan(
     );
   }
 
+  const responseHeaders = rawResponseHeaders(upstream.headers);
+  const contentType = (upstream.headers.get("content-type") ?? "").toLowerCase();
+  const settle = (tokens: PlanUsageTokens): void => {
+    // Usage must never fail the client's request, and must never double-count.
+    void recordPlanUsage({ key, plan, model, tokens }).catch((err) => {
+      console.error("[relayab] plan usage record failed:", err);
+    });
+  };
+
+  // A successful call may carry the vendor's own usage. Read it, forward the
+  // bytes unchanged, and keep the relay's ledger out of it (credits stay 0).
+  if (upstream.ok && upstream.body && bodyBytes) {
+    if (contentType.includes("application/json")) {
+      const text = await upstream.text();
+      try {
+        const tokens = usageFromJson(JSON.parse(text));
+        if (tokens) settle(tokens);
+      } catch {
+        /* not JSON despite the header; forward it as it is */
+      }
+      return new Response(text, {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers: responseHeaders,
+      });
+    }
+
+    if (contentType.includes("text/event-stream")) {
+      const collector = createSseUsageCollector();
+      const tapped = ssePassthrough(upstream.body, {
+        signal: req.signal,
+        onLine: collector.consumeLine,
+        onEnd: collector.end,
+        settle: () => {
+          const tokens = collector.result();
+          if (tokens) settle(tokens);
+        },
+      });
+      return new Response(tapped, {
+        status: upstream.status,
+        statusText: upstream.statusText,
+        headers: responseHeaders,
+      });
+    }
+  }
+
   return new Response(upstream.body, {
     status: upstream.status,
     statusText: upstream.statusText,
-    headers: rawResponseHeaders(upstream.headers),
+    headers: responseHeaders,
   });
+}
+
+/** The model id a request body names, when it names one. */
+function modelFromBody(body: Buffer | null): string {
+  if (!body) return "";
+  try {
+    const parsed = JSON.parse(body.toString("utf8")) as { model?: unknown };
+    return typeof parsed.model === "string" ? parsed.model : "";
+  } catch {
+    return "";
+  }
 }
 
 /**
@@ -141,5 +211,5 @@ export async function forwardIfPlanKey(
   const found = await planFor(key);
   if (found === null) return null;
   if ("error" in found) return found.error;
-  return forwardToPlan(req, found.plan);
+  return forwardToPlan(req, found.plan, key);
 }

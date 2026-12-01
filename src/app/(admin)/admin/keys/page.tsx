@@ -35,7 +35,7 @@ export default async function KeysPage() {
   const { t } = await getT();
   const [{ users }, keys] = await Promise.all([
     listUsers({ limit: 200 }),
-    listAllApiKeys({}),
+    listAllApiKeys({ excludePlanKeys: true }),
   ]);
 
   const userLabelById = new Map(

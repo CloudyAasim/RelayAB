@@ -111,6 +111,9 @@ export const ADMIN_NAV: NavSection[] = [
       { href: "/admin/users", labelKey: "nav.users", titleKey: "admin.users.title", icon: Users },
       { href: "/admin/keys", labelKey: "nav.keys", titleKey: "admin.keys.title", icon: KeyRound },
       { href: "/admin/usage", labelKey: "nav.usage", titleKey: "usage.title", icon: BarChart3 },
+      // Plan usage is its own ledger: paid upstream, never deducted here, so it
+      // gets a page beside usage rather than a table inside it.
+      { href: "/admin/plan-usage", labelKey: "nav.planUsage", titleKey: "admin.planUsage.title", icon: Package },
       {
         href: "/admin/providers",
         labelKey: "nav.providers",
