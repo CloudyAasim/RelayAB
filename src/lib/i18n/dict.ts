@@ -838,6 +838,8 @@ const zhCN: Dict = {
   "admin.plans.priority": "优先级",
   "admin.plans.priority.hint": "数字越小越靠前，只影响列表顺序。",
   "admin.plans.endpoint": "接入地址",
+  "admin.plans.keys": "密钥",
+  "admin.plans.owners": "账号",
   "admin.plans.endpoint.hint":
     "每个上游绑定一个本站域名，客户端用 https://<域名>/v1 接入；套餐密钥决定走哪个套餐，域名决定落到哪个上游。密钥在用户的套餐页里创建。",
   "admin.plans.probePath": "额度查询路径",
@@ -2704,6 +2706,8 @@ const en: Dict = {
   "admin.plans.priority": "Priority",
   "admin.plans.priority.hint": "Lower sorts first; display order only.",
   "admin.plans.endpoint": "Endpoint",
+  "admin.plans.keys": "Keys",
+  "admin.plans.owners": "Accounts",
   "admin.plans.endpoint.hint":
     "Each upstream is bound to one of this deployment's domains, and clients reach it at https://<domain>/v1: the plan key selects the plan, the domain selects the upstream. Users mint that key on their plans page.",
   "admin.plans.probePath": "Quota path",
