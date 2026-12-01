@@ -133,7 +133,7 @@ describe("multi-upstream selection", () => {
           search: new URLSearchParams(),
           host: "platform.example.com",
         }),
-      ).toThrow(/agent\.aasim\.l\.cd/);
+      ).toThrow(/agent\.example\.com/);
     });
 
     it("serves the mirrored baseUrl to a caller with no Host", () => {
