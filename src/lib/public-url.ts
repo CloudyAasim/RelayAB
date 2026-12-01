@@ -20,7 +20,10 @@
  * Server-only: imports `next/headers`. Never call from a client component.
  */
 import { headers } from "next/headers";
-import { getPublicUrl as getConfigPublicUrl } from "./config";
+import {
+  getConsoleUrl as getConfigConsoleUrl,
+  getPublicUrl as getConfigPublicUrl,
+} from "./config";
 
 // Cache the settings URL to avoid repeated Redis calls
 let cachedSettingsUrl: string | null = null;
@@ -131,6 +134,30 @@ export async function resolvePublicUrl(): Promise<string> {
  */
 export async function resolvePublicPath(path: string): Promise<string> {
   const base = await resolvePublicUrl();
+  if (!path.startsWith("/")) path = `/${path}`;
+  return `${base}${path}`;
+}
+
+/**
+ * Resolve the base URL of the control panel.
+ *
+ * Only `RELAY_CONSOLE_URL` can separate the two: the database `publicUrl`
+ * setting is the API address users paste into clients, and defaulting the
+ * console to it would move the console back to the API host the moment an
+ * admin edited that setting. So the order here is env-only, then whatever
+ * `resolvePublicUrl()` decides — which keeps single-host deployments exact.
+ */
+export async function resolveConsoleUrl(): Promise<string> {
+  try {
+    return getConfigConsoleUrl();
+  } catch {
+    return resolvePublicUrl();
+  }
+}
+
+/** `resolveConsoleUrl()` plus a path, e.g. the sign-in page. */
+export async function resolveConsolePath(path: string): Promise<string> {
+  const base = await resolveConsoleUrl();
   if (!path.startsWith("/")) path = `/${path}`;
   return `${base}${path}`;
 }

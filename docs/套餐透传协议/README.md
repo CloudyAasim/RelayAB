@@ -5,7 +5,8 @@
 > 再把厂商的响应**原样**送回去。
 >
 > 云端网关在 RelayAB 里的位置：客户端入口就是站点根地址下的 `/v1`（**由套餐密钥决定走哪个套餐**，
-> URL 里不带套餐标识），用户侧页面 `/dashboard/plans`，管理侧 `/admin/plans`。
+> URL 里不带套餐标识；**由请求的 Host 决定走这个套餐的哪个上游**，见 §4），
+> 用户侧页面 `/dashboard/plans`，管理侧 `/admin/plans`。
 >
 > **本仓库只实现「云端聚合网关」这一侧。** 下面第 5 章描述的本地代理是客户端机器上的独立程序，
 > 不在本仓库范围内——那一章写的是它对网关的契约，不是本仓库的代码。
@@ -215,12 +216,34 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 
 | 用途 | 形态 |
 |---|---|
-| 接口基址（所有套餐通用） | `<站点>/v1` |
+| 接口基址 | `https://<本站域名>/v1`，一个绑定域名一行 |
 
-只有一行。这是与旧版 1.1 最大的差别：**地址不再携带套餐身份**。
-客户端填一次 `<站点>/v1`，换哪把套餐密钥就换哪个套餐，URL 不用改。
+这是与旧版 1.1 最大的差别：**地址不再携带套餐身份**。
+客户端填一次 `https://<域名>/v1`，换哪把套餐密钥就换哪个套餐，URL 不用改。
 
-网关收到的路径原样拼在套餐 `baseUrl` 后面。例如 Anthropic 客户端在基址后接 `/v1/messages`：
+**一个套餐可以有多个上游，按 Host 选。** 厂商自己就把协议拆在几个主机上
+（MiniMax：`agent.minimax.cn/mavis/...` 给 Code 客户端，`api.minimaxi.com` 给普通 API），
+两边的密钥不能互换。本站照着这个形状做：一个套餐是一张 `host → origin` 的表，
+每行把一个本站域名绑到一个厂商地址：
+
+| 字段 | 含义 |
+|---|---|
+| `host` | 本站域名（只填主机名，如 `agent.example.com`）。留空是兜底行 |
+| `baseUrl` | 该域名转发到的厂商地址，含厂商自己的路径前缀 |
+| `probePath` | 读额度的路径，不填则用套餐级的 |
+
+选中顺序（`src/lib/plans/types.ts` 的 `selectUpstream`）：先按 `normalizeHost(请求 Host)`
+精确匹配，没有匹配就用兜底行（`host` 为空），两者都没有则 400 `invalid_path`。
+选中之后路径、body、响应仍然原样透传，没有任何翻译。
+
+- **Host 是唯一的路由信号。** nginx 的 `proxy_set_header Host $host` 把客户端拨的域名
+  传进来，Next.js 在 `forwardToPlan` 开头读取它——`REQUEST_DROP` 会把 `host` 从要转发的头里
+  丢掉，所以必须在建头之前读。
+- **`baseUrl` / `probePath` 是主上游的镜像。** 没有 `upstreams` 的老记录、以及只改
+  这两个字段的 PATCH，都靠 `mirrorPrimary` 落到兜底行上，行为与只有一个上游时完全一致。
+- **额度探测没有请求 Host 可用**，所以读的是兜底行（没有兜底行则第一行）。
+
+网关收到的路径原样拼在选中上游的 `baseUrl` 后面。例如 Anthropic 客户端在基址后接 `/v1/messages`：
 
 | 套餐 `baseUrl` | 客户端请求 | 厂商最终收到的路径 |
 |---|---|---|
@@ -332,9 +355,27 @@ Windows 系统代理（而不是环境变量），Code 启动时自己就会去�
 
 ### 5.4 转发到网关的要求
 
-原始请求 `https://agent.minimaxi.com/mavis/api/v1/llm/v1/messages`，
-网关侧对应 `<网关域名>/mavis/api/v1/llm/v1/messages`
-（客户端基址 = `<网关域名>/v1` 时路径为 `/v1/messages`；套餐 `baseUrl` = `https://agent.minimaxi.com/mavis/api/v1/llm`）。
+厂商的路径前缀属于**上游**，不属于网关。客户端原始请求是
+`https://agent.minimax.cn/mavis/api/v1/llm/v1/messages`，本地代理把套餐
+`baseUrl`（`https://agent.minimax.cn/mavis/api/v1/llm`）的路径前缀剥掉，
+得到 `/v1/messages`，再发到**绑定这个厂商面的那个网关域名**：
+
+```text
+客户端原始  https://agent.minimax.cn/mavis/api/v1/llm/v1/messages
+本地代理    https://agent.example.com/v1/messages        Host = agent.example.com
+网关转发    https://agent.minimax.cn/mavis/api/v1/llm/v1/messages
+```
+
+网关按请求的 `Host` 在套餐的上游表里选行（精确匹配 → 兜底行 → 400 `invalid_path`），
+把选中行的 `baseUrl` 路径前缀拼回去，原样透传。所以：
+
+- 客户端基址永远是 `https://<网关域名>/v1`，**不带厂商前缀** —— 网关只重写
+  `/v1`、`/anthropic`、`/v1beta` 三个前缀，带前缀的地址在网关就 404。
+- 本地代理配置的 `gatewayOrigin` 必须是**绑定到它所代理的那个厂商面**的域名，
+  否则请求会落到另一行上游上。
+
+一个套餐有多条上游时，`Host` 就是选路信号 —— 这和 MiniMax 自己把 Code 客户端
+放在 `agent.minimax.cn`、普通 API 放在 `api.minimaxi.com` 是同一套做法。
 
 必须做到：
 

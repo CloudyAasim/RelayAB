@@ -29,10 +29,18 @@
  *     `X-Mavis-Agent-Id`), which a plain SDK never sends.
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
-import type { Plan } from "./types";
+import {
+  normalizeHost,
+  selectUpstream,
+  upstreamsOf,
+  type Plan,
+  type PlanUpstream,
+} from "./types";
 
 export interface PlanTarget {
   url: URL;
+  /** The row of the plan's upstream table this request was routed through. */
+  upstream: PlanUpstream;
 }
 
 /** Headers a proxy must not copy through to the vendor. */
@@ -106,21 +114,42 @@ function assertSafeSuffix(suffix: string): void {
 /**
  * Resolve the vendor URL for a plan call.
  *
+ * `host` is the gateway Host the client dialled. It decides *which* of the
+ * plan's upstreams answers — `agent.example.com` may forward to the Mavis
+ * gateway while `api.example.com` forwards to the direct API, and the two want
+ * different paths and different headers for the same conversation. A host that
+ * matches no upstream is refused by name rather than silently served by the
+ * wrong account, because the client would only see the vendor's 404/401.
+ *
  * The suffix arrives raw (Next hands back decoded segments), so it is appended
- * to the plan's base path rather than built from `params` — a vendor path may
- * contain `:` or dots, and re-encoding it would change which endpoint is
- * called. Anything that could leave the plan's origin is refused.
+ * to the chosen upstream's base path rather than built from `params` — a vendor
+ * path may contain `:` or dots, and re-encoding it would change which endpoint
+ * is called. Anything that could leave that origin is refused.
  */
 export function resolvePlanTarget(args: {
   plan: Plan;
-  /** The request path after the plan segment, e.g. `/anthropic/v1/messages`. */
+  /** The request path, e.g. `/anthropic/v1/messages`. */
   suffix: string;
   search: URLSearchParams;
+  /** The inbound Host; absent for caller-side probes, which pick the default. */
+  host?: string | null;
 }): PlanTarget {
-  const { plan, suffix, search } = args;
+  const { plan, suffix, search, host } = args;
+  const upstreams = upstreamsOf(plan);
+  const upstream = selectUpstream(upstreams, host);
+  if (!upstream) {
+    const known = upstreams
+      .map((u) => normalizeHost(u.host))
+      .filter(Boolean)
+      .join(", ");
+    throw new Error(
+      `plan '${plan.name}' has no upstream for host '${normalizeHost(host)}'` +
+        (known ? `; it is bound to ${known}` : "; it has no host-bound upstream"),
+    );
+  }
   assertSafeSuffix(suffix);
 
-  const base = new URL(plan.baseUrl);
+  const base = new URL(upstream.baseUrl);
   const url = new URL(`${base.pathname.replace(/\/$/, "")}${suffix}`, base.origin);
   if (url.origin !== base.origin) throw new Error("plan path escapes the plan origin");
 
@@ -129,7 +158,7 @@ export function resolvePlanTarget(args: {
     if (CREDENTIAL_QUERY.has(key.toLowerCase())) continue;
     url.searchParams.append(key, value);
   }
-  return { url };
+  return { url, upstream };
 }
 
 /**

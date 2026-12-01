@@ -87,10 +87,33 @@ sudo ln -s /etc/nginx/sites-available/relayab /etc/nginx/sites-enabled/relayab
 sudo nginx -t && sudo systemctl reload nginx
 
 sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d api.example.com
+sudo certbot --nginx -d api.example.com -d platform.example.com -d agent.example.com
 ```
 
-改完 `server_name` 和证书路径。
+`deploy/nginx.conf` 里是**三个并列的 `:443` 块**（每个域名一块，各用自己的
+`/etc/letsencrypt/live/<域名>/` 证书），不是一块三个 `server_name` —— nginx 一个
+`server` 块只能用一张证书，多域名必须靠 SAN 证书或拆块。新增第四个名字就复制一块。
+
+三个域名的分工：
+
+| 域名 | 用途 |
+|---|---|
+| `api.example.com` | 用户填进客户端的 API 地址（`RELAY_PUBLIC_URL`） |
+| `platform.example.com` | 控制面板（`RELAY_CONSOLE_URL`） |
+| `agent.example.com` | 套餐里绑定到「agent 侧」上游的那个名字，按 `Host` 选上游 |
+
+`.env.production` 里对应写：
+
+```bash
+RELAY_PUBLIC_URL="https://api.example.com"
+RELAY_CONSOLE_URL="https://platform.example.com"
+```
+
+不写 `RELAY_CONSOLE_URL` 时控制台会跟着 `RELAY_PUBLIC_URL` 走。
+
+**不要给 `api.` 加跳到 `platform.` 的重定向。** 登录 Cookie 没有 `domain`
+属性，是 host-only 的 —— 在主机之间跳一次就等于静默登出一次。两个名字都能
+开控制台，`platform.` 只是规范入口。
 
 ## 6. 防火墙
 
@@ -108,7 +131,7 @@ sudo ufw enable
 
 ```bash
 # 在自己机器上
-echo "<服务器IP> api.example.com" >> /etc/hosts
+echo "<服务器IP> api.example.com platform.example.com agent.example.com" >> /etc/hosts
 bash 上下文/verify-cloud.sh
 RELAY_KEY=sk-relay-xxx node 上下文/oo-parse-check.mjs
 ```

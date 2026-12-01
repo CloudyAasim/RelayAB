@@ -13,6 +13,7 @@ import {
   PlanValidationError,
   toPublicPlan,
   updatePlan,
+  type PlanUpstreamInput,
 } from "@/lib/db/plans";
 import type { PlanKind } from "@/lib/plans/types";
 
@@ -75,6 +76,10 @@ export async function PATCH(
       ...(typeof body.enabled === "boolean" ? { enabled: body.enabled } : {}),
       ...(typeof body.priority === "number" ? { priority: body.priority } : {}),
       ...(typeof body.probePath === "string" ? { probePath: body.probePath } : {}),
+      // An array replaces the whole table; absent leaves it untouched.
+      ...(Array.isArray(body.upstreams)
+        ? { upstreams: body.upstreams as PlanUpstreamInput[] }
+        : {}),
     });
     if (!plan) {
       return NextResponse.json(

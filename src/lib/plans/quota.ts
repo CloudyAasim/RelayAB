@@ -35,7 +35,7 @@
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
 import { planRequestHeaders, resolvePlanTarget, type PlanTarget } from "./proxy";
-import type { Plan } from "./types";
+import { defaultUpstream, upstreamsOf, type Plan, type PlanUpstream } from "./types";
 
 /** `current_*_status` value meaning "this plan does not include the model". */
 export const PLAN_STATUS_NOT_INCLUDED = 3;
@@ -158,11 +158,20 @@ export function parseMiniMaxRemains(body: unknown): PlanQuotaWindow[] | null {
 /**
  * Read the plan's remaining quota.
  *
+ * A server-side probe has no inbound Host to route on, so it asks the plan's
+ * catch-all upstream (or its first) unless the caller names one — the plans
+ * dashboard shows one number per plan, not one per address.
+ *
  * Never throws: a plan page is not the place to surface a stack trace, and the
  * answer "the vendor could not be reached" is itself worth showing.
  */
-export async function readPlanQuota(plan: Plan): Promise<PlanQuota> {
-  const probePath = (plan.probePath || "/v1/token_plan/remains").trim();
+export async function readPlanQuota(
+  plan: Plan,
+  /** Which upstream to probe; defaults to the catch-all (or the first). */
+  upstream?: PlanUpstream,
+): Promise<PlanQuota> {
+  const chosen = upstream ?? defaultUpstream(upstreamsOf(plan));
+  const probePath = (chosen?.probePath || plan.probePath || "/v1/token_plan/remains").trim();
 
   let target: PlanTarget;
   try {
@@ -170,6 +179,7 @@ export async function readPlanQuota(plan: Plan): Promise<PlanQuota> {
       plan,
       suffix: probePath.startsWith("/") ? probePath : `/${probePath}`,
       search: new URLSearchParams(),
+      host: chosen?.host,
     });
   } catch (err) {
     return {
@@ -184,9 +194,9 @@ export async function readPlanQuota(plan: Plan): Promise<PlanQuota> {
   }
 
   const startedAt = Date.now();
-  let upstream: Response;
+  let res: Response;
   try {
-    upstream = await fetch(target.url.toString(), {
+    res = await fetch(target.url.toString(), {
       method: "GET",
       // The same header policy the live proxy uses, so "quota works but calls
       // 401" (or the reverse) cannot happen for a header reason.
@@ -211,7 +221,7 @@ export async function readPlanQuota(plan: Plan): Promise<PlanQuota> {
   }
   const latencyMs = Date.now() - startedAt;
 
-  const text = await upstream.text();
+  const text = await res.text();
   let parsed: unknown = null;
   try {
     parsed = text ? JSON.parse(text) : null;
@@ -220,22 +230,22 @@ export async function readPlanQuota(plan: Plan): Promise<PlanQuota> {
   }
 
   const windows = parseMiniMaxRemains(parsed);
-  if (!upstream.ok || windows === null) {
+  if (!res.ok || windows === null) {
     return {
-      ok: upstream.ok,
-      status: upstream.status,
+      ok: res.ok,
+      status: res.status,
       latencyMs,
       path: probePath,
       windows: [],
-      unparsed: upstream.ok,
+      unparsed: res.ok,
       rawBody: text.slice(0, 2000),
-      ...(upstream.ok
+      ...(res.ok
         ? {}
-        : { error: text.slice(0, 500) || `Upstream returned HTTP ${upstream.status}` }),
+        : { error: text.slice(0, 500) || `Upstream returned HTTP ${res.status}` }),
     };
   }
 
-  return { ok: true, status: upstream.status, latencyMs, path: probePath, windows, unparsed: false };
+  return { ok: true, status: res.status, latencyMs, path: probePath, windows, unparsed: false };
 }
 
 /** The plan's credential, for callers that need it directly. */

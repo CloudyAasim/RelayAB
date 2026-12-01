@@ -1,16 +1,20 @@
 /**
- * The plans an account may use — what is left, and the one address to call.
+ * The plans an account may use — what is left, and the addresses to call.
  *
  * A plan used to be reached at `/v1/plans/<planId>/…`, with the id in the URL.
  * That put the plan's identity into the address, so a client configured for one
  * plan could not be pointed at another without editing the URL, and the page
  * had to hand out a different base per card.
  *
- * Now the address is the ordinary `/v1` and the *key* names the plan. This page
- * therefore does three things: it shows how much of each plan is left (read
- * from the vendor, because the subscription is what the user is paying for),
- * it lets the account mint the key that selects the plan, and it shows the one
- * base URL to paste into a client.
+ * Now the *key* names the plan and the *domain* names the upstream. A vendor
+ * splits its own protocol across hosts (MiniMax: `agent.minimax.cn` for Code
+ * traffic, `api.minimaxi.com` for plain API traffic), so one plan may be bound
+ * to several of this deployment's domains, each forwarded verbatim to the
+ * address that domain is bound to. This page therefore does three things: it
+ * shows how much of each plan is left (read from the vendor, because the
+ * subscription is what the user is paying for), it lets the account mint the
+ * key that selects the plan, and it lists every base URL to paste into a
+ * client.
  */
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -18,6 +22,7 @@ import { getUserById } from "@/lib/db/users";
 import { listPlans } from "@/lib/db/plans";
 import { listApiKeysByUser } from "@/lib/db/keys";
 import { readPlanQuota } from "@/lib/plans/quota";
+import { upstreamsOf } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
@@ -96,8 +101,6 @@ export default async function PlansPage() {
     keyDone: t("dashboard.plans.keyDone"),
     noKeyYet: t("dashboard.plans.noKeyYet"),
     keyLabel: t("dashboard.plans.keyLabel"),
-    addressLabel: t("dashboard.plans.addressLabel"),
-    addressHint: t("dashboard.plans.addressHint"),
     // The vendor keys its windows by internal group names. A reader is not
     // expected to know that `general` means text and `video` means video
     // generation, so each known group is named; an unknown one falls back to
@@ -136,18 +139,18 @@ export default async function PlansPage() {
         ) : (
           <div className="space-y-4">
             {visible.map((plan) => {
-              // One address for every plan. The key selects which upstream
-              // answers, so a client is configured once and the account's
-              // plans are interchangeable.
-              const baseUrl = `${base}/v1`;
-
-              const endpoints = [
-                {
+              // One base URL per domain the plan answers on. A row without a
+              // host is the catch-all: it answers on whichever domain the
+              // request arrived at, so it is shown as this deployment's own
+              // address rather than inventing a host for it.
+              const endpoints = upstreamsOf(plan).map((u) => {
+                const url = u.host ? `https://${u.host}/v1` : `${base}/v1`;
+                return {
                   label: t("dashboard.plans.baseUrl"),
-                  url: baseUrl,
-                  example: t("dashboard.plans.example", { url: `${baseUrl}/messages` }),
-                },
-              ];
+                  url,
+                  example: t("dashboard.plans.example", { url: `${url}/messages` }),
+                };
+              });
 
               return (
                 <PlanCard
@@ -155,7 +158,6 @@ export default async function PlansPage() {
                   name={plan.name}
                   id={plan.id}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
-                  baseUrl={baseUrl}
                   quota={quotaByPlan.get(plan.id) ?? null}
                   keyCount={keyCountByPlan.get(plan.id) ?? 0}
                   endpoints={endpoints}

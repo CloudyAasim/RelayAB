@@ -41,7 +41,7 @@ import {
   type UsageLog,
 } from "./types";
 import type { MediaProvider } from "../media/spec";
-import type { Plan } from "../plans/types";
+import { normalizeHost, type Plan, type PlanUpstream } from "../plans/types";
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import {
   derivedFaceFlags,
@@ -988,6 +988,11 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // it on the key is what lets a client be handed nothing but an address and a
   // secret — the address is the ordinary `/v1`, the secret picks the plan.
   { table: "api_keys", column: "plan_id", type: "TEXT" },
+  // The addresses one plan answers on, one per gateway host, as JSON. Empty for
+  // every row written before plans could hold several: a row's `base_url` still
+  // is the single address it forwards to, so `rowToPlan` synthesises that
+  // catch-all instead of leaving the plan unroutable after an upgrade.
+  { table: "plans", column: "upstreams", type: "TEXT NOT NULL DEFAULT '[]'" },
 ];
 
 function addColumnIfMissing(
@@ -1267,19 +1272,50 @@ export function rowToMediaProvider(row: Record<string, unknown>): MediaProvider 
   } as MediaProvider;
 }
 
+/**
+ * The upstream table stored on a plan row.
+ *
+ * `db/plans.ts` validates and serialises this, so anything malformed here came
+ * from an older release or a hand-edited database: an entry without a base URL
+ * is dropped rather than forwarded to nowhere, and a list that ends up empty
+ * degrades to the row's own `base_url` — an upgrade must not make a plan that
+ * was serving stop matching every host.
+ */
+function planUpstreams(raw: unknown, baseUrl: string, probePath: string): PlanUpstream[] {
+  const parsed = parseJson<unknown>(String(raw ?? "[]"), []);
+  const rows: unknown[] = Array.isArray(parsed) ? parsed : [];
+  const upstreams: PlanUpstream[] = [];
+  for (const [index, item] of rows.entries()) {
+    if (typeof item !== "object" || item === null) continue;
+    const u = item as Record<string, unknown>;
+    const url = typeof u.baseUrl === "string" ? u.baseUrl.trim() : "";
+    if (!url) continue;
+    upstreams.push({
+      id: typeof u.id === "string" && u.id ? u.id : `upstream-${index}`,
+      host: normalizeHost(typeof u.host === "string" ? u.host : ""),
+      baseUrl: url,
+      ...(typeof u.probePath === "string" && u.probePath ? { probePath: u.probePath } : {}),
+    });
+  }
+  return upstreams.length > 0 ? upstreams : [{ id: "default", host: "", baseUrl, probePath }];
+}
+
 export function rowToPlan(row: Record<string, unknown>): Plan {
+  const baseUrl = String(row.base_url);
+  const probePath =
+    typeof row.probe_path === "string" && row.probe_path
+      ? row.probe_path
+      : "/v1/token_plan/remains";
   return {
     id: String(row.id),
     name: String(row.name),
     kind: (typeof row.kind === "string" && row.kind ? row.kind : "custom") as Plan["kind"],
-    baseUrl: String(row.base_url),
+    baseUrl,
     encryptedApiKey: String(row.encrypted_api_key),
     enabled: fromDbBool(row.enabled),
     priority: Number(row.priority ?? 0),
-    probePath:
-      typeof row.probe_path === "string" && row.probe_path
-        ? row.probe_path
-        : "/v1/token_plan/remains",
+    probePath,
+    upstreams: planUpstreams(row.upstreams, baseUrl, probePath),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

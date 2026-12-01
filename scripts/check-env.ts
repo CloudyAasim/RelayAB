@@ -32,6 +32,7 @@ const DOC: Record<string, string> = {
   RELAY_AUTH: "主密码；同时派生会话密钥与 AES 主密钥（改了会让所有已加密的上游密钥失效）",
   RELAY_DB_PATH: "SQLite 文件路径；生产环境必须放在挂载卷上，例如容器内 /data/relayab.db",
   RELAY_PUBLIC_URL: "对外公网地址，例如 https://relay.example.com",
+  RELAY_CONSOLE_URL: "控制台地址，例如 https://platform.example.com；不设则与 RELAY_PUBLIC_URL 同主机",
   RELAY_MASTER_KEY_HEX: "显式指定 32 字节十六进制主密钥；不设则由 RELAY_AUTH 派生",
   RELAY_DEFAULT_LOCALE: "默认语言，zh 或 en",
 };
