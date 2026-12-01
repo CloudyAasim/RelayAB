@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { cachedGetSettings } from "@/lib/db/data-cache";
 import { loadConfig } from "@/lib/config";
+import { resolveConsoleUrl } from "@/lib/public-url";
 import { Card } from "@/components/ui/Card";
 import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
@@ -60,6 +61,12 @@ export default async function SettingsPage() {
 
   const currentUrl = dbPublicUrl ?? envPublicUrl ?? "";
 
+  // Shown, not edited: the console host is what the session cookie is pinned to,
+  // so changing it silently logs everyone out. It is a deploy-time value on
+  // purpose, and this line exists so an operator can see which host is in play
+  // without going to the environment.
+  const consoleUrl = await resolveConsoleUrl();
+
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("admin.settings.title")}</SectionPageLayout.Title>
@@ -72,6 +79,15 @@ export default async function SettingsPage() {
               <div>
                 <h3 className="text-lg font-medium mb-2">{t("admin.settings.publicUrl")}</h3>
                 <SettingsForm currentUrl={currentUrl} envConfigured={!!envPublicUrl} />
+              </div>
+              <div className="border-t pt-4">
+                <h4 className="text-sm font-medium mb-1">{t("admin.settings.consoleUrl")}</h4>
+                <p className="text-sm text-muted-foreground">
+                  <code className="bg-muted px-1 rounded">{consoleUrl}</code>
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  {t("admin.settings.consoleUrlHint")}
+                </p>
               </div>
             </div>
           </Card>

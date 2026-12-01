@@ -17,13 +17,34 @@
  * - `probePath` is validated as a plain path here rather than trusted from the
  *   panel, because it is concatenated onto `baseUrl` when the admin clicks
  *   "probe" — the same origin/traversal checks the live proxy uses must hold.
+ * - `upstreams` is the real routing table; `base_url` / `probe_path` are its
+ *   mirror for the catch-all row, so a row written before plans had several
+ *   addresses still answers exactly as it did. `mirrorPrimary` is the single
+ *   place that keeps the two in step — never write one without the other.
  * - `node:sqlite` refuses to bind `undefined`, so defaults are filled in
  *   before the INSERT rather than left to SQL DEFAULTs.
  */
 import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
 import { getAll, getOne, rowToPlan, run, toDbBool } from "./sqlite";
-import { PLAN_KINDS, type Plan, type PlanKind, type PublicPlan } from "../plans/types";
+import {
+  PLAN_KINDS,
+  defaultUpstream,
+  normalizeHost,
+  upstreamsOf,
+  type Plan,
+  type PlanKind,
+  type PlanUpstream,
+  type PublicPlan,
+} from "../plans/types";
+
+/** One host → origin row as the admin API accepts it. */
+export interface PlanUpstreamInput {
+  id?: string;
+  host?: string;
+  baseUrl: string;
+  probePath?: string;
+}
 
 export interface CreatePlanInput {
   name: string;
@@ -33,6 +54,8 @@ export interface CreatePlanInput {
   enabled?: boolean;
   priority?: number;
   probePath?: string;
+  /** Every address the plan answers on; omitted means "just `baseUrl`". */
+  upstreams?: PlanUpstreamInput[];
 }
 
 export interface UpdatePlanInput {
@@ -43,6 +66,8 @@ export interface UpdatePlanInput {
   enabled?: boolean;
   priority?: number;
   probePath?: string;
+  /** Replaces the whole table. Omitted means "leave it alone". */
+  upstreams?: PlanUpstreamInput[];
 }
 
 export class PlanValidationError extends Error {
@@ -79,6 +104,101 @@ function normalizeProbePath(path: string | undefined): string {
   return value;
 }
 
+/**
+ * Validate the upstream table the admin sent.
+ *
+ * Every row is checked as if it were the live target — an origin URL that
+ * `resolvePlanTarget` would refuse, or two rows bound to the same Host, would
+ * otherwise only fail on the next real request, which is the worst place to
+ * find out. `undefined` is *not* normalised to `[]` here: the caller uses it to
+ * mean "leave the table alone", which is different from "there is no table".
+ */
+function normalizeUpstreams(rows: PlanUpstreamInput[]): PlanUpstream[] {
+  const issues: string[] = [];
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new PlanValidationError(["upstreams must contain at least one address"]);
+  }
+
+  const upstreams: PlanUpstream[] = [];
+  const seen = new Set<string>();
+  let catchAll = false;
+  for (const [index, row] of rows.entries()) {
+    const label = `upstreams[${index}]`;
+    const baseUrl = (row?.baseUrl ?? "").trim();
+    if (!baseUrl) {
+      issues.push(`${label}.baseUrl is required`);
+      continue;
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(baseUrl);
+    } catch {
+      issues.push(`${label}.baseUrl "${baseUrl}" is not a valid URL`);
+      continue;
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      issues.push(`${label}.baseUrl must be http or https`);
+      continue;
+    }
+    if (parsed.search || parsed.hash) {
+      issues.push(`${label}.baseUrl must not contain a query or fragment`);
+      continue;
+    }
+
+    const host = normalizeHost(row.host);
+    if (host) {
+      if (seen.has(host)) {
+        issues.push(`${label}.host "${host}" is bound twice`);
+        continue;
+      }
+      seen.add(host);
+    } else if (catchAll) {
+      issues.push(`${label}.host is empty but another upstream is already the catch-all`);
+      continue;
+    } else {
+      catchAll = true;
+    }
+
+    const probePath = row.probePath?.trim();
+    upstreams.push({
+      id: typeof row.id === "string" && row.id ? row.id : `upstream-${index}`,
+      host,
+      baseUrl: baseUrl.replace(/\/$/, ""),
+      ...(probePath ? { probePath: normalizeProbePath(probePath) } : {}),
+    });
+  }
+
+  if (issues.length > 0) throw new PlanValidationError(issues);
+  return upstreams;
+}
+
+/**
+ * Keep `base_url` / `probe_path` equal to the catch-all upstream's address.
+ *
+ * Those two columns predate the table and are still what a downgraded build
+ * reads, so they must not drift. When the table has no catch-all (every row is
+ * host-bound) the first row stands in: a single-address reader then gets a
+ * working address rather than an empty string.
+ */
+function mirrorPrimary(
+  upstreams: PlanUpstream[],
+  fallback: { baseUrl: string; probePath: string },
+): { baseUrl: string; probePath: string } {
+  const primary = defaultUpstream(upstreams);
+  return {
+    baseUrl: primary?.baseUrl ?? fallback.baseUrl,
+    probePath: primary?.probePath ?? fallback.probePath,
+  };
+}
+
+/** The table as it should be stored, given what the caller did or did not send. */
+function upstreamsFor(
+  rows: PlanUpstreamInput[] | undefined,
+  fallback: PlanUpstream[],
+): PlanUpstream[] {
+  return rows === undefined ? fallback : normalizeUpstreams(rows);
+}
+
 export function toPublicPlan(plan: Plan): PublicPlan {
   const { encryptedApiKey: _unused, ...rest } = plan;
   void _unused;
@@ -87,23 +207,30 @@ export function toPublicPlan(plan: Plan): PublicPlan {
 
 export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   const now = new Date().toISOString();
+  const probePath = normalizeProbePath(input.probePath);
+  const upstreams = upstreamsFor(input.upstreams, [
+    { id: "default", host: "", baseUrl: input.baseUrl, probePath },
+  ]);
+  const primary = mirrorPrimary(upstreams, { baseUrl: input.baseUrl, probePath });
+
   const plan: Plan = {
     id: generateId(),
     name: input.name,
     kind: normalizeKind(input.kind),
-    baseUrl: input.baseUrl,
+    baseUrl: primary.baseUrl,
     encryptedApiKey: encryptSecret(input.apiKey),
     enabled: input.enabled ?? true,
     priority: input.priority ?? 1,
-    probePath: normalizeProbePath(input.probePath),
+    probePath: primary.probePath,
+    upstreams,
     createdAt: now,
     updatedAt: now,
   };
 
   run(
     `INSERT INTO plans
-       (id, name, kind, base_url, encrypted_api_key, enabled, priority, probe_path, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?)`,
+       (id, name, kind, base_url, encrypted_api_key, enabled, priority, probe_path, upstreams, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
     [
       plan.id,
       plan.name,
@@ -113,6 +240,7 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
       toDbBool(plan.enabled),
       plan.priority,
       plan.probePath,
+      JSON.stringify(upstreams),
       plan.createdAt,
       plan.updatedAt,
     ],
@@ -124,16 +252,40 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
   const existing = await getPlanById(id);
   if (!existing) return null;
 
+  // A patch that changes `baseUrl` without a new table is editing the
+  // catch-all's address — that is what those two fields have always meant.
+  // Rows bound to a host are left where they are.
+  let upstreams = upstreamsOf(existing);
+  if (patch.upstreams !== undefined) {
+    upstreams = normalizeUpstreams(patch.upstreams);
+  } else if (patch.baseUrl !== undefined || patch.probePath !== undefined) {
+    const primary = defaultUpstream(upstreams);
+    upstreams = upstreams.map((u) =>
+      u === primary
+        ? {
+            ...u,
+            baseUrl: (patch.baseUrl ?? u.baseUrl).trim(),
+            ...(patch.probePath === undefined ? {} : { probePath: normalizeProbePath(patch.probePath) }),
+          }
+        : u,
+    );
+  }
+
+  const primary = mirrorPrimary(upstreams, {
+    baseUrl: patch.baseUrl ?? existing.baseUrl,
+    probePath: patch.probePath === undefined ? existing.probePath : normalizeProbePath(patch.probePath),
+  });
+
   const merged: Plan = {
     ...existing,
     name: patch.name ?? existing.name,
     kind: patch.kind === undefined ? existing.kind : normalizeKind(patch.kind),
-    baseUrl: patch.baseUrl ?? existing.baseUrl,
+    baseUrl: primary.baseUrl,
     encryptedApiKey: patch.apiKey ? encryptSecret(patch.apiKey) : existing.encryptedApiKey,
     enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
     priority: patch.priority ?? existing.priority,
-    probePath:
-      patch.probePath === undefined ? existing.probePath : normalizeProbePath(patch.probePath),
+    probePath: primary.probePath,
+    upstreams,
     updatedAt: new Date().toISOString(),
   };
 
@@ -141,7 +293,7 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
   run(
     `UPDATE plans SET
        name = ?, kind = ?, base_url = ?, encrypted_api_key = ?,
-       enabled = ?, priority = ?, probe_path = ?, updated_at = ?
+       enabled = ?, priority = ?, probe_path = ?, upstreams = ?, updated_at = ?
      WHERE id = ?`,
     [
       merged.name,
@@ -151,6 +303,7 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
       toDbBool(merged.enabled),
       merged.priority,
       merged.probePath,
+      JSON.stringify(upstreams),
       merged.updatedAt,
       id,
     ],

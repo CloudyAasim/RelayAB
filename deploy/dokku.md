@@ -104,18 +104,57 @@ Dokku 会在**首次部署时自动生成一个 64 字符的加密安全随机�
 
 ## 5. 绑域名 + 签证书
 
-Dokku 全局域名只决定**子域名规则**，应用本身还要单独绑定：
+Dokku 全局域名只决定**子域名规则**，应用本身还要单独绑定。三个名字指向
+同一个 app —— 控制台、API、套餐的 agent 上游，代码完全一样，区别只在
+应用读到的 `Host`：
 
 ```bash
-dokku domains:set relay-ab api.example.com
+dokku domains:set relay-ab api.example.com platform.example.com agent.example.com
 ```
+
+| 域名 | 用途 |
+|---|---|
+| `api.example.com` | 用户填进客户端的 API 地址（`RELAY_PUBLIC_URL`） |
+| `platform.example.com` | 控制面板（`RELAY_CONSOLE_URL`） |
+| `agent.example.com` | 套餐的 agent 侧上游，绑定关系见套餐设置 |
 
 确保 DNS 的 A 记录已指向这台服务器。签 Let's Encrypt 证书：
 
 ```bash
 sudo dokku plugin:install https://github.com/dokku/dokku-letsencrypt.git
-sudo dokku letsencrypt:enable relay-ab api.example.com you@email.com
+sudo dokku letsencrypt:enable relay-ab
 sudo dokku letsencrypt:cron-job --add
+```
+
+`letsencrypt:enable relay-ab` 会为**应用当前绑定的所有域名**各签一张证书，
+所以要先 `domains:set` 再 enable。之后新增域名，重跑一次这条命令即可。
+
+### 5.1 把套餐的上游绑到域名上
+
+三个域名不是三套服务，是同一份代码读到不同的 `Host`。套餐的上游表就是**按 `Host`
+选行**的，一行一个域名（控制面板 → 套餐 → 上游地址，每行填本站域名 + 厂商地址）：
+
+| 本站域名 | 厂商地址 |
+|---|---|
+| `agent.example.com` | `https://agent.minimax.cn/mavis/api/v1/llm` |
+| `api.example.com` | `https://api.minimaxi.com` |
+| （留空） | 兜底：其余域名走这一行 |
+
+客户端基址一律填 `https://<本站域名>/v1`，**不要带厂商前缀** —— 网关只重写
+`/v1`、`/anthropic`、`/v1beta` 三个前缀，带前缀的地址在网关就 404。厂商的路径
+前缀属于上游的 baseUrl。
+
+选中顺序：`Host` 精确匹配 → 兜底行 → 400 `invalid_path`。绑定关系存在数据库的
+`plans.upstreams` 列里，不在环境变量里，所以改绑定不用重新部署。
+
+再告诉应用这两个地址分别是什么（不设的话两者都会退化成转发头推导的
+同一个主机，控制台就跟着 API 域名跑）：
+
+```bash
+dokku config:set relay-ab --no-restart \
+  RELAY_PUBLIC_URL=https://api.example.com \
+  RELAY_CONSOLE_URL=https://platform.example.com
+dokku ps:restart relay-ab
 ```
 
 没有证书的话 `/healthz` 会返回 http，`RELAY_PUBLIC_URL` 也会被推导成 http，

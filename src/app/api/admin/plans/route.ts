@@ -16,6 +16,7 @@ import {
   listPlans,
   PlanValidationError,
   toPublicPlan,
+  type PlanUpstreamInput,
 } from "@/lib/db/plans";
 import type { PlanKind } from "@/lib/plans/types";
 
@@ -76,6 +77,10 @@ export async function POST(req: Request): Promise<Response> {
       ...(typeof body.enabled === "boolean" ? { enabled: body.enabled } : {}),
       ...(typeof body.priority === "number" ? { priority: body.priority } : {}),
       ...(typeof body.probePath === "string" ? { probePath: body.probePath } : {}),
+      // Validated row by row in `createPlan`, so the shape is only checked here.
+      ...(Array.isArray(body.upstreams)
+        ? { upstreams: body.upstreams as PlanUpstreamInput[] }
+        : {}),
     });
     return NextResponse.json({ ok: true, data: { plan: toPublicPlan(plan) } });
   } catch (err) {

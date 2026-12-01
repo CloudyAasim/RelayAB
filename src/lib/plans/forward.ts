@@ -11,11 +11,17 @@
  * vendor-specific: the base URL could never be the same twice, and a user who
  * had been handed two plans had to keep two addresses straight.
  *
- * Now the client is given `https://<site>/v1` and one key. The key names the
- * plan (`ApiKey.planId`), so the address is the same for every plan and the
- * secret is what picks the account. That is also what makes the route the
- * client speaks the *vendor's* route: MiniMax Code sends `/v1/messages` under
- * its base URL, and that is exactly the path forwarded.
+ * Now the client is given one of the gateway's own hosts and one key. The key
+ * names the plan (`ApiKey.planId`), so the path is the vendor's path — MiniMax
+ * Code sends `/v1/messages` under its base URL, and that is exactly what
+ * forwarded — and the *host* picks which of the plan's upstreams answers, the
+ * way `agent.minimax.cn` and `api.minimax.com` are two surfaces of the same
+ * MiniMax account.
+ *
+ * The Host is read from the raw request here and passed down explicitly:
+ * `planRequestHeaders` drops `host` from what it forwards (it is a hop header,
+ * and the vendor has its own), so by the time headers are built the routing
+ * signal is gone.
  *
  * ## What is forwarded
  *
@@ -77,10 +83,13 @@ export async function forwardToPlan(
   pathname: string = publicPathOf(req),
 ): Promise<Response> {
   const search = new URL(req.url).searchParams;
+  // Which host the client dialled decides which upstream answers. Read before
+  // anything forwards headers: `planRequestHeaders` strips `host`.
+  const host = req.headers.get("host");
 
   let target: PlanTarget;
   try {
-    target = resolvePlanTarget({ plan, suffix: pathname, search });
+    target = resolvePlanTarget({ plan, suffix: pathname, search, host });
   } catch (err) {
     return proxyError(
       400,

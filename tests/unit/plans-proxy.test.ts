@@ -12,7 +12,7 @@
 import { describe, it, expect } from "vitest";
 import { encryptSecret } from "@/lib/crypto/secrets";
 import { planRequestHeaders, resolvePlanTarget } from "@/lib/plans/proxy";
-import type { Plan } from "@/lib/plans/types";
+import { normalizeHost, selectUpstream, upstreamsOf, type Plan, type PlanUpstream } from "@/lib/plans/types";
 
 const KEY = "sk-upstream-plan-credential";
 
@@ -41,6 +41,112 @@ function headersFor(baseUrl: string, suffix: string, incoming: Record<string, st
   const target = resolvePlanTarget({ plan, suffix, search: new URLSearchParams() }).url;
   return planRequestHeaders({ plan, incoming: new Headers(incoming), target });
 }
+
+/**
+ * A plan's several addresses are what makes one MiniMax account reachable
+ * through both surfaces at once. Getting the selection wrong is silent — the
+ * wrong upstream still answers, just with the wrong shape and a 401 — so each
+ * rule here is pinned rather than left to the integration test that needs a
+ * live vendor.
+ */
+describe("multi-upstream selection", () => {
+  const UPSTREAMS: PlanUpstream[] = [
+    { id: "agent", host: "agent.example.com", baseUrl: "https://agent.minimax.cn/mavis/api/v1/llm" },
+    { id: "api", host: "api.example.com", baseUrl: "https://api.minimaxi.com" },
+    { id: "fallback", host: "", baseUrl: "https://api.minimax.io" },
+  ];
+
+  describe("normalizeHost", () => {
+    it("drops the port, the case and the root dot", () => {
+      expect(normalizeHost("Agent.example.com:443")).toBe("agent.example.com");
+      expect(normalizeHost("api.example.com.")).toBe("api.example.com");
+      expect(normalizeHost("  api.example.com  ")).toBe("api.example.com");
+    });
+
+    it("keeps a bracketed IPv6 literal intact", () => {
+      expect(normalizeHost("[::1]:8080")).toBe("[::1]");
+    });
+
+    it("maps absent and empty hosts to the empty string", () => {
+      expect(normalizeHost(undefined)).toBe("");
+      expect(normalizeHost(null)).toBe("");
+      expect(normalizeHost("")).toBe("");
+    });
+  });
+
+  describe("selectUpstream", () => {
+    it("picks the row naming the Host", () => {
+      expect(selectUpstream(UPSTREAMS, "agent.example.com")?.id).toBe("agent");
+      expect(selectUpstream(UPSTREAMS, "API.example.com:443")?.id).toBe("api");
+    });
+
+    it("falls back to the catch-all when no row names the Host", () => {
+      expect(selectUpstream(UPSTREAMS, "platform.example.com")?.id).toBe("fallback");
+      expect(selectUpstream(UPSTREAMS, undefined)?.id).toBe("fallback");
+    });
+
+    it("returns undefined when there is neither a match nor a catch-all", () => {
+      const bound = UPSTREAMS.filter((u) => u.host);
+      expect(selectUpstream(bound, "platform.example.com")).toBeUndefined();
+    });
+  });
+
+  describe("upstreamsOf", () => {
+    it("synthesises a catch-all for a row written before plans had several", () => {
+      const legacy = {
+        baseUrl: "https://api.minimax.io",
+        probePath: "/v1/token_plan/remains",
+        upstreams: undefined,
+      };
+      expect(upstreamsOf(legacy)).toEqual([
+        { id: "default", host: "", baseUrl: legacy.baseUrl, probePath: legacy.probePath },
+      ]);
+      // The synthesised row is what a host-less probe finds, so an old plan
+      // keeps answering instead of failing every call.
+      expect(selectUpstream(upstreamsOf(legacy), "anything.example")?.baseUrl).toBe(
+        legacy.baseUrl,
+      );
+    });
+  });
+
+  describe("resolvePlanTarget with a Host", () => {
+    function planWithUpstreams(): Plan {
+      return { ...makePlan("https://api.minimax.io"), upstreams: UPSTREAMS };
+    }
+
+    it("joins the chosen upstream's base path, not the mirrored baseUrl", () => {
+      const url = resolvePlanTarget({
+        plan: planWithUpstreams(),
+        suffix: "/v1/messages",
+        search: new URLSearchParams(),
+        host: "agent.example.com",
+      }).url;
+      expect(url.toString()).toBe("https://agent.minimax.cn/mavis/api/v1/llm/v1/messages");
+    });
+
+    it("refuses a Host the plan is not bound to, naming the ones it is", () => {
+      const plan = { ...makePlan("https://api.minimax.io"), upstreams: UPSTREAMS.filter((u) => u.host) };
+      expect(() =>
+        resolvePlanTarget({
+          plan,
+          suffix: "/v1/messages",
+          search: new URLSearchParams(),
+          host: "platform.example.com",
+        }),
+      ).toThrow(/agent\.aasim\.l\.cd/);
+    });
+
+    it("serves the mirrored baseUrl to a caller with no Host", () => {
+      const url = resolvePlanTarget({
+        plan: planWithUpstreams(),
+        suffix: "/v1/token_plan/remains",
+        search: new URLSearchParams(),
+        host: null,
+      }).url;
+      expect(url.toString()).toBe("https://api.minimax.io/v1/token_plan/remains");
+    });
+  });
+});
 
 describe("resolvePlanTarget", () => {
   it("appends the vendor path to the plan's own path", () => {

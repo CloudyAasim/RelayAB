@@ -7,7 +7,12 @@
  *
  * A plan is a forwarded upstream, not a routed model table — RelayAB does not
  * know which models it serves or how it prices them, so this page shows the
- * account's address and the endpoint clients call, nothing more.
+ * account's addresses and the domain each one answers on, nothing more.
+ *
+ * A plan holds several addresses because a vendor splits its own protocol
+ * across hosts (MiniMax: `agent.minimax.cn` for Code traffic, `api.minimaxi.com`
+ * for plain API traffic). Each row here binds one of this deployment's domains
+ * to one such address; a request is forwarded to whichever row its Host names.
  */
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -26,6 +31,7 @@ import { Badge } from "@/components/ui/Badge";
 import { CreatePlanButton } from "./CreatePlanButton";
 import { PlanActions } from "./PlanActions";
 import { getT } from "@/lib/i18n/server";
+import { upstreamsOf } from "@/lib/plans/types";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { Package } from "lucide-react";
 
@@ -73,14 +79,22 @@ export default async function PlansPage() {
                     <Badge tone="neutral">{t(`admin.plans.kind.${p.kind}`)}</Badge>
                   </TD>
                   <TD className="text-muted-foreground">
-                    <code className="text-xs">{p.baseUrl || "—"}</code>
+                    {/* One line per address, in binding order, so the two
+                        columns read as pairs. */}
+                    {upstreamsOf(p).map((u) => (
+                      <div key={u.id} className="font-mono text-xs">
+                        {u.baseUrl}
+                      </div>
+                    ))}
                   </TD>
                   <TD className="text-muted-foreground">
-                    {/* The endpoint is the deployment's ordinary `/v1` for
-                        every plan — the key, not the URL, picks the account.
-                        Showing a per-plan path here would teach the operator
-                        the model that was just retired. */}
-                    <code className="text-xs">{"/v1"}</code>
+                    {upstreamsOf(p).map((u) => (
+                      <div key={u.id} className="font-mono text-xs">
+                        {u.host
+                          ? `https://${u.host}/v1`
+                          : t("admin.plans.upstream.catchAll")}
+                      </div>
+                    ))}
                   </TD>
                   <TD>
                     <Badge tone={p.enabled ? "success" : "neutral"}>

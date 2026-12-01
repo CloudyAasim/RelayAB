@@ -9,9 +9,10 @@
  *     regardless of whether they use it, so "how much is left this window" is
  *     why the page is opened. Read from the vendor, shown as a bar rather than
  *     a number, because the two windows (5-hour and weekly) are percentages.
- *  2. **The address and the key.** One address for every plan — the ordinary
- *     `/v1` — because the key says which plan. This is the part that used to
- *     be a different URL per plan.
+ *  2. **The addresses and the key.** The key says which plan; the domain says
+ *     which of the plan's upstreams to reach. A plan bound to several of the
+ *     deployment's domains therefore lists one base per domain, each forwarded
+ *     verbatim to the vendor address that domain is bound to.
  *  3. **The key itself.** A plan key is minted here, once, and its plaintext is
  *     shown once.
  */
@@ -67,8 +68,6 @@ export interface PlanCardLabels {
   keyDone: string;
   noKeyYet: string;
   keyLabel: string;
-  addressLabel: string;
-  addressHint: string;
   /** Model group → the name a reader recognises, e.g. `video` → 视频生成. */
   modelNames: Record<string, string>;
   /** Shown in place of both windows when the plan bundles none of this model. */
@@ -81,7 +80,6 @@ export interface PlanCardProps {
   name: string;
   id: string;
   kindLabel: string;
-  baseUrl: string;
   quota: PlanQuotaView | null;
   /** How many keys this account already holds for this plan. */
   keyCount: number;
@@ -94,7 +92,6 @@ export function PlanCard({
   name,
   id,
   kindLabel,
-  baseUrl,
   quota,
   keyCount,
   endpoints,
@@ -134,9 +131,6 @@ export function PlanCard({
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="font-medium">{name}</h3>
         <Badge tone="neutral">{kindLabel}</Badge>
-        <span className="ml-auto text-xs text-muted-foreground">
-          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{baseUrl}</code>
-        </span>
       </div>
 
       <QuotaPanel quota={quota} labels={labels} />

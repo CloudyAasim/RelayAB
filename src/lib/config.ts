@@ -10,6 +10,8 @@
  * Required (minimum):
  *   RELAY_AUTH                  - master password (admin login + key derivation seed)
  *   RELAY_PUBLIC_URL            - public base URL shown to users (e.g. https://relay.example.com)
+ *   RELAY_CONSOLE_URL           - control-panel base URL, when it differs from
+ *                                 RELAY_PUBLIC_URL (e.g. https://platform.example.com)
  *
  * Database — SQLite by default, so nothing needs configuring:
  *   RELAY_DB_PATH                - path to the database file (optional; defaults
@@ -144,6 +146,27 @@ const schema = z.object({
     })
     .optional(),
 
+  /**
+   * Base URL of the control panel (admin + dashboard), when it is served on a
+   * different host than the API.
+   *
+   * A deployment can put the console on `platform.example.com` and keep the
+   * API on `api.example.com`; both are the same Next.js app, so only the links
+   * the app *generates itself* need to know the difference. Those links —
+   * "enter console", docs that point at the UI, sitemap, canonical — come from
+   * `resolveConsoleUrl()`.
+   *
+   * Unset means "same as the public URL", which is the single-domain case and
+   * needs no configuration.
+   */
+  RELAY_CONSOLE_URL: z
+    .string()
+    .url()
+    .refine((v) => v.startsWith("https://") || v.startsWith("http://"), {
+      message: "RELAY_CONSOLE_URL must be an http(s) URL.",
+    })
+    .optional(),
+
   // Optional at startup — the database must be reachable before any /api or
   // /admin route can work. /healthz reports what is present.
   //
@@ -210,6 +233,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): z.infer<typeof
     // Left undefined when unset; `resolvePublicUrl()` derives a sensible
     // value from VERCEL_URL or the incoming request at render time.
     RELAY_PUBLIC_URL: emptyToUndefined(env.RELAY_PUBLIC_URL),
+    // Left undefined when unset: the console then shares the public URL's
+    // host, and `getConsoleUrl()` falls back to it.
+    RELAY_CONSOLE_URL: emptyToUndefined(env.RELAY_CONSOLE_URL),
     // SQLite file path. Unset means "use the default next to the app", so the
     // database works with zero configuration; set it in production to keep the
     // file off the release directory.
@@ -380,6 +406,31 @@ export function getPublicUrl(): string {
  */
 export function publicUrl(path: string): string {
   const base = getPublicUrl();
+  if (!path.startsWith("/")) path = `/${path}`;
+  return `${base}${path}`;
+}
+
+/**
+ * Base URL of the control panel, env-only.
+ *
+ * Falls back to the public URL: a deployment that serves the console and the
+ * API from one host never sets `RELAY_CONSOLE_URL`, and every caller behaves
+ * exactly as it did before the setting existed.
+ */
+export function getConsoleUrl(): string {
+  const cfg = loadConfig();
+  if (cfg.RELAY_CONSOLE_URL) return trimSlash(cfg.RELAY_CONSOLE_URL);
+  return getPublicUrl();
+}
+
+/**
+ * Build a console URL, e.g. consoleUrl("/login").
+ *
+ * Not for API endpoints: those are addressed by clients and stay on the public
+ * URL whichever host renders the page that shows them.
+ */
+export function consoleUrl(path: string): string {
+  const base = getConsoleUrl();
   if (!path.startsWith("/")) path = `/${path}`;
   return `${base}${path}`;
 }
