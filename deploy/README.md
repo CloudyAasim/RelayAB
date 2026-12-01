@@ -87,20 +87,21 @@ sudo ln -s /etc/nginx/sites-available/relayab /etc/nginx/sites-enabled/relayab
 sudo nginx -t && sudo systemctl reload nginx
 
 sudo apt install -y certbot python3-certbot-nginx
-sudo certbot --nginx -d api.example.com -d platform.example.com -d agent.example.com
+sudo certbot --nginx -d api.example.com -d platform.example.com
 ```
 
-`deploy/nginx.conf` 里是**三个并列的 `:443` 块**（每个域名一块，各用自己的
-`/etc/letsencrypt/live/<域名>/` 证书），不是一块三个 `server_name` —— nginx 一个
-`server` 块只能用一张证书，多域名必须靠 SAN 证书或拆块。新增第四个名字就复制一块。
+`deploy/nginx.conf` 里是**两个并列的 `:443` 块**（每个域名一块，各用自己的
+`/etc/letsencrypt/live/<域名>/` 证书），不是一块两个 `server_name` —— nginx 一个
+`server` 块只能用一张证书，多域名必须靠 SAN 证书或拆块。新增第三个名字就复制一块。
 
-三个域名的分工：
+两个域名的分工：
 
 | 域名 | 用途 |
 |---|---|
 | `api.example.com` | 用户填进客户端的 API 地址（`RELAY_PUBLIC_URL`） |
 | `platform.example.com` | 控制面板（`RELAY_CONSOLE_URL`） |
-| `agent.example.com` | 套餐里绑定到「agent 侧」上游的那个名字，按 `Host` 选上游 |
+
+Mavis 面（`agent.minimax.*`）不再适配，因此没有第三个「agent 侧」域名。
 
 `.env.production` 里对应写：
 
@@ -131,7 +132,7 @@ sudo ufw enable
 
 ```bash
 # 在自己机器上
-echo "<服务器IP> api.example.com platform.example.com agent.example.com" >> /etc/hosts
+echo "<服务器IP> api.example.com platform.example.com" >> /etc/hosts
 bash 上下文/verify-cloud.sh
 RELAY_KEY=sk-relay-xxx node 上下文/oo-parse-check.mjs
 ```

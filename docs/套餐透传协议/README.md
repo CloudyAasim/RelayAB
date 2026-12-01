@@ -23,7 +23,7 @@
 | # | 位置 | 1.1 的写法 | 本版 |
 |---|---|---|---|
 | 1 | 全篇域名 | 通篇以 `api.minimax.cn` 为主，把 `minimaxi` 当成另一种拼写 | 官方文档现在给的大陆域名是 `api.minimaxi.com`；`api.minimax.cn` 仍在应答但已不在文档里，只能当旧别名兜底。两者都列，优先文档里的那个 |
-| 2 | 本地 MITM 白名单 | 只列 `*.minimax.cn` 与 `*.minimax.io` 四台 | 补上 `agent.minimaxi.com`：大陆侧的 Code 网关就在这个域名下，漏掉等于大陆用户全部直连、改道形同没做 |
+| 2 | 本地 MITM 白名单 | 只列 `*.minimax.cn` 与 `*.minimax.io` 四台 | 只保留 API 域名（`api.minimax.io` / `api.minimaxi.com` / `api.minimax.cn`）。`agent.minimax.*` 只认 OAuth 会话，凭据方案对它无意义，不在白名单内，请求原样直通 |
 | 3 | 3.1 路径 | 「必须命中 `/anthropic/v1/messages`」，读起来像所有请求都得走 `/anthropic` | 这条只对 **Anthropic 接口**成立。本站对厂商的每一个接口都原样透传，OpenAI 接口走 `/v1/chat/completions`，语音接口走 `/v1/t2a_v2`，它们各有各的正确路径 |
 | 4 | 3.5 头 | 只说别改写 `Authorization` / `Host` | 补一句：`X-Forwarded-Host` 是**本地代理写给网关**的，网关消费完必须丢掉，不能再转给厂商——否则等于把客户端的 Host 交给上游 |
 | 5 | 范围 | 未区分两侧 | 明确划分：第 3 章的兼容性标准由 RelayAB 实现（第 4 章逐条对照）；第 5 章的本地代理不在本仓库 |
@@ -105,18 +105,14 @@ MiniMax 对「Anthropic 兼容」判断的是**完整路径**，加个 `/anthrop
 （`/v1/chat/completions`）和语音面（`/v1/t2a_v2`），它们的正确路径恰恰**没有** `/anthropic`。
 把「必须 `/anthropic`」推广成通则，会把这两个面发射到错误端点。
 
-### 3.2 认证头：`Authorization: Bearer` 必须有，`x-api-key` 看路径
+### 3.2 认证头：`Authorization: Bearer` 必须有
 
-MiniMax 现在要求 API Key 以 `Authorization: Bearer <key>` 发送，不再依赖 `x-api-key`。
-但两个上游对头的容忍度不同：
+MiniMax 现在要求 API Key 以 `Authorization: Bearer <key>` 发送，不再依赖 `x-api-key`；
+普通 API 面两个头都收，所以 `x-api-key` 可以一并带上，供只认这种形状的客户端使用。
 
-| 上游路径 | 必须发送 | 必须移除 |
-|---|---|---|
-| 直连 Anthropic 面（`api.minimax.*` 下的 `/anthropic`） | `Authorization: Bearer <key>` | 无强制移除 |
-| Mavis Code 网关（`agent.minimax.*` 下的 `/mavis/`） | `Authorization: Bearer <key>` | **`x-api-key`** |
-
-Mavis 网关只要看到 `x-api-key` 就返回 `401 auth failed`，**哪怕 Bearer 完全正确**。
-所以这一条不是「改写」，是「删掉」。
+Mavis 网关（`agent.minimax.*` 下的 `/mavis/`）**不在本方案范围内**：实测它只接受
+OAuth 会话令牌，API Key 无论放在 `Authorization` 还是 `x-api-key` 都是 401。
+没有针对它的头规则，因为不会把请求发到那里。
 
 **审计动作**：中转站是否强制设置 `Authorization: Bearer <正确的 Key>`；
 目标是 Mavis 网关时是否移除了 `x-api-key`；有没有把下游客户端的 `Authorization` 意外透传上去
@@ -135,11 +131,11 @@ X-Mavis-Timezone-Offset: <offset>
 X-Mavis-Session-Id: <session>
 ```
 
-中转站**不应主动剥离**这些头。网关自己构造请求时，至少补齐
-`User-Agent: MiniMaxAgent` 与 `X-Mavis-Agent-Id: main`：
+中转站**不应主动剥离**这些头。网关自己构造请求时补齐 `User-Agent: MiniMaxAgent`：
 
 - `User-Agent` 不是 `MiniMaxAgent` 时会落到另一条路由规则上，行为不一定报错，但和 Code 自己发的不是一回事；
 - 客户端已经带了自己的值就**保留客户端的**——网关填的是空位，不是覆盖。
+- `X-Mavis-*` 是 Mavis 面的头，普通 API 不需要网关凭空补；客户端带了就原样带过去。
 
 ### 3.4 流式响应：SSE 逐事件透传，不缓冲、不聚合
 
@@ -171,9 +167,9 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 对任何中转站，逐项确认：
 
 1. Anthropic 面的最终上游 path 是 `/anthropic/v1/messages` 形态。
-2. 强制使用 `Authorization: Bearer <正确 Key>`，不依赖 `x-api-key`。
-3. 上游是 `agent.minimax.*` 的 `/mavis/` 路径时，**移除了** `x-api-key`。
-4. 保留或补齐 `User-Agent: MiniMaxAgent` / `X-Mavis-Agent-Id: main`。
+2. 强制使用 `Authorization: Bearer <正确 Key>`，`x-api-key` 一并携带。
+3. 没有把任何请求发往 `agent.minimax.*`（该面只认 OAuth，凭据方案不支持）。
+4. 保留或补齐 `User-Agent: MiniMaxAgent`。
 5. SSE 逐块透传，不缓冲、不聚合、不篡改 `usage`。
 6. 没有重复注入或错误改写 `Authorization`。
 7. 没有把 Anthropic 面的请求发往 `/v1`。
@@ -189,8 +185,7 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 |---|---|---|
 | 3.1 路径 | `src/lib/plans/proxy.ts` 的 `resolvePlanTarget` | 把客户端请求的路径（`/v1/...` 或 `/anthropic/...`）原样拼在套餐 `baseUrl` 的 path 后面，再校验结果没有离开套餐的 origin。厂商路径里的 `:`、点号、百分号不重新编码 |
 | 3.2 必须 Bearer | 同文件的 `planRequestHeaders` | 无条件 `headers.set("Authorization", "Bearer " + 解密后的套餐 Key)`，客户端送来的任何凭据形态都先被丢掉 |
-| 3.2 Mavis 移除 `x-api-key` | 同文件：`isMavisGateway()` | 目标是 `agent.minimax.*` 且 path 含 `/mavis/` 时，只在非 Mavis 目标上设置 `x-api-key` |
-| 3.3 身份头 | 同文件：`isMiniMaxHost()` 分支 | 只对 MiniMax 域名生效；客户端带了就保留，没带才补 `User-Agent: MiniMaxAgent` 与 `X-Mavis-Agent-Id: main` |
+| 3.3 身份头 | 同文件：`isMiniMaxHost()` 分支 | 只对 MiniMax 域名生效；客户端带了就保留，没带才补 `User-Agent: MiniMaxAgent` |
 | 3.4 SSE | `src/lib/plans/forward.ts` 的 `forwardToPlan` | `new Response(upstream.body, …)`：body 是上游流本身，没有读取、没有拼接，逐块往下走 |
 | 3.5 不篡改头 | `proxy.ts` 的 `REQUEST_DROP` | `authorization` / `x-api-key` / `x-goog-api-key` / `cookie` / `host` / `content-length` / `x-forwarded-*` 等一律先丢弃再按规则重建；业务头（`content-type`、`anthropic-version`、`anthropic-beta` …）原样带过去 |
 | 凭据不进查询串 | `resolvePlanTarget` + `CREDENTIAL_QUERY` | `?api_key=` / `?key=` 被剔除，其余查询参数原样保留，顺序不变 |
@@ -221,14 +216,13 @@ Anthropic 兼容流是标准 `text/event-stream`，事件类型包括 `message_s
 这是与旧版 1.1 最大的差别：**地址不再携带套餐身份**。
 客户端填一次 `https://<域名>/v1`，换哪把套餐密钥就换哪个套餐，URL 不用改。
 
-**一个套餐可以有多个上游，按 Host 选。** 厂商自己就把协议拆在几个主机上
-（MiniMax：`agent.minimax.cn/mavis/...` 给 Code 客户端，`api.minimaxi.com` 给普通 API），
-两边的密钥不能互换。本站照着这个形状做：一个套餐是一张 `host → origin` 的表，
-每行把一个本站域名绑到一个厂商地址：
+**一个套餐可以有多个上游，按 Host 选。** 部署可能把不同厂商地址绑在不同域名上，
+所以本站把它做成一张 `host → origin` 的表，每行把一个本站域名绑到一个厂商地址
+（Mavis 面 `agent.minimax.*` 不在支持范围内）：
 
 | 字段 | 含义 |
 |---|---|
-| `host` | 本站域名（只填主机名，如 `agent.example.com`）。留空是兜底行 |
+| `host` | 本站域名（只填主机名，如 `api.example.com`）。留空是兜底行 |
 | `baseUrl` | 该域名转发到的厂商地址，含厂商自己的路径前缀 |
 | `probePath` | 读额度的路径，不填则用套餐级的 |
 
@@ -331,8 +325,8 @@ Code 的进程**。记录现场，免得后来者重走一遍。
 Windows 系统代理（而不是环境变量），Code 启动时自己就会去读。这条路不需要改
 环境变量，值得先试。
 
-> 附：本机 Code 实际使用的 API 域名是 `agent.minimax.cn`（大陆区），
-> 不是 `.com`。MITM 白名单必须包含它。
+> 附：Mavis 面（`agent.minimax.cn`）只认 OAuth 会话，不在本方案范围内；
+> MITM 白名单只需要覆盖 `api.minimax.*`。
 
 ### 5.2 本地 CA 与证书
 
@@ -355,27 +349,29 @@ Windows 系统代理（而不是环境变量），Code 启动时自己就会去�
 
 ### 5.4 转发到网关的要求
 
-厂商的路径前缀属于**上游**，不属于网关。客户端原始请求是
-`https://agent.minimax.cn/mavis/api/v1/llm/v1/messages`，本地代理把套餐
-`baseUrl`（`https://agent.minimax.cn/mavis/api/v1/llm`）的路径前缀剥掉，
-得到 `/v1/messages`，再发到**绑定这个厂商面的那个网关域名**：
+本方案只适配普通 API 面：客户端走的是 Code 的「MiniMax API」方案，
+默认基址 `https://api.minimaxi.com/anthropic`。请求路径原样保留，本地代理只把
+域名换成**绑定该上游的网关域名**：
 
 ```text
-客户端原始  https://agent.minimax.cn/mavis/api/v1/llm/v1/messages
-本地代理    https://agent.example.com/v1/messages        Host = agent.example.com
-网关转发    https://agent.minimax.cn/mavis/api/v1/llm/v1/messages
+客户端原始  https://api.minimaxi.com/anthropic/v1/messages
+本地代理    https://api.example.com/anthropic/v1/messages   Host = api.example.com
+网关转发    https://api.minimaxi.com/anthropic/v1/messages
 ```
 
-网关按请求的 `Host` 在套餐的上游表里选行（精确匹配 → 兜底行 → 400 `invalid_path`），
-把选中行的 `baseUrl` 路径前缀拼回去，原样透传。所以：
+网关按请求的 `Host` 在套餐的上游表里选行（精确匹配 → 兜底行 → `invalid_path`），
+把选中行的 `baseUrl` 拼上收到的路径，原样透传。所以：
 
-- 客户端基址永远是 `https://<网关域名>/v1`，**不带厂商前缀** —— 网关只重写
-  `/v1`、`/anthropic`、`/v1beta` 三个前缀，带前缀的地址在网关就 404。
-- 本地代理配置的 `gatewayOrigin` 必须是**绑定到它所代理的那个厂商面**的域名，
+- 网关只重写 `/v1`、`/anthropic`、`/v1beta` 三个前缀；客户端路径的
+  `/anthropic` 正好落在网关的公开前缀上，不需要裁剪，也没有要剥的厂商前缀。
+- 本地代理配置的 `gatewayOrigin` 必须是**绑定到该上游行**的域名，
   否则请求会落到另一行上游上。
 
-一个套餐有多条上游时，`Host` 就是选路信号 —— 这和 MiniMax 自己把 Code 客户端
-放在 `agent.minimax.cn`、普通 API 放在 `api.minimaxi.com` 是同一套做法。
+Mavis 面（`agent.minimax.*` + `/mavis/`）**不适配**：实测它只接受 OAuth 会话令牌，
+API Key 在 `Authorization` 下得到 `401 auth failed`，在 `x-api-key` 下得到
+`401 token is required`（与匿名相同）。这类请求在本地代理一律 TCP 直通到厂商，
+不终结 TLS、不读取内容。一个套餐仍可配置多条上游（`Host` 即选路信号），
+但 `agent` 行不再有存在的意义。
 
 必须做到：
 
@@ -413,24 +409,25 @@ Windows 系统代理（而不是环境变量），Code 启动时自己就会去�
 | 大陆 | `api.minimaxi.com` | 是 |
 | 大陆旧别名 | `api.minimax.cn` | 否（仍在应答，只适合兜底） |
 
-Code 侧还有两台网关域名，它们**不一定**在官方文档里：
+本地 MITM 白名单只需要覆盖上面三台 API 域名。Mavis 网关
+（`agent.minimax.io` / `agent.minimaxi.com` / `agent.minimax.cn`）**不在白名单内**，
+也不做适配：
 
-- `agent.minimax.io` / `agent.minimaxi.com`——Mavis Code 网关，路径前缀 `/mavis/`；
-  这是 3.2 里那个必须移除 `x-api-key` 的上游。
-- 本地 MITM 白名单至少要覆盖上面全部四台：`api.minimax.io`、`api.minimaxi.com`、
-  `agent.minimax.io`、`agent.minimaxi.com`，以及仍在使用旧域名的客户端会访问的 `api.minimax.cn` / `agent.minimax.cn`。
+- 实测它只接受 OAuth 会话令牌。用官方 API Key 请求 `/mavis/api/v1/llm/v1/messages`：
+  `Authorization: Bearer` → `401 {"code":401,"message":"auth failed"}`；
+  `x-api-key` → `401 token is required`（与完全不带凭据相同）。账号接口
+  `/matrix/api/v1/...` 同样 401。所以中转站的套餐凭据对这台域名没有意义。
+- 同一个 Code 客户端里，图像生成等能力走的是宿主的 Matrix 连接器
+  （`connector__matrix__*"`，OAuth 会话、按账号积分计费），与 API Key 方案无关；
+  中转站无法把这类请求转成 `/v1/image_generation`，也没有适配计划。
 
 实测补充（真实套餐凭据，网关 `/healthz` revision `403848e`）：
 
-- `agent.minimax.io` 不直接应答，任何请求都 307 到 `agent.minimaxi.com`——白名单
-  两台都要有，否则跳转之后客户端就直连出去了。
-- TokenPlan 凭据**没有 Mavis 权限**：`agent.minimax.cn/mavis/...` 一律 401
-  `auth failed`，换 `x-api-key` 也一样。所以这个套餐的 `agent` 上游改指
-  `https://api.minimax.cn/anthropic`，客户端基址仍是 `https://<网关域名>/v1`，
-  只是不再经过 `/mavis/`。
 - 可用模型 id 是 `MiniMax-M2.5`。`MiniMax-M2`、`MiniMax-M2.1`、`MiniMax-Text-01`
   都回 404 `(2069) The model ... is no longer available`，`abab6.5s-chat` 回 400
   unknown model。网关看不到这类错误的原因：请求体原样透传，模型名只有厂商知道对错。
+- 图像生成走普通 API：`POST https://api.minimaxi.com/v1/image_generation`
+  与经中转站的 `POST https://<网关域名>/v1/image_generation` 都返回 200 和图片 URL。
 
 ---
 
