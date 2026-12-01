@@ -128,6 +128,16 @@ dokku config:set relay-ab   RELAY_PUBLIC_URL=https://api.example.com   RELAY_CON
 这两个值必须与控制面板「系统设置」里的两个域名一致：面板设置决定页面上写出的
 链接，环境变量决定允许访问哪一边；不一致时链接会指向一个被中间件拒绝的主机。
 
+套餐如果把上游绑在第三个域名上（例如 `agent.example.com`），要把它列进
+`RELAY_PLAN_HOSTS`（逗号分隔），否则分域开启后该域名会被当作未知主机 404：
+
+```bash
+dokku config:set relay-ab RELAY_PLAN_HOSTS=agent.example.com
+```
+
+只设置其中一个变量时，中间件按「配置不完整」处理：除静态资源与 `/healthz` 外
+一律 404（fail-closed），不会退回单域名行为。
+
 确保 DNS 的 A 记录已指向这台服务器。签 Let's Encrypt 证书：
 
 ```bash
