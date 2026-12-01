@@ -26,7 +26,7 @@
  */
 import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
-import { getAll, getOne, rowToPlan, run, toDbBool } from "./sqlite";
+import { getAll, getOne, rowToPlan, run, toDbBool, withTransaction } from "./sqlite";
 import {
   PLAN_KINDS,
   defaultUpstream,
@@ -323,5 +323,12 @@ export async function listPlans(opts: { enabledOnly?: boolean } = {}): Promise<P
 }
 
 export async function deletePlan(id: string): Promise<boolean> {
-  return run("DELETE FROM plans WHERE id = ?", [id]) > 0;
+  // A plan key selects a plan; once the plan is gone the key can only ever get
+  // `plan_unavailable`, and it would linger in the owner's key count with
+  // nothing in the UI to explain or revoke it. Delete the keys with the plan.
+  // The usage rows stay: they record traffic that already happened.
+  return withTransaction(async () => {
+    run("DELETE FROM api_keys WHERE plan_id = ?", [id]);
+    return run("DELETE FROM plans WHERE id = ?", [id]) > 0;
+  });
 }

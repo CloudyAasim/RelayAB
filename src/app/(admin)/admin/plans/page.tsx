@@ -14,9 +14,11 @@
  * for plain API traffic). Each row here binds one of this deployment's domains
  * to one such address; a request is forwarded to whichever row its Host names.
  */
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listPlans, toPublicPlan } from "@/lib/db/plans";
+import { listAllApiKeys } from "@/lib/db/keys";
 import { Card } from "@/components/ui/Card";
 import {
   Table,
@@ -43,7 +45,23 @@ export default async function PlansPage() {
   if (user.role !== "admin") redirect("/dashboard");
 
   const { t } = await getT();
-  const plans = (await listPlans()).map(toPublicPlan);
+  const [plans, keys] = await Promise.all([
+    listPlans().then((rows) => rows.map(toPublicPlan)),
+    listAllApiKeys(),
+  ]);
+
+  // How the plan is actually used: the number of keys bound to it, and how many
+  // accounts hold one. Both are needed to read a plan at a glance — ten keys
+  // from one account is a different situation from ten accounts with one each.
+  const keyCountByPlan = new Map<string, number>();
+  const ownersByPlan = new Map<string, Set<string>>();
+  for (const key of keys) {
+    if (!key.planId) continue;
+    keyCountByPlan.set(key.planId, (keyCountByPlan.get(key.planId) ?? 0) + 1);
+    const owners = ownersByPlan.get(key.planId) ?? new Set<string>();
+    owners.add(key.userId);
+    ownersByPlan.set(key.planId, owners);
+  }
 
   return (
     <ProvidersShell active="plans" actions={<CreatePlanButton />}>
@@ -62,6 +80,8 @@ export default async function PlansPage() {
                 <TH>{t("admin.plans.kind")}</TH>
                 <TH>{t("admin.plans.baseUrl")}</TH>
                 <TH>{t("admin.plans.endpoint")}</TH>
+                <TH className="hidden text-right lg:table-cell">{t("admin.plans.keys")}</TH>
+                <TH className="hidden text-right xl:table-cell">{t("admin.plans.owners")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
                 <TH className="w-40 text-right">{t("common.actions")}</TH>
               </TR>
@@ -70,9 +90,12 @@ export default async function PlansPage() {
               {plans.map((p) => (
                 <TR key={p.id}>
                   <TD>
-                    <div className="flex items-center gap-2 font-medium text-foreground">
+                    <Link
+                      href={`/admin/plan-usage#plan-${p.id}`}
+                      className="flex items-center gap-2 font-medium text-foreground hover:underline"
+                    >
                       {p.name}
-                    </div>
+                    </Link>
                     <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
                   </TD>
                   <TD>
@@ -95,6 +118,12 @@ export default async function PlansPage() {
                           : t("admin.plans.upstream.catchAll")}
                       </div>
                     ))}
+                  </TD>
+                  <TD className="hidden text-right font-mono tabular-nums lg:table-cell">
+                    {keyCountByPlan.get(p.id) ?? 0}
+                  </TD>
+                  <TD className="hidden text-right font-mono tabular-nums xl:table-cell">
+                    {ownersByPlan.get(p.id)?.size ?? 0}
                   </TD>
                   <TD>
                     <Badge tone={p.enabled ? "success" : "neutral"}>

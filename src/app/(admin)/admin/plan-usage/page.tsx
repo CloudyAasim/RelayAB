@@ -154,7 +154,8 @@ export default async function AdminPlanUsagePage({ searchParams }: PlanUsagePage
         ) : (
           <div className="space-y-6">
             {sections.map(({ plan, report, rows }) => (
-              <Card key={plan.id}>
+              <div key={plan.id} id={`plan-${plan.id}`} className="scroll-mt-24">
+              <Card>
                 <div className="flex flex-wrap items-baseline gap-2 border-b border-border px-4 py-3">
                   <h2 className="font-medium">{plan.name}</h2>
                   <span className="text-xs text-muted-foreground">
@@ -180,6 +181,7 @@ export default async function AdminPlanUsagePage({ searchParams }: PlanUsagePage
                   </p>
                 )}
               </Card>
+              </div>
             ))}
           </div>
         )}
