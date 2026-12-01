@@ -19,9 +19,20 @@ interface Props {
   allocation: UserAllocation | null;
   primary?: boolean;
   label?: ReactNode;
+  /**
+   * Where the new key is minted. Plan keys are created through the plan's own
+   * route so the credential is bound to that plan from the start; everything
+   * else — the form, the cap check, the one-time plaintext dialog — is shared.
+   */
+  endpoint?: string;
 }
 
-export function CreateKeyButton({ allocation, primary, label }: Props) {
+export function CreateKeyButton({
+  allocation,
+  primary,
+  label,
+  endpoint = "/api/user/keys",
+}: Props) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -48,7 +59,7 @@ export function CreateKeyButton({ allocation, primary, label }: Props) {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/user/keys", {
+      const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
