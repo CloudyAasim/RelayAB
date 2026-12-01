@@ -77,6 +77,8 @@ interface Labels {
 type ProbeLabels = React.ComponentProps<typeof CustomModelProbe>["labels"];
 
 interface Props {
+  /** API base to address; defaults to the page's own origin. */
+  apiBase?: string;
   chatModels: string[];
   labels: Labels;
   /** Labels for the inline 其他服务商 form. */
@@ -111,7 +113,15 @@ function readableError(status: number, body: string): string {
   return `${status} ${body.slice(0, 400)}`;
 }
 
-export function ModelTester({ chatModels, labels, otherLabels, rawLabels, onFetched, embedded = false }: Props) {
+export function ModelTester({
+  apiBase,
+  chatModels,
+  labels,
+  otherLabels,
+  rawLabels,
+  onFetched,
+  embedded = false,
+}: Props) {
   const [relayKey, setRelayKey] = useState("");
   const [configMode, setConfigMode] = useState<ConfigMode>("account");
   const [model, setModel] = useState(chatModels[0] ?? "");
@@ -182,9 +192,11 @@ export function ModelTester({ chatModels, labels, otherLabels, rawLabels, onFetc
     return { ok: true, value };
   };
 
+  // The gateway is the API domain, which may not be the host this page was
+  // loaded from once the panel and the API are split.
   const base = useMemo(
-    () => (typeof window !== "undefined" ? window.location.origin : ""),
-    [],
+    () => apiBase || (typeof window !== "undefined" ? window.location.origin : ""),
+    [apiBase],
   );
 
   const canSend = Boolean(

@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { cachedGetSettings } from "@/lib/db/data-cache";
 import { loadConfig } from "@/lib/config";
-import { resolveConsoleUrl } from "@/lib/public-url";
 import { Card } from "@/components/ui/Card";
 import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
@@ -31,7 +30,9 @@ export default async function SettingsPage() {
   const { t } = await getT();
 
   let dbPublicUrl: string | undefined;
+  let dbConsoleUrl: string | undefined;
   let envPublicUrl: string | null = null;
+  let envConsoleUrl: string | null = null;
   let docsPages: DocsPageValues["docPages"] = [];
   // Optional, not required-and-undefined: the form treats an absent field as an
   // empty one, and a required key that is always undefined is a different type
@@ -41,6 +42,7 @@ export default async function SettingsPage() {
   try {
     const settings = await cachedGetSettings();
     dbPublicUrl = settings.publicUrl;
+    dbConsoleUrl = settings.consoleUrl;
     docsPages = settings.docPages ?? [];
     site = {
       ...(settings.siteName !== undefined && { siteName: settings.siteName }),
@@ -55,17 +57,13 @@ export default async function SettingsPage() {
   try {
     const cfg = loadConfig();
     envPublicUrl = cfg.RELAY_PUBLIC_URL ?? null;
+    envConsoleUrl = cfg.RELAY_CONSOLE_URL ?? null;
   } catch {
     // Config not available
   }
 
   const currentUrl = dbPublicUrl ?? envPublicUrl ?? "";
-
-  // Shown, not edited: the console host is what the session cookie is pinned to,
-  // so changing it silently logs everyone out. It is a deploy-time value on
-  // purpose, and this line exists so an operator can see which host is in play
-  // without going to the environment.
-  const consoleUrl = await resolveConsoleUrl();
+  const currentConsoleUrl = dbConsoleUrl ?? envConsoleUrl ?? "";
 
   return (
     <SectionPageLayout>
@@ -77,17 +75,23 @@ export default async function SettingsPage() {
           <Card className="max-w-2xl">
             <div className="space-y-6">
               <div>
-                <h3 className="text-lg font-medium mb-2">{t("admin.settings.publicUrl")}</h3>
+                <h3 className="text-lg font-medium mb-1">{t("admin.settings.publicUrl")}</h3>
+                <p className="mb-3 text-sm text-muted-foreground">
+                  {t("admin.settings.publicUrlHint")}
+                </p>
                 <SettingsForm currentUrl={currentUrl} envConfigured={!!envPublicUrl} />
               </div>
               <div className="border-t pt-4">
-                <h4 className="text-sm font-medium mb-1">{t("admin.settings.consoleUrl")}</h4>
-                <p className="text-sm text-muted-foreground">
-                  <code className="bg-muted px-1 rounded">{consoleUrl}</code>
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
+                <h3 className="text-lg font-medium mb-1">{t("admin.settings.consoleUrl")}</h3>
+                <p className="mb-3 text-sm text-muted-foreground">
                   {t("admin.settings.consoleUrlHint")}
                 </p>
+                <SettingsForm
+                  currentUrl={currentConsoleUrl}
+                  envConfigured={!!envConsoleUrl}
+                  field="consoleUrl"
+                  placeholder="https://platform.example.com"
+                />
               </div>
             </div>
           </Card>

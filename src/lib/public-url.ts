@@ -148,11 +148,35 @@ export async function resolvePublicPath(path: string): Promise<string> {
  * `resolvePublicUrl()` decides — which keeps single-host deployments exact.
  */
 export async function resolveConsoleUrl(): Promise<string> {
+  // The database wins so the split can be prepared from the admin UI; the env
+  // variable stays the fallback for deployments that configure it at deploy
+  // time, and the API base is the last resort so a single-host setup is exact.
+  try {
+    const settings = await getSettingsConsoleUrl();
+    if (settings) return settings;
+  } catch {
+    /* database not ready */
+  }
   try {
     return getConfigConsoleUrl();
   } catch {
     return resolvePublicUrl();
   }
+}
+
+let cachedConsoleUrl: string | null = null;
+let consoleCacheTime = 0;
+
+async function getSettingsConsoleUrl(): Promise<string | null> {
+  if (cachedConsoleUrl !== null && Date.now() - consoleCacheTime < SETTINGS_CACHE_TTL) {
+    return cachedConsoleUrl;
+  }
+  const { getSettings } = await import("./db/settings");
+  const settings = await getSettings();
+  const value = settings.consoleUrl?.replace(/\/+$/, "") ?? null;
+  cachedConsoleUrl = value;
+  consoleCacheTime = Date.now();
+  return value;
 }
 
 /** `resolveConsoleUrl()` plus a path, e.g. the sign-in page. */

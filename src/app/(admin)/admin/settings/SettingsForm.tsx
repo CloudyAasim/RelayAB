@@ -9,9 +9,17 @@ import { Button } from "@/components/ui/Button";
 interface Props {
   currentUrl: string;
   envConfigured: boolean;
+  /** Which setting this form writes; both are operational URLs. */
+  field?: "publicUrl" | "consoleUrl";
+  placeholder?: string;
 }
 
-export function SettingsForm({ currentUrl, envConfigured }: Props) {
+export function SettingsForm({
+  currentUrl,
+  envConfigured,
+  field = "publicUrl",
+  placeholder = "https://api.example.com",
+}: Props) {
   const t = useT();
   const router = useRouter();
   const [url, setUrl] = useState(currentUrl);
@@ -29,7 +37,9 @@ export function SettingsForm({ currentUrl, envConfigured }: Props) {
       const res = await fetch("/api/admin/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ publicUrl: url || undefined }),
+        // Sending only this field keeps the two URL forms independent — saving
+        // one must not rewrite the other from whatever this form is holding.
+        body: JSON.stringify({ [field]: url || undefined }),
       });
 
       const text = await res.text();
@@ -74,7 +84,7 @@ export function SettingsForm({ currentUrl, envConfigured }: Props) {
         type="url"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
-        placeholder="https://api.example.com"
+        placeholder={placeholder}
       />
       
       {error && <p className="text-sm text-destructive">{error}</p>}

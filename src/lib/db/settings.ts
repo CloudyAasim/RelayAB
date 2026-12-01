@@ -26,7 +26,17 @@
 import { getAll, getOne, run, withTransaction } from "./sqlite";
 
 export interface AppSettings {
+  /** Base URL clients use for the API (the standard endpoints). */
   publicUrl?: string;
+  /**
+   * Base URL of the control panel, when it is a different host.
+   *
+   * Stored rather than env-only so the split can be prepared from the admin
+   * UI. Changing it moves every absolute link the panel produces (sign-in,
+   * docs, sitemap), and because session cookies are host-scoped it also signs
+   * everyone out of the old host — the field's hint says so.
+   */
+  consoleUrl?: string;
   /** Shown in the header of the user-facing docs. No effect on routing. */
   siteName?: string;
   /** One line under the site name. */
@@ -129,6 +139,7 @@ export interface ModelNote {
 
 /** Row key in `settings`; mirrors the `AppSettings` field it backs. */
 const PUBLIC_URL_KEY = "publicUrl";
+const CONSOLE_URL_KEY = "consoleUrl";
 const SITE_NAME_KEY = "siteName";
 const SITE_DESCRIPTION_KEY = "siteDescription";
 const SUPPORT_CONTACT_KEY = "supportContact";
@@ -142,6 +153,7 @@ const DOC_PAGES_KEY = "docPages";
 /** Every scalar key, so a read is one query rather than one per field. */
 const SCALAR_KEYS = [
   PUBLIC_URL_KEY,
+  CONSOLE_URL_KEY,
   SITE_NAME_KEY,
   SITE_DESCRIPTION_KEY,
   SUPPORT_CONTACT_KEY,
