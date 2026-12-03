@@ -32,6 +32,11 @@ export const LOCALE_LABELS: Record<Locale, string> = {
 type Dict = Record<string, string>;
 
 const zhCN: Dict = {
+  // ===== Document metadata (title bar, search snippets, link previews) =====
+  "meta.description":
+    "RelayAB 是自托管的 AI API 网关：把上游模型密钥收拢到一处，统一代理 OpenAI 兼容与 Anthropic 请求，按 Key 分配额度、模型权限与有效期，并记录每次调用的用量。",
+  "meta.ogTitle": "RelayAB — 自托管 AI API 网关",
+
   // ===== Welcome / landing page =====
   "welcome.title": "自托管 AI API 网关",
   "welcome.subtitle": "把上游模型能力分发给团队：管理员分配积分与模型，用户自建密钥，用量一目了然。",
@@ -164,6 +169,7 @@ const zhCN: Dict = {
   "dashboard.createKey.labelPlaceholder": "例如：日常工作",
   "dashboard.createKey.expiresAt": "过期时间",
   "dashboard.createKey.expiresAtHint": "留空表示永不过期",
+  "dashboard.createKey.expiresAtWithHint": "过期时间（{hint}）",
   "dashboard.createKey.inheritsTitle": "管理员为你配置的额度（每把密钥都一样）：",
   "dashboard.createKey.inheritsQuota": "每把密钥额度",
   "dashboard.createKey.inheritsModels": "可用模型",
@@ -231,10 +237,37 @@ const zhCN: Dict = {
   "apiError.passwordTooShort": "新密码至少 8 个字符。",
   "apiError.passwordTooLong": "新密码过长。",
   "apiError.maxKeysReached": "已达到管理员设置的活跃密钥上限，请先停用或删除一把。",
+  "apiError.keyForceDisabled": "这把密钥已被管理员停用，不能再启用。",
   "apiError.notFound": "找不到对应的资源。",
   "apiError.badRequest": "请求参数有误，请检查后重试。",
   "apiError.internal": "服务器出错了，请稍后重试。",
   "apiError.selfDelete": "不能删除你自己的账号。",
+  "apiError.invalidCredentials": "用户名或密码不对，再试一次。",
+  "apiError.rateLimited": "失败次数太多，请稍后再试。",
+  "apiError.bootstrapFailed": "服务还没准备好，请稍后再试。",
+  "apiError.usernameConflict": "这个用户名已经被占用了。",
+  // 助手的上游与搜索配置：这些码只带一句写死的说明，没有动态内容，
+  // 所以在这里翻译，而不是让服务端的中文原话漏到英文界面上。
+  "apiError.noAccountModel": "用账号身份需要一个模型：请从列表里选一个。",
+  "apiError.noKeyModel": "用自己的密钥需要填写模型名。",
+  "apiError.noUpstream": "用自己的密钥需要填写接口地址。",
+  "apiError.assistantMissingKey": "需要先配置 API 密钥。",
+  "apiError.badSearchUrl": "搜索接口地址必须是一个 http(s) 地址（要写完整端点，例如 https://example.com/v1/search）。",
+  "apiError.privateSearchUrl": "这个地址指向内网。请求是由本中转站发出的，所以它只能填公网上能访问到的地址（本机、局域网、云厂商的元数据地址都不行）。",
+  "apiError.noSearchUrl": "选择用自己的搜索服务就需要填它的接口地址。",
+  // 搜索测试与自定义探针。quota_exceeded_credits 服务端那句话里带着具体金额，
+  // 这里换成一句不带你也能照做的说明：金额随账号变，按钮上的字不该变。
+  "apiError.noKeyToCharge": "这个账号还没有密钥，无法记账。先在「我的密钥与额度」里创建一把，再来测试。",
+  "apiError.quotaExceededCredits": "积分余额不足以支付这次搜索。请先充值，或请管理员调整额度。",
+  "apiError.badEndpoint": "接口地址必须是完整的 http(s) 地址。",
+  // 助手变更请求、凭据面板与按套餐建密钥的接口。同样是一句写死的说明，
+  // 而且每个调用方都会先解析 code：翻译它就能让服务端原话不再漏出来。
+  "apiError.apiKeyRequired": "新建服务商需要先填入 API 密钥，助手不会替你保管它。",
+  "apiError.unexpectedApiKey": "这条变更不涉及密钥。",
+  "apiError.alreadyResolved": "这条变更已经处理过了。",
+  "apiError.notCreated": "还没有创建助手凭据。",
+  "apiError.planNotFound": "找不到这个套餐。",
+  "apiError.planNotAllowed": "这个套餐没有授权给你的账号。",
 
   // ===== Docs page =====
   "docs.title": "接入文档",
@@ -275,6 +308,7 @@ const zhCN: Dict = {
   "admin.textSpec.mode.advancedBody": "同样配整条服务商，协议按兼容接口分开写；厂商与 OpenAI 不同才需要。",
   "admin.textSpec.mode.configured": "已配置 {n} 个接口",
   "admin.textSpec.mode.brokenEntry": "这条有问题",
+  "admin.textSpec.jsonParseFailed": "JSON 语法错误",
 
   "admin.textSpec.title": "上游协议",
   "admin.textSpec.desc": "按兼容接口声明网关怎么处理请求参数；留空则原样透传。",
@@ -304,6 +338,17 @@ const zhCN: Dict = {
   "admin.modelConfig.factsHint": "这些值直接决定计费和文档展示。",
   "admin.modelConfig.mediaReadonly": "媒体模型由 spec 驱动：{capability}、{endpoint}、每件 {price} 积分；这里只改文档说明。",
   "admin.modelConfig.fixFirst": "先修好标红的模型再保存。",
+  // The fragments a collapsed row is built from; `rowSummary()` joins them.
+  "admin.modelConfig.summaryItem.perItem": "{price} 积分/件",
+  "admin.modelConfig.summaryItem.gatewayOff": "网关已停用",
+  "admin.modelConfig.summaryItem.hidden": "文档已隐藏",
+  "admin.modelConfig.summaryItem.noted": "已写说明",
+  // Why a row cannot be saved. `{field}` is one of the labels the form already
+  // shows (`admin.providers.contextLabel`, `admin.providers.create.inputCost`…).
+  "admin.modelConfig.problem.clientIdEmpty": "客户端 ID 不能为空",
+  "admin.modelConfig.problem.upstreamIdEmpty": "上游 ID 不能为空",
+  "admin.modelConfig.problem.positiveWhole": "{field}必须是正整数",
+  "admin.modelConfig.problem.nonNegative": "{field}不能为负数",
   "admin.docsSettings.pagesDesc": "写给自己的用户看的参数参考，展示为文档里的「参数指南」，和「接入指南」并列。一页只写一类。",
   "admin.docsSettings.pagesEmpty": "还没有自定义页面。",
   "admin.docsSettings.pageNew": "新增一页",
@@ -712,7 +757,7 @@ const zhCN: Dict = {
   "admin.users.action.resetPassword": "重置密码",
   "admin.users.action.passwordReset": "密码已重置",
   "admin.users.action.copy": "复制",
-  "admin.users.action.failed": "操作失败",
+  "admin.users.action.failed": "操作失败，请重试。",
   "admin.users.action.confirmDelete": "确定删除这个用户？此操作不可撤销。",
   "admin.users.action.passwordResetHint": "明文仅显示一次，请立即复制并通过安全渠道转交给用户。",
   "admin.users.flash.deleted": "已删除 {name}",
@@ -848,6 +893,16 @@ const zhCN: Dict = {
   "admin.plans.probe.title": "剩余额度",
   "admin.plans.probe.failed": "查询失败",
   "admin.plans.probe.empty": "上游返回了空响应。",
+  "admin.plans.probe.unreachable": "无法连接上游",
+  "admin.plans.probe.unreachableHint": "请求没有到达上游，检查地址、网络或 DNS。",
+  "admin.plans.probe.detail": "技术细节",
+  "admin.plans.probe.error.forbidden": "需要管理员权限。",
+  "admin.plans.probe.error.badJson": "请求格式不正确。",
+  "admin.plans.probe.error.missingBaseUrl": "请先填写上游地址。",
+  "admin.plans.probe.error.missingApiKey": "请先填写 API Key。",
+  "admin.plans.probe.error.badPath": "查询路径必须以 / 开头。",
+  "admin.plans.probe.error.badBaseUrl": "上游地址不是有效的 URL，或查询路径跳出了该地址。",
+  "admin.plans.probe.error.request": "请求没有送达服务器，请稍后重试。",
   "admin.plans.enable": "启用",
   "admin.plans.disable": "停用",
   "admin.plans.confirmDelete": "确定删除套餐「{name}」？该套餐名下的所有密钥会一并删除，且不可撤销。",
@@ -995,6 +1050,21 @@ const zhCN: Dict = {
   "admin.providers.edit.leaveBlank": "留空以保持不变",
   // Admin settings
   "admin.settings.title": "系统设置",
+  // ===== Search templates =====
+  /*
+   * One entry per id in `src/lib/search/templates.ts`. The braces in the
+   * OpenAI-compatible description are literal JSON, not placeholders: `{query,
+   * limit}` contains a comma and `{results:[...]}` a colon, so `/\{(\w+)\}/`
+   * never matches them and `interpolate()` leaves the string alone.
+   */
+  "searchTemplates.searxng.name": "SearXNG",
+  "searchTemplates.searxng.description": "自建的 SearXNG 实例，需要在实例配置里开启 JSON 输出",
+  "searchTemplates.tavily.name": "Tavily",
+  "searchTemplates.tavily.description": "Tavily 官方 API，结果偏向给大模型用",
+  "searchTemplates.brave.name": "Brave Search",
+  "searchTemplates.brave.description": "Brave 官方搜索 API",
+  "searchTemplates.openai-compatible.name": "OpenAI 兼容搜索",
+  "searchTemplates.openai-compatible.description": "任何说 OpenAI 兼容搜索形状的接口：POST 到你填的地址，Bearer 鉴权，{query, limit} 进，{results:[{title,url,snippet}]} 出",
   "admin.searchProviders.title": "搜索提供商",
   "admin.searchProviders.description": "没有搜索提供商时回退到环境变量后端。",
   "admin.searchProviders.new": "新增搜索提供商",
@@ -1122,6 +1192,8 @@ const zhCN: Dict = {
   "dashboard.models.tester.decidedBy": "以下裁决来自接口",
   "dashboard.models.tester.reasoningOff": "默认（不发送）",
   "dashboard.models.tester.thinkingVendorDefault": "默认（不发送）",
+  "dashboard.models.tester.paramCount": "{n} 项",
+  "dashboard.models.tester.paramCountOne": "{n} 项",
   "admin.docs.routes.title": "端点与地址配对",
   "admin.docs.routes.desc": "同一家上游的 OpenAI 基址和 Anthropic 基址通常不同，混用会得到 404。下表是最容易搞混的三行。",
   "admin.docs.routes.col.endpoint": "客户端端点",
@@ -1293,9 +1365,43 @@ const zhCN: Dict = {
   "admin.providers.model.upstreamId": "上游ID",
   "admin.providers.model.add": "添加模型",
 
+  // ===== Provider templates =====
+  /*
+   * One entry per id in `src/lib/providers/templates.ts`. The module keeps its
+   * own label and description as the fallback, so a template added there and
+   * not here still shows a sensible name — but a missing entry means the
+   * description is untranslated, which `tests/unit/i18n-templates.test.ts`
+   * fails on rather than letting it slip through.
+   */
+  "providerTemplates.openai.label": "OpenAI",
+  "providerTemplates.openai.description": "OpenAI 官方 API。",
+  "providerTemplates.anthropic.label": "Anthropic",
+  "providerTemplates.anthropic.description": "Anthropic Claude 系列模型。不支持自动模型列举，请手动添加模型。",
+  "providerTemplates.google-gemini.label": "Google Gemini",
+  "providerTemplates.google-gemini.description": "Google Gemini 官方 API（原生 generateContent）。密钥走 x-goog-api-key（Google 的一等载体，不是 Bearer）；模型列表用「自动获取」拉取。",
+  "providerTemplates.azure-openai.label": "Azure OpenAI",
+  "providerTemplates.azure-openai.description": "Azure OpenAI Service。需替换 baseUrl 中的资源名。api-version 通过 URL 查询参数传递。",
+  "providerTemplates.deepseek.label": "DeepSeek",
+  "providerTemplates.deepseek.description": "DeepSeek 官方 API（OpenAI 兼容）。注意：deepseek-chat 和 deepseek-reasoner 已退役，不建议使用。",
+  "providerTemplates.minimax.label": "MiniMax",
+  "providerTemplates.minimax.description": "MiniMax 海螺 AI（OpenAI 兼容）。密钥分区域且互不通用：海外用 api.minimax.io，国内用 api.minimaxi.com；api.minimax.cn 是仍可用的旧域名，新配置不建议再填。",
+  "providerTemplates.groq.label": "Groq",
+  "providerTemplates.groq.description": "Groq 超低延迟推理（OpenAI 兼容）。",
+  "providerTemplates.openrouter.label": "OpenRouter",
+  "providerTemplates.openrouter.description": "OpenRouter 统一网关（OpenAI 兼容）。",
+  "providerTemplates.siliconflow.label": "SiliconFlow",
+  "providerTemplates.siliconflow.description": "SiliconFlow 第三方 API（OpenAI 兼容）。",
+  "providerTemplates.custom.label": "自定义（OpenAI 兼容）",
+  "providerTemplates.custom.description": "任何兼容 /v1/models 和 /chat/completions 的上游。",
 
   // ===== Table headers =====
   "common.actions": "操作",
+  /*
+   * The accessible name of a row's ⋮ button. A table repeats "操作" on every
+   * row, which a screen reader announces as an unlabelled list of identical
+   * buttons; naming the row is the only thing that tells them apart.
+   */
+  "common.actionsFor": "操作：{name}",
   "common.optional": "（可选）",
   // ===== Common actions =====
   "common.save": "保存",
@@ -1317,6 +1423,8 @@ const zhCN: Dict = {
   "common.listSeparator": "、",
   "common.networkError": "网络错误",
   "common.unknown": "未知",
+  "common.emptyResponse": "服务器返回了空响应",
+  "common.invalidResponse": "服务器返回了无法解析的响应",
 
   // ===== License page =====
   "license.heading": "许可证与开源声明",
@@ -1429,6 +1537,11 @@ const zhCN: Dict = {
   "dashboard.models.probe.sending": "发送中…",
   "dashboard.models.probe.status": "响应",
   "dashboard.models.probe.response": "响应",
+  "dashboard.models.probe.headersJsonObject": "请求头必须是一个 JSON 对象（键值对形式），不能是数组或字符串。",
+  "dashboard.models.probe.headersInvalidJson": "请求头不是合法的 JSON，请检查引号与逗号。",
+  "dashboard.models.probe.extraParamsJsonObject": "额外参数必须是一个 JSON 对象（键值对形式），不能是数组或字符串。",
+  "dashboard.models.probe.extraParamsInvalidJson": "额外参数不是合法的 JSON，请检查引号与逗号。",
+  "dashboard.models.probe.noStream": "上游没有返回响应流，无法按流式读取。",
   "dashboard.models.other.hint": "直连该厂商，不经过本网关；密钥只用于这一次请求，不会保存。",
   "dashboard.models.other.capability": "能力",
   "dashboard.models.other.capabilities.image": "图像生成",
@@ -1465,6 +1578,7 @@ const zhCN: Dict = {
   "dashboard.models.searchOther.kinds.brave": "Brave",
   "dashboard.models.searchOther.kinds.openai": "OpenAI 兼容",
   "dashboard.models.searchOther.query": "关键词",
+  "dashboard.models.searchOther.queryPlaceholder": "searxng 文档",
   "dashboard.models.searchOther.limit": "结果数",
   "dashboard.models.searchOther.run": "测试",
   "dashboard.models.searchOther.running": "测试中…",
@@ -1831,6 +1945,7 @@ const zhCN: Dict = {
   "docs.catalog.rateCachedWrite": "缓存写入",
   "docs.catalog.perMillion": "积分 / 百万 tokens",
   "docs.catalog.perItem": "积分 / 件",
+  "docs.catalog.pricePerItemValue": "{n} 积分",
   "docs.catalog.kind": "类型",
   "docs.catalog.base": "基础地址",
   "docs.catalog.priority": "优先级",
@@ -1898,6 +2013,11 @@ const zhCN: Dict = {
 };
 
 const en: Dict = {
+  // ===== Document metadata (title bar, search snippets, link previews) =====
+  "meta.description":
+    "RelayAB is a self-hosted AI API gateway: it consolidates upstream model credentials in one place, proxies OpenAI-compatible and Anthropic requests, and enforces per-key quotas, model access and expiry while recording the usage of every call.",
+  "meta.ogTitle": "RelayAB — Self-hosted AI API gateway",
+
   // ===== Welcome / landing page =====
   "welcome.title": "Self-hosted AI API gateway",
   "welcome.subtitle": "Share upstream model access with your team: an admin allocates credits and models, users mint their own keys, and every request is accounted for.",
@@ -2028,6 +2148,7 @@ const en: Dict = {
   "dashboard.createKey.labelPlaceholder": "e.g. Daily driver",
   "dashboard.createKey.expiresAt": "Expires at",
   "dashboard.createKey.expiresAtHint": "leave blank for no expiry",
+  "dashboard.createKey.expiresAtWithHint": "Expires at ({hint})",
   "dashboard.createKey.inheritsTitle": "Per-key quota (inherited from your admin):",
   "dashboard.createKey.inheritsQuota": "Quota per key",
   "dashboard.createKey.inheritsModels": "Allowed models",
@@ -2095,10 +2216,40 @@ const en: Dict = {
   "apiError.passwordTooShort": "The new password must be at least 8 characters.",
   "apiError.passwordTooLong": "The new password is too long.",
   "apiError.maxKeysReached": "You have reached the active-key limit set by your admin. Disable or delete a key first.",
+  "apiError.keyForceDisabled": "An administrator disabled this key, so it cannot be re-enabled.",
   "apiError.notFound": "That resource could not be found.",
   "apiError.badRequest": "The request was malformed. Check the input and try again.",
   "apiError.internal": "Something went wrong on the server. Please try again.",
   "apiError.selfDelete": "You cannot delete your own account.",
+  "apiError.invalidCredentials": "That username and password do not match. Check them and try again.",
+  "apiError.rateLimited": "Too many failed attempts. Please try again later.",
+  "apiError.bootstrapFailed": "The server is not ready yet. Please try again shortly.",
+  "apiError.usernameConflict": "That username is already taken.",
+  // Assistant upstream and search settings: these codes carry a fixed sentence
+  // and nothing dynamic, so they are translated here instead of letting the
+  // server's Chinese prose show through in the English UI.
+  "apiError.noAccountModel": "The account mode needs a model — pick one from the list.",
+  "apiError.noKeyModel": "Using your own key needs a model name.",
+  "apiError.noUpstream": "Using your own key needs an endpoint URL.",
+  "apiError.assistantMissingKey": "Configure an API key first.",
+  "apiError.badSearchUrl": "The search endpoint must be an http(s) URL — the full endpoint, e.g. https://example.com/v1/search.",
+  "apiError.privateSearchUrl": "That address points inside a private network. The request is sent by this gateway, so it has to be an address reachable on the public internet — loopback, LAN, and cloud metadata addresses are refused.",
+  "apiError.noSearchUrl": "Choosing your own search service means filling in its endpoint URL.",
+  // Search testers and the custom probes. The server's quota message names the
+  // exact amounts; this one does not, so the button reads the same for every
+  // account and the operator still knows what to do.
+  "apiError.noKeyToCharge": "This account has no API key, so the call cannot be billed. Create one under \"My keys & quota\", then run the test again.",
+  "apiError.quotaExceededCredits": "The credit balance cannot cover this search. Top up, or ask an administrator to raise the limit.",
+  "apiError.badEndpoint": "The endpoint must be a full http(s) URL.",
+  // Assistant change requests, the credential panel, and the per-plan key
+  // endpoint. Also fixed sentences, and every caller resolves the code first,
+  // so translating them here is what keeps the server's own prose out.
+  "apiError.apiKeyRequired": "Creating a provider needs an API key filled in first — the assistant will not store it for you.",
+  "apiError.unexpectedApiKey": "This change does not involve an API key.",
+  "apiError.alreadyResolved": "That change has already been handled.",
+  "apiError.notCreated": "No assistant credential has been created yet.",
+  "apiError.planNotFound": "That plan was not found.",
+  "apiError.planNotAllowed": "That plan is not granted to your account.",
 
   // ===== Docs page =====
   "docs.title": "Integration Docs",
@@ -2141,6 +2292,7 @@ const en: Dict = {
     "The same whole provider, with the protocol rules written per compatibility interface. Only when the vendor is not quite OpenAI.",
   "admin.textSpec.mode.configured": "{n} interfaces configured",
   "admin.textSpec.mode.brokenEntry": "this one is wrong",
+  "admin.textSpec.jsonParseFailed": "JSON syntax error",
 
   "admin.textSpec.title": "Upstream protocols",
   "admin.textSpec.desc": "Per compatibility interface: what the gateway does with the request parameters. Empty forwards them as sent.",
@@ -2170,6 +2322,14 @@ const en: Dict = {
   "admin.modelConfig.factsHint": "These values drive billing and what the documentation shows.",
   "admin.modelConfig.mediaReadonly": "A media model is driven by its spec: {capability}, {endpoint}, {price} credits per item. Only its documentation is edited here.",
   "admin.modelConfig.fixFirst": "Fix the highlighted model before saving.",
+  "admin.modelConfig.summaryItem.perItem": "{price} credits/item",
+  "admin.modelConfig.summaryItem.gatewayOff": "gateway off",
+  "admin.modelConfig.summaryItem.hidden": "hidden from docs",
+  "admin.modelConfig.summaryItem.noted": "noted",
+  "admin.modelConfig.problem.clientIdEmpty": "client id is empty",
+  "admin.modelConfig.problem.upstreamIdEmpty": "upstream id is empty",
+  "admin.modelConfig.problem.positiveWhole": "{field} must be a positive whole number",
+  "admin.modelConfig.problem.nonNegative": "{field} cannot be negative",
   "admin.docsSettings.pagesDesc": "Prose you write for your users. Pick the chapter it belongs to and it appears at the end of that chapter.",
   "admin.docsSettings.pagesEmpty": "No custom pages yet.",
   "admin.docsSettings.pageNew": "New page",
@@ -2584,7 +2744,7 @@ const en: Dict = {
   "admin.users.action.resetPassword": "Reset Password",
   "admin.users.action.passwordReset": "Password Reset",
   "admin.users.action.copy": "Copy",
-  "admin.users.action.failed": "Failed",
+  "admin.users.action.failed": "The operation failed — please try again.",
   "admin.users.action.confirmDelete": "Delete this user? This cannot be undone.",
   "admin.users.action.passwordResetHint": "The plaintext is shown only once — copy it now and deliver it over a secure channel.",
   "admin.users.flash.deleted": "Deleted {name}",
@@ -2719,6 +2879,18 @@ const en: Dict = {
   "admin.plans.probe.title": "Remaining quota",
   "admin.plans.probe.failed": "Quota check failed",
   "admin.plans.probe.empty": "The upstream returned an empty body.",
+  "admin.plans.probe.unreachable": "Cannot reach upstream",
+  "admin.plans.probe.unreachableHint":
+    "The request never reached the upstream. Check the address, network, or DNS.",
+  "admin.plans.probe.detail": "Technical detail",
+  "admin.plans.probe.error.forbidden": "Administrator access is required.",
+  "admin.plans.probe.error.badJson": "The request body is not valid JSON.",
+  "admin.plans.probe.error.missingBaseUrl": "Enter the upstream address first.",
+  "admin.plans.probe.error.missingApiKey": "Enter the API key first.",
+  "admin.plans.probe.error.badPath": "The quota path must start with /.",
+  "admin.plans.probe.error.badBaseUrl":
+    "The upstream address is not a valid URL, or the quota path leaves that origin.",
+  "admin.plans.probe.error.request": "The request did not reach the server. Try again.",
   "admin.plans.enable": "Enable",
   "admin.plans.disable": "Disable",
   "admin.plans.confirmDelete": "Delete plan \"{name}\"? Every key bound to it is deleted too, and this cannot be undone.",
@@ -2866,6 +3038,18 @@ const en: Dict = {
   "admin.providers.edit.leaveBlank": "Leave blank to keep unchanged",
   // Admin settings
   "admin.settings.title": "Settings",
+  // ===== Search templates =====
+  "searchTemplates.searxng.name": "SearXNG",
+  "searchTemplates.searxng.description":
+    "A self-hosted SearXNG instance; JSON output has to be enabled in its configuration",
+  "searchTemplates.tavily.name": "Tavily",
+  "searchTemplates.tavily.description":
+    "Tavily's official API; the results are shaped for language models",
+  "searchTemplates.brave.name": "Brave Search",
+  "searchTemplates.brave.description": "Brave's official search API",
+  "searchTemplates.openai-compatible.name": "OpenAI-compatible search",
+  "searchTemplates.openai-compatible.description":
+    "Any endpoint with the OpenAI-compatible search shape: POST to the address you give, Bearer auth, {query, limit} in, {results:[{title,url,snippet}]} out",
   "admin.searchProviders.title": "Search providers",
   "admin.searchProviders.description":
     "With no provider, the environment backend answers.",
@@ -2996,6 +3180,8 @@ const en: Dict = {
   "dashboard.models.tester.decidedBy": "Decided by interface",
   "dashboard.models.tester.reasoningOff": "Default (not sent)",
   "dashboard.models.tester.thinkingVendorDefault": "Default (not sent)",
+  "dashboard.models.tester.paramCount": "{n} parameters",
+  "dashboard.models.tester.paramCountOne": "{n} parameter",
   "admin.docs.routes.title": "Endpoint to base URL pairing",
   "admin.docs.routes.desc": "One upstream usually exposes different OpenAI and Anthropic base URLs. Mixing them yields a 404 — these three rows are the ones people get wrong.",
   "admin.docs.routes.col.endpoint": "Client endpoint",
@@ -3167,9 +3353,37 @@ const en: Dict = {
   "admin.providers.model.upstreamId": "Upstream ID",
   "admin.providers.model.add": "Add Model",
 
+  // ===== Provider templates =====
+  "providerTemplates.openai.label": "OpenAI",
+  "providerTemplates.openai.description": "The official OpenAI API.",
+  "providerTemplates.anthropic.label": "Anthropic",
+  "providerTemplates.anthropic.description":
+    "Anthropic's Claude models. Automatic model listing is not supported; add models by hand.",
+  "providerTemplates.google-gemini.label": "Google Gemini",
+  "providerTemplates.google-gemini.description":
+    "Google's Gemini API (native generateContent). The key travels as x-goog-api-key, Google's first-class carrier rather than Bearer. Use Auto-fetch to pull the model list.",
+  "providerTemplates.azure-openai.label": "Azure OpenAI",
+  "providerTemplates.azure-openai.description":
+    "Azure OpenAI Service. Replace the resource name in baseUrl; api-version travels as a URL query parameter.",
+  "providerTemplates.deepseek.label": "DeepSeek",
+  "providerTemplates.deepseek.description":
+    "The official DeepSeek API (OpenAI-compatible). Note that deepseek-chat and deepseek-reasoner are retired and should not be used.",
+  "providerTemplates.minimax.label": "MiniMax",
+  "providerTemplates.minimax.description":
+    "MiniMax Hailuo (OpenAI-compatible). Keys are regional and not interchangeable: api.minimax.io overseas, api.minimaxi.com in China. api.minimax.cn still answers as a legacy domain, but new setups should not use it.",
+  "providerTemplates.groq.label": "Groq",
+  "providerTemplates.groq.description": "Groq's very low-latency inference (OpenAI-compatible).",
+  "providerTemplates.openrouter.label": "OpenRouter",
+  "providerTemplates.openrouter.description": "OpenRouter's unified gateway (OpenAI-compatible).",
+  "providerTemplates.siliconflow.label": "SiliconFlow",
+  "providerTemplates.siliconflow.description": "SiliconFlow's third-party API (OpenAI-compatible).",
+  "providerTemplates.custom.label": "Custom (OpenAI-compatible)",
+  "providerTemplates.custom.description":
+    "Any upstream that speaks /v1/models and /chat/completions.",
 
   // ===== Table headers =====
   "common.actions": "Actions",
+  "common.actionsFor": "Actions for {name}",
   "common.optional": "(optional)",
   // ===== Common actions =====
   "common.save": "Save",
@@ -3191,6 +3405,8 @@ const en: Dict = {
   "common.listSeparator": ", ",
   "common.networkError": "Network error",
   "common.unknown": "unknown",
+  "common.emptyResponse": "The server returned an empty response",
+  "common.invalidResponse": "The server returned an unreadable response",
 
   // ===== License page =====
   "license.heading": "License & Open-Source Notices",
@@ -3305,6 +3521,11 @@ const en: Dict = {
   "dashboard.models.probe.sending": "Sending…",
   "dashboard.models.probe.status": "Response",
   "dashboard.models.probe.response": "Response",
+  "dashboard.models.probe.headersJsonObject": "Headers must be a JSON object of key/value pairs, not an array or a string.",
+  "dashboard.models.probe.headersInvalidJson": "Headers are not valid JSON — check the quotes and commas.",
+  "dashboard.models.probe.extraParamsJsonObject": "Extra parameters must be a JSON object of key/value pairs, not an array or a string.",
+  "dashboard.models.probe.extraParamsInvalidJson": "Extra parameters are not valid JSON — check the quotes and commas.",
+  "dashboard.models.probe.noStream": "The upstream returned no response stream to read.",
   "dashboard.models.other.hint": "Calls the vendor directly, not through this gateway; the key is used for this request only and is not stored.",
   "dashboard.models.other.capability": "Capability",
   "dashboard.models.other.capabilities.image": "Image",
@@ -3341,6 +3562,7 @@ const en: Dict = {
   "dashboard.models.searchOther.kinds.brave": "Brave",
   "dashboard.models.searchOther.kinds.openai": "OpenAI-compatible",
   "dashboard.models.searchOther.query": "Query",
+  "dashboard.models.searchOther.queryPlaceholder": "searxng docs",
   "dashboard.models.searchOther.limit": "Results",
   "dashboard.models.searchOther.run": "Test",
   "dashboard.models.searchOther.running": "Testing…",
@@ -3718,6 +3940,7 @@ const en: Dict = {
   "docs.catalog.rateCachedWrite": "Cache write",
   "docs.catalog.perMillion": "credits / 1M tokens",
   "docs.catalog.perItem": "credits / item",
+  "docs.catalog.pricePerItemValue": "{n} credits",
   "docs.catalog.kind": "Kind",
   "docs.catalog.base": "Base URL",
   "docs.catalog.priority": "Priority",
@@ -3813,6 +4036,26 @@ export function translate(locale: Locale, key: string, vars?: Record<string, str
     DICTS.en[key] ??
     key;
   return interpolate(raw, vars);
+}
+
+/**
+ * `t()` with a fallback the caller supplies.
+ *
+ * Some user-visible strings live twice on purpose: the dictionary holds the
+ * translation, and the module that owns the data (`providers/templates.ts`,
+ * `search/templates.ts`) keeps a source string next to the record it
+ * describes. That source string is the right thing to show when a key has not
+ * been written yet — it is better than the key name, and better than an empty
+ * label. `t()`'s documented missing-key behaviour is to return the key itself,
+ * so "did it resolve?" is exactly `value !== key`.
+ */
+export function tOr(
+  t: (key: string) => string,
+  key: string,
+  fallback: string,
+): string {
+  const value = t(key);
+  return value === key ? fallback : value;
 }
 
 /**
