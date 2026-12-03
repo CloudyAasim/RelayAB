@@ -4,21 +4,9 @@ import { Footer } from "@/components/layouts/Footer";
 import { I18nProvider } from "@/components/i18n/I18nProvider";
 import { ThemeProvider } from "@/components/layouts/ThemeProvider";
 import { Toaster } from "@/components/layouts/Toaster";
-import { getServerLocale } from "@/lib/i18n/server";
+import { getServerLocale, getT } from "@/lib/i18n/server";
 import { NavigationLoadingBar } from "@/components/NavigationLoadingBar";
 import { resolvePublicUrl } from "@/lib/public-url";
-
-/**
- * The line Google prints under the title.
- *
- * It used to be the same phrase as the H1 ("自托管 AI API 网关 — 用户自助管理 ·
- * 管理员可控额度"), so the crawler filled the rest of the snippet by repeating
- * the heading: the result read as the same sentence twice and a cut-off third.
- * A description earns its space by answering what the page is *for*, in the
- * words someone would search with.
- */
-const DESCRIPTION =
-  "RelayAB 是自托管的 AI API 网关：把上游模型密钥收拢到一处，统一代理 OpenAI 兼容与 Anthropic 请求，按 Key 分配额度、模型权限与有效期，并记录每次调用的用量。";
 
 /** Absolute base for canonical, Open Graph and the sitemap. */
 async function metadataBase(): Promise<URL | undefined> {
@@ -31,26 +19,38 @@ async function metadataBase(): Promise<URL | undefined> {
   }
 }
 
+/**
+ * The title and description Google prints, in the reader's language.
+ *
+ * The description used to be the same phrase as the H1 ("自托管 AI API 网关 —
+ * 用户自助管理 · 管理员可控额度"), so the crawler filled the rest of the snippet
+ * by repeating the heading: the result read as the same sentence twice and a
+ * cut-off third. A description earns its space by answering what the page is
+ * *for*, in the words someone would search with — and those words differ per
+ * locale, so it lives in the dictionary rather than in a constant here.
+ */
 export async function generateMetadata(): Promise<Metadata> {
-  const base = await metadataBase();
+  const [{ t }, base] = await Promise.all([getT(), metadataBase()]);
+  const description = t("meta.description");
+  const ogTitle = t("meta.ogTitle");
   return {
     metadataBase: base,
     title: {
       default: "RelayAB",
       template: "%s · RelayAB",
     },
-    description: DESCRIPTION,
+    description,
     applicationName: "RelayAB",
     openGraph: {
       type: "website",
       siteName: "RelayAB",
-      title: "RelayAB — 自托管 AI API 网关",
-      description: DESCRIPTION,
+      title: ogTitle,
+      description,
     },
     twitter: {
       card: "summary",
-      title: "RelayAB — 自托管 AI API 网关",
-      description: DESCRIPTION,
+      title: ogTitle,
+      description,
       images: ["/icon.png"],
     },
   };

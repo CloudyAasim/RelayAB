@@ -59,6 +59,8 @@ const ROUTES = [
   ["admin-usage", "/admin/usage", "admin"],
   ["admin-docs", "/admin/docs", "admin"],
   ["admin-docs-provider", "/admin/docs/provider", "admin"],
+  ["admin-plans", "/admin/plans", "admin"],
+  ["admin-plan-usage", "/admin/plan-usage", "admin"],
   // Usage is a section of the dashboard now, so it has no route of its own to
   // capture: a second entry would only photograph the same page twice.
   ["user-dashboard", "/dashboard", "user"],
@@ -66,6 +68,7 @@ const ROUTES = [
   ["user-announcements", "/dashboard/announcements", "user"],
   ["user-settings", "/dashboard/settings", "user"],
   ["user-docs", "/dashboard/docs", "user"],
+  ["user-plans", "/dashboard/plans", "user"],
 
   ["user-assistant", "/dashboard/assistant", "user"],
   ["user-models-media", "/dashboard/models", "user"],
@@ -92,16 +95,18 @@ const SCENES = [
     await page.waitForTimeout(500);
   }],
   ["dashboard-create-key", "/dashboard", "user", clickButton(/新建接口密钥/)],
-  ["dashboard-key-menu", "/dashboard", "user", clickButton(/^操作$/)],
+  // Every row's ⋮ names its row now ("操作：<label>"), so the scene has to say
+  // which row it means — /^操作$/ would match the assistant's row first.
+  ["dashboard-key-menu", "/dashboard", "user", clickButton(/^操作：UI 审计密钥$/)],
   ["admin-create-user", "/admin/users", "admin", clickButton(/新建用户/)],
-  ["admin-user-menu", "/admin/users", "admin", clickButton(/^操作$/)],
+  ["admin-user-menu", "/admin/users", "admin", clickButton(/^操作：uiuser$/)],
   ["admin-create-provider", "/admin/providers", "admin", clickButton(/添加上游提供商/)],
   ["admin-create-media", "/admin/media-providers", "admin", clickButton(/新增供应商/)],
   ["admin-create-search", "/admin/search", "admin", clickButton(/新增搜索提供商/)],
   ["admin-create-key", "/admin/keys", "admin", clickButton(/新建接口密钥/)],
   ["admin-create-announcement", "/admin/announcements", "admin", clickButton(/发布公告/)],
   ["admin-announcement-menu", "/admin/announcements", "admin", clickTitle("编辑")],
-  ["admin-key-menu", "/admin/keys", "admin", clickButton(/^操作$/)],
+  ["admin-key-menu", "/admin/keys", "admin", clickButton(/^操作：/)],
   ["admin-allocation", "/admin/users", "admin", clickButton(/^配置$/)],
   ["models-media-tab", "/dashboard/models", "user", clickTab("媒体")],
   ["models-search-tab", "/dashboard/models", "admin", clickTab("搜索")],
@@ -124,8 +129,15 @@ const SCENES = [
   ["admin-media-edit", "/admin/media-providers", "admin", clickTitle("编辑")],
   ["admin-search-edit", "/admin/search", "admin", clickTitle("编辑")],
   ["admin-model-expand", "/admin/model-notes", "admin", clickButton(/^▸/)],
-  ["admin-key-rename", "/admin/keys", "admin", openMenuThen(/^操作$/, /重命名/)],
-  ["user-key-edit", "/dashboard", "user", openMenuThen(/^操作$/, /编辑/)],
+  ["admin-key-rename", "/admin/keys", "admin", openMenuThen(/^操作：/, /重命名/)],
+  ["user-key-edit", "/dashboard", "user", openMenuThen(/^操作：UI 审计密钥$/, /编辑/)],
+  // Plans: a create form, a row editor and the quota probe on the admin side;
+  // the account's own plan card, its create-key dialog and its row menu.
+  ["admin-create-plan", "/admin/plans", "admin", clickButton(/新增套餐/)],
+  ["admin-plan-edit", "/admin/plans", "admin", clickTitle("编辑")],
+  ["admin-plan-probe", "/admin/plans", "admin", clickTitle("查询额度")],
+  ["dashboard-plan-create-key", "/dashboard/plans", "user", clickButton(/^创建密钥$/)],
+  ["dashboard-plan-key-menu", "/dashboard/plans", "user", clickButton(/^操作：UI 审计套餐密钥$/)],
 ];
 
 const VIEWPORTS = [
@@ -221,6 +233,28 @@ async function login(context, username, password) {
   }
 }
 
+/**
+ * One account by name, paging until it turns up.
+ *
+ * The list is cursor-paginated, and the audit account is not necessarily on the
+ * first page of a database that has been used for anything else.
+ */
+async function findUser(request, username) {
+  let cursor = "";
+  for (let page = 0; page < 20; page++) {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+    const response = await request.get(`${BASE}/api/admin/users${query}`);
+    if (!response.ok()) return null;
+    const body = await response.json().catch(() => null);
+    const users = body?.data?.users ?? [];
+    const match = users.find((entry) => entry?.username === username);
+    if (match) return match;
+    cursor = body?.data?.nextCursor ?? "";
+    if (!cursor) return null;
+  }
+  return null;
+}
+
 /** Rows worth having on screen: one provider per kind, and one account key. */
 async function seed(contexts, problems) {
   /**
@@ -281,6 +315,58 @@ async function seed(contexts, problems) {
   const keyList = keys.ok() ? (await keys.json().catch(() => null))?.data?.keys ?? [] : [];
   if (!keyList.some((key) => key?.label === "UI 审计密钥")) {
     await post(contexts.user.request, "/api/user/keys", { label: "UI 审计密钥" }, "account key");
+  }
+
+  /**
+   * A plan, granted to the audit account, with one key minted from it.
+   *
+   * Both plan pages and the plan card only have a body once a row exists; an
+   * empty state photographs nothing a populated table could break. The upstream
+   * points at a closed port so the quota probe fails at once — the point of the
+   * scene is the probe's error state, not a fifteen-second wait on the real
+   * vendor.
+   */
+  const planName = "UI 审计套餐";
+  const listPlans = async () => {
+    const response = await contexts.admin.request.get(`${BASE}/api/admin/plans`);
+    return response.ok() ? (await response.json().catch(() => null))?.data?.plans ?? [] : [];
+  };
+  let plan = (await listPlans()).find((entry) => entry?.name === planName);
+  if (!plan) {
+    await post(contexts.admin.request, "/api/admin/plans", {
+      name: planName,
+      baseUrl: "http://127.0.0.1:9",
+      apiKey: "sk-ui-audit-plan",
+      probePath: "/v1/quota",
+    }, "plan");
+    plan = (await listPlans()).find((entry) => entry?.name === planName);
+  }
+  if (!plan?.id) {
+    problems.push("seed: no plan row, so the plan pages were shot empty");
+  } else {
+    const user = await findUser(contexts.admin.request, USER_USER);
+    if (!user) {
+      problems.push(`seed: user ${USER_USER} not found, so the plan was not granted`);
+    } else if (!(user.allowedPlans ?? []).includes(plan.id)) {
+      const granted = await contexts.admin.request.patch(`${BASE}/api/admin/users/${user.id}`, {
+        data: { allowedPlans: [...(user.allowedPlans ?? []), plan.id] },
+      });
+      if (!granted.ok()) {
+        problems.push(
+          `seed plan grant: HTTP ${granted.status()} ${(await granted.text()).slice(0, 200)}`,
+        );
+      }
+    }
+    const planKeys = await contexts.user.request.get(`${BASE}/api/user/plans/${plan.id}/keys`);
+    const planKeyList = planKeys.ok() ? (await planKeys.json().catch(() => null))?.data?.keys ?? [] : [];
+    if (!planKeyList.some((key) => key?.label === "UI 审计套餐密钥")) {
+      await post(
+        contexts.user.request,
+        `/api/user/plans/${plan.id}/keys`,
+        { label: "UI 审计套餐密钥" },
+        "plan key",
+      );
+    }
   }
 
   /**

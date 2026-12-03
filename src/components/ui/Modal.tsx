@@ -9,9 +9,10 @@
  *   - Portal rendering (escapes stacking contexts)
  *
  * Look — the Breeze skeleton: a hairline border, one soft `shadow-float`,
- * a `rounded-lg` panel padded by `p-5`, a `font-semibold` title over a
- * `text-sm text-muted-foreground` description, and a footer strip with a
- * hairline above it.
+ * a `rounded-lg` panel inset by `py-5` with the header, body and footer
+ * carrying `px-5` themselves, a `font-semibold` title over a `text-sm
+ * text-muted-foreground` description, and a footer strip with a hairline
+ * above it. The header and footer are pinned; only the body scrolls.
  *
  *   <Modal open={open} onOpenChange={setOpen} title="..." description="..." wide>
  *     content
@@ -68,8 +69,15 @@ const ModalContent = React.forwardRef<
       className={cn(
         // Breeze's skeleton: a hairline border, one soft shadow, roomy padding.
         // No second accent, no heavy shadow — the panel is paper on paper.
-        "fixed left-[50%] top-[50%] z-50 grid w-full translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border border-border bg-popover p-5 text-popover-foreground shadow-float",
-        "max-h-[90vh] overflow-y-auto",
+        //
+        // The panel itself never scrolls: it is a column whose header and footer
+        // stay put and whose middle is the only scrolling part. It used to be a
+        // single scroll container, so a long form took its own title and close
+        // button off-screen and the reader lost both the context and the exit.
+        "fixed left-[50%] top-[50%] z-50 flex max-h-[90vh] w-full translate-x-[-50%] translate-y-[-50%] flex-col gap-4 overflow-hidden rounded-lg border border-border bg-popover py-5 text-popover-foreground shadow-float",
+        // `vh` is the visual viewport on desktop but the layout viewport on
+        // mobile, where collapsing browser chrome can push the footer off-screen.
+        "supports-[height:100dvh]:max-h-[90dvh]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
         extraWide && "max-w-5xl",
         wide && "max-w-2xl",
@@ -88,13 +96,19 @@ const ModalContent = React.forwardRef<
 ));
 ModalContent.displayName = DialogPrimitive.Content.displayName;
 
+/**
+ * The title block. Pinned, and inset by the panel's own horizontal padding.
+ *
+ * `pr-10` keeps a long title from running under the close button, which is
+ * absolutely positioned over the panel's top-right corner.
+ */
 function ModalHeader({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("flex flex-col gap-1.5 text-left", className)}
+      className={cn("flex shrink-0 flex-col gap-1.5 px-5 pr-10 text-left", className)}
       {...props}
     />
   );
@@ -128,11 +142,24 @@ const ModalDescription = React.forwardRef<
 ));
 ModalDescription.displayName = DialogPrimitive.Description.displayName;
 
+/**
+ * The only scrolling region of the panel.
+ *
+ * `min-h-0` is what makes `flex-1` able to shrink below its content's height —
+ * without it a flex child refuses to shrink and the footer is pushed out of the
+ * panel instead of the body scrolling. `overscroll-contain` stops the wheel
+ * from chaining to the page once the body hits its end.
+ */
 function ModalBody({
   className,
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("py-2", className)} {...props} />;
+  return (
+    <div
+      className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-5", className)}
+      {...props}
+    />
+  );
 }
 ModalBody.displayName = "ModalBody";
 
@@ -143,11 +170,13 @@ function ModalFooter({
   return (
     <div
       className={cn(
-        // The footer is a strip of its own: a hairline above it, the sand-tinted
-        // muted surface below, and the negative margins let it run to the
-        // panel's edges (the panel pads by p-5, so the bleed is p-5 too).
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-2",
-        "border-t border-border bg-muted/30 -mx-5 -mb-5 mt-2 px-5 py-3 rounded-b-lg",
+        // The footer is a strip of its own: a hairline above it and the
+        // sand-tinted muted surface below. It is pinned — the panel pads its
+        // top and bottom by p-5 and the body does the scrolling — so `-mb-5`
+        // is what makes the strip reach the panel's bottom edge instead of
+        // floating 20px above it.
+        "flex shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/30 px-5 py-3 sm:flex-row sm:justify-end sm:gap-2",
+        "-mb-5 rounded-b-lg",
         className,
       )}
       {...props}
