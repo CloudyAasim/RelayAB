@@ -414,7 +414,9 @@ function ModelRows({ model: m, isChat }: { model: CatalogModel; isChat: boolean 
                 billing path multiplies by 1000 on the way into storage.
                 Dividing here published 100 积分/张 as 0.100 积分.
               */}
-            {m.inputCost !== null ? `${m.inputCost} 积分` : cost(null)}
+            {m.inputCost !== null
+              ? t("docs.catalog.pricePerItemValue", { n: String(m.inputCost) })
+              : cost(null)}
           </td>
         )}
         <td className="py-2 text-right">

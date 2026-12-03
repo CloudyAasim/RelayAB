@@ -49,8 +49,26 @@ export function FormStatus({
   );
 }
 
+/**
+ * The submit row, pinned to the bottom of whatever scrolls it.
+ *
+ * Every editing form in the app is longer than the dialog that holds it, so a
+ * footer that scrolls with the fields means the button you came to press is
+ * always one scroll away; `sticky bottom-0` keeps it in view for the whole
+ * form. The `-mx-5 px-5` bleeds the strip across the body's padding and the
+ * opaque surface hides the fields passing underneath it. On a page (no scroll
+ * container) `sticky` is simply inert, so this costs nothing where it is not
+ * needed.
+ */
 export function FormFooter({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("flex justify-end gap-2 border-t border-border pt-3", className)}>{children}</div>
+    <div
+      className={cn(
+        "sticky bottom-0 z-10 -mx-5 flex justify-end gap-2 border-t border-border bg-popover px-5 py-3",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }

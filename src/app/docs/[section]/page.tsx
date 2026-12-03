@@ -1,10 +1,12 @@
 import { notFound } from "next/navigation";
 import { PublicDocsFrame } from "@/components/docs/PublicDocsFrame";
 import { isUserDocId } from "@/lib/docs/sections";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = {
-  title: { absolute: "接入文档 - RelayAB" },
-};
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("docs.title") };
+}
 
 export default async function PublicDocsSectionPage({
   params,
