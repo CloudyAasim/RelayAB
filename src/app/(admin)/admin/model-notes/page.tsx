@@ -9,7 +9,13 @@ import { ModelConfigForm } from "./ModelConfigForm";
 import { DocsPagesForm } from "../settings/DocsPagesForm";
 import { buildModelRows, type ModelNoteInput } from "@/lib/admin/model-config";
 
-export const metadata = { title: { absolute: "模型说明 - RelayAB" } };
+export async function generateMetadata() {
+  const { t } = await getT();
+  // Through the template, not `absolute`: the page title should read the same
+  // way as every other page's, and the name of the page is a dictionary entry
+  // because the tab strip is part of the UI a reader sees.
+  return { title: t("admin.modelNotes.title") };
+}
 export const dynamic = "force-dynamic";
 
 /**

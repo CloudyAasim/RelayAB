@@ -27,9 +27,21 @@ import {
   rowSummary,
   type ModelConfigRow,
 } from "@/lib/admin/model-config";
+import { translate, type Locale } from "@/lib/i18n/dict";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf-8");
+
+/**
+ * The two exported string builders take the translator rather than reaching for
+ * one, so they can be read in a given locale without a React tree. These are
+ * the real translations, not stubs: a test that fed them a fake `t` would pin
+ * the shape of the call and not whether the words exist.
+ */
+const tIn = (locale: Locale) => (key: string, vars?: Record<string, string | number>) =>
+  translate(locale, key, vars);
+const zh = tIn("zh-CN");
+const en = tIn("en");
 
 const PAGES = read("src", "app", "(admin)", "admin", "settings", "DocsPagesForm.tsx");
 const SITE = read("src", "app", "(admin)", "admin", "settings", "DocsSiteForm.tsx");
@@ -208,20 +220,63 @@ describe("the rows are collapsed until asked for", () => {
   it("a collapsed row still says enough to recognise it", () => {
     // The provider, the window, whether it is off — otherwise finding the right
     // row means expanding all of them.
-    expect(CONFIG).toMatch(/rowSummary\(row\)/);
+    expect(CONFIG).toMatch(/rowSummary\(t, row\)/);
   });
 
   it("and the summary is built from the row's real state", () => {
-    const off = rowSummary({ ...row(), enabled: false });
+    const off = rowSummary(zh, { ...row(), enabled: false });
     expect(off).toMatch(/停用/);
-    const hidden = rowSummary({ ...row(), hidden: true });
+    const hidden = rowSummary(zh, { ...row(), hidden: true });
     expect(hidden).toMatch(/文档已隐藏/);
-    const noted = rowSummary({ ...row(), note: "一句话" });
+    const noted = rowSummary(zh, { ...row(), note: "一句话" });
     expect(noted).toMatch(/已写说明/);
     // A media model has no token window, so the summary must not claim one.
-    const media = rowSummary({ ...row({ store: "media", kind: "media", gatewayEditable: false }), capability: "image.generate" });
+    const media = rowSummary(zh, { ...row({ store: "media", kind: "media", gatewayEditable: false }), capability: "image.generate" });
     expect(media).toContain("image.generate");
     expect(media).not.toMatch(/200k/);
+  });
+
+  it("and it speaks the locale it was handed", () => {
+    const english = rowSummary(en, { ...row(), enabled: false, hidden: true, note: "x" });
+    expect(english).toContain("gateway off");
+    expect(english).toContain("hidden from docs");
+    expect(english).toContain("noted");
+    // The chips are the dictionary's words in both locales; a key that fell
+    // through would show up here as its own dotted name.
+    expect(english).not.toMatch(/admin\.modelConfig\./);
+    expect(rowSummary(en, row())).not.toMatch(/admin\.modelConfig\./);
+  });
+
+  it("a price per item is a price, not a bare number", () => {
+    const media = row({ store: "media", kind: "media", gatewayEditable: false, pricePerItem: 12 });
+    expect(rowSummary(zh, media)).toContain("12 积分/件");
+    expect(rowSummary(en, media)).toContain("12 credits/item");
+  });
+});
+
+describe("a row that cannot be saved says which field and why", () => {
+  it("names the input the form prints, not an internal property", () => {
+    // The label comes from the same key the field above the box uses, so the
+    // message and the label cannot drift apart.
+    expect(rowProblem(zh, { ...row(), contextLength: 0 })).toContain(translate("zh-CN", "admin.providers.contextLabel"));
+    expect(rowProblem(en, { ...row(), contextLength: 0 })).toContain(translate("en", "admin.providers.contextLabel"));
+    expect(rowProblem(zh, { ...row(), inputCost: -1 })).toContain(
+      translate("zh-CN", "admin.providers.create.inputCost"),
+    );
+  });
+
+  it("reads as a sentence in both locales", () => {
+    expect(rowProblem(zh, { ...row(), maxOutputTokens: 0 })).toMatch(/必须是正整数$/);
+    expect(rowProblem(en, { ...row(), maxOutputTokens: 0 })).toContain("must be a positive whole number");
+    expect(rowProblem(en, { ...row(), outputCost: -3 })).toContain("cannot be negative");
+    expect(rowProblem(zh, { ...row(), clientId: "  " })).toBe(translate("zh-CN", "admin.modelConfig.problem.clientIdEmpty"));
+    expect(rowProblem(en, { ...row(), clientId: "  " })).toBe(translate("en", "admin.modelConfig.problem.clientIdEmpty"));
+  });
+
+  it("lets a valid row through, and does not invent a limit for a media model", () => {
+    expect(rowProblem(zh, row())).toBeNull();
+    // A media row's numbers are its spec's, so the token checks do not apply.
+    expect(rowProblem(zh, { ...row({ store: "media", kind: "media", gatewayEditable: false }), contextLength: 0 })).toBeNull();
   });
 });
 

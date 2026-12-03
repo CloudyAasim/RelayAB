@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 
@@ -43,25 +44,25 @@ export function SettingsForm({
       });
 
       const text = await res.text();
-      let data;
+      let data: { ok?: boolean; error?: { code?: string; message?: string } };
       try {
         data = JSON.parse(text);
       } catch {
-        setError(t("common.networkError") + " (invalid response)");
+        setError(t("common.invalidResponse"));
         setLoading(false);
         return;
       }
 
       if (!data.ok) {
-        setError(data.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
         setLoading(false);
         return;
       }
 
       setSuccess(true);
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
