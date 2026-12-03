@@ -31,6 +31,9 @@ import { EndpointLine } from "@/components/ui/EndpointLine";
 import { CredentialChoice, type Mode } from "@/lib/assistant/CredentialPanel";
 import { CustomModelProbe } from "./CustomModelProbe";
 import type { RawRequestLabels } from "./RawRequestPanel";
+import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import type { TFunction } from "@/lib/i18n/types";
 
 interface Labels {
   title: string;
@@ -51,6 +54,9 @@ interface Labels {
   parametersHint: string;
   extraParameters: string;
   extraParametersHint: string;
+  /** Why the extra-parameters box was refused, in the reader's language. */
+  extraParamsJsonObject: string;
+  extraParamsInvalidJson: string;
   decisionAction: Record<string, string>;
   /** Names the interface whose rule produced the decisions below it. */
   decidedBy: string;
@@ -102,11 +108,16 @@ type ConfigMode = "account" | "key" | "other";
  * that matters most here is `model_not_allowed`, which is exactly what someone
  * testing a model they cannot reach needs to read.
  */
-function readableError(status: number, body: string): string {
+function readableError(t: TFunction, status: number, body: string): string {
   try {
-    const parsed = JSON.parse(body) as { error?: { message?: string }; message?: string };
+    const parsed = JSON.parse(body) as {
+      error?: { code?: string; message?: string };
+      message?: string;
+    };
     const message = parsed?.error?.message ?? parsed?.message;
-    if (message) return `${status} ${message}`;
+    if (message) {
+      return `${status} ${apiErrorMessage(t, parsed?.error?.code, message)}`;
+    }
   } catch {
     /* not JSON — fall through to the raw text */
   }
@@ -122,6 +133,7 @@ export function ModelTester({
   onFetched,
   embedded = false,
 }: Props) {
+  const t = useT();
   const [relayKey, setRelayKey] = useState("");
   const [configMode, setConfigMode] = useState<ConfigMode>("account");
   const [model, setModel] = useState(chatModels[0] ?? "");
@@ -181,11 +193,13 @@ export function ModelTester({
       let parsed: unknown;
       try {
         parsed = JSON.parse(extraJson);
-      } catch (e) {
-        return { ok: false, message: e instanceof Error ? e.message : "JSON 解析失败" };
+      } catch {
+        // The engine's own text is English ("Unexpected token } at position
+        // 5"), so it is not shown; the reader is told what to check instead.
+        return { ok: false, message: labels.extraParamsInvalidJson };
       }
       if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-        return { ok: false, message: "必须是一个 JSON 对象" };
+        return { ok: false, message: labels.extraParamsJsonObject };
       }
       Object.assign(value, parsed as Record<string, unknown>);
     }
@@ -258,10 +272,12 @@ export function ModelTester({
             parameterDecisions?: Array<{ name: string; action: string; note?: string }>;
             governedBy?: string | null;
           };
-          error?: { message?: string };
+          error?: { code?: string; message?: string };
         } | null;
         if (!res.ok || !json?.ok) {
-          setError(json?.error?.message ?? `HTTP ${res.status}`);
+          setError(
+            apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+          );
           return;
         }
         const accountAnswer = json.data?.answer ?? "";
@@ -297,7 +313,7 @@ export function ModelTester({
         // the raw envelope says it as `{"code":"model_not_allowed",…}` — which
         // is the answer, just not phrased for whoever is reading it.
         const text = await res.text().catch(() => "");
-        setError(readableError(res.status, text));
+        setError(readableError(t, res.status, text));
         return;
       }
 
@@ -342,7 +358,7 @@ export function ModelTester({
       if (err instanceof DOMException && err.name === "AbortError") {
         setLatency(Date.now() - started);
       } else {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(t("common.networkError"));
       }
     } finally {
       abortRef.current = null;
@@ -443,7 +459,15 @@ export function ModelTester({
             >
               <span className="font-medium text-foreground">{labels.parameters}</span>
               <span className="text-xs text-muted-foreground">
-                {paramCount > 0 ? `${paramCount} 项` : ""} {paramsOpen ? "▾" : "▸"}
+                {paramCount > 0
+                  ? t(
+                      paramCount === 1
+                        ? "dashboard.models.tester.paramCountOne"
+                        : "dashboard.models.tester.paramCount",
+                      { n: String(paramCount) },
+                    )
+                  : ""}{" "}
+                {paramsOpen ? "▾" : "▸"}
               </span>
             </button>
 

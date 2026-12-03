@@ -10,6 +10,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 export interface RawRequestLabels {
   title: string;
@@ -23,6 +25,8 @@ export interface RawRequestLabels {
   status: string;
   response: string;
   failed: string;
+  headersInvalidJson: string;
+  headersJsonObject: string;
 }
 
 interface Result {
@@ -35,6 +39,7 @@ interface Result {
 }
 
 export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
+  const t = useT();
   const [method, setMethod] = useState("POST");
   const [url, setUrl] = useState("");
   const [headers, setHeaders] = useState("");
@@ -50,14 +55,14 @@ export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
       try {
         const parsed = JSON.parse(headers) as unknown;
         if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-          setHeadersError("请求头必须是 JSON 对象");
+          setHeadersError(labels.headersJsonObject);
           return;
         }
         parsedHeaders = Object.fromEntries(
           Object.entries(parsed as Record<string, unknown>).map(([k, v]) => [k, String(v)]),
         );
       } catch {
-        setHeadersError("请求头不是合法 JSON");
+        setHeadersError(labels.headersInvalidJson);
         return;
       }
     }
@@ -70,15 +75,27 @@ export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
         body: JSON.stringify({ method, url: url.trim(), headers: parsedHeaders, body }),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; data?: Result; error?: { message?: string } }
+        | { ok?: boolean; data?: Result; error?: { code?: string; message?: string } }
         | null;
       if (!json?.ok || !json.data) {
-        setResult({ status: 0, ok: false, latencyMs: 0, contentType: "", error: json?.error?.message ?? `HTTP ${res.status}` });
+        setResult({
+          status: 0,
+          ok: false,
+          latencyMs: 0,
+          contentType: "",
+          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+        });
         return;
       }
       setResult(json.data);
-    } catch (err) {
-      setResult({ status: 0, ok: false, latencyMs: 0, contentType: "", error: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setResult({
+        status: 0,
+        ok: false,
+        latencyMs: 0,
+        contentType: "",
+        error: t("common.networkError"),
+      });
     } finally {
       setBusy(false);
     }

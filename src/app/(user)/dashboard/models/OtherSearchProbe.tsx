@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { RawRequestPanel, type RawRequestLabels } from "./RawRequestPanel";
 import { EndpointLine } from "@/components/ui/EndpointLine";
+import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 type Kind = "searxng" | "tavily" | "brave" | "openai-compatible";
 
@@ -31,6 +33,8 @@ export interface OtherSearchLabels {
   baseUrl: string;
   apiKey: string;
   query: string;
+  /** The query box's example text, in the reader's language. */
+  queryPlaceholder: string;
   limit: string;
   endpoint: string;
   run: string;
@@ -72,6 +76,7 @@ export function OtherSearchProbe({
   labels: OtherSearchLabels;
   rawLabels: RawRequestLabels;
 }) {
+  const t = useT();
   const [kind, setKind] = useState<Kind>("searxng");
   const [baseUrl, setBaseUrl] = useState(DEFAULTS.searxng);
   const [apiKey, setApiKey] = useState("");
@@ -136,15 +141,21 @@ export function OtherSearchProbe({
         }),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; data?: Result; error?: { message?: string } }
+        | { ok?: boolean; data?: Result; error?: { code?: string; message?: string } }
         | null;
       if (!json?.ok || !json.data) {
-        setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: json?.error?.message ?? `HTTP ${res.status}` });
+        setResult({
+          endpoint,
+          ok: false,
+          status: 0,
+          latencyMs: 0,
+          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+        });
         return;
       }
       setResult(json.data);
-    } catch (err) {
-      setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: t("common.networkError") });
     } finally {
       setBusy(false);
     }
@@ -206,7 +217,7 @@ export function OtherSearchProbe({
       />
       <Input
         label={labels.query}
-        placeholder="searxng 文档"
+        placeholder={labels.queryPlaceholder}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />

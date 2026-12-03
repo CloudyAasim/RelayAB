@@ -49,13 +49,18 @@ export function ChangePasswordForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
       });
-      const data = await res.json();
-      if (!data.ok) {
+      const data = (await res.json().catch(() => null)) as
+        | { ok: boolean; error?: { code?: string; message?: string } }
+        | null;
+      if (!data?.ok) {
         // Prefer a localized message keyed off `error.code`; fall back to the
         // server's English text only for codes we don't know about.
         setError(
-          apiErrorMessage(t, data.error?.code, data.error?.message) ||
-            t("settings.password.errorGeneric"),
+          apiErrorMessage(
+            t,
+            data?.error?.code,
+            data?.error?.message ?? t("settings.password.errorGeneric"),
+          ),
         );
         return;
       }
@@ -63,8 +68,8 @@ export function ChangePasswordForm() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("settings.password.errorGeneric"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setSubmitting(false);
     }

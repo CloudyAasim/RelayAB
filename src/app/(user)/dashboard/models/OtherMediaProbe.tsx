@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { RawRequestPanel, type RawRequestLabels } from "./RawRequestPanel";
 import { EndpointLine } from "@/components/ui/EndpointLine";
+import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 type Capability = "image.generate" | "video.generate" | "audio.tts" | "audio.stt" | "music.generate";
 
@@ -80,6 +82,7 @@ export function OtherMediaProbe({
   labels: OtherMediaLabels;
   rawLabels: RawRequestLabels;
 }) {
+  const t = useT();
   const [capability, setCapability] = useState<Capability>("image.generate");
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
@@ -141,15 +144,21 @@ export function OtherMediaProbe({
         }),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; data?: Result; error?: { message?: string } }
+        | { ok?: boolean; data?: Result; error?: { code?: string; message?: string } }
         | null;
       if (!json?.ok || !json.data) {
-        setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: json?.error?.message ?? `HTTP ${res.status}` });
+        setResult({
+          endpoint,
+          ok: false,
+          status: 0,
+          latencyMs: 0,
+          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+        });
         return;
       }
       setResult(json.data);
-    } catch (err) {
-      setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: t("common.networkError") });
     } finally {
       setBusy(false);
       setApiKey("");

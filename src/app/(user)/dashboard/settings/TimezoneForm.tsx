@@ -32,21 +32,24 @@ export function TimezoneForm({ initialTimezone }: { initialTimezone: Timezone })
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ timezone }),
       });
-      const data = await res.json();
-      if (!data.ok) {
+      const data = (await res.json().catch(() => null)) as
+        | { ok: boolean; error?: { code?: string; message?: string } }
+        | null;
+      if (!data?.ok) {
         setError(
-          apiErrorMessage(t, data.error?.code, data.error?.message) ||
-            t("settings.timezone.errorGeneric"),
+          apiErrorMessage(
+            t,
+            data?.error?.code,
+            data?.error?.message ?? t("settings.timezone.errorGeneric"),
+          ),
         );
         return;
       }
       setSuccess(true);
       // Re-render the server components so the usage pages pick up the offset.
       router.refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : t("settings.timezone.errorGeneric"),
-      );
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setSubmitting(false);
     }

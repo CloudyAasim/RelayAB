@@ -66,6 +66,8 @@ export default async function ModelsPage() {
     status: t("dashboard.models.probe.status"),
     response: t("dashboard.models.probe.response"),
     failed: t("common.failed"),
+    headersJsonObject: t("dashboard.models.probe.headersJsonObject"),
+    headersInvalidJson: t("dashboard.models.probe.headersInvalidJson"),
   };
 
   const otherMediaLabels = {
@@ -113,6 +115,7 @@ export default async function ModelsPage() {
     baseUrl: t("dashboard.models.custom.baseUrl"),
     apiKey: t("dashboard.models.custom.apiKey"),
     query: t("dashboard.models.searchOther.query"),
+    queryPlaceholder: t("dashboard.models.searchOther.queryPlaceholder"),
     limit: t("dashboard.models.searchOther.limit"),
     endpoint: t("dashboard.models.probe.endpoint"),
     run: t("dashboard.models.searchOther.run"),
@@ -170,6 +173,8 @@ export default async function ModelsPage() {
             parametersHint: t("dashboard.models.gateway.parametersHint"),
             extraParameters: t("dashboard.models.gateway.extraParameters"),
             extraParametersHint: t("dashboard.models.gateway.extraParametersHint"),
+            extraParamsJsonObject: t("dashboard.models.probe.extraParamsJsonObject"),
+            extraParamsInvalidJson: t("dashboard.models.probe.extraParamsInvalidJson"),
             decisionAction: {
               kept: t("dashboard.models.gateway.action.kept"),
               dropped: t("dashboard.models.gateway.action.dropped"),
@@ -331,6 +336,8 @@ export default async function ModelsPage() {
             stream: t("dashboard.models.probe.stream"),
             raw: t("dashboard.models.probe.raw"),
             systemPrompt: t("dashboard.models.test.system"),
+            extraParamsJsonObject: t("dashboard.models.probe.extraParamsJsonObject"),
+            noStream: t("dashboard.models.probe.noStream"),
           }}
         />
       </SectionPageLayout.Content>

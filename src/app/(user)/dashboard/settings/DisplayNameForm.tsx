@@ -50,19 +50,24 @@ export function DisplayNameForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ displayName: trimmed }),
       });
-      const data = await res.json();
-      if (!data.ok) {
+      const data = (await res.json().catch(() => null)) as
+        | { ok: boolean; error?: { code?: string; message?: string } }
+        | null;
+      if (!data?.ok) {
         setError(
-          apiErrorMessage(t, data.error?.code, data.error?.message) ||
-            t("settings.displayName.errorGeneric"),
+          apiErrorMessage(
+            t,
+            data?.error?.code,
+            data?.error?.message ?? t("settings.displayName.errorGeneric"),
+          ),
         );
         return;
       }
       setSuccess(true);
       // Re-render the server shell so the header picks up the new name.
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("settings.displayName.errorGeneric"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setSubmitting(false);
     }

@@ -25,6 +25,8 @@ import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { searchResultsToMarkdown } from "@/lib/search/markdown";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
+import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 export interface SearchTestLabels {
   title: string;
@@ -134,6 +136,7 @@ export function SearchTester({
   /** The deployment's search services, by client-visible names. */
   services?: Array<{ id: string; name: string }>;
 }) {
+  const t = useT();
   const [mode, setMode] = useState<Mode>(isAdmin ? "account" : "key");
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState("6");
@@ -161,15 +164,15 @@ export function SearchTester({
         body: JSON.stringify({ query, limit: Number(limit) || 6, ...(service ? { service } : {}) }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; data?: TestResult; error?: { message?: string } }
+        | { ok: boolean; data?: TestResult; error?: { code?: string; message?: string } }
         | null;
       if (!data?.ok || !data.data) {
-        setError(data?.error?.message ?? labels.failed);
+        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? labels.failed));
         return;
       }
       setTest(data.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : labels.failed);
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setTesting(false);
     }
@@ -195,12 +198,21 @@ export function SearchTester({
       const body = await res.json().catch(() => null);
       setLatency(Date.now() - started);
       if (!res.ok) {
-        setError((body as { error?: { message?: string } } | null)?.error?.message ?? `HTTP ${res.status}`);
+        const err = (body as { error?: { code?: string; message?: string } } | null)?.error;
+        // `rate_limited` here is the search backend throttling us, not someone
+        // guessing a password: the sign-in sentence ("too many failed attempts")
+        // would accuse the operator of something they did not do, so the
+        // backend's own words are shown instead.
+        setError(
+          err?.code === "rate_limited"
+            ? err.message ?? t("common.failed")
+            : apiErrorMessage(t, err?.code, err?.message ?? `HTTP ${res.status}`),
+        );
         return;
       }
       setRaw(body);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : labels.failed);
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setTesting(false);
     }
