@@ -5,6 +5,7 @@ import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 export function CreateUserButton() {
   const t = useT();
@@ -26,15 +27,19 @@ export function CreateUserButton() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, displayName, password, role }),
       });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(data.error?.message ?? t("common.failed"));
+      const data = (await res.json().catch(() => null)) as
+        | { ok: boolean; error?: { code?: string; message?: string } }
+        | null;
+      if (!data?.ok) {
+        setError(
+          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
+        );
         return;
       }
       setOpen(false);
       window.location.reload();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }

@@ -8,6 +8,7 @@ import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import {
   canonicalMediaProviderMode,
   MEDIA_PROVIDER_UI_MODES,
@@ -130,14 +131,14 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
       );
       const data = await res.json();
       if (!data.ok) {
-        setError(data.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
         return;
       }
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setBusy(false);
     }

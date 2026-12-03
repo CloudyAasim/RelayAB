@@ -162,9 +162,13 @@ export default async function AdminPlanUsagePage({ searchParams }: PlanUsagePage
                     {plan.enabled ? t("admin.planUsage.enabled") : t("admin.planUsage.disabled")}
                   </span>
                   {report && (
+                    // Both numbers carry a label. The token count used to be
+                    // bare, so the header read "0 · 请求次数: 0" — a number
+                    // whose meaning depended on which metric tab was active.
                     <span className="ml-auto font-mono text-xs text-muted-foreground">
+                      {t("admin.planUsage.total")}:{" "}
                       {formatUsageMetric(report.summary.totalTokens, metric)} ·{" "}
-                      {t("usage.table.requests")}: {formatNumber(report.summary.requests)}
+                      {t("admin.planUsage.requests")}: {formatNumber(report.summary.requests)}
                     </span>
                   )}
                 </div>
