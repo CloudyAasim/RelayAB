@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
-import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import type { PublicUser } from "@/lib/db/types";
 import { MoreHorizontal, KeyRound, Trash2 } from "lucide-react";
 import { resetPasswordAction } from "./actions";
@@ -36,7 +35,10 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg.includes("NEXT_REDIRECT") || msg.includes("NEXT_NOT_FOUND")) return;
-        setResetError(apiErrorMessage(t, undefined, msg));
+        // `msg` here is a server action's own invariant text ("userId required")
+        // — English, written for whoever maintains the action, not for the
+        // admin reading this modal.
+        setResetError(t("admin.users.action.failed"));
       }
     });
   }
@@ -47,7 +49,7 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
         size="icon"
         variant="ghost"
         onClick={() => setMenuOpen(true)}
-        aria-label={t("common.actions")}
+        aria-label={t("common.actionsFor", { name: serverUser.username })}
       >
         <MoreHorizontal className="h-4 w-4" />
       </Button>

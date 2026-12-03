@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { Pencil, Power, PowerOff, Search, Star, Trash2 } from "lucide-react";
 
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Button } from "@/components/ui/Button";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { SearchProviderForm, type SearchProviderRow, type SearchTemplateOption } from "./SearchProviderForm";
@@ -33,48 +34,60 @@ export function SearchProviderActions({
    * runs when nobody says".
    */
   async function markDefault(): Promise<void> {
-    const res = await fetch("/api/admin/search", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ defaultServiceId: isDefault ? null : provider.serviceId }),
-    });
-    const data = (await res.json().catch(() => null)) as
-      | { ok: boolean; error?: { message?: string } }
-      | null;
-    if (!data?.ok) {
-      alert(data?.error?.message ?? t("common.failed"));
-      return;
+    try {
+      const res = await fetch("/api/admin/search", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ defaultServiceId: isDefault ? null : provider.serviceId }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { ok: boolean; error?: { code?: string; message?: string } }
+        | null;
+      if (!data?.ok) {
+        alert(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
+        return;
+      }
+      startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     }
-    startTransition(() => window.location.reload());
   }
 
   async function toggle(): Promise<void> {
-    const res = await fetch(`/api/admin/search-providers/${provider.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: !provider.enabled }),
-    });
-    const data = (await res.json().catch(() => null)) as
-      | { ok: boolean; error?: { message?: string } }
-      | null;
-    if (!data?.ok) {
-      alert(data?.error?.message ?? t("common.failed"));
-      return;
+    try {
+      const res = await fetch(`/api/admin/search-providers/${provider.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled: !provider.enabled }),
+      });
+      const data = (await res.json().catch(() => null)) as
+        | { ok: boolean; error?: { code?: string; message?: string } }
+        | null;
+      if (!data?.ok) {
+        alert(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
+        return;
+      }
+      startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     }
-    startTransition(() => window.location.reload());
   }
 
   async function remove(): Promise<void> {
     if (!confirm(t("admin.searchProviders.confirmDelete", { name: provider.name }))) return;
-    const res = await fetch(`/api/admin/search-providers/${provider.id}`, { method: "DELETE" });
-    const data = (await res.json().catch(() => null)) as
-      | { ok: boolean; error?: { message?: string } }
-      | null;
-    if (!data?.ok) {
-      alert(data?.error?.message ?? t("common.failed"));
-      return;
+    try {
+      const res = await fetch(`/api/admin/search-providers/${provider.id}`, { method: "DELETE" });
+      const data = (await res.json().catch(() => null)) as
+        | { ok: boolean; error?: { code?: string; message?: string } }
+        | null;
+      if (!data?.ok) {
+        alert(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
+        return;
+      }
+      startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     }
-    startTransition(() => window.location.reload());
   }
 
   return (

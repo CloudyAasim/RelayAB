@@ -5,6 +5,7 @@ import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { formatUserIdentity } from "@/lib/user-identity";
 
 interface UserOpt { id: string; displayName?: string; username: string; }
@@ -44,12 +45,12 @@ export function CreateKeyButton({ users }: { users: UserOpt[] }) {
       });
       const data = await res.json();
       if (!data.ok) {
-        setError(data.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
         return;
       }
       setPlainKey(data.data?.plainKey ?? null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }

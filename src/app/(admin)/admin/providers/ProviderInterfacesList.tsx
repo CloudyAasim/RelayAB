@@ -29,14 +29,22 @@ export type ProtocolVerdict =
   | { kind: "ok"; warnings: string[] }
   | { kind: "bad"; errors: string[] };
 
-/** One shared judge, so the editor and the endpoint cannot disagree. */
-export function judgeTextSpec(text: string): ProtocolVerdict {
+/**
+ * One shared judge, so the editor and the endpoint cannot disagree.
+ *
+ * `parseFailedLabel` is passed in rather than written here: the engine's own
+ * JSON.parse text ("Unexpected token } in JSON at position 5") is the useful
+ * part — it says *where* — but it is English, so it is a detail under a
+ * localized heading instead of being shown on its own.
+ */
+export function judgeTextSpec(text: string, parseFailedLabel: string): ProtocolVerdict {
   if (!text.trim()) return { kind: "none" };
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch (e) {
-    return { kind: "bad", errors: [e instanceof Error ? e.message : "JSON 解析失败"] };
+    const detail = e instanceof Error ? e.message : "";
+    return { kind: "bad", errors: [detail ? `${parseFailedLabel}: ${detail}` : parseFailedLabel] };
   }
   const result = parseTextSpec(parsed);
   return result.ok
@@ -169,7 +177,10 @@ function InterfaceRow({
 }) {
   const t = useT();
   const label = isTextProtocol(protocol) ? TEXT_PROTOCOL_LABELS[protocol as TextProtocol].zh : protocol;
-  const entry = raw === undefined ? { kind: "none" as const } : judgeTextSpec(raw);
+  const entry =
+    raw === undefined
+      ? { kind: "none" as const }
+      : judgeTextSpec(raw, t("admin.textSpec.jsonParseFailed"));
 
   if (raw === undefined) {
     return (

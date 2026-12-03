@@ -17,6 +17,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -54,16 +55,16 @@ export function EnvFallbackPrice({
         body: JSON.stringify({ creditsPerCall: parsed }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { message?: string } }
+        | { ok: boolean; error?: { code?: string; message?: string } }
         | null;
       if (!data?.ok) {
-        setError(data?.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
         return;
       }
       setSaved(true);
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setSaving(false);
     }

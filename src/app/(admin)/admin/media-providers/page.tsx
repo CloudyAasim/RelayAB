@@ -80,7 +80,7 @@ export default async function MediaProvidersPage() {
                           tone="neutral"
                           title={
                             p.passthroughPaths.length > 0
-                              ? p.passthroughPaths.join("、")
+                              ? p.passthroughPaths.join(t("common.listSeparator"))
                               : undefined
                           }
                         >
@@ -114,7 +114,7 @@ export default async function MediaProvidersPage() {
                             tone="primary"
                             title={
                               served.models.length > 0
-                                ? `${served.models.join("、")}`
+                                ? served.models.join(t("common.listSeparator"))
                                 : undefined
                             }
                           >

@@ -5,6 +5,7 @@ import { useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
+import { wireErrorMessage } from "@/lib/i18n/api-errors";
 import { RefreshCw, Pencil, Trash2, Zap } from "lucide-react";
 import type { UpstreamFormat } from "@/lib/db/types";
 import { mergeFetchedModels } from "./model-rows";
@@ -60,23 +61,40 @@ export function ProviderActions({ providerId, providerName }: Props) {
       if (data.ok) {
         setTest({ phase: "ok", status: data.status, latencyMs: data.latencyMs });
       } else {
-        setTest({ phase: "fail", status: data.status ?? 0, latencyMs: data.latencyMs ?? 0, error: data.error ?? t("common.failed") });
+        setTest({
+          phase: "fail",
+          status: data.status ?? 0,
+          latencyMs: data.latencyMs ?? 0,
+          // An upstream verdict, so the probe's own text is the useful part;
+          // a 403 from us still arrives as a code and gets localized.
+          error: wireErrorMessage(t, data.error, t("common.failed")),
+        });
       }
-    } catch (err) {
-      setTest({ phase: "fail", status: 0, latencyMs: 0, error: err instanceof Error ? err.message : t("common.networkError") });
+    } catch {
+      setTest({ phase: "fail", status: 0, latencyMs: 0, error: t("common.networkError") });
     } finally {
       setBusy("");
     }
   }
 
   async function openEdit() {
-    const res = await fetch("/api/admin/providers");
-    const data = await res.json();
-    if (!data.ok) return;
-    const p = data.data?.providers?.find((x: Provider) => x.id === providerId);
-    if (p) {
-      setProvider(p);
-      setEditOpen(true);
+    setBusy("fetch");
+    try {
+      const res = await fetch("/api/admin/providers");
+      const data = await res.json();
+      if (!data.ok) {
+        alert(wireErrorMessage(t, data.error, t("common.failed")));
+        return;
+      }
+      const p = data.data?.providers?.find((x: Provider) => x.id === providerId);
+      if (p) {
+        setProvider(p);
+        setEditOpen(true);
+      }
+    } catch {
+      alert(t("common.networkError"));
+    } finally {
+      setBusy("");
     }
   }
 
@@ -87,10 +105,12 @@ export function ProviderActions({ providerId, providerName }: Props) {
       const res = await fetch(`/api/admin/providers/${providerId}`, { method: "DELETE" });
       const data = await res.json();
       if (!data.ok) {
-        alert(t("admin.providers.deleteFailed", { error: data.error?.message ?? t("common.unknown") }));
+        alert(t("admin.providers.deleteFailed", { error: wireErrorMessage(t, data.error, t("common.unknown")) }));
         return;
       }
       startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     } finally {
       setBusy("");
     }
@@ -106,7 +126,7 @@ export function ProviderActions({ providerId, providerName }: Props) {
         <Button size="icon" variant="ghost" onClick={runTest} loading={busy === "test"} title={t("admin.providers.test")}>
           <Zap className="h-4 w-4" />
         </Button>
-        <Button size="icon" variant="ghost" onClick={openEdit} title={t("common.edit")}>
+        <Button size="icon" variant="ghost" onClick={openEdit} loading={busy === "fetch"} title={t("common.edit")}>
           <Pencil className="h-4 w-4" />
         </Button>
         <Button size="icon" variant="ghost" onClick={remove} loading={busy === "delete"} title={t("common.delete")}>
@@ -198,15 +218,19 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
       const res = await fetch(`/api/admin/providers/${provider.id}/models`, { method: "POST" });
       const data = await res.json();
       if (!data.ok) {
-        setError(t("admin.providers.fetchFailed", { error: data.error ?? t("common.unknown") }));
+        setError(
+          t("admin.providers.fetchFailed", {
+            error: wireErrorMessage(t, data.error, t("common.unknown")),
+          }),
+        );
         return;
       }
       // Asked, not answered for you. The list goes to a picker; nothing reaches
       // the form until the operator says which of it to add.
       setFetchedEntries((data.models ?? []) as PickedEntry[]);
       setPickerOpen(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.networkError"));
+    } catch {
+      setError(t("admin.providers.fetchFailed", { error: t("common.networkError") }));
     } finally {
       setSyncing(false);
     }
@@ -238,12 +262,16 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
       });
       const data = await res.json();
       if (!data.ok) {
-        setError(data.error?.message ?? t("common.saveFailed"));
+        setError(
+          t("admin.providers.saveFailed", {
+            error: wireErrorMessage(t, data.error, t("common.unknown")),
+          }),
+        );
         return;
       }
       onSaved();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.saveFailed"));
+    } catch {
+      setError(t("admin.providers.saveFailed", { error: t("common.networkError") }));
     } finally {
       setLoading(false);
     }

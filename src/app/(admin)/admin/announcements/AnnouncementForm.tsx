@@ -19,6 +19,7 @@ import { SwitchField } from "@/components/ui/Switch";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { ANNOUNCEMENT_LEVELS, type AnnouncementLevel } from "@/lib/announcements/types";
 import { Save } from "lucide-react";
 
@@ -85,14 +86,14 @@ export function AnnouncementForm({ announcement, onSaved }: Props) {
       );
       const data = await res.json();
       if (!data.ok) {
-        setError(data.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data.error?.code, data.error?.message));
         return;
       }
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setBusy(false);
     }

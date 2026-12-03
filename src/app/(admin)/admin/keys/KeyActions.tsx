@@ -38,10 +38,10 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
         body: JSON.stringify({ enabled }),
       });
       const data = await res.json();
-      if (!data.ok) alert(data.error?.message ?? t("admin.keys.action.failed"));
+      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
       else window.location.reload();
     } catch {
-      alert(t("admin.keys.action.failed"));
+      alert(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -56,10 +56,10 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
         body: JSON.stringify({ enabled: false, forceDisabled: true }),
       });
       const data = await res.json();
-      if (!data.ok) alert(data.error?.message ?? t("admin.keys.action.failed"));
+      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
       else window.location.reload();
     } catch {
-      alert(t("admin.keys.action.failed"));
+      alert(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -82,10 +82,10 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
         body: JSON.stringify({ forceDisabled: false }),
       });
       const data = await res.json();
-      if (!data.ok) alert(data.error?.message ?? t("admin.keys.action.failed"));
+      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
       else window.location.reload();
     } catch {
-      alert(t("admin.keys.action.failed"));
+      alert(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -97,10 +97,10 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
     try {
       const res = await fetch(`/api/admin/keys/${apiKey.id}`, { method: "DELETE" });
       const data = await res.json();
-      if (!data.ok) alert(data.error?.message ?? t("admin.keys.action.failed"));
+      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
       else window.location.reload();
     } catch {
-      alert(t("admin.keys.action.failed"));
+      alert(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -119,7 +119,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
         size="icon"
         variant="ghost"
         onClick={() => setMenuOpen(true)}
-        aria-label={t("common.actions")}
+        aria-label={t("common.actionsFor", { name: displayLabel })}
         disabled={loading}
       >
         <MoreHorizontal className="h-4 w-4" />

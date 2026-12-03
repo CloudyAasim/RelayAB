@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
@@ -57,15 +58,15 @@ export function SearchProviderTestModal({
         body: JSON.stringify({ query, limit: 5 }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; data?: TestResult; error?: { message?: string } }
+        | { ok: boolean; data?: TestResult; error?: { code?: string; message?: string } }
         | null;
       if (!data?.ok || !data.data) {
-        setError(data?.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
         return;
       }
       setResult(data.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setBusy(false);
     }

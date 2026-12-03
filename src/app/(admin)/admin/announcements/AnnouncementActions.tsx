@@ -13,6 +13,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { AnnouncementForm, type AnnouncementRow } from "./AnnouncementForm";
 
@@ -32,10 +33,12 @@ export function AnnouncementActions({ announcement }: { announcement: Announceme
       });
       const data = await res.json();
       if (!data.ok) {
-        alert(data.error?.message ?? t("common.failed"));
+        alert(apiErrorMessage(t, data.error?.code, data.error?.message));
         return;
       }
       startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     } finally {
       setBusy("");
     }
@@ -48,10 +51,12 @@ export function AnnouncementActions({ announcement }: { announcement: Announceme
       const res = await fetch(`/api/admin/announcements/${announcement.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!data.ok) {
-        alert(data.error?.message ?? t("common.failed"));
+        alert(apiErrorMessage(t, data.error?.code, data.error?.message));
         return;
       }
       startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     } finally {
       setBusy("");
     }
