@@ -8,9 +8,11 @@ import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { PLAN_KINDS, normalizeHost, type PlanKind, type PublicPlan } from "@/lib/plans/types";
 import { Activity, Plus, Save, Trash2 } from "lucide-react";
-import { ProbeResult, type ProbeResultData } from "./ProbeResult";
+import { ProbeFailureText, ProbeResult } from "./ProbeResult";
+import { runProbe, type ProbeFailure, type ProbeResultData } from "./probe-client";
 
 const DEFAULT_PROBE_PATH = "/v1/token_plan/remains";
 
@@ -28,7 +30,8 @@ interface UpstreamRow {
 interface RowProbe {
   busy: boolean;
   result: ProbeResultData | null;
-  error: string | null;
+  /** A failure of the probe *request*, already mapped to a dictionary key. */
+  failure: ProbeFailure | null;
 }
 
 interface Props {
@@ -66,7 +69,7 @@ function seedRows(plan?: PublicPlan): UpstreamRow[] {
   ];
 }
 
-const EMPTY_PROBE: RowProbe = { busy: false, result: null, error: null };
+const EMPTY_PROBE: RowProbe = { busy: false, result: null, failure: null };
 
 /**
  * Editor for one plan: a table of gateway hosts → vendor addresses, plus the
@@ -126,37 +129,22 @@ export function PlanForm({ plan, onSaved }: Props) {
   }
 
   async function probeRow(row: UpstreamRow) {
-    setProbe(row.key, { busy: true, result: null, error: null });
-    try {
-      const res = await fetch("/api/admin/plans/probe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          // The stored key is reused when the box is blank — it never comes
-          // back to the browser, so there is nothing to prefill it with.
-          ...(plan && !apiKey ? { id: plan.id } : {}),
-          baseUrl: row.baseUrl,
-          apiKey,
-          // The probe endpoint rejects an empty path, and a blank box means the
-          // vendor's default rather than "no path".
-          probePath: row.probePath.trim() || DEFAULT_PROBE_PATH,
-        }),
-      });
-      const data = await res.json();
-      if (!data.ok && data.error?.code) {
-        setProbe(row.key, {
-          busy: false,
-          error: data.error.message ?? t("admin.plans.probe.failed"),
-        });
-        return;
-      }
-      setProbe(row.key, { busy: false, result: data as ProbeResultData });
-    } catch (err) {
-      setProbe(row.key, {
-        busy: false,
-        error: err instanceof Error ? err.message : t("common.failed"),
-      });
+    setProbe(row.key, { busy: true, result: null, failure: null });
+    const outcome = await runProbe({
+      // The stored key is reused when the box is blank — it never comes back to
+      // the browser, so there is nothing to prefill it with.
+      ...(plan && !apiKey ? { id: plan.id } : {}),
+      baseUrl: row.baseUrl,
+      apiKey,
+      // The probe endpoint rejects an empty path, and a blank box means the
+      // vendor's default rather than "no path".
+      probePath: row.probePath.trim() || DEFAULT_PROBE_PATH,
+    });
+    if (outcome.kind === "failure") {
+      setProbe(row.key, { busy: false, failure: outcome.failure });
+      return;
     }
+    setProbe(row.key, { busy: false, result: outcome.result });
   }
 
   async function save() {
@@ -209,14 +197,14 @@ export function PlanForm({ plan, onSaved }: Props) {
       );
       const data = await res.json();
       if (!data.ok) {
-        setError(data.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data.error?.code, data.error?.message));
         return;
       }
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setBusy(false);
     }
@@ -322,9 +310,7 @@ export function PlanForm({ plan, onSaved }: Props) {
                 </Button>
               </div>
 
-              {probe.error && (
-                <p className="text-sm text-destructive break-words">{probe.error}</p>
-              )}
+              {probe.failure && <ProbeFailureText failure={probe.failure} />}
               {probe.result && <ProbeResult result={probe.result} />}
 
               <p className="text-xs text-muted-foreground">
