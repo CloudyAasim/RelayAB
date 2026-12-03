@@ -62,7 +62,12 @@ describe("a failed approval stays on screen", () => {
   it("and it carries the server's wording rather than a status code", () => {
     // `HTTP 422` tells an administrator nothing they can act on. The body of a
     // media-provider failure is the list of fields validation rejected.
-    expect(PANEL).toContain("setError(json?.error?.message ?? `HTTP ${res.status}`)");
+    // The server's wording is still what the fallback carries — `apiErrorMessage`
+    // only replaces it when the code maps to a fixed sentence, and every code this
+    // route emits (`apply_failed`, `bad_state`, `already_resolved`,
+    // `api_key_required`) is deliberately absent from that table.
+    expect(PANEL).toContain("json?.error?.message ?? `HTTP ${res.status}`");
+    expect(PANEL).toMatch(/setError\(\s*apiErrorMessage\(t, json\?\.error\?\.code,/);
   });
 
   it("the reload that empties the queue no longer clears the message", () => {

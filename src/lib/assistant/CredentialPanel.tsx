@@ -24,6 +24,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { Select } from "@/components/ui/Select";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { useCredentialStore } from "./credential-store";
 import type { CredentialAction } from "./credential-store";
 
@@ -222,7 +223,9 @@ export function AccountCredentialPanel({
           role="alert"
           className="rounded-md border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-xs text-destructive"
         >
-          {error}
+          {/* The store hands over a code and the server's own text; the
+              sentence is made here, where `t` lives. */}
+          {apiErrorMessage(t, error.code, error.message)}
         </p>
       )}
     </div>

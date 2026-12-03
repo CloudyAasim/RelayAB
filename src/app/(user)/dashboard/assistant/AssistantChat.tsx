@@ -735,7 +735,9 @@ export function AssistantChat({
       | { data?: { thread?: Thread }; error?: { code?: string; message?: string } }
       | null;
     if (!res.ok || !json?.data?.thread) {
-      setHistoryError(apiErrorMessage(t, json?.error?.code, json?.error?.message));
+      setHistoryError(
+        apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
+      );
       return;
     }
     const saved = json.data.thread.title;
@@ -752,7 +754,9 @@ export function AssistantChat({
         | { error?: { code?: string; message?: string } }
         | null;
       if (!res.ok) {
-        setHistoryError(apiErrorMessage(t, json?.error?.code, json?.error?.message));
+        setHistoryError(
+          apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
+        );
         return;
       }
       setThreads((prev) => prev.filter((th) => th.id !== target.id));
@@ -764,8 +768,8 @@ export function AssistantChat({
         setMessages([]);
         setError(null);
       }
-    } catch (err) {
-      setHistoryError(err instanceof Error ? err.message : String(err));
+    } catch {
+      setHistoryError(t("common.networkError"));
     } finally {
       setDeletingId(null);
     }
@@ -980,9 +984,11 @@ export function AssistantChat({
 
       if (!res.ok || !res.body) {
         const errJson = (await res.json().catch(() => null)) as
-          | { error?: { message?: string } }
+          | { error?: { code?: string; message?: string } }
           | null;
-        setError(errJson?.error?.message ?? `HTTP ${res.status}`);
+        setError(
+          apiErrorMessage(t, errJson?.error?.code, errJson?.error?.message ?? `HTTP ${res.status}`),
+        );
         setMessages((prev) => prev.filter((m) => m.id !== "streaming"));
         return;
       }
@@ -1118,7 +1124,11 @@ export function AssistantChat({
       }
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
-        setError(err instanceof Error ? err.message : String(err));
+        // The transport's own words ("Failed to fetch", "BodyStreamBuffer was
+        // aborted") are English and say nothing actionable, so the reader gets
+        // the localized summary; the turn's own failures already arrived as
+        // `sawError` above and are not routed through here.
+        setError(t("common.networkError"));
       }
     } finally {
       abortRef.current = null;

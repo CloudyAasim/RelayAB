@@ -20,6 +20,7 @@ import { announcePendingChanged, onPendingChanged } from "@/lib/assistant/pendin
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 export interface AssistantActionView {
   id: string;
@@ -145,10 +146,12 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
         body: JSON.stringify({ decision, ...(apiKey ? { apiKey } : {}) }),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { message?: string } }
+        | { ok: boolean; error?: { code?: string; message?: string } }
         | null;
       if (!json?.ok) {
-        setError(json?.error?.message ?? `HTTP ${res.status}`);
+        setError(
+          apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+        );
         // Put the key back only when it was refused for a reason the admin can
         // fix — retyping a secret because the server hiccupped helps nobody.
         if (apiKey && decision === "approve" && res.status !== 400) {
@@ -161,8 +164,8 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
       // The badge over this panel keeps its own copy of the count. Announcing
       // after the list settles means the two are never briefly disagreeing.
       announcePendingChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
+    } catch {
+      setError(t("common.networkError"));
       // Same reason as the branch above, and the branch above says it out
       // loud: "retyping a secret because the server hiccupped helps nobody".
       // A request that never reached the server is the definition of a

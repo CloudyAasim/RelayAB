@@ -169,7 +169,7 @@ export async function PUT(req: Request): Promise<Response> {
   const modelStored = mode === "account" ? existing?.accountModel : existing?.model;
   if (mode === "account" && !(modelForMode ?? "").trim() && !(modelStored ?? "").trim()) {
     return NextResponse.json(
-      { ok: false, error: { code: "no_model", message: "用账号身份需要一个模型：请从列表里选一个。" } },
+      { ok: false, error: { code: "no_account_model", message: "用账号身份需要一个模型：请从列表里选一个。" } },
       { status: 400 },
     );
   }
@@ -182,7 +182,7 @@ export async function PUT(req: Request): Promise<Response> {
     }
     if (!data.model.trim()) {
       return NextResponse.json(
-        { ok: false, error: { code: "no_model", message: "用自己的密钥需要填写模型名。" } },
+        { ok: false, error: { code: "no_key_model", message: "用自己的密钥需要填写模型名。" } },
         { status: 400 },
       );
     }
