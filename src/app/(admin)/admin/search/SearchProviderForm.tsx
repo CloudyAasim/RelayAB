@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useT } from "@/components/i18n/I18nProvider";
+import { tOr } from "@/lib/i18n/dict";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Input, Textarea } from "@/components/ui/Input";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
@@ -145,7 +147,10 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
   }
 
   function loadTemplate(template: SearchTemplateOption): void {
-    setName(template.name);
+    // The name is display-only data, so the prefill follows the locale in force
+    // when the operator clicks; `kind` and the spec are what route requests and
+    // therefore stay exactly as the template defines them.
+    setName(tOr(t, `searchTemplates.${template.id}.name`, template.name));
     setKind(template.id);
     setSpecText(JSON.stringify(template.spec, null, 2));
     const spec = template.spec as { baseUrl?: string };
@@ -214,17 +219,17 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
         },
       );
       const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { message?: string } }
+        | { ok: boolean; error?: { code?: string; message?: string } }
         | null;
       if (!data?.ok) {
-        setError(data?.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
         return;
       }
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setBusy(false);
     }
@@ -328,10 +333,10 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
                 key={template.id}
                 type="button"
                 onClick={() => loadTemplate(template)}
-                title={template.description}
+                title={tOr(t, `searchTemplates.${template.id}.description`, template.description)}
                 className="text-xs font-normal text-primary hover:underline"
               >
-                {template.name}
+                {tOr(t, `searchTemplates.${template.id}.name`, template.name)}
               </button>
             ))}
         </label>

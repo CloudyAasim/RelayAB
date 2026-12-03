@@ -17,6 +17,8 @@ import { useRouter } from "next/navigation";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
+import { tOr } from "@/lib/i18n/dict";
+import { apiErrorMessage, wireErrorMessage } from "@/lib/i18n/api-errors";
 import { PROVIDER_TEMPLATES, templateValues } from "@/lib/providers/templates";
 import { keyCarrierOfRoutes } from "@/lib/protocol/surface-routes";
 import {
@@ -61,13 +63,11 @@ export function CreateProviderButton({ onCreated }: Props) {
   const [loading, setLoading] = useState(false);
 
   // Context/output defaults for rows added by hand follow the selected template.
-  const activeTemplateModelDefaults = (() => {
-    const tpl = PROVIDER_TEMPLATES.find((x) => x.id === templateId);
-    return {
-      contextLength: tpl?.defaultContextLength ?? DEFAULT_CONTEXT_LENGTH,
-      maxOutputTokens: tpl?.defaultMaxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS,
-    };
-  })();
+  const activeTemplate = PROVIDER_TEMPLATES.find((x) => x.id === templateId);
+  const activeTemplateModelDefaults = {
+    contextLength: activeTemplate?.defaultContextLength ?? DEFAULT_CONTEXT_LENGTH,
+    maxOutputTokens: activeTemplate?.defaultMaxOutput ?? DEFAULT_MAX_OUTPUT_TOKENS,
+  };
 
   function applyTemplate(id: string) {
     const tpl = PROVIDER_TEMPLATES.find((x) => x.id === id);
@@ -147,7 +147,10 @@ export function CreateProviderButton({ onCreated }: Props) {
           count: 0,
           status: res.status,
           latencyMs: 0,
-          error: t("common.networkError") + " (invalid JSON: " + text.slice(0, 100) + ")",
+          // The snippet stays: a vendor that answers HTML or a truncated body is
+          // a fact about the upstream, and the first hundred characters are the
+          // only evidence the operator gets.
+          error: `${t("common.invalidResponse")} (${text.slice(0, 100)})`,
         });
         return;
       }
@@ -171,15 +174,15 @@ export function CreateProviderButton({ onCreated }: Props) {
           count: 0,
           status: data.status ?? 0,
           latencyMs: data.latencyMs ?? 0,
-          error: data.error ?? t("common.failed"),
+          error: wireErrorMessage(t, data.error, t("common.failed")),
         });
       }
-    } catch (err) {
+    } catch {
       setFetchResult({
         count: 0,
         status: 0,
         latencyMs: 0,
-        error: err instanceof Error ? err.message : t("common.networkError"),
+        error: t("common.networkError"),
       });
     } finally {
       setFetchingModels(false);
@@ -213,18 +216,18 @@ export function CreateProviderButton({ onCreated }: Props) {
 
       const text = await res.text();
       if (!text) {
-        setError(t("common.networkError") + " (empty response)");
+        setError(t("common.emptyResponse"));
         return;
       }
-      let data: { ok?: boolean; error?: { message?: string } };
+      let data: { ok?: boolean; error?: { code?: string; message?: string } };
       try {
         data = JSON.parse(text);
       } catch {
-        setError(t("common.networkError") + " (invalid server response)");
+        setError(t("common.invalidResponse"));
         return;
       }
       if (!data.ok) {
-        setError(data.error?.message ?? t("common.failed"));
+        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
         return;
       }
 
@@ -232,8 +235,8 @@ export function CreateProviderButton({ onCreated }: Props) {
       setOpen(false);
       onCreated?.();
       router.refresh();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -268,12 +271,12 @@ export function CreateProviderButton({ onCreated }: Props) {
                 >
                   {PROVIDER_TEMPLATES.map((tpl) => (
                     <option key={tpl.id} value={tpl.id}>
-                      {tpl.label}
+                      {tOr(t, `providerTemplates.${tpl.id}.label`, tpl.label)}
                     </option>
                   ))}
                 </select>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {PROVIDER_TEMPLATES.find((x) => x.id === templateId)?.description}
+                  {activeTemplate && tOr(t, `providerTemplates.${activeTemplate.id}.description`, activeTemplate.description)}
                 </p>
               </div>
             }
@@ -297,7 +300,11 @@ export function CreateProviderButton({ onCreated }: Props) {
                   <span className={fetchResult.error ? "ml-2 text-destructive" : "ml-2 text-success"}>
                     {fetchResult.error
                       ? `✗ ${fetchResult.error}`
-                      : `✓ ${fetchResult.count} models fetched (${fetchResult.latencyMs}ms)`}
+                      : `✓ ${t("admin.providers.create.fetchResult", {
+                          count: fetchResult.count,
+                          status: fetchResult.status,
+                          latency: fetchResult.latencyMs,
+                        })}`}
                   </span>
                 )}
               </>
