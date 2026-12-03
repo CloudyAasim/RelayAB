@@ -51,8 +51,14 @@ export interface PlanQuotaView {
   path: string;
   windows: QuotaWindow[];
   unparsed: boolean;
+  /**
+   * The vendor's answer, when it answered with an unrecognised shape.
+   *
+   * The transport's own error string is deliberately not carried here: it is
+   * English, internal, and reads as a crash on a page the owner opened to see
+   * how much allowance is left.
+   */
   rawBody?: string;
-  error?: string;
 }
 
 export interface PlanCardLabels {
@@ -160,39 +166,48 @@ export function PlanCard({
         </div>
 
         {keys.length > 0 && (
-          <Table bare>
-            <THead>
-              <TR>
-                <TH>{labels.keyLabel}</TH>
-                <TH>{labels.keyStatus}</TH>
-                <TH>{labels.keyLastUsed}</TH>
-                <TH className="hidden sm:table-cell">{labels.keyExpires}</TH>
-                <TH className="w-20 text-right">{labels.keyActions}</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {keys.map((key) => (
-                <TR key={key.id}>
-                  <TD>
-                    <div className="font-medium">{key.label}</div>
-                    <div className="font-mono text-xs text-muted-foreground">{key.keyPrefix}…</div>
-                  </TD>
-                  <TD className="text-muted-foreground">
-                    {key.enabled ? labels.keyEnabled : labels.keyDisabled}
-                  </TD>
-                  <TD className="text-muted-foreground">
-                    {key.lastUsedAt ? key.lastUsedAt.slice(0, 10) : labels.keyNeverUsed}
-                  </TD>
-                  <TD className="hidden text-muted-foreground sm:table-cell">
-                    {key.expiresAt ? key.expiresAt.slice(0, 10) : "—"}
-                  </TD>
-                  <TD className="text-right">
-                    <UserKeyActions apiKey={key} timeZone={timeZone} />
-                  </TD>
+          // Same responsive shape as the dashboard's own key table: the card
+          // is narrow on a phone, so the two date columns drop out below `md`
+          // and `lg` instead of squeezing every label onto three lines. The
+          // negative margin lets the table scroll edge-to-edge inside the card
+          // padding when it still does not fit.
+          <div className="overflow-x-auto -mx-3 sm:mx-0">
+            <Table bare>
+              <THead>
+                <TR>
+                  <TH className="whitespace-nowrap">{labels.keyLabel}</TH>
+                  <TH className="whitespace-nowrap text-center">{labels.keyStatus}</TH>
+                  <TH className="hidden whitespace-nowrap md:table-cell">{labels.keyLastUsed}</TH>
+                  <TH className="hidden whitespace-nowrap lg:table-cell">{labels.keyExpires}</TH>
+                  <TH className="whitespace-nowrap text-right">{labels.keyActions}</TH>
                 </TR>
-              ))}
-            </TBody>
-          </Table>
+              </THead>
+              <TBody>
+                {keys.map((key) => (
+                  <TR key={key.id}>
+                    <TD>
+                      <div className="font-medium">{key.label}</div>
+                      <div className="whitespace-nowrap font-mono text-xs text-muted-foreground">
+                        {key.keyPrefix}…
+                      </div>
+                    </TD>
+                    <TD className="whitespace-nowrap text-center text-muted-foreground">
+                      {key.enabled ? labels.keyEnabled : labels.keyDisabled}
+                    </TD>
+                    <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                      {key.lastUsedAt ? key.lastUsedAt.slice(0, 10) : labels.keyNeverUsed}
+                    </TD>
+                    <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                      {key.expiresAt ? key.expiresAt.slice(0, 10) : "—"}
+                    </TD>
+                    <TD className="text-right">
+                      <UserKeyActions apiKey={key} timeZone={timeZone} />
+                    </TD>
+                  </TR>
+                ))}
+              </TBody>
+            </Table>
+          </div>
         )}
       </div>
 
@@ -229,13 +244,20 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
   if (!quota) return null;
 
   if (!quota.ok || quota.windows.length === 0) {
+    // `quota.error` is the transport's own English — "fetch failed", an HTTP
+    // status line — and it reads as a crash rather than as a plan state. The
+    // vendor's body is shown only when the vendor *did* answer and the shape
+    // was unrecognised: that JSON is the one thing that explains the gap.
     return (
       <div className="rounded-md border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
         <p>{labels.quotaUnavailable}</p>
-        {(quota.error || quota.rawBody) && (
-          <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs">
-            {quota.error ?? quota.rawBody}
-          </pre>
+        {quota.unparsed && quota.rawBody && (
+          <>
+            <p className="mt-2 font-medium">{labels.quotaRaw}</p>
+            <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-words text-xs">
+              {quota.rawBody}
+            </pre>
+          </>
         )}
       </div>
     );
@@ -328,9 +350,9 @@ function EndpointBox({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          {endpoint.label}
-        </span>
+        {/* No `uppercase`: the label names a path, and `/anthropic` rendered as
+            `/ANTHROPIC` is a different string from the one the user must call. */}
+        <span className="text-xs font-medium text-muted-foreground">{endpoint.label}</span>
         <Button
           size="sm"
           variant="secondary"

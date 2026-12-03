@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { RawRequestPanel, type RawRequestLabels } from "./RawRequestPanel";
 import { EndpointLine } from "@/components/ui/EndpointLine";
+import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 interface Labels {
   ephemeral: string;
@@ -49,6 +51,10 @@ interface Labels {
   sampling: string;
   /** The system prompt field. */
   systemPrompt?: string;
+  /** The 额外参数 field rejected the text before a request was made. */
+  extraParamsJsonObject: string;
+  /** A 200 response whose body carried no readable stream. */
+  noStream: string;
 }
 
 interface ProbeResult {
@@ -78,6 +84,7 @@ export function CustomModelProbe({
   /** Models the vendor just listed; the text tester offers them too. */
   onFetched?: (models: string[]) => void;
 }) {
+  const t = useT();
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState("");
@@ -139,7 +146,11 @@ export function CustomModelProbe({
         body: JSON.stringify({ baseUrl: baseUrl.trim(), apiKey: apiKey.trim(), mode: "list" }),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; data?: ProbeResult; error?: { message?: string } }
+        | {
+            ok?: boolean;
+            data?: ProbeResult;
+            error?: { code?: string; message?: string };
+          }
         | null;
       if (json?.ok && json.data) {
         setResult(json.data);
@@ -148,10 +159,15 @@ export function CustomModelProbe({
           if (!model.trim()) setModel(json.data.models[0]);
         }
       } else {
-        setResult({ ok: false, httpStatus: 0, latencyMs: 0, error: json?.error?.message ?? `HTTP ${res.status}` });
+        setResult({
+          ok: false,
+          httpStatus: 0,
+          latencyMs: 0,
+          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+        });
       }
-    } catch (err) {
-      setResult({ ok: false, httpStatus: 0, latencyMs: 0, error: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setResult({ ok: false, httpStatus: 0, latencyMs: 0, error: t("common.networkError") });
     } finally {
       setBusy(false);
       setApiKey("");
@@ -162,7 +178,7 @@ export function CustomModelProbe({
     if (!baseUrl.trim() || !apiKey.trim() || !model.trim() || !prompt.trim()) return;
     const built = parameters();
     if (built === null) {
-      setResult({ ok: false, httpStatus: 0, latencyMs: 0, error: "额外参数必须是 JSON 对象" });
+      setResult({ ok: false, httpStatus: 0, latencyMs: 0, error: labels.extraParamsJsonObject });
       return;
     }
     setBusy(true);
@@ -186,8 +202,15 @@ export function CustomModelProbe({
       });
 
       if (!res.ok) {
-        const json = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
-        setResult({ ok: false, httpStatus: res.status, latencyMs: Date.now() - started, error: json?.error?.message ?? `HTTP ${res.status}` });
+        const json = (await res.json().catch(() => null)) as
+          | { error?: { code?: string; message?: string } }
+          | null;
+        setResult({
+          ok: false,
+          httpStatus: res.status,
+          latencyMs: Date.now() - started,
+          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+        });
         return;
       }
 
@@ -195,7 +218,12 @@ export function CustomModelProbe({
         const json = (await res.json()) as { data?: ProbeResult };
         const data = json.data;
         if (!data) {
-          setResult({ ok: false, httpStatus: 0, latencyMs: Date.now() - started, error: "空响应" });
+          setResult({
+            ok: false,
+            httpStatus: 0,
+            latencyMs: Date.now() - started,
+            error: t("common.emptyResponse"),
+          });
           return;
         }
         setResult(data);
@@ -204,7 +232,12 @@ export function CustomModelProbe({
       }
 
       if (!res.body) {
-        setResult({ ok: false, httpStatus: res.status, latencyMs: Date.now() - started, error: "上游没有返回流" });
+        setResult({
+          ok: false,
+          httpStatus: res.status,
+          latencyMs: Date.now() - started,
+          error: labels.noStream,
+        });
         return;
       }
 
@@ -237,8 +270,8 @@ export function CustomModelProbe({
         }
       }
       setResult({ ok: true, httpStatus: res.status, latencyMs: Date.now() - started, answer: text });
-    } catch (err) {
-      setResult({ ok: false, httpStatus: 0, latencyMs: Date.now() - started, error: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setResult({ ok: false, httpStatus: 0, latencyMs: Date.now() - started, error: t("common.networkError") });
     } finally {
       setBusy(false);
       setApiKey("");

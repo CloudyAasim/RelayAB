@@ -104,7 +104,9 @@ describe("a picker that sends one fixed endpoint can still be typed", () => {
 
   it("and a refusal reads as a sentence, since that is the likely answer", () => {
     expect(CHAT).toMatch(/function readableError\(/);
-    expect(CHAT).toMatch(/setError\(readableError\(res\.status, text\)\)/);
+    // `readableError` takes `t` because the envelope's `code` is what turns a
+    // refusal into a localized sentence; the status number alone says nothing.
+    expect(CHAT).toMatch(/setError\(readableError\(t, res\.status, text\)\)/);
   });
 });
 

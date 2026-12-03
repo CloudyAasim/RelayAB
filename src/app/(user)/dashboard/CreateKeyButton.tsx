@@ -67,14 +67,22 @@ export function CreateKeyButton({
           expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
         }),
       });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message));
+      const data = (await res.json().catch(() => null)) as
+        | {
+            ok: boolean;
+            data?: { plainKey?: string };
+            error?: { code?: string; message?: string };
+          }
+        | null;
+      if (!data?.ok) {
+        setError(
+          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
+        );
         return;
       }
       setPlainKey(data.data?.plainKey ?? null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("common.failed"));
+    } catch {
+      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -134,7 +142,9 @@ export function CreateKeyButton({
               placeholder={t("dashboard.createKey.labelPlaceholder")}
             />
             <Input
-              label={`${t("dashboard.createKey.expiresAt")}（${t("dashboard.createKey.expiresAtHint")}）`}
+              label={t("dashboard.createKey.expiresAtWithHint", {
+                hint: t("dashboard.createKey.expiresAtHint"),
+              })}
               type="datetime-local"
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}

@@ -116,7 +116,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
         windows: q.windows,
         unparsed: q.unparsed,
         rawBody: q.rawBody,
-        error: q.error,
       },
     ]),
   );

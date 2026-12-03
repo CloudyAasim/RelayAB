@@ -26,6 +26,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Progress } from "@/components/ui/Progress";
 import { Download } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { CredentialChoice, type Mode } from "@/lib/assistant/CredentialPanel";
 import { OtherMediaProbe, type OtherMediaLabels } from "./OtherMediaProbe";
 import { EndpointLine } from "@/components/ui/EndpointLine";
@@ -312,18 +313,18 @@ export function MediaTester({
                 voices?: VoiceOption[];
                 unavailable?: Array<{ provider: string; reason: string }>;
               };
-              error?: { message?: string };
+              error?: { code?: string; message?: string };
             }
           | null;
         if (cancelled) return;
         if (!json?.ok) {
-          setVoicesError(json?.error?.message ?? "unknown");
+          setVoicesError(apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")));
           return;
         }
         setVoices(json.data?.voices ?? []);
         setVoicesUnavailable((json.data?.unavailable ?? []).map((u) => u.provider));
-      } catch (err) {
-        if (!cancelled) setVoicesError(err instanceof Error ? err.message : String(err));
+      } catch {
+        if (!cancelled) setVoicesError(t("common.networkError"));
       } finally {
         if (!cancelled) setVoicesLoading(false);
       }
@@ -332,7 +333,7 @@ export function MediaTester({
     return () => {
       cancelled = true;
     };
-  }, [capability, voices, voicesError]);
+  }, [capability, voices, voicesError, t]);
 
   /**
    * The voices that work with the selected model.
@@ -703,7 +704,10 @@ export function MediaTester({
               {voicesUnavailable.length > 0 && (
                 /* A short list must not read as "that is all of them". */
                 <p className="text-xs text-muted-foreground">
-                  {labels.voiceUnavailable.replace("{names}", voicesUnavailable.join("、"))}
+                  {labels.voiceUnavailable.replace(
+                    "{names}",
+                    voicesUnavailable.join(t("common.listSeparator")),
+                  )}
                 </p>
               )}
               {voices !== null && applicableVoiceList.length === 0 && !voicesError && (

@@ -1,8 +1,12 @@
 import { redirect } from "next/navigation";
 import { UserDocsScreen } from "../UserDocsScreen";
 import { USER_DOC_DEFAULT, isUserDocId } from "@/lib/docs/sections";
+import { getT } from "@/lib/i18n/server";
 
-export const metadata = { title: { absolute: "接入文档 - RelayAB" } };
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("docs.title") };
+}
 export const dynamic = "force-dynamic";
 
 export default async function DocsSectionPage({
