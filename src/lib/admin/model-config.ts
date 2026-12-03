@@ -20,8 +20,9 @@
  * *are* the provider's values, which is what keeps the documentation from
  * contradicting the gateway.
  */
-import { ModelConfigSchema, type ModelPurpose, type Provider } from "@/lib/db/types";
+import { type ModelPurpose, type Provider } from "@/lib/db/types";
 import type { MediaProvider } from "@/lib/media/spec";
+import type { TFunction } from "@/lib/i18n/types";
 
 export interface ModelNoteInput {
   displayName?: string;
@@ -251,32 +252,37 @@ function chatRow(
 }
 
 /** Why a row cannot be saved, or null. */
-export function rowProblem(row: ModelConfigRow): string | null {
-  if (!row.clientId.trim()) return "client id is empty";
-  if (row.gatewayEditable && !row.upstreamId.trim()) return "upstream id is empty";
-  for (const [label, value] of [
-    ["context", row.contextLength],
-    ["max output", row.maxOutputTokens],
+export function rowProblem(t: TFunction, row: ModelConfigRow): string | null {
+  if (!row.clientId.trim()) return t("admin.modelConfig.problem.clientIdEmpty");
+  if (row.gatewayEditable && !row.upstreamId.trim()) {
+    return t("admin.modelConfig.problem.upstreamIdEmpty");
+  }
+  // The field name comes from the same label the form prints above the box, so
+  // the message names the input the operator is looking at rather than an
+  // internal property.
+  for (const [labelKey, value] of [
+    ["admin.providers.contextLabel", row.contextLength],
+    ["admin.providers.outputLabel", row.maxOutputTokens],
   ] as const) {
     if (row.gatewayEditable && (!Number.isInteger(value) || value <= 0)) {
-      return `${label} must be a positive whole number`;
+      return t("admin.modelConfig.problem.positiveWhole", { field: t(labelKey) });
     }
   }
-  for (const [label, value] of [
-    ["input cost", row.inputCost],
-    ["output cost", row.outputCost],
+  for (const [labelKey, value] of [
+    ["admin.providers.create.inputCost", row.inputCost],
+    ["admin.providers.create.outputCost", row.outputCost],
   ] as const) {
     if (row.gatewayEditable && (!Number.isFinite(value) || value < 0)) {
-      return `${label} cannot be negative`;
+      return t("admin.modelConfig.problem.nonNegative", { field: t(labelKey) });
     }
   }
   // Skipped when absent: undefined is "charge the input price", which is valid.
-  for (const [label, value] of [
-    ["cache read cost", row.cachedInputCost],
-    ["cache write cost", row.cacheWriteCost],
+  for (const [labelKey, value] of [
+    ["admin.providers.create.cachedInputCost", row.cachedInputCost],
+    ["admin.providers.create.cacheWriteCost", row.cacheWriteCost],
   ] as const) {
     if (row.gatewayEditable && value !== undefined && (!Number.isFinite(value) || value < 0)) {
-      return `${label} cannot be negative`;
+      return t("admin.modelConfig.problem.nonNegative", { field: t(labelKey) });
     }
   }
   return null;
@@ -355,47 +361,19 @@ export function modelConfigPayload(rows: readonly ModelConfigRow[]): ModelConfig
   };
 }
 
-/**
- * Validate a payload against the same schema the providers page uses.
- *
- * Reused rather than restated: a field that would be rejected there must not be
- * accepted here, or this page becomes a second, looser door onto the same data.
- */
-export function validateModelConfigPayload(
-  payload: ModelConfigPayload,
-): { ok: true } | { ok: false; message: string } {
-  for (const m of payload.models) {
-    const parsed = ModelConfigSchema.safeParse({
-      upstreamId: m.upstreamId,
-      clientId: m.clientId,
-      displayName: m.displayName,
-      contextLength: m.contextLength,
-      maxOutputTokens: m.maxOutputTokens,
-      inputCost: m.inputCost,
-      outputCost: m.outputCost,
-      cachedInputCost: m.cachedInputCost,
-      cacheWriteCost: m.cacheWriteCost,
-      purpose: m.purpose,
-      enabled: m.enabled,
-    });
-    if (!parsed.success) {
-      return { ok: false, message: `${m.clientId}: ${parsed.error.issues[0]?.message ?? "不合法"}` };
-    }
-  }
-  return { ok: true };
-}
-
 /** The one-line summary a collapsed row shows. */
-export function rowSummary(row: ModelConfigRow): string {
+export function rowSummary(t: TFunction, row: ModelConfigRow): string {
   const bits: string[] = [row.providerName];
   if (row.capability) bits.push(row.capability);
   if (row.gatewayEditable) {
     bits.push(`${formatTokens(row.contextLength)} / ${formatTokens(row.maxOutputTokens)}`);
   }
-  if (row.pricePerItem !== null) bits.push(`${row.pricePerItem} 积分/件`);
-  if (!row.enabled) bits.push("网关已停用");
-  if (row.hidden) bits.push("文档已隐藏");
-  if (row.note.trim()) bits.push("已写说明");
+  if (row.pricePerItem !== null) {
+    bits.push(t("admin.modelConfig.summaryItem.perItem", { price: row.pricePerItem }));
+  }
+  if (!row.enabled) bits.push(t("admin.modelConfig.summaryItem.gatewayOff"));
+  if (row.hidden) bits.push(t("admin.modelConfig.summaryItem.hidden"));
+  if (row.note.trim()) bits.push(t("admin.modelConfig.summaryItem.noted"));
   return bits.join(" · ");
 }
 

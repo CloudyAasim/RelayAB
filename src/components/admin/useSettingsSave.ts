@@ -15,6 +15,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 
 export interface SettingsSaveMessage {
   ok: boolean;
@@ -41,17 +42,20 @@ export function useSettingsSave() {
         body: JSON.stringify(payload),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { message?: string } }
+        | { ok: boolean; error?: { code?: string; message?: string } }
         | null;
       if (json?.ok) {
         setMessage({ ok: true, text: t("common.success") });
         router.refresh();
         return true;
       }
-      setMessage({ ok: false, text: json?.error?.message ?? `HTTP ${res.status}` });
+      setMessage({
+        ok: false,
+        text: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+      });
       return false;
-    } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setMessage({ ok: false, text: t("common.networkError") });
       return false;
     } finally {
       setBusy(false);

@@ -25,7 +25,9 @@ import { Input } from "@/components/ui/Input";
 import { InfoHint } from "@/components/ui/InfoHint";
 import { Badge } from "@/components/ui/Badge";
 import { useT } from "@/components/i18n/I18nProvider";
-import { MarkdownText } from "@/components/i18n/MarkdownText";import { sanitizeLevelList } from "@/lib/providers/reasoning-levels";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { MarkdownText } from "@/components/i18n/MarkdownText";
+import { sanitizeLevelList } from "@/lib/providers/reasoning-levels";
 import {
   modelConfigPayload,
   rowProblem,
@@ -88,7 +90,7 @@ export function ModelConfigForm({ rows }: { rows: ModelConfigRow[] }) {
 
   const problemsAt = new Map<string, string>();
   list.forEach((r) => {
-    const p = rowProblem(r);
+    const p = rowProblem(t, r);
     if (p) {
       problemsAt.set(
         r.store === "media" ? `m:${r.providerId}:${r.clientId}` : `p:${r.providerId}:${r.clientId}`,
@@ -143,12 +145,16 @@ export function ModelConfigForm({ rows }: { rows: ModelConfigRow[] }) {
         body: JSON.stringify(modelConfigPayload(list)),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { message?: string } }
+        | { ok: boolean; error?: { code?: string; message?: string } }
         | null;
       if (json?.ok) setMessage({ text: t("common.success"), ok: true });
-      else setMessage({ text: json?.error?.message ?? `HTTP ${res.status}`, ok: false });
-    } catch (err) {
-      setMessage({ text: err instanceof Error ? err.message : String(err), ok: false });
+      else
+        setMessage({
+          text: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+          ok: false,
+        });
+    } catch {
+      setMessage({ text: t("common.networkError"), ok: false });
     } finally {
       setBusy(false);
     }
@@ -214,7 +220,7 @@ export function ModelConfigForm({ rows }: { rows: ModelConfigRow[] }) {
                     <code className="font-mono text-xs">{row.clientId}</code>
                     <Badge tone={row.kind === "media" ? "purple" : "neutral"}>{row.kind}</Badge>
                     <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                      {rowSummary(row)}
+                      {rowSummary(t, row)}
                     </span>
                     {!row.enabled && (
                       <span className="shrink-0 text-xs text-destructive">
