@@ -114,11 +114,16 @@ export async function POST(req: Request): Promise<Response> {
       signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
+    // The transport's own message is English ("fetch failed", "This operation
+    // was aborted") and reads as a crash on a Chinese screen, so it is never the
+    // headline: `errorCode` is the contract the panel translates, and
+    // `errorDetail` is kept only as the muted diagnostic under it.
     return NextResponse.json({
       ok: false,
       status: 0,
       latencyMs: Date.now() - startedAt,
-      error: err instanceof Error ? err.message : "upstream request failed",
+      errorCode: "network",
+      errorDetail: err instanceof Error ? err.message : undefined,
     });
   }
   const latencyMs = Date.now() - startedAt;
@@ -131,14 +136,14 @@ export async function POST(req: Request): Promise<Response> {
     // Not JSON — the caller still gets to see it, verbatim.
   }
 
+  // No `error` field: the vendor's own text is already `body`, and the HTTP
+  // badge states the status. Restating it here produced a second, English copy
+  // of the same fact above the raw response.
   return NextResponse.json({
     ok: upstream.ok,
     status: upstream.status,
     latencyMs,
     path: probePath,
     ...(parsed === null ? { body: text } : { body: parsed }),
-    ...(upstream.ok
-      ? {}
-      : { error: text.slice(0, 500) || `Upstream returned HTTP ${upstream.status}` }),
   });
 }

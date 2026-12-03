@@ -4,9 +4,11 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Activity, Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { PlanForm } from "./PlanForm";
-import { ProbeResult, type ProbeResultData } from "./ProbeResult";
+import { ProbeFailureText, ProbeResult } from "./ProbeResult";
+import { runProbe, type ProbeFailure, type ProbeResultData } from "./probe-client";
 import type { PublicPlan } from "@/lib/plans/types";
 
 /**
@@ -22,7 +24,7 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
   const [editOpen, setEditOpen] = useState(false);
   const [probeOpen, setProbeOpen] = useState(false);
   const [probe, setProbe] = useState<ProbeResultData | null>(null);
-  const [probeError, setProbeError] = useState<string | null>(null);
+  const [probeError, setProbeError] = useState<ProbeFailure | null>(null);
   const [busy, setBusy] = useState<"probe" | "toggle" | "delete" | "">("");
   const [isPending, startTransition] = useTransition();
 
@@ -32,19 +34,12 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
     setProbe(null);
     setProbeError(null);
     try {
-      const res = await fetch("/api/admin/plans/probe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: plan.id }),
-      });
-      const data = await res.json();
-      if (!data.ok && data.error?.code) {
-        setProbeError(data.error.message ?? t("admin.plans.probe.failed"));
+      const outcome = await runProbe({ id: plan.id });
+      if (outcome.kind === "failure") {
+        setProbeError(outcome.failure);
         return;
       }
-      setProbe(data as ProbeResultData);
-    } catch (err) {
-      setProbeError(err instanceof Error ? err.message : t("common.failed"));
+      setProbe(outcome.result);
     } finally {
       setBusy("");
     }
@@ -60,10 +55,12 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
       });
       const data = await res.json();
       if (!data.ok) {
-        alert(data.error?.message ?? t("common.failed"));
+        alert(apiErrorMessage(t, data.error?.code, data.error?.message));
         return;
       }
       startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     } finally {
       setBusy("");
     }
@@ -76,10 +73,12 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
       const res = await fetch(`/api/admin/plans/${plan.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!data.ok) {
-        alert(data.error?.message ?? t("common.failed"));
+        alert(apiErrorMessage(t, data.error?.code, data.error?.message));
         return;
       }
       startTransition(() => window.location.reload());
+    } catch {
+      alert(t("common.networkError"));
     } finally {
       setBusy("");
     }
@@ -159,7 +158,7 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
         title={t("admin.plans.probe.title")}
         wide
       >
-        {probeError && <p className="text-sm text-destructive break-words">{probeError}</p>}
+        {probeError && <ProbeFailureText failure={probeError} />}
         {probe ? (
           <ProbeResult result={probe} />
         ) : (
