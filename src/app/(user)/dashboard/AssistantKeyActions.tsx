@@ -35,7 +35,9 @@ export function AssistantKeyActions() {
         size="icon"
         variant="ghost"
         onClick={() => setMenuOpen(true)}
-        aria-label={t("common.actions")}
+        aria-label={t("common.actionsFor", {
+          name: t("settings.assistantCredential.title"),
+        })}
       >
         <MoreHorizontal className="h-4 w-4" />
       </Button>

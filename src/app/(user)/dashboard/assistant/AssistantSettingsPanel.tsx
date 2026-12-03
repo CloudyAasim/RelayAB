@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import Link from "next/link";
 import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { InfoHint } from "@/components/ui/InfoHint";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { ModelCombobox } from "./ModelCombobox";
@@ -57,7 +58,7 @@ type RefreshResponse =
           error?: string;
         }>;
       };
-      error?: { message?: string };
+      error?: { code?: string; message?: string };
     }
   | null;
 
@@ -555,7 +556,7 @@ export function AssistantSettingsPanel({
               shapeOk?: boolean;
               itemCount?: number;
             };
-            error?: { message?: string };
+            error?: { code?: string; message?: string };
           }
         | null;
       if (json?.ok) {
@@ -581,13 +582,21 @@ export function AssistantSettingsPanel({
             : t("assistant.settings.searchService.probeWrongShape"),
         });
       } else {
+        // `search_failed` carries the upstream's own words, and they say why the
+        // service refused — so they are the fallback rather than something a
+        // key here could replace. Only the codes with a fixed sentence are
+        // translated by `apiErrorMessage`.
         setSearchProbe({
           ok: false,
-          text: json?.error?.message ?? t("assistant.settings.searchService.probeFail"),
+          text: apiErrorMessage(
+            t,
+            json?.error?.code,
+            json?.error?.message ?? t("assistant.settings.searchService.probeFail"),
+          ),
         });
       }
-    } catch (err) {
-      setSearchProbe({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setSearchProbe({ ok: false, text: t("common.networkError") });
     } finally {
       setSearchBusy(false);
     }
@@ -608,7 +617,7 @@ export function AssistantSettingsPanel({
       });
       const json = (await res.json().catch(() => null)) as
         | { data?: { probe?: { ok: boolean; models: string[]; status: number; error?: string } } }
-        | { error?: { message?: string } }
+        | { error?: { code?: string; message?: string } }
         | null;
 
       const probe = (json as { data?: { probe?: { ok: boolean; models: string[]; status: number; error?: string } } })?.data?.probe;
@@ -623,13 +632,20 @@ export function AssistantSettingsPanel({
           if (!model.trim()) setModel(probe.models[0]);
         }
       } else {
+        // `probe.error` above is the upstream's answer by design; this branch is
+        // the route refusing the request, which is ours to phrase.
+        const failure = (json as { error?: { code?: string; message?: string } })?.error;
         setMessage({
           ok: false,
-          text: (json as { error?: { message?: string } })?.error?.message ?? "probe failed",
+          text: apiErrorMessage(
+            t,
+            failure?.code,
+            failure?.message ?? t("assistant.settings.probeFail"),
+          ),
         });
       }
-    } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setMessage({ ok: false, text: t("common.networkError") });
     } finally {
       setBusy(null);
     }
@@ -649,7 +665,9 @@ export function AssistantSettingsPanel({
       const res = await fetch("/api/assistant/refresh-models", { method: "POST" });
       const json = (await res.json().catch(() => null)) as RefreshResponse;
       if (!json?.ok) {
-        setRefreshNote(json?.error?.message ?? t("common.failed"));
+        setRefreshNote(
+          apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
+        );
         return;
       }
       const { updated, seen, outcomes } = json.data ?? { updated: 0, seen: 0, outcomes: [] };
@@ -668,8 +686,8 @@ export function AssistantSettingsPanel({
       // server has to send them again rather than this form re-reading its own
       // state — which still holds what it was told an hour ago.
       router.refresh();
-    } catch (err) {
-      setRefreshNote(err instanceof Error ? err.message : String(err));
+    } catch {
+      setRefreshNote(t("common.networkError"));
     } finally {
       setRefreshing(false);
     }
@@ -685,7 +703,11 @@ export function AssistantSettingsPanel({
         body: JSON.stringify(payload()),
       });
       const json = (await res.json().catch(() => null)) as
-        | { ok: boolean; data?: { settings: AssistantSettingsView | null }; error?: { message?: string } }
+        | {
+            ok: boolean;
+            data?: { settings: AssistantSettingsView | null };
+            error?: { code?: string; message?: string };
+          }
         | null;
       if (json?.ok) {
         setMessage({ ok: true, text: t("assistant.settings.saved") });
@@ -700,10 +722,13 @@ export function AssistantSettingsPanel({
         // on the server, so a refresh is what makes them move.
         router.refresh();
       } else {
-        setMessage({ ok: false, text: json?.error?.message ?? "save failed" });
+        setMessage({
+          ok: false,
+          text: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
+        });
       }
-    } catch (err) {
-      setMessage({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    } catch {
+      setMessage({ ok: false, text: t("common.networkError") });
     } finally {
       setBusy(null);
     }

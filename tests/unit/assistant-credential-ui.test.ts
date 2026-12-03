@@ -321,6 +321,17 @@ describe("credential UI: one state for every panel", () => {
     expect(STORE).toMatch(/publish\(\{ busy: action, error: null \}\)/);
     expect(STORE).toMatch(/publish\(\{ busy: null \}\)/);
   });
+
+  it("a failure crosses the store as a code, and the panel makes the sentence", () => {
+    // The store is a module-level singleton with no locale, so it cannot turn
+    // `not_created` into a sentence; the panel holds `t` and can. Keeping the
+    // two halves apart is what stops the server's own English from landing in
+    // the Chinese UI, and re-joining them here is the regression to catch.
+    expect(STORE).toMatch(/error:\s*CredentialError\s*\|\s*null/);
+    expect(STORE).toMatch(/return \{ code, message: message \?\? code \?\?/);
+    expect(PANEL).toContain("apiErrorMessage(t, error.code, error.message)");
+    expect(PANEL).not.toMatch(/\{error\}/);
+  });
 });
 
 describe("credential UI: the testers' spacing", () => {

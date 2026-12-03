@@ -43,8 +43,23 @@ type Snapshot = {
   loaded: boolean;
   /** Non-null while a mutation is in flight, so several panels agree. */
   busy: string | null;
-  error: string | null;
+  error: CredentialError | null;
 };
+
+/**
+ * A failure, kept as its two halves rather than pre-joined into a string.
+ *
+ * This store has no locale — it is a module-level singleton — so it cannot turn
+ * a code into a sentence. The panel can: it holds `t`. Keeping `code` and
+ * `message` apart is what lets the panel resolve the code through the shared
+ * `apiErrorMessage`, whose whole job is to stop English server text from
+ * landing in a Chinese UI (and the reverse). The message stays as the fallback
+ * for a code this build does not know.
+ */
+export interface CredentialError {
+  code?: string;
+  message?: string;
+}
 
 let snapshot: Snapshot = { data: EMPTY_CREDENTIAL, loaded: false, busy: null, error: null };
 const listeners = new Set<() => void>();
@@ -64,10 +79,14 @@ function getSnapshot(): Snapshot {
   return snapshot;
 }
 
-async function readError(res: Response, body: unknown): Promise<string> {
-  const code = (body as { error?: { code?: string; message?: string } } | null)?.error?.code;
-  const message = (body as { error?: { message?: string } } | null)?.error?.message;
-  return message ?? (code ? String(code) : `HTTP ${res.status}`);
+function readError(res: Response, body: unknown): CredentialError {
+  const error = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
+  const code = typeof error?.code === "string" ? error.code : undefined;
+  const message = typeof error?.message === "string" ? error.message : undefined;
+  // A bare code still says more than a status line, so it is the last resort
+  // before the status itself. `apiErrorMessage` prefers it over the message,
+  // which is the whole point: the code is what gets localized.
+  return { code, message: message ?? code ?? `HTTP ${res.status}` };
 }
 
 async function refresh(): Promise<void> {
@@ -75,11 +94,12 @@ async function refresh(): Promise<void> {
     const res = await fetch("/api/assistant/credentials", { cache: "no-store" });
     const json = (await res.json().catch(() => null)) as { data?: CredentialState } | null;
     if (res.ok && json?.data) publish({ data: json.data, error: null });
-    else publish({ data: EMPTY_CREDENTIAL, error: await readError(res, json) });
+    else publish({ data: EMPTY_CREDENTIAL, error: readError(res, json) });
   } catch (err) {
+    // A thrown fetch has no code — there was no response to read one from.
     publish({
       data: EMPTY_CREDENTIAL,
-      error: err instanceof Error ? err.message : String(err),
+      error: { message: err instanceof Error ? err.message : String(err) },
     });
   } finally {
     publish({ loaded: true });
@@ -115,13 +135,13 @@ export async function mutateCredential(action: CredentialAction): Promise<boolea
     });
     const json = (await res.json().catch(() => null)) as { data?: CredentialState } | null;
     if (!res.ok || !json?.data) {
-      publish({ error: await readError(res, json) });
+      publish({ error: readError(res, json) });
       return false;
     }
     publish({ data: json.data, error: null });
     return true;
   } catch (err) {
-    publish({ error: err instanceof Error ? err.message : String(err) });
+    publish({ error: { message: err instanceof Error ? err.message : String(err) } });
     return false;
   } finally {
     publish({ busy: null });

@@ -129,7 +129,7 @@ export function UserKeyActions({
         size="icon"
         variant="ghost"
         onClick={() => setMenuOpen(true)}
-        aria-label={t("common.actions")}
+        aria-label={t("common.actionsFor", { name: apiKey.label })}
       >
         <MoreHorizontal className="h-4 w-4" />
       </Button>
