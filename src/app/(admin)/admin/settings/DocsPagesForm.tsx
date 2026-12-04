@@ -99,7 +99,7 @@ export function DocsPagesForm({
   defaultOpen = true,
 }: {
   initial: readonly DocPageInput[];
-  /** The settings page folds this card; on `/admin/model-notes` it is the content. */
+  /** The settings page folds this card; on `/admin/model-notes` it is folded too. */
   defaultOpen?: boolean;
 }) {
   const t = useT();

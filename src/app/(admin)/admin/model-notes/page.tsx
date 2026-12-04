@@ -25,6 +25,11 @@ export const dynamic = "force-dynamic";
  * are not a detail: they used to be one button over both, and saving one thing
  * rewrote the other from whatever the form happened to be holding.
  *
+ * The model list is what this page is for, so it opens. The custom pages are a
+ * second, unrelated list and stay folded — otherwise the page greets the
+ * operator with two long lists at once, which is the problem the folding was
+ * meant to solve.
+ *
  * The model section edits the *provider* records as well as the prose, so a
  * model's context window, prices and whether the gateway routes to it at all are
  * set here rather than on a different page under a different button. There is
@@ -60,9 +65,9 @@ export default async function ModelNotesPage() {
         {t("admin.modelNotes.description")}
       </SectionPageLayout.Description>
       <SectionPageLayout.Content>
-        <div className="space-y-6">
+        <div className="grid items-start gap-4">
           <ModelConfigForm rows={rows} />
-          <DocsPagesForm initial={docPages} />
+          <DocsPagesForm initial={docPages} defaultOpen={false} />
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
