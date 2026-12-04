@@ -213,8 +213,10 @@ describe("the rows are collapsed until asked for", () => {
   });
 
   it("and the whole section can be folded away too", () => {
-    expect(CONFIG).toMatch(/const \[sectionOpen, setSectionOpen\] = useState\(true\)/);
-    expect(CONFIG).toMatch(/aria-expanded=\{sectionOpen\}/);
+    // Through the shared card now — the hand-rolled state is gone — but still
+    // open by default, because this form is the page's content.
+    expect(CONFIG).toMatch(/defaultOpen = true/);
+    expect(CONFIG).toMatch(/<CollapsibleCard[\s\S]*?defaultOpen=\{defaultOpen\}/);
   });
 
   it("a collapsed row still says enough to recognise it", () => {
