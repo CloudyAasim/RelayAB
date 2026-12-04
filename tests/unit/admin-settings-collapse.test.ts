@@ -13,8 +13,8 @@
  *    refuse with nothing visible to explain it.
  *
  * The defaults are read from source rather than a rendered tree: these are
- * client components, and what matters is that the settings page opts every card
- * into "shut" while the standalone pages that reuse the same form stay open.
+ * client components, and what matters is that this page keeps every card shut,
+ * and that the one form it shares with `/admin/model-notes` folds on its own.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -74,9 +74,11 @@ describe("settings page layout", () => {
     expect(SETTINGS_PAGE).not.toMatch(/defaultOpen=\{?true\}?/);
   });
 
-  it("opens the two documentation cards shut, since they are lists", () => {
+  it("opens the documentation card shut, like everything else here", () => {
+    // One explicit opt-out left, for the site copy; the pages list that used to
+    // sit beside it is gone from this page.
     const shut = SETTINGS_PAGE.match(/defaultOpen=\{false\}/g) ?? [];
-    expect(shut.length).toBe(2);
+    expect(shut.length).toBe(1);
   });
 
   it("uses a responsive grid instead of a narrow single column", () => {
@@ -93,8 +95,10 @@ describe("settings page layout", () => {
 });
 
 describe("DocsPagesForm folding", () => {
-  it("is open by default where it is the page content, but the settings page opts out", () => {
-    expect(PAGES).toMatch(/defaultOpen = true/);
+  it("always starts folded, because it is a second list wherever it appears", () => {
+    // Its one home is `/admin/model-notes`, under the model list. No caller
+    // opens it, so there is no prop to pass — and none to forget.
+    expect(PAGES).not.toMatch(/defaultOpen/);
   });
 
   it("keeps its own form state when folded", () => {

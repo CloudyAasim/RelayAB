@@ -6,7 +6,6 @@ import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
 import { SettingsForm } from "./SettingsForm";
-import { DocsPagesForm, type DocsPageValues } from "./DocsPagesForm";
 import { DocsSiteForm, type SiteDocsValues } from "./DocsSiteForm";
 
 export const dynamic = "force-dynamic";
@@ -23,8 +22,9 @@ export const dynamic = "force-dynamic";
  * and the header of each card already shows the current value. The bodies stay
  * mounted so collapsing never discards half-typed edits.
  *
- * The per-model notes are not here at all any more — they are a list over every
- * model the deployment serves, and they have their own page.
+ * The per-model notes and the custom documentation pages are not here any more:
+ * both are lists over everything the deployment serves, and both live on
+ * `/admin/model-notes`.
  */
 export default async function SettingsPage() {
   const user = await getCurrentUser();
@@ -37,7 +37,6 @@ export default async function SettingsPage() {
   let dbConsoleUrl: string | undefined;
   let envPublicUrl: string | null = null;
   let envConsoleUrl: string | null = null;
-  let docsPages: DocsPageValues["docPages"] = [];
   // Optional, not required-and-undefined: the form treats an absent field as an
   // empty one, and a required key that is always undefined is a different type
   // than the one the form takes.
@@ -47,7 +46,6 @@ export default async function SettingsPage() {
     const settings = await cachedGetSettings();
     dbPublicUrl = settings.publicUrl;
     dbConsoleUrl = settings.consoleUrl;
-    docsPages = settings.docPages ?? [];
     site = {
       ...(settings.siteName !== undefined && { siteName: settings.siteName }),
       ...(settings.siteDescription !== undefined && { siteDescription: settings.siteDescription }),
@@ -101,9 +99,6 @@ export default async function SettingsPage() {
 
           <div className="lg:col-span-2">
             <DocsSiteForm initial={site} defaultOpen={false} />
-          </div>
-          <div className="lg:col-span-2">
-            <DocsPagesForm initial={docsPages} defaultOpen={false} />
           </div>
         </div>
       </SectionPageLayout.Content>

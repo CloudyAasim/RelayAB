@@ -67,7 +67,7 @@ export default async function ModelNotesPage() {
       <SectionPageLayout.Content>
         <div className="grid items-start gap-4">
           <ModelConfigForm rows={rows} />
-          <DocsPagesForm initial={docPages} defaultOpen={false} />
+          <DocsPagesForm initial={docPages} />
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

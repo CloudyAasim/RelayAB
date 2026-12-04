@@ -191,6 +191,14 @@ describe("the model notes are their own page, and carry the configuration too", 
     expect(SETTINGS_PAGE).not.toMatch(/modelNotes/);
   });
 
+  it("and so is the custom documentation, which was rendered on both pages", () => {
+    // Both lists describe everything the deployment serves, so the editor lived
+    // twice: two copies of the same rows, each with its own unsaved state. It
+    // lives here only, beside the models it is written about.
+    expect(SETTINGS_PAGE).not.toMatch(/DocsPagesForm/);
+    expect(SETTINGS_PAGE).not.toMatch(/docPages/);
+  });
+
   it("it still gets its rows from the live providers, not from a copy", () => {
     expect(NOTES_PAGE).toMatch(/listProviders/);
     expect(NOTES_PAGE).toMatch(/listMediaProviders/);
