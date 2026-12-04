@@ -741,6 +741,7 @@ const zhCN: Dict = {
   "admin.providers.tabs.search": "搜索",
   "admin.providers.tabs.plans": "套餐",
   "admin.providers.empty.title": "还没有配置提供商",
+  "admin.providers.empty.description": "至少添加一个上游提供商，才能签发密钥并转发请求。",
 
   // ===== Admin Users =====
   "admin.users.title": "用户",
@@ -772,7 +773,6 @@ const zhCN: Dict = {
   "admin.users.allocation.poolValue": "{amount} {unit}",
   "admin.users.allocation.poolUsed": "已消耗",
   "admin.users.allocation.poolUsedValue": "{used} / {total}（剩 {remaining}）",
-  "admin.users.allocation.poolUsage": "已用 {used} · 剩 {remaining}",
   "admin.users.allocation.poolUsage": "已用 {used} · 剩 {remaining}",
   "admin.users.allocation.noPool": "未分配",
   "admin.users.allocation.poolHint": "该用户可消耗的总积分。其所有密钥共用这一份，用完即全部停止。",
@@ -2730,6 +2730,7 @@ const en: Dict = {
   "admin.providers.tabs.search": "Search",
   "admin.providers.tabs.plans": "Plans",
   "admin.providers.empty.title": "No providers configured",
+  "admin.providers.empty.description": "Add at least one upstream provider before keys can be issued and requests forwarded.",
 
   // ===== Admin Users =====
   "admin.users.title": "Users",
@@ -2761,7 +2762,6 @@ const en: Dict = {
   "admin.users.allocation.poolValue": "{amount} {unit}",
   "admin.users.allocation.poolUsed": "Consumed",
   "admin.users.allocation.poolUsedValue": "{used} / {total} ({remaining} left)",
-  "admin.users.allocation.poolUsage": "{used} used · {remaining} left",
   "admin.users.allocation.poolUsage": "{used} used · {remaining} left",
   "admin.users.allocation.noPool": "Not granted",
   "admin.users.allocation.poolHint": "Total credits this account may spend. All of their keys share it, and when it runs out they all stop.",

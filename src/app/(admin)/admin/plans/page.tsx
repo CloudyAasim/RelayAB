@@ -65,13 +65,18 @@ export default async function PlansPage() {
 
   return (
     <ProvidersShell active="plans" actions={<CreatePlanButton />}>
-      <Card>
+      {/* `padded={false}` like the users table: the header band is a surface
+          of its own, and a gutter around it makes the list look like a box
+          floating inside the card. The empty state carries its own padding. */}
+      <Card padded={false} className="overflow-hidden">
         {plans.length === 0 ? (
-          <EmptyState
-            icon={<Package className="h-5 w-5" />}
-            title={t("admin.plans.empty")}
-            description={t("admin.plans.empty.description")}
-          />
+          <div className="p-4 sm:p-6">
+            <EmptyState
+              icon={<Package className="h-5 w-5" />}
+              title={t("admin.plans.empty")}
+              description={t("admin.plans.empty.description")}
+            />
+          </div>
         ) : (
           <Table bare>
             <THead>

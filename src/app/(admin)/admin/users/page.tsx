@@ -96,12 +96,14 @@ export default async function UsersPage() {
           allocation is now columns of the same row, and one modal holds every
           per-account setting.
         */}
-        <Card data-users-table>
+        <Card data-users-table padded={false} className="overflow-hidden">
           {publicUsers.length === 0 ? (
-            <EmptyState
-              icon={<UsersIcon className="h-5 w-5" />}
-              title={t("admin.users.empty.title")}
-            />
+            <div className="p-4 sm:p-6">
+              <EmptyState
+                icon={<UsersIcon className="h-5 w-5" />}
+                title={t("admin.users.empty.title")}
+              />
+            </div>
           ) : (
             <Table bare>
               <THead>
@@ -122,7 +124,13 @@ export default async function UsersPage() {
                   <TR key={u.id}>
                     <TD>
                       <div className="font-medium">{u.username}</div>
-                      <div className="text-xs text-muted-foreground">{u.displayName}</div>
+                      {/* The panel writes the username into the display-name
+                          field on creation, so most rows would print the same
+                          string twice. Only the alias that carries information
+                          earns a second line. */}
+                      {u.displayName && u.displayName !== u.username ? (
+                        <div className="text-xs text-muted-foreground">{u.displayName}</div>
+                      ) : null}
                     </TD>
                     <TD>
                       <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
@@ -142,7 +150,7 @@ export default async function UsersPage() {
                         ? u.maxActiveKeys
                         : t("admin.users.allocation.uncapped")}
                     </TD>
-                    <TD className="hidden text-muted-foreground lg:table-cell">
+                    <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
                       {formatDate(u.createdAt, timeZone)}
                     </TD>
                     <TD className="text-right">

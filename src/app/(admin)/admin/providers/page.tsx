@@ -226,12 +226,18 @@ export default async function ProvidersPage() {
       active="models"
       actions={<CreateProviderButton />}
     >
-      <Card>
+      {/* `padded={false}` like the users table: the header band is a surface
+          of its own, and a gutter around it makes the list look like a box
+          floating inside the card. The empty state carries its own padding. */}
+      <Card padded={false} className="overflow-hidden">
         {providers.length === 0 ? (
-          <EmptyState
-            icon={<Server className="h-5 w-5" />}
-            title={t("admin.providers.empty.title")}
+          <div className="p-4 sm:p-6">
+            <EmptyState
+              icon={<Server className="h-5 w-5" />}
+              title={t("admin.providers.empty.title")}
+              description={t("admin.providers.empty.description")}
             />
+          </div>
         ) : (
           <Table bare>
             <THead>

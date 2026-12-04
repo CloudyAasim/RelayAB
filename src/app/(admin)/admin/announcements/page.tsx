@@ -59,13 +59,19 @@ export default async function AnnouncementsPage() {
         <CreateAnnouncementButton />
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <Card>
+        {/* `padded={false}` for the same reason as the users table: the
+            header band is a surface, and a surface with a 24px gutter around
+            it reads as a box floating inside the card rather than as the top
+            of the list. The empty state carries its own padding. */}
+        <Card padded={false} className="overflow-hidden">
           {announcements.length === 0 ? (
-            <EmptyState
-              icon={<Megaphone className="h-5 w-5" />}
-              title={t("admin.announcements.empty")}
-              description={t("admin.announcements.empty.description")}
-            />
+            <div className="p-4 sm:p-6">
+              <EmptyState
+                icon={<Megaphone className="h-5 w-5" />}
+                title={t("admin.announcements.empty")}
+                description={t("admin.announcements.empty.description")}
+              />
+            </div>
           ) : (
             <Table bare>
               <THead>
