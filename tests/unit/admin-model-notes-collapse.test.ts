@@ -107,7 +107,8 @@ describe("model-notes page layout", () => {
   });
 
   it("folds the custom pages, since the model list is the content", () => {
-    expect(PAGE).toMatch(/<DocsPagesForm initial=\{docPages\} defaultOpen=\{false\} \/>/);
+    // No prop: the form folds itself, because this is its only home now.
+    expect(PAGE).toMatch(/<DocsPagesForm initial=\{docPages\} \/>/);
   });
 });
 

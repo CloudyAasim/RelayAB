@@ -9,6 +9,9 @@
  * and the per-model notes, so editing a page and saving also rewrote every
  * other field in the form from whatever the form was holding — including fields
  * a half-finished edit had left blank.
+ *
+ * It has one home now: `/admin/model-notes`, below the model list, folded shut
+ * because the list is what that page is for.
  */
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -27,11 +30,6 @@ import { cn } from "@/lib/utils";
  * list. It never reaches `pageFields`, so it cannot end up in a save payload.
  */
 type DocPageInput = Partial<DocPage> & { open?: boolean };
-
-/** What the settings page reads out of the stored settings for this form. */
-export interface DocsPageValues {
-  docPages: readonly DocPageInput[];
-}
 
 /**
  * The fields a page row is edited by; the rest of `DocPage` is not editable here.
@@ -94,14 +92,7 @@ export function docsPagesPayload(pages: readonly DocPageInput[]): { docPages: un
   };
 }
 
-export function DocsPagesForm({
-  initial,
-  defaultOpen = true,
-}: {
-  initial: readonly DocPageInput[];
-  /** The settings page folds this card; on `/admin/model-notes` it is folded too. */
-  defaultOpen?: boolean;
-}) {
+export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] }) {
   const t = useT();
   const { save, busy, message } = useSettingsSave();
   const [pages, setPages] = useState<DocPageInput[]>([...initial]);
@@ -174,7 +165,6 @@ export function DocsPagesForm({
       title={t("admin.docsSettings.pagesTitle")}
       description={t("admin.docsSettings.pagesDesc")}
       meta={t("admin.docsSettings.pageCount", { n: pages.length })}
-      defaultOpen={defaultOpen}
       keepMounted
     >
       {pages.length === 0 && (
