@@ -24,6 +24,21 @@ interface Props {
 }
 
 /**
+ * Column count has to follow the number of figures.
+ *
+ * The grid was pinned to `sm:grid-cols-3`; a caller with two figures got a
+ * trailing empty third of the card, and one with four pushed the fourth onto a
+ * second row at a third the width. Tailwind only sees class names it can read
+ * literally, so the counts are a lookup and never a template string.
+ */
+const COLUMNS: Record<number, string> = {
+  1: "sm:grid-cols-1",
+  2: "sm:grid-cols-2",
+  3: "sm:grid-cols-3",
+  4: "sm:grid-cols-2 lg:grid-cols-4",
+};
+
+/**
  * Top-of-page account block: balance and lifetime consumption side by side so
  * they are the first thing the eye lands on, merged into a single surface
  * instead of several overlapping cards.
@@ -31,7 +46,7 @@ interface Props {
 export function UsageAccountSummary({ figures, progress }: Props) {
   return (
     <Card className="mb-4 sm:mb-6">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className={cn("grid gap-4", COLUMNS[figures.length] ?? "sm:grid-cols-2 lg:grid-cols-4")}>
         {figures.map((figure) => (
           <div key={figure.label} className="flex items-start gap-3">
             {figure.icon && (
