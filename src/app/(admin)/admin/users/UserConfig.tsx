@@ -73,20 +73,38 @@ export function UserPoolSummary({ user }: { user: PublicUser }) {
     return <span className="text-muted-foreground">{t("admin.users.allocation.noPool")}</span>;
   }
 
+  const remaining = Math.max(0, user.quotaLimit - user.quotaUsed);
+  const usedPct = Math.min(100, Math.round((user.quotaUsed / user.quotaLimit) * 100));
+
+  // Two rows, not four numbers: the total on its own line, then a bar and the
+  // consume/left pair beside it. The old block printed the total three times
+  // (as the pool, as the denominator, and again inside "remaining"), which read
+  // as a paragraph in a column that only needs to answer "is this pool healthy".
   return (
-    <div className="space-y-1">
-      <div className="whitespace-nowrap">
+    <div>
+      <div className="whitespace-nowrap text-sm">
         {t("admin.users.allocation.poolValue", {
           amount: amount(user.quotaType, user.quotaLimit),
           unit: user.quotaType === "tokens" ? "tokens" : t("admin.keys.create.quotaType.credits"),
         })}
       </div>
-      <div className="whitespace-nowrap text-xs text-muted-foreground">
-        {t("admin.users.allocation.poolUsedValue", {
-          used: amountCeil(user.quotaType, user.quotaUsed),
-          total: amountFloor(user.quotaType, user.quotaLimit),
-          remaining: amountFloor(user.quotaType, Math.max(0, user.quotaLimit - user.quotaUsed)),
-        })}
+      <div className="mt-1 flex items-center gap-2">
+        <div
+          className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-muted"
+          role="img"
+          aria-label={`${usedPct}%`}
+        >
+          <div
+            className={usedPct >= 90 ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-primary"}
+            style={{ width: `${usedPct}%` }}
+          />
+        </div>
+        <span className="whitespace-nowrap text-xs text-muted-foreground">
+          {t("admin.users.allocation.poolUsage", {
+            used: amountCeil(user.quotaType, user.quotaUsed),
+            remaining: amountFloor(user.quotaType, remaining),
+          })}
+        </span>
       </div>
     </div>
   );

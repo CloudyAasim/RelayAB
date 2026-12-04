@@ -169,13 +169,18 @@ export default async function SearchAdminPage() {
         </div>
       )}
 
-      <Card className="mb-6">
+      {/* `padded={false}` like the users table: the header band is a surface
+          of its own, and a gutter around it makes the list look like a box
+          floating inside the card. The empty state carries its own padding. */}
+      <Card padded={false} className="mb-6 overflow-hidden">
         {providers.length === 0 ? (
-          <EmptyState
-            icon={<Search className="h-5 w-5" />}
-            title={t("admin.searchProviders.empty")}
-            description={t("admin.searchProviders.emptyHint")}
-          />
+          <div className="p-4 sm:p-6">
+            <EmptyState
+              icon={<Search className="h-5 w-5" />}
+              title={t("admin.searchProviders.empty")}
+              description={t("admin.searchProviders.emptyHint")}
+            />
+          </div>
         ) : (
           <Table bare>
             <THead>
