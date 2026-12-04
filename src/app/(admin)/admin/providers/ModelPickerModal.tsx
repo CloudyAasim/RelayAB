@@ -23,14 +23,14 @@ import { useMemo, useState } from "react";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
-import type { ModelEntryFacts } from "@/lib/providers/upstream";
+import type { PickedEntry } from "./model-entries";
 
-export interface PickedEntry {
-  id: string;
-  contextLength?: number;
-  maxOutputTokens?: number;
-  reasoningLevels?: string[];
-}
+/**
+ * Re-exported so the two call sites keep one import for the picker and its row
+ * shape — but the definition now lives in `model-entries.ts`, next to the
+ * normaliser that has to agree with it.
+ */
+export type { PickedEntry };
 
 export function ModelPickerModal({
   open,

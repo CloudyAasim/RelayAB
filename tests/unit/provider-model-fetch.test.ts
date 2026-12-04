@@ -30,6 +30,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { extractModelEntries, extractModelIds } from "@/lib/providers/upstream";
+import { toPickedEntries } from "@/app/(admin)/admin/providers/model-entries";
 import {
   DEFAULT_CONTEXT_LENGTH,
   DEFAULT_MAX_OUTPUT_TOKENS,
@@ -43,6 +44,12 @@ const BUTTON = read(
   "src", "app", "(admin)", "admin", "providers", "CreateProviderButton.tsx",
 );
 const CATALOG_VIEW = read("src", "components", "docs", "ModelCatalog.tsx");
+const EDIT_MODELS = read(
+  "src", "app", "api", "admin", "providers", "[id]", "models", "route.ts",
+);
+const ACTIONS = read(
+  "src", "app", "(admin)", "admin", "providers", "ProviderActions.tsx",
+);
 
 describe("reading what the upstream actually said about a model", () => {
   it("keeps the context window and the output cap, not just the id", () => {
