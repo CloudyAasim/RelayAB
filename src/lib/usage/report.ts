@@ -296,23 +296,27 @@ export function group(
 // Metrics (which number the chart / table is ranked by)
 // ---------------------------------------------------------------------------
 
-export type UsageMetric = "credits" | "tokens" | "requests";
+export type UsageMetric = "credits" | "tokens" | "requests" | "images";
 
 export function parseUsageMetric(
   value: string | null | undefined,
   fallback: UsageMetric = "credits",
 ): UsageMetric {
-  return value === "credits" || value === "tokens" || value === "requests"
+  return value === "credits" ||
+    value === "tokens" ||
+    value === "requests" ||
+    value === "images"
     ? value
     : fallback;
 }
 
 export function metricValue(
-  row: { creditsUsed: number; totalTokens: number; requests: number },
+  row: { creditsUsed: number; totalTokens: number; requests: number; images: number },
   metric: UsageMetric,
 ): number {
   if (metric === "credits") return row.creditsUsed;
   if (metric === "tokens") return row.totalTokens;
+  if (metric === "images") return row.images;
   return row.requests;
 }
 
@@ -348,7 +352,7 @@ export function usagePace(
 
 /** Copy of `rows`, ranked by the selected metric (desc), id as tie-break. */
 export function sortByMetric<
-  T extends { id: string; creditsUsed: number; totalTokens: number; requests: number },
+  T extends { id: string; creditsUsed: number; totalTokens: number; requests: number; images: number },
 >(rows: readonly T[], metric: UsageMetric): T[] {
   return [...rows].sort(
     (a, b) => metricValue(b, metric) - metricValue(a, metric) || a.id.localeCompare(b.id),

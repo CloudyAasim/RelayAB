@@ -10,6 +10,7 @@ import {
   resolveRange,
   series,
   sortByMetric,
+  sumSummaries,
   summarize,
 } from "@/lib/usage/report";
 
@@ -178,21 +179,53 @@ describe("metrics", () => {
   });
 
   it("reads the selected field", () => {
-    const row = { creditsUsed: 9, totalTokens: 100, requests: 3 };
+    const row = { creditsUsed: 9, totalTokens: 100, requests: 3, images: 2 };
     expect(metricValue(row, "credits")).toBe(9);
     expect(metricValue(row, "tokens")).toBe(100);
     expect(metricValue(row, "requests")).toBe(3);
+    expect(metricValue(row, "images")).toBe(2);
   });
 
   it("ranks rows by the selected metric", () => {
     const rows = [
-      { id: "a", creditsUsed: 1, totalTokens: 500, requests: 1 },
-      { id: "b", creditsUsed: 9, totalTokens: 100, requests: 2 },
-      { id: "c", creditsUsed: 5, totalTokens: 300, requests: 7 },
+      { id: "a", creditsUsed: 1, totalTokens: 500, requests: 1, images: 0 },
+      { id: "b", creditsUsed: 9, totalTokens: 100, requests: 2, images: 0 },
+      { id: "c", creditsUsed: 5, totalTokens: 300, requests: 7, images: 0 },
     ];
     expect(sortByMetric(rows, "credits").map((r) => r.id)).toEqual(["b", "c", "a"]);
     expect(sortByMetric(rows, "tokens").map((r) => r.id)).toEqual(["a", "c", "b"]);
     expect(sortByMetric(rows, "requests").map((r) => r.id)).toEqual(["c", "b", "a"]);
+  });
+});
+
+describe("sumSummaries", () => {
+  const empty = {
+    requests: 0,
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+    creditsUsed: 0,
+    images: 0,
+    cachedPromptTokens: 0,
+    cacheReportedPromptTokens: 0,
+    cacheReportedRequests: 0,
+  };
+
+  it("adds every field, images included, across plans", () => {
+    const total = sumSummaries([
+      { ...empty, requests: 2, totalTokens: 100, creditsUsed: 5, images: 1 },
+      { ...empty, requests: 3, totalTokens: 50, creditsUsed: 2, images: 4 },
+    ]);
+    expect(total).toMatchObject({
+      requests: 5,
+      totalTokens: 150,
+      creditsUsed: 7,
+      images: 5,
+    });
+  });
+
+  it("returns a zeroed summary for an empty list", () => {
+    expect(sumSummaries([])).toMatchObject({ requests: 0, images: 0, creditsUsed: 0 });
   });
 });
 

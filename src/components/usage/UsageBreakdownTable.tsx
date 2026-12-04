@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { cn, formatCredits, formatNumber } from "@/lib/utils";
-import type { UsageGroupRow, UsageMetric } from "@/lib/usage/report";
+import { metricValue, type UsageGroupRow, type UsageMetric } from "@/lib/usage/report";
 
 export interface UsageBreakdownRow extends UsageGroupRow {
   /** Display label (key name, model id, username…). */
@@ -22,11 +22,30 @@ interface Props {
     credits: string;
     images: string;
     actions: string;
+    /** Header for the percentage column; only read when `shareOf` is set. */
+    share?: string;
+    /** Label of the totals row; only read when `totalLabel` is set. */
+    total?: string;
   };
   /** Column to bold, matching the chart/ranking metric. */
   emphasis?: UsageMetric;
   /** When set, renders a trailing drill-down column. */
   detailLabel?: string;
+  /**
+   * When set, renders a percentage column: this row's value of that metric as
+   * a share of every row in the table. The rows arrive sorted by the same
+   * metric, so the column reads as a ranking bar in text.
+   */
+  shareOf?: UsageMetric;
+  /** When set, renders a totals footer with the given label. */
+  totalLabel?: string;
+  /**
+   * Drop the credits column and its footer cell.
+   *
+   * Plan usage is never billed by this relay, so that column is a zero on every
+   * row there. Defaults to `false` — the credits page exists to show it.
+   */
+  hideCredits?: boolean;
 }
 
 export function UsageBreakdownTable({
@@ -35,6 +54,9 @@ export function UsageBreakdownTable({
   headers,
   emphasis,
   detailLabel,
+  shareOf,
+  totalLabel,
+  hideCredits = false,
 }: Props) {
   if (rows.length === 0) {
     return (
@@ -45,6 +67,24 @@ export function UsageBreakdownTable({
   const emph = (metric: UsageMetric) =>
     emphasis === metric ? "font-semibold text-foreground" : undefined;
 
+  const shareTotal = shareOf
+    ? rows.reduce((sum, row) => sum + metricValue(row, shareOf), 0)
+    : 0;
+  const share = (row: UsageBreakdownRow) =>
+    shareOf && shareTotal > 0
+      ? `${((metricValue(row, shareOf) / shareTotal) * 100).toFixed(1)}%`
+      : "—";
+
+  const totals = rows.reduce(
+    (sum, row) => ({
+      requests: sum.requests + row.requests,
+      totalTokens: sum.totalTokens + row.totalTokens,
+      creditsUsed: sum.creditsUsed + row.creditsUsed,
+      images: sum.images + row.images,
+    }),
+    { requests: 0, totalTokens: 0, creditsUsed: 0, images: 0 },
+  );
+
   return (
     <Table bare>
       <THead>
@@ -52,8 +92,11 @@ export function UsageBreakdownTable({
           <TH>{headers.item}</TH>
           <TH className={cn("text-right", emph("requests"))}>{headers.requests}</TH>
           <TH className={cn("text-right", emph("tokens"))}>{headers.tokens}</TH>
-          <TH className={cn("text-right", emph("credits"))}>{headers.credits}</TH>
-          <TH className="text-right">{headers.images}</TH>
+          {!hideCredits && (
+            <TH className={cn("text-right", emph("credits"))}>{headers.credits}</TH>
+          )}
+          <TH className={cn("text-right", emph("images"))}>{headers.images}</TH>
+          {shareOf && <TH className="text-right">{headers.share}</TH>}
           {detailLabel && <TH className="text-right">{headers.actions}</TH>}
         </TR>
       </THead>
@@ -74,10 +117,17 @@ export function UsageBreakdownTable({
             <TD className={cn("text-right tabular-nums", emph("tokens"))}>
               {formatNumber(row.totalTokens)}
             </TD>
-            <TD className={cn("text-right tabular-nums", emph("credits"))}>
-              {formatCredits(row.creditsUsed)}
+            {!hideCredits && (
+              <TD className={cn("text-right tabular-nums", emph("credits"))}>
+                {formatCredits(row.creditsUsed)}
+              </TD>
+            )}
+            <TD className={cn("text-right tabular-nums", emph("images"))}>
+              {formatNumber(row.images)}
             </TD>
-            <TD className="text-right tabular-nums">{formatNumber(row.images)}</TD>
+            {shareOf && (
+              <TD className="text-right tabular-nums">{share(row)}</TD>
+            )}
             {detailLabel && (
               <TD className="text-right">
                 {row.href ? (
@@ -90,7 +140,21 @@ export function UsageBreakdownTable({
           </TR>
         ))}
       </TBody>
+      {totalLabel && (
+        <tfoot>
+          <tr className="border-t border-border bg-muted/30 font-medium">
+            <TD className="text-muted-foreground">{totalLabel}</TD>
+            <TD className="text-right tabular-nums">{formatNumber(totals.requests)}</TD>
+            <TD className="text-right tabular-nums">{formatNumber(totals.totalTokens)}</TD>
+            {!hideCredits && (
+              <TD className="text-right tabular-nums">{formatCredits(totals.creditsUsed)}</TD>
+            )}
+            <TD className="text-right tabular-nums">{formatNumber(totals.images)}</TD>
+            {shareOf && <TD className="text-right tabular-nums">{shareTotal > 0 ? "100.0%" : "—"}</TD>}
+            {detailLabel && <TD>{null}</TD>}
+          </tr>
+        </tfoot>
+      )}
     </Table>
   );
 }
-

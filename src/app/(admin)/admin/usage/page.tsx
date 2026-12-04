@@ -1,7 +1,5 @@
-import { redirect } from "next/navigation";
-export const dynamic = "force-dynamic";
-
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { listAllApiKeys, listAllApiKeyIdsForUsage } from "@/lib/db/keys";
@@ -10,6 +8,7 @@ import { getT } from "@/lib/i18n/server";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { SectionPageLayout } from "@/components/layouts";
 import { UsageScopePicker } from "@/components/usage/UsageScopePicker";
+import { UsageRangePicker } from "@/components/usage/UsageRangePicker";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { UsageAccountSummary } from "@/components/usage/UsageAccountSummary";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
@@ -38,6 +37,8 @@ import { formatUserIdentity } from "@/lib/user-identity";
 import { formatCredits, formatNumber } from "@/lib/utils";
 import { Coins, KeyRound, Users } from "lucide-react";
 
+export const dynamic = "force-dynamic";
+
 const BASE_PATH = "/admin/usage";
 
 type Scope = "all" | "key" | "model";
@@ -63,8 +64,15 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
   const first = (value: string | string[] | undefined) =>
     typeof value === "string" ? value : undefined;
 
+  // `from`/`to` only matter for a custom window, but passing them through
+  // unconditionally is harmless: `normalizeRangeKey` prefers a valid preset
+  // key over stray bounds, so `?range=7d&from=...` stays a 7-day view.
+  const fromParam = first(sp.from);
+  const toParam = first(sp.to);
   const range = resolveRange({
     key: first(sp.range),
+    from: fromParam,
+    to: toParam,
     tzOffsetMinutes: tzOffsetMinutes,
   });
   const metric = parseUsageMetric(first(sp.metric));
@@ -151,16 +159,23 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
     tokens: t("usage.table.tokens"),
     credits: t("usage.table.credits"),
     images: t("usage.table.images"),
+    share: t("usage.table.share"),
+    total: t("usage.table.total"),
     actions: t("usage.table.actions"),
   };
   const rangeOptions = [
     { value: "today", label: t("usage.range.today") },
     { value: "7d", label: t("usage.range.7d") },
     { value: "30d", label: t("usage.range.30d") },
+    { value: "90d", label: t("usage.range.90d") },
     { value: "all", label: t("usage.range.all") },
   ];
   const rangeLabel =
-    rangeOptions.find((option) => option.value === range.key)?.label ?? range.key;
+    range.key === "custom"
+      ? fromParam || toParam
+        ? `${fromParam ?? "…"} – ${toParam ?? "…"}`
+        : t("usage.range.custom")
+      : rangeOptions.find((option) => option.value === range.key)?.label ?? range.key;
 
   const sourceRows =
     group === "user" ? report.byUser : group === "model" ? report.byModel : report.byKey;
@@ -184,12 +199,16 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
     { value: "key", label: t("usage.breakdown.byKey") },
     { value: "model", label: t("usage.breakdown.byModel") },
   ];
-  const scopeParams =
+  const scopeParams: Record<string, string | undefined> =
     scope === "key"
       ? { scope: "key", keyId: effectiveKeyId }
       : scope === "model"
         ? { scope: "model", model: effectiveModel }
         : { scope: "all" };
+  // A custom window has to survive tab clicks, and it lives in the URL as
+  // `from`/`to` rather than as a `range` value.
+  const rangeParams =
+    range.key === "custom" ? { from: fromParam, to: toParam } : {};
 
   return (
     <SectionPageLayout>
@@ -227,7 +246,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
         <Card className="mb-4 space-y-3 sm:mb-6">
           <UsageScopePicker
             basePath={BASE_PATH}
-            params={{ range: range.key, metric, group }}
+            params={{ range: range.key, ...rangeParams, metric, group }}
             scope={scope}
             keyId={effectiveKeyId}
             model={effectiveModel}
@@ -248,18 +267,31 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               apply: t("usage.scope.apply"),
             }}
           />
+          <div className="border-t border-border pt-3">
+            <UsageRangePicker
+              basePath={BASE_PATH}
+              params={{ ...scopeParams, metric, group }}
+              active={range.key}
+              from={fromParam}
+              to={toParam}
+              labels={{
+                label: t("usage.range.label"),
+                today: t("usage.range.today"),
+                d7: t("usage.range.7d"),
+                d30: t("usage.range.30d"),
+                d90: t("usage.range.90d"),
+                all: t("usage.range.all"),
+                custom: t("usage.range.custom"),
+                from: t("usage.range.from"),
+                to: t("usage.range.to"),
+                apply: t("usage.range.apply"),
+              }}
+            />
+          </div>
           <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
             <UsageViewTabs
               basePath={BASE_PATH}
-              params={{ ...scopeParams, metric, group }}
-              param="range"
-              active={range.key}
-              label={t("usage.range.label")}
-              options={rangeOptions}
-            />
-            <UsageViewTabs
-              basePath={BASE_PATH}
-              params={{ ...scopeParams, range: range.key, group }}
+              params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
               param="metric"
               active={metric}
               label={t("usage.view.metric")}
@@ -267,11 +299,12 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                 { value: "credits", label: labels.credits },
                 { value: "tokens", label: labels.tokens },
                 { value: "requests", label: labels.requests },
+                { value: "images", label: labels.images },
               ]}
             />
             <UsageViewTabs
               basePath={BASE_PATH}
-              params={{ ...scopeParams, range: range.key, metric }}
+              params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
               param="group"
               active={group}
               label={t("usage.group.label")}
@@ -326,6 +359,8 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
             rows={rows}
             headers={headers}
             emphasis={metric}
+            shareOf={metric}
+            totalLabel={t("usage.table.total")}
             emptyLabel={t("usage.empty")}
           />
         </Card>
