@@ -142,7 +142,9 @@ export default async function UsersPage() {
                     <TD>
                       <UserPoolSummary user={u} />
                     </TD>
-                    <TD>
+                    {/* One line: the summary is a count plus a chevron, and a
+                        narrow column used to break 「全部模型」 across two rows. */}
+                    <TD className="whitespace-nowrap">
                       <AllowedModelsSummary allowedModels={u.allowedModels} groups={modelGroups} />
                     </TD>
                     <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
