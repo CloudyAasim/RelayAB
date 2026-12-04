@@ -108,21 +108,34 @@ export default async function PlansPage() {
                   </TD>
                   <TD className="text-muted-foreground">
                     {/* One line per address, in binding order, so the two
-                        columns read as pairs. */}
+                        columns read as pairs. Truncated like the providers
+                        table: a vendor URL with a version path was setting
+                        the width of the whole list. */}
                     {upstreamsOf(p).map((u) => (
-                      <div key={u.id} className="font-mono text-xs">
+                      <div
+                        key={u.id}
+                        className="max-w-[18rem] truncate font-mono text-xs"
+                        title={u.baseUrl}
+                      >
                         {u.baseUrl}
                       </div>
                     ))}
                   </TD>
                   <TD className="text-muted-foreground">
-                    {upstreamsOf(p).map((u) => (
-                      <div key={u.id} className="font-mono text-xs">
-                        {u.host
-                          ? `https://${u.host}/v1`
-                          : t("admin.plans.upstream.catchAll")}
-                      </div>
-                    ))}
+                    {upstreamsOf(p).map((u) => {
+                      const endpoint = u.host
+                        ? `https://${u.host}/v1`
+                        : t("admin.plans.upstream.catchAll");
+                      return (
+                        <div
+                          key={u.id}
+                          className="max-w-[16rem] truncate font-mono text-xs"
+                          title={endpoint}
+                        >
+                          {endpoint}
+                        </div>
+                      );
+                    })}
                   </TD>
                   <TD className="hidden text-right font-mono tabular-nums lg:table-cell">
                     {keyCountByPlan.get(p.id) ?? 0}

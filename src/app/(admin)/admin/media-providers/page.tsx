@@ -129,8 +129,15 @@ export default async function MediaProvidersPage() {
                       </div>
                     )}
                   </TD>
+                  {/* Truncated like the providers table: the address is the
+                      longest string in the row and it was setting the width. */}
                   <TD className="text-muted-foreground">
-                    <code className="text-xs">{p.baseUrl || "—"}</code>
+                    <code
+                      className="block max-w-[18rem] truncate text-xs"
+                      title={p.baseUrl || undefined}
+                    >
+                      {p.baseUrl || "—"}
+                    </code>
                   </TD>
                   <TD className="text-muted-foreground">
                     {t("common.models", { count: Object.keys(p.models).length })}
