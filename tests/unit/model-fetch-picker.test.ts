@@ -41,8 +41,12 @@ describe("a fetch hands the list to the operator", () => {
       expect(src, `${name} does not open the picker`).toMatch(
         /setPickerOpen\(true\)/,
       );
+      // Normalised, not cast: the edit route used to answer bare ids and the
+      // cast hid it, leaving the picker with ten nameless checkboxes. Both
+      // sites now run the response through `toPickedEntries`, which reads
+      // either shape.
       expect(src, `${name} does not collect what the fetch found`).toMatch(
-        /setFetchedEntries\(\(data\.models \?\? \[\]\) as PickedEntry\[\]\)/,
+        /setFetchedEntries\(toPickedEntries\(data\.models\)\)/,
       );
       expect(src, `${name} mounts the picker`).toContain("<ModelPickerModal");
       expect(src, `${name} adds only what was chosen`).toMatch(
