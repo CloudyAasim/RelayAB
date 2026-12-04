@@ -10,6 +10,7 @@ import { RefreshCw, Pencil, Trash2, Zap } from "lucide-react";
 import type { UpstreamFormat } from "@/lib/db/types";
 import { mergeFetchedModels } from "./model-rows";
 import { ModelPickerModal, type PickedEntry } from "./ModelPickerModal";
+import { toPickedEntries } from "./model-entries";
 import { ProviderForm } from "./form/ProviderForm";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { formValuesFromProvider, useProviderForm } from "./form/use-provider-form";
@@ -227,7 +228,10 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
       }
       // Asked, not answered for you. The list goes to a picker; nothing reaches
       // the form until the operator says which of it to add.
-      setFetchedEntries((data.models ?? []) as PickedEntry[]);
+      // Parsed, not cast: this route used to answer bare ids and the cast hid
+      // it, leaving ten nameless checkboxes. `toPickedEntries` reads either
+      // shape, so a stale response still renders model names.
+      setFetchedEntries(toPickedEntries(data.models));
       setPickerOpen(true);
     } catch {
       setError(t("admin.providers.fetchFailed", { error: t("common.networkError") }));

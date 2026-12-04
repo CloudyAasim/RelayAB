@@ -4,13 +4,20 @@
  * Body: { baseUrl?: string, encryptedApiKey?: string, path?: string }
  *
  * If body fields are omitted, the persisted provider's stored values are used.
- * Returns { ok, models: string[], status, latencyMs, error? }.
+ * Returns { ok, models: ModelEntryFacts[], status, latencyMs, error? }.
+ *
+ * `models` used to be `string[]`, while both clients read it as the picker's
+ * entry shape — a bare id has no `.id`, so the picker rendered one nameless
+ * checkbox per model and looked broken. It answers whole entries now, the same
+ * shape `probe` answers with, because a model list that carries the vendor's
+ * context window and output cap should not lose them on one route and not the
+ * other.
  */
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getProviderById } from "@/lib/db/providers";
 import { routesOf, keyCarrierOfRoutes, modelListPathOf } from "@/lib/protocol/surface-routes";
-import { callUpstream, extractModelIds, decryptProviderKey } from "@/lib/providers/upstream";
+import { callUpstream, extractModelEntries, decryptProviderKey } from "@/lib/providers/upstream";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +95,7 @@ export async function POST(
     ok: true,
     status: result.status,
     latencyMs: result.latencyMs,
-    models: extractModelIds(result.body),
+    /** Whole entries, so the picker gets an id it can render and the numbers beside it. */
+    models: extractModelEntries(result.body),
   });
 }

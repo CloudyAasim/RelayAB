@@ -30,6 +30,7 @@ import {
 import { ProviderForm } from "./form/ProviderForm";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { ModelPickerModal, type PickedEntry } from "./ModelPickerModal";
+import { toPickedEntries } from "./model-entries";
 import { useProviderForm } from "./form/use-provider-form";
 
 interface Props {
@@ -167,7 +168,7 @@ export function CreateProviderButton({ onCreated }: Props) {
         // Asked, not answered for you — same as the edit modal. A template may
         // have pre-filled rows, and the vendor's list is longer than that, so
         // which of it to add is the operator's call.
-        setFetchedEntries((data.models ?? []) as PickedEntry[]);
+        setFetchedEntries(toPickedEntries(data.models));
         setPickerOpen(true);
       } else {
         setFetchResult({
