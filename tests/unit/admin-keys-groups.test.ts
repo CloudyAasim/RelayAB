@@ -1,0 +1,69 @@
+/**
+ * tests/unit/admin-keys-groups.test.ts
+ *
+ * /admin/keys opens closed.
+ *
+ * Every key is bucketed by owner and every bucket renders its own table, so the
+ * page used to open on one expanded table per account — thousands of rows on a
+ * real install, none of them read, all of them rendered. The default is the
+ * whole fix; these assertions exist because a `true` typed back into that line
+ * is invisible in review and painless to commit.
+ *
+ * The rest of the file pins the things that make a closed group usable: the
+ * header still announces its state, and it still carries the label, the count
+ * and the pool. A collapsed group showing nothing but a name is a group nobody
+ * can tell whether to open.
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const ROOT = process.cwd();
+const read = (...p: string[]): string => readFileSync(join(ROOT, ...p), "utf-8");
+const GROUP = read("src", "app", "(admin)", "admin", "keys", "KeyGroup.tsx");
+const PAGE = read("src", "app", "(admin)", "admin", "keys", "page.tsx");
+
+describe("a key group starts closed", () => {
+  it("the initial state is closed", () => {
+    expect(GROUP, "a group still starts open").not.toMatch(/useState\(true\)/);
+    expect(GROUP).toMatch(/const \[open, setOpen\] = useState\(false\);/);
+  });
+
+  it("the header is still the control, and still announces its state", () => {
+    expect(GROUP).toMatch(/aria-expanded=\{open\}/);
+    expect(GROUP).toMatch(/onClick=\{\(\) => setOpen\(\(value\) => !value\)\}/);
+    expect(GROUP).toMatch(/title=\{toggleHint\}/);
+  });
+
+  it("a closed group renders no rows at all", () => {
+    // Unmounted, not hidden: a closed group contributes nothing to the DOM, so
+    // the page stops carrying a table per owner. (The rows still travel in the
+    // server payload — `children` is rendered on the server either way — but the
+    // browser no longer lays them out or keeps them live.)
+    expect(GROUP).toMatch(/\{open && /);
+  });
+
+  it("the header carries label, count and pool — the whole of what is left when closed", () => {
+    expect(GROUP).toContain("{label}");
+    expect(GROUP).toContain("{countLabel}");
+    // Optional, but rendered when given: a plan group has no pool, an owner
+    // group does, and losing it would make the two group kinds indistinguishable.
+    expect(GROUP).toMatch(/meta\?: string;/);
+    expect(GROUP).toContain("{meta ?");
+  });
+});
+
+describe("the header does not say one thing twice", () => {
+  it("a plan group does not pass its key count as the right-hand meta", () => {
+    // The badge beside the name already states the count. On a collapsed plan
+    // group the meta was the only other thing on the line, so the line read the
+    // same number twice and nothing else.
+    expect(PAGE, "the count is printed twice on a collapsed plan group").not.toMatch(
+      /meta=\{t\("admin\.keys\.groups\.keyCount"/,
+    );
+  });
+
+  it("an owner group still shows the pool beside the count", () => {
+    expect(PAGE).toMatch(/meta=\{ownerPoolLabel\(owner\)\}/);
+  });
+});

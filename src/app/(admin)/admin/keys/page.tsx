@@ -208,7 +208,10 @@ export default async function KeysPage() {
                 <KeyGroup
                   key={planId}
                   label={planNameById.get(planId) ?? planId}
-                  meta={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
+                  // No `meta` here: a plan group has no pool to report, and the
+                  // only thing left to put on the right was the key count — the
+                  // same number the badge beside the name already shows. Closed,
+                  // that repetition was the entire line.
                   countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
                   toggleHint={t("admin.keys.groups.toggle")}
                 >
