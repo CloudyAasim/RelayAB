@@ -4,6 +4,7 @@
 export * from "./Button";
 export * from "./Badge";
 export * from "./Card";
+export * from "./CollapsibleCard";
 export * from "./Lazy";
 export * from "./DropdownMenu";
 export * from "./EndpointLine";

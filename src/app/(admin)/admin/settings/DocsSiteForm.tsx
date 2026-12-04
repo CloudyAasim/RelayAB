@@ -15,7 +15,7 @@
  * could not express one. It lives at `/admin/announcements` now.
  */
 import { useState } from "react";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SwitchField } from "@/components/ui/Switch";
@@ -39,7 +39,14 @@ export function docsSitePayload(v: SiteDocsValues): Record<string, unknown> {
   };
 }
 
-export function DocsSiteForm({ initial }: { initial: SiteDocsValues }) {
+export function DocsSiteForm({
+  initial,
+  defaultOpen = false,
+}: {
+  initial: SiteDocsValues;
+  /** The settings page folds this card; elsewhere it may be the main content. */
+  defaultOpen?: boolean;
+}) {
   const t = useT();
   const { save, busy, message } = useSettingsSave();
   const [siteName, setSiteName] = useState(initial.siteName ?? "");
@@ -48,9 +55,14 @@ export function DocsSiteForm({ initial }: { initial: SiteDocsValues }) {
   const [publicCatalog, setPublicCatalog] = useState(initial.publicCatalog ?? false);
 
   return (
-    <Card>
-      <CardHeader title={t("admin.docsSettings.siteTitle")} description={t("admin.docsSettings.siteDesc")} />
-      <div className="space-y-4">
+    <CollapsibleCard
+      title={t("admin.docsSettings.siteTitle")}
+      description={t("admin.docsSettings.siteDesc")}
+      meta={siteName.trim() || t("admin.docsSettings.siteUnset")}
+      defaultOpen={defaultOpen}
+      keepMounted
+    >
+      <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label={t("admin.docsSettings.siteName")}
           hint={t("admin.docsSettings.siteNameHint")}
@@ -58,16 +70,18 @@ export function DocsSiteForm({ initial }: { initial: SiteDocsValues }) {
           onChange={(e) => setSiteName(e.target.value)}
         />
         <Input
-          label={t("admin.docsSettings.siteDescription")}
-          value={siteDescription}
-          onChange={(e) => setSiteDescription(e.target.value)}
-        />
-        <Input
           label={t("admin.docsSettings.supportContact")}
           hint={t("admin.docsSettings.supportContactHint")}
           value={supportContact}
           onChange={(e) => setSupportContact(e.target.value)}
         />
+        <div className="sm:col-span-2">
+          <Input
+            label={t("admin.docsSettings.siteDescription")}
+            value={siteDescription}
+            onChange={(e) => setSiteDescription(e.target.value)}
+          />
+        </div>
         {/*
           The one setting on this page that is a yes/no about the whole site,
           so it gets the switch treatment: a row with a name, a sentence that
@@ -75,13 +89,15 @@ export function DocsSiteForm({ initial }: { initial: SiteDocsValues }) {
           right. It used to be a checkbox under a text input, where it read as
           one more field to fill in.
         */}
-        <SwitchField
-          id="docs-public-catalog"
-          label={t("admin.docsSettings.publicCatalog")}
-          description={t("admin.docsSettings.publicCatalogHint")}
-          checked={publicCatalog}
-          onCheckedChange={setPublicCatalog}
-        />
+        <div className="sm:col-span-2">
+          <SwitchField
+            id="docs-public-catalog"
+            label={t("admin.docsSettings.publicCatalog")}
+            description={t("admin.docsSettings.publicCatalogHint")}
+            checked={publicCatalog}
+            onCheckedChange={setPublicCatalog}
+          />
+        </div>
       </div>
 
       <div className="mt-4 flex items-center gap-3">
@@ -106,6 +122,6 @@ export function DocsSiteForm({ initial }: { initial: SiteDocsValues }) {
           </span>
         )}
       </div>
-    </Card>
+    </CollapsibleCard>
   );
 }

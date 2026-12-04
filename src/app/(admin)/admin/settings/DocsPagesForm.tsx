@@ -11,15 +11,22 @@
  * a half-finished edit had left blank.
  */
 import { useState } from "react";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { ChevronDown } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
 import { useT } from "@/components/i18n/I18nProvider";
 import { validatePage, type DocPage } from "@/lib/docs/custom";
 import { useSettingsSave } from "@/components/admin/useSettingsSave";
+import { cn } from "@/lib/utils";
 
-/** The editable shape of a page, before it is trimmed on the way to the API. */
-type DocPageInput = Partial<DocPage>;
+/**
+ * The editable shape of a page, before it is trimmed on the way to the API.
+ *
+ * `open` is editor state only — whether this row's fields are showing in the
+ * list. It never reaches `pageFields`, so it cannot end up in a save payload.
+ */
+type DocPageInput = Partial<DocPage> & { open?: boolean };
 
 /** What the settings page reads out of the stored settings for this form. */
 export interface DocsPageValues {
@@ -87,7 +94,14 @@ export function docsPagesPayload(pages: readonly DocPageInput[]): { docPages: un
   };
 }
 
-export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] }) {
+export function DocsPagesForm({
+  initial,
+  defaultOpen = true,
+}: {
+  initial: readonly DocPageInput[];
+  /** The settings page folds this card; on `/admin/model-notes` it is the content. */
+  defaultOpen?: boolean;
+}) {
   const t = useT();
   const { save, busy, message } = useSettingsSave();
   const [pages, setPages] = useState<DocPageInput[]>([...initial]);
@@ -111,7 +125,10 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
       // a page that saved correctly and was then invisible, which reads as "it
       // disappeared" rather than "it is a draft". Drafting is now something you
       // switch on deliberately.
-      { id: "", title: "", body: "", order: prev.length },
+      //
+      // `open: true` because the row was just added to be typed into; every
+      // stored page starts folded, with its title and id as the header.
+      { id: "", title: "", body: "", order: prev.length, open: true },
     ]);
 
   const removePage = (index: number) =>
@@ -153,51 +170,58 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
   const pagesOk = pageProblems.every((p) => p === null);
 
   return (
-    <Card>
-      <CardHeader title={t("admin.docsSettings.pagesTitle")} description={t("admin.docsSettings.pagesDesc")} />
-
+    <CollapsibleCard
+      title={t("admin.docsSettings.pagesTitle")}
+      description={t("admin.docsSettings.pagesDesc")}
+      meta={t("admin.docsSettings.pageCount", { n: pages.length })}
+      defaultOpen={defaultOpen}
+      keepMounted
+    >
       {pages.length === 0 && (
         <p className="text-sm text-muted-foreground">{t("admin.docsSettings.pagesEmpty")}</p>
       )}
 
-      <div className="space-y-4">
+      <div className="space-y-3">
         {pages.map((p, i) => {
           const problem = pageProblems[i];
+          const isOpen = p.open === true;
           return (
             <div
               key={i}
-              className={`space-y-3 rounded-lg border p-3 ${
-                problem ? "border-destructive/50" : "border-border"
-              }`}
+              className={cn(
+                "rounded-lg border",
+                problem ? "border-destructive/50" : "border-border",
+              )}
             >
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="min-w-40 flex-1">
-                  <label htmlFor={`page-id-${i}`} className="block text-xs font-medium text-foreground">
-                    {t("admin.docsSettings.pageId")}
-                  </label>
-                  <input
-                    id={`page-id-${i}`}
-                    value={p.id ?? ""}
-                    readOnly={idLocked(p)}
-                    onChange={(e) => patchPage(i, { id: e.target.value })}
-                    placeholder="rate-limits"
-                    className={`mt-1 h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm ${
-                      idLocked(p) ? "opacity-70" : ""
-                    }`}
+              <div className="flex items-start gap-2 px-3 py-2">
+                <button
+                  type="button"
+                  onClick={() => patchPage(i, { open: !isOpen })}
+                  aria-expanded={isOpen}
+                  aria-controls={isOpen ? `page-fields-${i}` : undefined}
+                  className="flex min-w-0 flex-1 items-start gap-2 py-1 text-left"
+                >
+                  <ChevronDown
+                    className={cn(
+                      "mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                      !isOpen && "-rotate-90",
+                    )}
                   />
-                </div>
-                <div className="min-w-40 flex-1">
-                  <label htmlFor={`page-title-${i}`} className="block text-xs font-medium text-foreground">
-                    {t("admin.docsSettings.pageTitle")}
-                  </label>
-                  <input
-                    id={`page-title-${i}`}
-                    value={p.title ?? ""}
-                    onChange={(e) => patchPage(i, { title: e.target.value })}
-                    className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  />
-                </div>
-                <div className="flex items-end gap-1.5 pb-0.5">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-foreground">
+                      {p.title?.trim() || t("admin.docsSettings.pageUntitled")}
+                    </span>
+                    <span className="block truncate font-mono text-xs text-muted-foreground">
+                      {p.id?.trim() || "—"}
+                    </span>
+                  </span>
+                  {p.hidden && (
+                    <Badge tone="neutral" className="mt-0.5">
+                      {t("admin.docsSettings.pageDraftBadge")}
+                    </Badge>
+                  )}
+                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
                   <Button
                     size="sm"
                     variant="outline"
@@ -227,45 +251,81 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
                 </div>
               </div>
 
-              <div>
-                <label htmlFor={`page-body-${i}`} className="block text-xs font-medium text-foreground">
-                  {t("admin.docsSettings.pageBody")}
-                </label>
-                <textarea
-                  id={`page-body-${i}`}
-                  value={p.body ?? ""}
-                  onChange={(e) => patchPage(i, { body: e.target.value })}
-                  rows={10}
-                  className="mt-1 w-full rounded-md border border-input bg-background p-3 font-mono text-xs leading-relaxed"
-                />
-              </div>
-
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <input
-                  type="checkbox"
-                  checked={p.hidden ?? false}
-                  onChange={(e) => patchPage(i, { hidden: e.target.checked })}
-                />
-                {t("admin.docsSettings.pageHidden")}
-              </label>
-
+              {/* Outside the folded fields: a row that is refused has to say so
+                  while it is shut, or the list looks healthy and the save
+                  button refuses to work for no visible reason. */}
               {problem && (
-                <p className="text-xs text-destructive">
+                <p className="px-3 pb-2 pl-9 text-xs text-destructive">
                   {problem === t("admin.docsSettings.pageDuplicate")
                     ? problem
                     : t("admin.docsSettings.pageInvalidId")}
                 </p>
+              )}
+
+              {isOpen && (
+                <div id={`page-fields-${i}`} className="space-y-3 border-t px-3 pb-3 pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-40 flex-1">
+                      <label htmlFor={`page-id-${i}`} className="block text-xs font-medium text-foreground">
+                        {t("admin.docsSettings.pageId")}
+                      </label>
+                      <input
+                        id={`page-id-${i}`}
+                        value={p.id ?? ""}
+                        readOnly={idLocked(p)}
+                        onChange={(e) => patchPage(i, { id: e.target.value })}
+                        placeholder="rate-limits"
+                        className={`mt-1 h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm ${
+                          idLocked(p) ? "opacity-70" : ""
+                        }`}
+                      />
+                    </div>
+                    <div className="min-w-40 flex-1">
+                      <label htmlFor={`page-title-${i}`} className="block text-xs font-medium text-foreground">
+                        {t("admin.docsSettings.pageTitle")}
+                      </label>
+                      <input
+                        id={`page-title-${i}`}
+                        value={p.title ?? ""}
+                        onChange={(e) => patchPage(i, { title: e.target.value })}
+                        className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor={`page-body-${i}`} className="block text-xs font-medium text-foreground">
+                      {t("admin.docsSettings.pageBody")}
+                    </label>
+                    <textarea
+                      id={`page-body-${i}`}
+                      value={p.body ?? ""}
+                      onChange={(e) => patchPage(i, { body: e.target.value })}
+                      rows={10}
+                      className="mt-1 w-full rounded-md border border-input bg-background p-3 font-mono text-xs leading-relaxed"
+                    />
+                  </div>
+
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <input
+                      type="checkbox"
+                      checked={p.hidden ?? false}
+                      onChange={(e) => patchPage(i, { hidden: e.target.checked })}
+                    />
+                    {t("admin.docsSettings.pageHidden")}
+                  </label>
+                </div>
               )}
             </div>
           );
         })}
       </div>
 
-      <div className="mt-3 space-y-2">
+      <div className="mt-3">
         <Button size="sm" variant="outline" onClick={addPage}>
           {t("admin.docsSettings.pageNew")}
         </Button>
-        </div>
+      </div>
 
       <div className="mt-4 flex items-center gap-3">
         <Button
@@ -289,6 +349,6 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
           </span>
         )}
       </div>
-    </Card>
+    </CollapsibleCard>
   );
 }

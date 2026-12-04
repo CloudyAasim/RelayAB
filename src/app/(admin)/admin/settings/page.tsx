@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { cachedGetSettings } from "@/lib/db/data-cache";
 import { loadConfig } from "@/lib/config";
-import { Card } from "@/components/ui/Card";
+import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
 import { SettingsForm } from "./SettingsForm";
@@ -18,6 +18,10 @@ export const dynamic = "force-dynamic";
  * used to be one component and one button, which meant saving the support
  * contact also rewrote the custom pages and the per-model notes from whatever
  * the form happened to be holding.
+ *
+ * Every card folds and starts folded: the page is visited to change one thing,
+ * and the header of each card already shows the current value. The bodies stay
+ * mounted so collapsing never discards half-typed edits.
  *
  * The per-model notes are not here at all any more — they are a list over every
  * model the deployment serves, and they have their own page.
@@ -71,33 +75,36 @@ export default async function SettingsPage() {
       {/* No description: the three cards below are the page's contents, and
           they are titled. */}
       <SectionPageLayout.Content>
-        <div className="space-y-6">
-          <Card className="max-w-2xl">
-            <div className="space-y-6">
-              <div>
-                <h3 className="text-lg font-medium mb-1">{t("admin.settings.publicUrl")}</h3>
-                <p className="mb-3 text-sm text-muted-foreground">
-                  {t("admin.settings.publicUrlHint")}
-                </p>
-                <SettingsForm currentUrl={currentUrl} envConfigured={!!envPublicUrl} />
-              </div>
-              <div className="border-t pt-4">
-                <h3 className="text-lg font-medium mb-1">{t("admin.settings.consoleUrl")}</h3>
-                <p className="mb-3 text-sm text-muted-foreground">
-                  {t("admin.settings.consoleUrlHint")}
-                </p>
-                <SettingsForm
-                  currentUrl={currentConsoleUrl}
-                  envConfigured={!!envConsoleUrl}
-                  field="consoleUrl"
-                  placeholder="https://platform.example.com"
-                />
-              </div>
-            </div>
-          </Card>
+        <div className="grid items-start gap-4 lg:grid-cols-2">
+          <CollapsibleCard
+            title={t("admin.settings.publicUrl")}
+            description={t("admin.settings.publicUrlHint")}
+            meta={currentUrl || t("admin.settings.notSet")}
+            keepMounted
+          >
+            <SettingsForm currentUrl={currentUrl} envConfigured={!!envPublicUrl} />
+          </CollapsibleCard>
 
-          <DocsSiteForm initial={site} />
-          <DocsPagesForm initial={docsPages} />
+          <CollapsibleCard
+            title={t("admin.settings.consoleUrl")}
+            description={t("admin.settings.consoleUrlHint")}
+            meta={currentConsoleUrl || t("admin.settings.consoleFollows")}
+            keepMounted
+          >
+            <SettingsForm
+              currentUrl={currentConsoleUrl}
+              envConfigured={!!envConsoleUrl}
+              field="consoleUrl"
+              placeholder="https://platform.example.com"
+            />
+          </CollapsibleCard>
+
+          <div className="lg:col-span-2">
+            <DocsSiteForm initial={site} defaultOpen={false} />
+          </div>
+          <div className="lg:col-span-2">
+            <DocsPagesForm initial={docsPages} defaultOpen={false} />
+          </div>
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

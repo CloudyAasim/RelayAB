@@ -352,6 +352,9 @@ const zhCN: Dict = {
   "admin.docsSettings.pagesDesc": "写给自己的用户看的参数参考，展示为文档里的「参数指南」，和「接入指南」并列。一页只写一类。",
   "admin.docsSettings.pagesEmpty": "还没有自定义页面。",
   "admin.docsSettings.pageNew": "新增一页",
+  "admin.docsSettings.pageUntitled": "未命名页面",
+  "admin.docsSettings.pageCount": "{n} 页",
+  "admin.docsSettings.pageDraftBadge": "草稿",
   "admin.docsSettings.pageId": "页面标识（URL 里用的，小写字母/数字/中划线）",
   "admin.docsSettings.pageTitle": "标题",
   "admin.docsSettings.pageBody": "正文（支持 Markdown）",
@@ -1170,6 +1173,8 @@ const zhCN: Dict = {
   "admin.settings.envOverride": "数据库设置会覆盖环境变量配置。",
   "admin.settings.consoleUrl": "控制面板域名",
   "admin.settings.consoleUrlHint": "登录、文档、站点地图等绝对链接使用的地址；不填时与环境变量 RELAY_CONSOLE_URL 或标准 API 域名相同。会话 Cookie 绑定主机，改动后需要重新登录。",
+  "admin.settings.notSet": "未配置",
+  "admin.settings.consoleFollows": "未设置时跟随标准 API 域名",
 
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "管理员文档",
@@ -1988,6 +1993,7 @@ const zhCN: Dict = {
   "admin.docsSettings.siteDesc": "显示在用户文档页顶部。",
   "admin.docsSettings.siteName": "站点名称",
   "admin.docsSettings.siteNameHint": "留空则显示 RelayAB",
+  "admin.docsSettings.siteUnset": "未填写站点名称",
   "admin.docsSettings.siteDescription": "一句话简介",
   "admin.docsSettings.supportContact": "问题反馈方式",
   "admin.docsSettings.supportContactHint": "邮箱、群链接等，会显示给用户",
@@ -2343,6 +2349,9 @@ const en: Dict = {
   "admin.docsSettings.pagesDesc": "Prose you write for your users. Pick the chapter it belongs to and it appears at the end of that chapter.",
   "admin.docsSettings.pagesEmpty": "No custom pages yet.",
   "admin.docsSettings.pageNew": "New page",
+  "admin.docsSettings.pageUntitled": "Untitled page",
+  "admin.docsSettings.pageCount": "{n} pages",
+  "admin.docsSettings.pageDraftBadge": "Draft",
   "admin.docsSettings.pageId": "Page id (used in the URL; lowercase, digits, dashes)",
   "admin.docsSettings.pageTitle": "Title",
   "admin.docsSettings.pageBody": "Body (Markdown)",
@@ -3168,6 +3177,8 @@ const en: Dict = {
   "admin.settings.envOverride": "Database settings will override environment variable.",
   "admin.settings.consoleUrl": "Console domain",
   "admin.settings.consoleUrlHint": "Used for absolute links (sign-in, docs, sitemap). Falls back to RELAY_CONSOLE_URL, then to the standard API domain. Session cookies are host-scoped, so changing it signs users out.",
+  "admin.settings.notSet": "Not set",
+  "admin.settings.consoleFollows": "Follows the standard API domain when unset",
 
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "Admin Docs",
@@ -3993,6 +4004,7 @@ const en: Dict = {
   "admin.docsSettings.siteDesc": "Shown at the top of the user docs page.",
   "admin.docsSettings.siteName": "Site name",
   "admin.docsSettings.siteNameHint": "Leave blank to show RelayAB",
+  "admin.docsSettings.siteUnset": "No site name yet",
   "admin.docsSettings.siteDescription": "One-line description",
   "admin.docsSettings.supportContact": "Where to send problems",
   "admin.docsSettings.supportContactHint": "An address or a group link. Shown to users.",
