@@ -1,9 +1,23 @@
 /**
  * Table — a data table on the Breeze skeleton.
  *
- * Look — a tinted head band (`bg-muted/60 text-foreground/70 text-xs
+ * Look — a tinted head band (`bg-muted/50 text-muted-foreground text-xs
  * font-semibold`), hairline row separators at full `--border`, one hover
- * surface (`hover:bg-muted/40`), and uniform cells.
+ * surface (`hover:bg-accent`), and uniform cells.
+ *
+ * The hover used to be `bg-muted/40`. `--accent` is the token the theme
+ * reserves for exactly this — `globals.css` calls it "the pastel selection
+ * tint, a hover surface, not a colour of its own" — and the rest of the app
+ * already hovered with `accent`, so the table was the one surface that
+ * answered a pointer in a different colour. The head label is
+ * `text-muted-foreground` rather than a 70% mix of the body ink: a header is
+ * a label, not text at reduced contrast, and the muted token carries exactly
+ * that role.
+ *
+ * `tabular-nums` on the table root: every numeric column in the app (credits,
+ * tokens, counts, dates) then holds its columns still when the digits change
+ * width, which is the difference between a column you can scan and one that
+ * shivers on refresh. It costs nothing on Chinese text.
  *
  * The separators used to be `divide-border/60`, and a 60% mix of the border
  * token on a white card was invisible on most screens: rows merged into one
@@ -50,7 +64,7 @@ export function Table({
       )}
     >
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm">{children}</table>
+        <table className="w-full text-left text-sm tabular-nums">{children}</table>
       </div>
     </div>
   );
@@ -58,7 +72,7 @@ export function Table({
 
 export function THead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-border bg-muted/60">
+    <thead className="border-b border-border bg-muted/50">
       {children}
     </thead>
   );
@@ -70,7 +84,7 @@ export function TBody({ children }: { children: ReactNode }) {
 
 export function TR({ children, className, ...rest }: HTMLAttributes<HTMLTableRowElement> & { children: ReactNode }) {
   return (
-    <tr className={cn("transition-colors hover:bg-muted/40", className)} {...rest}>
+    <tr className={cn("transition-colors hover:bg-accent", className)} {...rest}>
       {children}
     </tr>
   );
@@ -80,7 +94,7 @@ export function TH({ children, className, ...rest }: HTMLAttributes<HTMLTableCel
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-3 py-3 align-middle text-xs font-semibold text-foreground/70 sm:px-4",
+        "whitespace-nowrap px-3 py-3 align-middle text-xs font-semibold text-muted-foreground sm:px-4",
         className,
       )}
       {...rest}
