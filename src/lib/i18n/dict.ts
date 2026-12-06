@@ -90,8 +90,6 @@ const zhCN: Dict = {
   "nav.searchProviders": "搜索提供商",
   "nav.providers": "提供商",
   "nav.plans": "套餐",
-  "nav.planUsage": "套餐统计",
-  "admin.planUsage.title": "套餐统计",
   "admin.planUsage.desc": "每个套餐、每个持有该套餐密钥的账号，以及上游返回的用量。这些数字不从中转站的积分里扣。",
   "admin.planUsage.empty": "还没有套餐",
   "admin.planUsage.emptyDesc": "在「提供商 → 套餐」里创建。",
@@ -684,6 +682,7 @@ const zhCN: Dict = {
   "usage.scope.all": "全部",
   "usage.scope.key": "指定密钥",
   "usage.scope.model": "指定模型",
+  "usage.scope.plan": "套餐",
   "usage.scope.keyPlaceholder": "选择密钥",
   "usage.scope.modelPlaceholder": "选择模型",
   "usage.scope.apply": "应用",
@@ -1333,8 +1332,8 @@ const zhCN: Dict = {
   "admin.docs.usage.title": "用量统计",
   "admin.docs.usage.desc": "用户与管理员各有一份用量页，聚合口径一致。",
   "admin.docs.usage.rule1": "顶部显示余额与累计消耗；下方按所选时间范围给出趋势图与明细表。",
-  "admin.docs.usage.rule2": "时间范围：今天 / 近 7 天 / 近 30 天 / 全部；统计范围：全部 / 指定密钥 / 指定模型。",
-  "admin.docs.usage.rule3": "指标可切换为积分 / Tokens / 请求次数；明细表按所选指标排序。",
+  "admin.docs.usage.rule2": "时间范围：今天 / 近 7 天 / 近 30 天 / 全部；统计范围：全部 / 指定密钥 / 指定模型 / 套餐。",
+  "admin.docs.usage.rule3": "指标可切换为积分 / Tokens / 请求次数；明细表按所选指标排序。「套餐」没有积分，指标从 Tokens 起，数字也不从中转站积分里扣。",
   "admin.docs.usage.rule4": "媒体调用按「件」计费，明细里的「张数」列即产出的图片/音频数量。",
   "admin.docs.usage.rule5":
     "开了「用我的账号身份」的用户，明细里会出现一把名为「AI 助手专用」的密钥——那是助手代其发起的调用所记的账，扣的是同一个余额池。它不出现在该用户的密钥列表里（不可用，也不占密钥数上限），但会出现在用量页，因为它问的是「余额能经过哪些密钥」而不是「这个人能用哪些密钥」。",
@@ -2026,7 +2025,7 @@ const zhCN: Dict = {
   // it matters — what changing something here actually does. A page whose
   // only label is its title makes the reader guess; these are the sentences
   // that answer "what am I looking at, and what happens if I touch it".
-  "usage.description": "数字来自用量日志，可能有轻微延迟。",
+  "usage.description": "数字来自用量日志，可能有轻微延迟。切到「套餐」可看上游套餐用量——那部分不从中转站积分里扣。",
   "admin.keys.description": "密钥只显示一次，丢失只能重建。",
   "admin.modelNotes.description": "助手与用户文档都会读它。",
   "admin.mediaProviders.empty.description":
@@ -2092,8 +2091,6 @@ const en: Dict = {
   "nav.searchProviders": "Search providers",
   "nav.providers": "Providers",
   "nav.plans": "Plans",
-  "nav.planUsage": "Plan usage",
-  "admin.planUsage.title": "Plan usage",
   "admin.planUsage.desc": "Every plan, every account holding a key for it, and the usage the vendor reported. These numbers are not deducted from relay credits.",
   "admin.planUsage.empty": "No plans yet",
   "admin.planUsage.emptyDesc": "Create one under Providers → Plans.",
@@ -2690,6 +2687,7 @@ const en: Dict = {
   "usage.scope.all": "All",
   "usage.scope.key": "By key",
   "usage.scope.model": "By model",
+  "usage.scope.plan": "Plans",
   "usage.scope.keyPlaceholder": "Select a key",
   "usage.scope.modelPlaceholder": "Select a model",
   "usage.scope.apply": "Apply",
@@ -3342,8 +3340,8 @@ const en: Dict = {
   "admin.docs.usage.title": "Usage stats",
   "admin.docs.usage.desc": "Users and admins each get a usage screen, computed the same way.",
   "admin.docs.usage.rule1": "The top shows the remaining balance and lifetime spend; below is the trend chart and breakdown for the selected window.",
-  "admin.docs.usage.rule2": "Range: today / last 7 days / last 30 days / all time. Scope: all / one key / one model.",
-  "admin.docs.usage.rule3": "The metric can be credits / tokens / requests; the breakdown table is ranked by the selected metric.",
+  "admin.docs.usage.rule2": "Range: today / last 7 days / last 30 days / all time. Scope: all / one key / one model / plans.",
+  "admin.docs.usage.rule3": "The metric can be credits / tokens / requests; the breakdown table is ranked by the selected metric. Plans have no credits — that scope starts at tokens, and its figures are not deducted from relay credits.",
   "admin.docs.usage.rule4": "Media calls are billed per item — the \"Items\" column is the number of images/audio files produced.",
   "admin.docs.usage.rule5":
     "For a user who has switched on \"act as me\", the breakdown shows a key named \"AI assistant only\". That is where the assistant's calls on their behalf are recorded, drawn from the same balance. It does not appear in that user's own key list — it is not usable by them and does not count against their key cap — but it does appear in usage, because usage asks which keys the balance can pass through, not which keys the person can use.",
@@ -4041,7 +4039,7 @@ const en: Dict = {
   // One sentence under each page's title: what the page is for, and — where
   // it matters — what changing something here actually does.
   "usage.description":
-    "The numbers come from the usage log, so they can lag by a moment.",
+    "The numbers come from the usage log, so they can lag by a moment. Switch scope to plans for the vendor's own plan usage — those figures are not deducted from relay credits.",
   "admin.keys.description":
     "A key is shown once — if it is lost, it has to be replaced.",
   "admin.modelNotes.description": "The assistant and the user docs read them.",

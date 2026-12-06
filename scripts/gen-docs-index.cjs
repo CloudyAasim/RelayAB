@@ -319,7 +319,8 @@ const TITLES = {
   "admin:media": "媒体适配：spec 怎么写、request/response 映射",
   "admin:search": "网页搜索：SearXNG 后端、开关、按次计费、面板与排查",
   "admin:spec-check": "spec 自检：怎么验证一份 spec 写对了",
-  "admin:usage": "用量与统计",
+  "admin:usage":
+    "用量与统计：中转额度和套餐两个账本，按范围（全部 / 密钥 / 模型 / 套餐）、时间与指标查看趋势和明细，套餐用量不从中转积分里扣",
   "admin:trouble": "排错：常见报错与对应原因",
   "admin:ops": "运维命令：建管理员、改密码、换密钥、查用量（命令是页面上的字面量，read_docs 读不到）",
 };
