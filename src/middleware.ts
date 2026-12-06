@@ -9,6 +9,8 @@
  * - Answers CORS preflights and stamps CORS response headers on the public
  *   OpenAI/Anthropic surface, so browser-hosted clients (the ONLYOFFICE AI
  *   plugin, the OpenAI SDK in a web app, ...) can read the responses.
+ * - Forwards the retired `/admin/plan-usage` screen to the merged usage page
+ *   (plan is a scope there), keeping the reader's query string.
  * - Remembers the usage screens' last-used view (range/scope/metric/…)
  *   in a cookie and replays it when the URL carries no view params.
  * - Returns early for static / public assets.
@@ -21,6 +23,10 @@ import {
   isCorsPathname,
 } from "@/lib/http/cors";
 import { usageViewCookieName, usageViewFromParams } from "@/lib/usage/view-prefs";
+import {
+  PLAN_USAGE_PATH,
+  planUsageRedirectSearch,
+} from "@/lib/usage/legacy-plan-usage";
 import { isKnownDocsPath } from "@/lib/docs/sections";
 import {
   classifyHost,
@@ -121,6 +127,18 @@ export function middleware(request: NextRequest) {
     if (!pathAllowed(surface, cleanPath)) {
       return new NextResponse("Not Found", { status: 404 });
     }
+  }
+
+  // The retired plan-usage screen forwards to the merged usage page. Done here
+  // for the same reason as the docs redirect below: the console streams, so a
+  // redirect() from the page body cannot set a status and visitors get a 200
+  // with a client-side hop instead of a real 307.
+  const planUsageSearch = planUsageRedirectSearch(cleanPath, url.searchParams);
+  if (planUsageSearch) {
+    const target = url.clone();
+    target.pathname = PLAN_USAGE_PATH;
+    target.search = planUsageSearch;
+    return NextResponse.redirect(target);
   }
 
   // Unknown docs slug → back to that surface's index. Done here (not in the
