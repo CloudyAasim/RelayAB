@@ -6,7 +6,7 @@ interface Option {
   label: string;
 }
 
-type Scope = "all" | "key" | "model";
+type Scope = "all" | "key" | "model" | "plan";
 
 interface Props {
   basePath: string;
@@ -22,6 +22,11 @@ interface Props {
     all: string;
     key: string;
     model: string;
+    /**
+     * Only the admin page has the plan ledger. Omitting the label hides the tab
+     * rather than showing users a scope whose data is not theirs to read.
+     */
+    plan?: string;
     keyPlaceholder: string;
     modelPlaceholder: string;
     apply: string;
@@ -29,9 +34,10 @@ interface Props {
 }
 
 /**
- * "统计范围" control: chart the whole deployment/account, or narrow it to one
- * key or one model. The tabs are plain links; the entity picker is a GET form,
- * so both work without client JS and produce shareable URLs.
+ * "统计范围" control: chart the whole deployment/account, narrow it to one key
+ * or one model, or switch to the plan ledger. The tabs are plain links; the
+ * entity picker is a GET form, so both work without client JS and produce
+ * shareable URLs.
  */
 export function UsageScopePicker({
   basePath,
@@ -56,12 +62,22 @@ export function UsageScopePicker({
     { value: "all", label: labels.all },
     { value: "key", label: labels.key },
     { value: "model", label: labels.model },
+    ...(labels.plan ? [{ value: "plan" as const, label: labels.plan }] : []),
   ];
 
   const hrefForTab = (value: Scope) => {
     if (value === "all") return hrefFor({ scope: "all", keyId: undefined, model: undefined });
     if (value === "key")
       return hrefFor({ scope: "key", model: undefined, keyId: keyId || keys[0]?.value });
+    if (value === "plan")
+      // Credits do not exist on this ledger, so the default tab is tokens; the
+      // redirect from the old page rewrites it the same way.
+      return hrefFor({
+        scope: "plan",
+        keyId: undefined,
+        model: undefined,
+        metric: params.metric === "credits" ? "tokens" : params.metric,
+      });
     return hrefFor({ scope: "model", keyId: undefined, model: model || models[0]?.value });
   };
 

@@ -110,10 +110,10 @@ export const ADMIN_NAV: NavSection[] = [
       { href: "/admin", labelKey: "nav.overview", titleKey: "admin.overview.title", icon: LayoutDashboard, exact: true },
       { href: "/admin/users", labelKey: "nav.users", titleKey: "admin.users.title", icon: Users },
       { href: "/admin/keys", labelKey: "nav.keys", titleKey: "admin.keys.title", icon: KeyRound },
+      // One entry: plan usage is a scope tab inside this page, not a page of its
+      // own. Its ledger is separate (paid upstream, never deducted here), but
+      // the question — what was used, by whom, over what window — is the same.
       { href: "/admin/usage", labelKey: "nav.usage", titleKey: "usage.title", icon: BarChart3 },
-      // Plan usage is its own ledger: paid upstream, never deducted here, so it
-      // gets a page beside usage rather than a table inside it.
-      { href: "/admin/plan-usage", labelKey: "nav.planUsage", titleKey: "admin.planUsage.title", icon: Package },
       {
         href: "/admin/providers",
         labelKey: "nav.providers",

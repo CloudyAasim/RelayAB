@@ -229,7 +229,7 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   {
     surface: "admin",
     id: "usage",
-    summary: "用量与统计",
+    summary: "用量与统计：中转额度和套餐两个账本，按范围（全部 / 密钥 / 模型 / 套餐）、时间与指标查看趋势和明细，套餐用量不从中转积分里扣",
     keys: ["admin.docs.usage.title","admin.docs.usage.desc","admin.docs.usage.rule1","admin.docs.usage.rule2","admin.docs.usage.rule3","admin.docs.usage.rule4","admin.docs.usage.rule5","usage.title"],
   },
   {

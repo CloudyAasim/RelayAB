@@ -60,7 +60,9 @@ const ROUTES = [
   ["admin-docs", "/admin/docs", "admin"],
   ["admin-docs-provider", "/admin/docs/provider", "admin"],
   ["admin-plans", "/admin/plans", "admin"],
-  ["admin-plan-usage", "/admin/plan-usage", "admin"],
+  // Plan usage is a scope of the usage page, not a route of its own; shoot it
+  // there so the second ledger stays in the visual sweep.
+  ["admin-usage-plan", "/admin/usage?scope=plan", "admin"],
   // Usage is a section of the dashboard now, so it has no route of its own to
   // capture: a second entry would only photograph the same page twice.
   ["user-dashboard", "/dashboard", "user"],

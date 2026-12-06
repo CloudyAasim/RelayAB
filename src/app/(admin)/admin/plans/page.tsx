@@ -96,7 +96,7 @@ export default async function PlansPage() {
                 <TR key={p.id}>
                   <TD>
                     <Link
-                      href={`/admin/plan-usage#plan-${p.id}`}
+                      href={`/admin/usage?scope=plan#plan-${p.id}`}
                       className="flex items-center gap-2 font-medium text-foreground hover:underline"
                     >
                       {p.name}
