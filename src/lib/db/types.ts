@@ -136,39 +136,31 @@ export const DEFAULT_USER_ALLOCATION = Object.freeze({
 });
 
 /**
- * A named allocation template.
+ * A named access-scope template.
+ *
+ * ## Scope only — never quota
+ *
+ * A group answers "which models, search services and plans may these accounts
+ * reach", and nothing else. Quota and the active-key cap describe what an
+ * account *has*; they are set per account and must survive any group edit, so
+ * the template deliberately does not carry them.
  *
  * ## Why a template and not an inheritance
  *
  * The group's values are **copied** onto every member when the group is
  * assigned, and copied again when the group is edited. The user row stays the
- * single source of truth for everything that enforces a limit — model access,
- * quota checks, key caps, the two summaries — so an execution path can never
- * disagree with what the screens advertise.
+ * single source of truth for every enforcement point, so an execution path can
+ * never disagree with what the screens advertise.
  *
- * A live lookup would have been smaller, but it puts a join in front of every
- * model check and every quota read, and that is the one place this app cannot
- * afford to be slow or clever.
- *
- * `quotaUsed` is deliberately not here. It belongs to the account, not the
- * template: editing a group must not reset what its members have spent.
+ * A live lookup would have been smaller, but it puts a join in front of the
+ * hottest read in the app and lets a member's access change underneath a
+ * request already in flight.
  */
 export const UserGroupSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1).max(64),
   description: z.string().nullable().default(null),
-  // ----- Admin-controlled policy, same shape as a user's (see above) -----
-  quotaType: QuotaTypeSchema.default(DEFAULT_USER_ALLOCATION.quotaType),
-  quotaLimit: z
-    .number()
-    .int()
-    .nonnegative()
-    .default(DEFAULT_USER_ALLOCATION.quotaLimit),
-  maxActiveKeys: z
-    .number()
-    .int()
-    .nonnegative()
-    .default(DEFAULT_USER_ALLOCATION.maxActiveKeys),
+  // ----- Access scope, same shape as a user's (see above) -----
   allowedModels: z.array(z.string()).default([]),
   allowedSearchProviders: z.array(z.string()).default([]),
   allowedPlans: z.array(z.string()).default([]),
@@ -177,15 +169,10 @@ export const UserGroupSchema = z.object({
 });
 export type UserGroup = z.infer<typeof UserGroupSchema>;
 
-/** The policy fields a group carries — the ones assignment copies onto a user. */
+/** The access-scope fields a group carries — what assignment copies onto a user. */
 export type AllocationPolicy = Pick<
   UserGroup,
-  | "quotaType"
-  | "quotaLimit"
-  | "maxActiveKeys"
-  | "allowedModels"
-  | "allowedSearchProviders"
-  | "allowedPlans"
+  "allowedModels" | "allowedSearchProviders" | "allowedPlans"
 >;
 
 export const UserSchema = z.object({

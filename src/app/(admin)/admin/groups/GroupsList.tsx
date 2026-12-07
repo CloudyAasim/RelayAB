@@ -9,8 +9,6 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Tab
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
-import type { TFunction } from "@/lib/i18n/types";
-import { formatCredits, formatNumber } from "@/lib/utils";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { UserGroup } from "@/lib/db/types";
 import { Layers, Pencil, Trash2 } from "lucide-react";
@@ -38,14 +36,6 @@ interface GroupsListProps {
   modelGroups: ModelGroup[];
   searchServices: SearchServiceOption[];
   plans: PlanOption[];
-}
-
-/** The group's pool, in the unit it is denominated in. */
-function quotaLabel(t: TFunction, group: UserGroup): string {
-  if (group.quotaLimit === 0) return t("admin.users.allocation.noPool");
-  return group.quotaType === "tokens"
-    ? `${formatNumber(group.quotaLimit)} tokens`
-    : `${formatCredits(group.quotaLimit)} ${t("admin.keys.create.quotaType.credits")}`;
 }
 
 export function GroupsList({
@@ -166,11 +156,11 @@ export function GroupsList({
               <TR>
                 <TH>{t("admin.groups.column.name")}</TH>
                 <TH>{t("admin.groups.column.members")}</TH>
-                <TH>{t("admin.groups.column.quota")}</TH>
                 <TH>{t("admin.groups.column.models")}</TH>
                 <TH className="hidden xl:table-cell">
-                  {t("admin.groups.column.maxActiveKeys")}
+                  {t("admin.groups.column.searchServices")}
                 </TH>
+                <TH className="hidden xl:table-cell">{t("admin.groups.column.plans")}</TH>
                 <TH className="w-28 text-right">{t("common.actions")}</TH>
               </TR>
             </THead>
@@ -191,7 +181,6 @@ export function GroupsList({
                   <TD className="whitespace-nowrap text-muted-foreground">
                     {t("admin.groups.members", { count: group.memberCount })}
                   </TD>
-                  <TD className="whitespace-nowrap">{quotaLabel(t, group)}</TD>
                   <TD className="whitespace-nowrap">
                     <AllowedModelsSummary
                       allowedModels={group.allowedModels}
@@ -199,9 +188,16 @@ export function GroupsList({
                     />
                   </TD>
                   <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
-                    {group.maxActiveKeys > 0
-                      ? group.maxActiveKeys
-                      : t("admin.users.allocation.uncapped")}
+                    {group.allowedSearchProviders.length === 0
+                      ? t("admin.users.allocation.allSearchServicesToggle")
+                      : t("admin.groups.countSelected", {
+                          count: group.allowedSearchProviders.length,
+                        })}
+                  </TD>
+                  <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
+                    {group.allowedPlans.length === 0
+                      ? t("admin.users.allocation.noPlansConfigured")
+                      : t("admin.groups.countSelected", { count: group.allowedPlans.length })}
                   </TD>
                   <TD className="text-right">
                     <div className="flex items-center justify-end gap-1">

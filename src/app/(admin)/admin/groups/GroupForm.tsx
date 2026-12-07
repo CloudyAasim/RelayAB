@@ -7,10 +7,9 @@ import { GrantChecklist } from "@/components/admin/GrantChecklist";
 import { ModelAccessField } from "@/components/models/ModelAccessField";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
-import { CREDIT_SCALE } from "@/lib/quota/credits";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { UserGroup } from "@/lib/db/types";
-import { Layers, ListChecks, Package, Search, Wallet } from "lucide-react";
+import { Layers, ListChecks, Package, Search } from "lucide-react";
 
 interface SearchServiceOption {
   serviceId: string;
@@ -36,12 +35,14 @@ interface GroupFormProps {
 }
 
 /**
- * One group's template: the same six policy fields an account carries.
+ * One group's template: which models, search services and plans its members
+ * may reach.
  *
  * The save is the only place where a group and its members are written, and the
- * repository pushes the new policy onto every member in the same transaction.
- * This form therefore never touches accounts itself — it only describes what
- * they should look like.
+ * repository pushes the new scope onto every member in the same transaction.
+ * This form therefore never touches accounts itself — it only describes the
+ * access they should have. Quota and the key cap are per-account and are not
+ * part of a group.
  */
 export function GroupForm({
   group,
@@ -57,15 +58,6 @@ export function GroupForm({
 
   const [name, setName] = useState(group?.name ?? "");
   const [description, setDescription] = useState(group?.description ?? "");
-  const [quotaType, setQuotaType] = useState<"credits" | "tokens">(
-    group?.quotaType ?? "credits",
-  );
-  const [quotaLimit, setQuotaLimit] = useState(
-    group?.quotaType === "credits"
-      ? String(group.quotaLimit / CREDIT_SCALE)
-      : String(group?.quotaLimit ?? 0),
-  );
-  const [maxActiveKeys, setMaxActiveKeys] = useState(String(group?.maxActiveKeys ?? 0));
   const [selectedModels, setSelectedModels] = useState<Set<string>>(
     new Set(group?.allowedModels ?? []),
   );
@@ -143,12 +135,6 @@ export function GroupForm({
           body: JSON.stringify({
             name: trimmedName,
             description: description.trim() || null,
-            quotaType,
-            quotaLimit:
-              quotaType === "credits"
-                ? Math.round(Number(quotaLimit) * CREDIT_SCALE)
-                : Number(quotaLimit),
-            maxActiveKeys: Number(maxActiveKeys),
             allowedModels: allModels ? [] : Array.from(selectedModels),
             allowedSearchProviders: allSearch ? [] : Array.from(selectedSearch),
             allowedPlans: Array.from(selectedPlans),
@@ -202,47 +188,6 @@ export function GroupForm({
             {t("admin.groups.form.propagate", { count: memberCount })}
           </p>
         )}
-      </section>
-
-      {/* ---- Quota ---- */}
-      <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <Wallet className="h-4 w-4 text-muted-foreground" />
-          {t("admin.groups.quota.title")}
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <label className="block text-sm font-medium text-foreground">
-              {t("admin.users.allocation.quotaType")}
-            </label>
-            <select
-              value={quotaType}
-              onChange={(e) => setQuotaType(e.target.value as "credits" | "tokens")}
-              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <option value="credits">{t("admin.keys.create.quotaType.credits")}</option>
-              <option value="tokens">{t("admin.keys.create.quotaType.tokens")}</option>
-            </select>
-          </div>
-          <Input
-            label={t("admin.groups.quota.amountLabel")}
-            type="number"
-            min="0"
-            required
-            value={quotaLimit}
-            onChange={(e) => setQuotaLimit(e.target.value)}
-            hint={t("admin.groups.quota.amountHint")}
-          />
-        </div>
-        <Input
-          label={t("admin.groups.maxActiveKeys.label")}
-          type="number"
-          min="0"
-          required
-          value={maxActiveKeys}
-          onChange={(e) => setMaxActiveKeys(e.target.value)}
-          hint={t("admin.groups.maxActiveKeys.hint")}
-        />
       </section>
 
       {/* ---- Models ---- */}

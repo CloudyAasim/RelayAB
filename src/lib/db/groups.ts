@@ -1,30 +1,27 @@
 /**
  * src/lib/db/groups.ts
  *
- * Repository for `UserGroup` — the reusable allocation template an admin
+ * Repository for `UserGroup` — the reusable access-scope template an admin
  * assigns to accounts.
  *
- * ## Templates, not parents
+ * ## Scope templates, not quota templates
  *
- * A group's policy is **copied** onto every member when the group is assigned,
- * and copied again onto every member when the group is edited. All of it
- * happens in one transaction, so no member is ever half-updated.
+ * A group says which models, search services and plans its members may reach.
+ * Quota and the active-key cap are per-account resources and are never read
+ * from, written to, or reset by a group.
  *
- * Everything that enforces a limit — model access, quota checks, key caps, both
- * summaries — keeps reading `users.*`. A live lookup would have been smaller,
- * but it puts a join in front of the hottest read in the app *and* lets a
- * member's limits change underneath a request that is already in flight.
+ * ## Copied, not inherited
  *
- * `quota_used` is deliberately not part of the template: it is what the account
- * has spent, not what it is allowed to spend, so editing a group must never
- * reset it.
+ * The scope is **copied** onto every member when the group is assigned, and
+ * copied again onto every member when the group is edited. Both happen in one
+ * transaction, so no member is ever half-updated.
+ *
+ * Everything that enforces access still reads `users.*`. A live lookup would
+ * have been smaller, but it puts a join in front of the hottest read in the app
+ * *and* lets a member's access change underneath a request already in flight.
  */
 import { generateId } from "../crypto/hashing";
-import {
-  UserGroupSchema,
-  DEFAULT_USER_ALLOCATION,
-  type UserGroup,
-} from "./types";
+import { UserGroupSchema, type UserGroup } from "./types";
 import { getAll, getOne, isUniqueViolation, rowToUserGroup, run, withTransaction } from "./sqlite";
 
 // ---------------------------------------------------------------------------
@@ -52,9 +49,6 @@ export class GroupNotFoundError extends Error {
 export interface CreateGroupInput {
   name: string;
   description?: string | null;
-  quotaType?: "credits" | "tokens";
-  quotaLimit?: number;
-  maxActiveKeys?: number;
   allowedModels?: string[];
   allowedSearchProviders?: string[];
   allowedPlans?: string[];
@@ -63,9 +57,6 @@ export interface CreateGroupInput {
 export interface UpdateGroupInput {
   name?: string;
   description?: string | null;
-  quotaType?: "credits" | "tokens";
-  quotaLimit?: number;
-  maxActiveKeys?: number;
   allowedModels?: string[];
   allowedSearchProviders?: string[];
   allowedPlans?: string[];
@@ -90,13 +81,9 @@ export async function createGroup(input: CreateGroupInput): Promise<UserGroup> {
     id: generateId(),
     name: input.name.trim(),
     description: input.description ?? null,
-    quotaType: input.quotaType ?? DEFAULT_USER_ALLOCATION.quotaType,
-    quotaLimit: input.quotaLimit ?? DEFAULT_USER_ALLOCATION.quotaLimit,
-    maxActiveKeys: input.maxActiveKeys ?? DEFAULT_USER_ALLOCATION.maxActiveKeys,
     allowedModels: input.allowedModels ?? [],
-    allowedSearchProviders:
-      input.allowedSearchProviders ?? DEFAULT_USER_ALLOCATION.allowedSearchProviders,
-    allowedPlans: input.allowedPlans ?? DEFAULT_USER_ALLOCATION.allowedPlans,
+    allowedSearchProviders: input.allowedSearchProviders ?? [],
+    allowedPlans: input.allowedPlans ?? [],
     createdAt: now,
     updatedAt: now,
   });
@@ -104,17 +91,13 @@ export async function createGroup(input: CreateGroupInput): Promise<UserGroup> {
   try {
     run(
       `INSERT INTO user_groups
-         (id, name, description, quota_type, quota_limit, max_active_keys,
-          allowed_models, allowed_search_providers, allowed_plans,
-          created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+         (id, name, description, allowed_models, allowed_search_providers,
+          allowed_plans, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?)`,
       [
         group.id,
         group.name,
         group.description,
-        group.quotaType,
-        group.quotaLimit,
-        group.maxActiveKeys,
         JSON.stringify(group.allowedModels),
         JSON.stringify(group.allowedSearchProviders),
         JSON.stringify(group.allowedPlans),
@@ -168,13 +151,14 @@ export async function groupMemberCounts(): Promise<Map<string, number>> {
 // ---------------------------------------------------------------------------
 
 /**
- * Apply a partial update to a group and push the new policy onto every member.
+ * Apply a partial update to a group and push the new scope onto every member.
  *
  * The two writes share a transaction: a member that was updated while the group
- * row was not would keep limits the group no longer describes, and nothing
+ * row was not would keep access the group no longer describes, and nothing
  * would ever bring it back in line. Returns null if the group does not exist.
  *
- * `quota_used` is not in the member UPDATE — see the module comment.
+ * The member UPDATE touches only the three access columns. Quota, its usage
+ * counter and the active-key cap stay exactly as each account had them.
  */
 export async function updateGroup(
   groupId: string,
@@ -189,9 +173,6 @@ export async function updateGroup(
       ...existing,
       name: patch.name !== undefined ? patch.name.trim() : existing.name,
       description: patch.description !== undefined ? patch.description : existing.description,
-      quotaType: patch.quotaType ?? existing.quotaType,
-      quotaLimit: patch.quotaLimit ?? existing.quotaLimit,
-      maxActiveKeys: patch.maxActiveKeys ?? existing.maxActiveKeys,
       allowedModels: patch.allowedModels ?? existing.allowedModels,
       allowedSearchProviders: patch.allowedSearchProviders ?? existing.allowedSearchProviders,
       allowedPlans: patch.allowedPlans ?? existing.allowedPlans,
@@ -201,16 +182,12 @@ export async function updateGroup(
     try {
       run(
         `UPDATE user_groups SET
-           name = ?, description = ?, quota_type = ?, quota_limit = ?,
-           max_active_keys = ?, allowed_models = ?, allowed_search_providers = ?,
-           allowed_plans = ?, updated_at = ?
+           name = ?, description = ?, allowed_models = ?,
+           allowed_search_providers = ?, allowed_plans = ?, updated_at = ?
          WHERE id = ?`,
         [
           merged.name,
           merged.description,
-          merged.quotaType,
-          merged.quotaLimit,
-          merged.maxActiveKeys,
           JSON.stringify(merged.allowedModels),
           JSON.stringify(merged.allowedSearchProviders),
           JSON.stringify(merged.allowedPlans),
@@ -225,14 +202,10 @@ export async function updateGroup(
 
     run(
       `UPDATE users SET
-         quota_type = ?, quota_limit = ?, max_active_keys = ?,
          allowed_models = ?, allowed_search_providers = ?, allowed_plans = ?,
          updated_at = ?
        WHERE group_id = ?`,
       [
-        merged.quotaType,
-        merged.quotaLimit,
-        merged.maxActiveKeys,
         JSON.stringify(merged.allowedModels),
         JSON.stringify(merged.allowedSearchProviders),
         JSON.stringify(merged.allowedPlans),

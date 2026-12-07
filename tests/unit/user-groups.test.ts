@@ -2,9 +2,10 @@
  * tests/unit/user-groups.test.ts
  *
  * The group template's contract:
- *   - assignment copies the policy onto the account (materialisation),
- *   - editing a group propagates to every member, without touching quota used,
- *   - deleting a group ungroups its members but leaves their policy alone,
+ *   - assignment copies the access scope onto the account (materialisation),
+ *   - editing a group propagates the scope to every member, and never touches
+ *     quota, its usage counter or the key cap,
+ *   - deleting a group ungroups its members but leaves their scope alone,
  *   - the default group is applied only when creation does not name one,
  *   - pruning an unknown model never empties a whitelist (`[]` means "all").
  */
@@ -43,9 +44,13 @@ describe("group CRUD", () => {
 
     expect(group.name).toBe("Starter");
     expect(group.description).toBeNull();
-    expect(group.quotaLimit).toBe(0);
     expect(group.allowedModels).toEqual([]);
+    expect(group.allowedSearchProviders).toEqual([]);
     expect(group.allowedPlans).toEqual([]);
+    // Quota and the key cap are account resources and have no group column.
+    expect(group).not.toHaveProperty("quotaLimit");
+    expect(group).not.toHaveProperty("quotaType");
+    expect(group).not.toHaveProperty("maxActiveKeys");
 
     expect((await getGroupById(group.id))?.id).toBe(group.id);
     expect((await listGroups()).map((row) => row.name)).toEqual(["Starter"]);
@@ -64,7 +69,7 @@ describe("group CRUD", () => {
   });
 
   it("returns null when updating or deleting an absent group", async () => {
-    expect(await updateGroup("missing", { quotaLimit: 1 })).toBeNull();
+    expect(await updateGroup("missing", { allowedModels: ["x"] })).toBeNull();
     expect(await deleteGroup("missing")).toBe(false);
     expect(await getGroupById("")).toBeNull();
   });
@@ -85,42 +90,43 @@ describe("group CRUD", () => {
 // ---------------------------------------------------------------------------
 
 describe("default group", () => {
-  it("applies to a new account that names no group", async () => {
+  it("applies its access scope to a new account that names no group", async () => {
     const group = await createGroup({
       name: "Starter",
-      quotaType: "tokens",
-      quotaLimit: 5000,
-      maxActiveKeys: 2,
       allowedModels: ["m-1"],
       allowedSearchProviders: ["s-1"],
       allowedPlans: ["p-1"],
     });
     await setDefaultGroupId(group.id);
 
-    // The caller's own allocation loses to the group's — the template is the
-    // promise, and a stray patch must not weaken it.
+    // The caller's own scope loses to the group's — the template is the
+    // promise, and a stray patch must not weaken it. Quota is the opposite:
+    // the group has no say, so the account's own value survives.
     const user = await createUser({
       username: "alice",
       password: "pw",
-      quotaLimit: 1,
+      quotaType: "tokens",
+      quotaLimit: 5000,
+      maxActiveKeys: 2,
       allowedModels: ["ignored"],
     });
 
     expect(user.groupId).toBe(group.id);
-    expect(user.quotaType).toBe("tokens");
-    expect(user.quotaLimit).toBe(5000);
-    expect(user.maxActiveKeys).toBe(2);
     expect(user.allowedModels).toEqual(["m-1"]);
     expect(user.allowedSearchProviders).toEqual(["s-1"]);
     expect(user.allowedPlans).toEqual(["p-1"]);
+    expect(user.quotaType).toBe("tokens");
+    expect(user.quotaLimit).toBe(5000);
+    expect(user.maxActiveKeys).toBe(2);
   });
 
   it("is skipped when creation explicitly passes null", async () => {
-    const group = await createGroup({ name: "Starter", quotaLimit: 900 });
+    const group = await createGroup({ name: "Starter", allowedModels: ["m-1"] });
     await setDefaultGroupId(group.id);
 
     const user = await createUser({ username: "bob", password: "pw", groupId: null, quotaLimit: 7 });
     expect(user.groupId).toBeNull();
+    expect(user.allowedModels).toEqual([]);
     expect(user.quotaLimit).toBe(7);
   });
 
@@ -164,41 +170,40 @@ describe("default group", () => {
 // ---------------------------------------------------------------------------
 
 describe("propagation", () => {
-  it("pushes an edited policy onto every member but preserves quota used", async () => {
-    const group = await createGroup({
-      name: "Team",
+  it("pushes an edited scope onto every member but leaves quota and the key cap alone", async () => {
+    const group = await createGroup({ name: "Team", allowedModels: ["old"] });
+    const member = await createUser({
+      username: "erin",
+      password: "pw",
+      groupId: group.id,
       quotaLimit: 100,
       maxActiveKeys: 1,
-      allowedModels: ["old"],
     });
-    const member = await createUser({ username: "erin", password: "pw", groupId: group.id });
     run("UPDATE users SET quota_used = 40 WHERE id = ?", [member.id]);
 
     const updated = await updateGroup(group.id, {
-      quotaLimit: 200,
-      maxActiveKeys: 3,
       allowedModels: ["new"],
       allowedSearchProviders: ["s"],
       allowedPlans: ["p"],
     });
-    expect(updated?.quotaLimit).toBe(200);
+    expect(updated?.allowedModels).toEqual(["new"]);
 
     const after = await getUserById(member.id);
     expect(after).not.toBeNull();
     expect(after!.groupId).toBe(group.id);
-    expect(after!.quotaLimit).toBe(200);
-    expect(after!.maxActiveKeys).toBe(3);
     expect(after!.allowedModels).toEqual(["new"]);
     expect(after!.allowedSearchProviders).toEqual(["s"]);
     expect(after!.allowedPlans).toEqual(["p"]);
-    // Spending is not a template field.
+    // Account-owned resources carry on untouched, including the spending
+    // counter.
+    expect(after!.quotaLimit).toBe(100);
+    expect(after!.maxActiveKeys).toBe(1);
     expect(after!.quotaUsed).toBe(40);
   });
 
-  it("ignores allocation patches while grouped, and applies them once detached", async () => {
+  it("ignores access patches while grouped, but still applies quota patches", async () => {
     const group = await createGroup({
       name: "Team",
-      quotaLimit: 100,
       allowedModels: ["a"],
     });
     const member = await createUser({ username: "frank", password: "pw", groupId: group.id });
@@ -208,8 +213,10 @@ describe("propagation", () => {
       allowedModels: ["z"],
       displayName: "Frank",
     });
-    expect(stillGrouped!.quotaLimit).toBe(100);
+    // The group owns the scope, so the one-off model list is discarded.
     expect(stillGrouped!.allowedModels).toEqual(["a"]);
+    // Quota is the account's own, so the same patch lands.
+    expect(stillGrouped!.quotaLimit).toBe(999);
     expect(stillGrouped!.displayName).toBe("Frank");
 
     const detached = await updateUser(member.id, {
@@ -222,22 +229,21 @@ describe("propagation", () => {
     expect(detached!.allowedModels).toEqual(["k"]);
   });
 
-  it("deleting a group ungroups its members, keeps their policy, and clears the default", async () => {
+  it("deleting a group ungroups its members, keeps their scope, and clears the default", async () => {
     const group = await createGroup({
       name: "Team",
-      quotaLimit: 50,
       allowedModels: ["a"],
     });
     await setDefaultGroupId(group.id);
-    const member = await createUser({ username: "gina", password: "pw" });
+    const member = await createUser({ username: "gina", password: "pw", quotaLimit: 50 });
     expect(member.groupId).toBe(group.id);
 
     expect(await deleteGroup(group.id)).toBe(true);
 
     const after = await getUserById(member.id);
     expect(after!.groupId).toBeNull();
-    expect(after!.quotaLimit).toBe(50);
     expect(after!.allowedModels).toEqual(["a"]);
+    expect(after!.quotaLimit).toBe(50);
     expect(await getDefaultGroupId()).toBeNull();
     expect(await getGroupById(group.id)).toBeNull();
   });

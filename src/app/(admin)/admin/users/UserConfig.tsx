@@ -239,24 +239,19 @@ function UserConfigModal({
   }
 
   /**
-   * Show the selected group's policy in the controls.
+   * Show the selected group's access scope in the controls.
    *
-   * While grouped the controls are read-only and the server ignores whatever
-   * they hold, but leaving an old set of values on screen would make the group
-   * look like it grants something it does not. Switching back to "no group"
-   * keeps those values, which is what the account will keep once detached.
+   * Only models, search services and plans come from a group; quota and the
+   * key cap stay the account's own and are left untouched on switch. While
+   * grouped the three access controls are read-only and the server ignores
+   * whatever they hold, but leaving an old set of values on screen would make
+   * the group look like it grants something it does not. Switching back to
+   * "no group" keeps those values, which is what the account keeps when detached.
    */
   function chooseGroup(nextId: string) {
     setGroupValue(nextId);
     const group = groups.find((row) => row.id === nextId);
     if (!group) return;
-    setQuotaType(group.quotaType);
-    setQuotaLimit(
-      group.quotaType === "credits"
-        ? String(group.quotaLimit / CREDIT_SCALE)
-        : String(group.quotaLimit),
-    );
-    setMaxActiveKeys(String(group.maxActiveKeys));
     setSelectedModels(new Set(group.allowedModels));
     setAllModels(group.allowedModels.length === 0);
     setSelectedSearch(new Set(group.allowedSearchProviders));
@@ -280,7 +275,8 @@ function UserConfigModal({
         body: JSON.stringify({
           displayName: trimmedName,
           // Null detaches the account; an id attaches it and makes the group
-          // the source of truth for every allocation field below.
+          // the source of truth for the three access fields below. Quota and
+          // the key cap are still sent and saved from this form regardless.
           groupId: groupValue === "" ? null : groupValue,
           quotaType,
           // The box holds the number in the unit currently selected above it,
@@ -381,7 +377,6 @@ function UserConfigModal({
               </label>
               <select
                 value={quotaType}
-                disabled={grouped}
                 onChange={(e) => setQuotaType(e.target.value as "credits" | "tokens")}
                 className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
@@ -395,7 +390,6 @@ function UserConfigModal({
               type="number"
               min="0"
               required
-              disabled={grouped}
               value={quotaLimit}
               onChange={(e) => setQuotaLimit(e.target.value)}
               hint={t("admin.users.allocation.poolHint")}
@@ -414,7 +408,6 @@ function UserConfigModal({
                 type="button"
                 size="sm"
                 variant="secondary"
-                disabled={grouped}
                 onClick={() => setQuotaLimit(String((Number(quotaLimit) || 0) + n))}
               >
                 +{n}
@@ -445,31 +438,42 @@ function UserConfigModal({
               <ListChecks className="h-4 w-4 text-muted-foreground" />
               {t("admin.users.allocation.modelsTitle")}
             </div>
-            <label className="flex items-center gap-2 text-xs text-foreground">
-              <input
-                type="checkbox"
-                checked={allModels}
-                disabled={grouped}
-                onChange={(e) => setAllModels(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring disabled:opacity-50"
-              />
-              {t("admin.users.allocation.allModelsToggle")}
-            </label>
+            {!grouped && (
+              <label className="flex items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={allModels}
+                  onChange={(e) => setAllModels(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+                />
+                {t("admin.users.allocation.allModelsToggle")}
+              </label>
+            )}
           </div>
 
-          <ModelAccessField
-            modelGroups={modelGroups}
-            selected={selectedModels}
-            allModels={allModels}
-            disabled={grouped}
-            onToggleModel={toggleModel}
-            onToggleGroup={toggleModelGroup}
-          />
-
-          {selectionEmpty && (
-            <p className="text-xs text-muted-foreground">
-              {t("admin.users.allocation.modelSelectionEmpty")}
-            </p>
+          {/* While grouped the picker would be dead UI — the group supplies the
+              list and the server ignores edits to it — so the section shows the
+              same read-only summary the users table renders instead. */}
+          {grouped ? (
+            <AllowedModelsSummary
+              allowedModels={allModels ? [] : Array.from(selectedModels)}
+              groups={modelGroups}
+            />
+          ) : (
+            <>
+              <ModelAccessField
+                modelGroups={modelGroups}
+                selected={selectedModels}
+                allModels={allModels}
+                onToggleModel={toggleModel}
+                onToggleGroup={toggleModelGroup}
+              />
+              {selectionEmpty && (
+                <p className="text-xs text-muted-foreground">
+                  {t("admin.users.allocation.modelSelectionEmpty")}
+                </p>
+              )}
+            </>
           )}
         </section>
 
@@ -559,7 +563,6 @@ function UserConfigModal({
           type="number"
           min="0"
           required
-          disabled={grouped}
           value={maxActiveKeys}
           onChange={(e) => setMaxActiveKeys(e.target.value)}
           hint={t("admin.users.allocation.maxActiveKeysHint")}

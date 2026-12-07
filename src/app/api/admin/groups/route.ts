@@ -32,10 +32,8 @@ async function requireAdmin(): Promise<NextResponse | null> {
   return null;
 }
 
-const PolicyFields = {
-  quotaType: z.enum(["credits", "tokens"]).optional(),
-  quotaLimit: z.number().int().nonnegative().optional(),
-  maxActiveKeys: z.number().int().nonnegative().optional(),
+// Access scope only. Quota and the key cap are account resources, never group fields.
+const ScopeFields = {
   allowedModels: z.array(z.string()).optional(),
   allowedSearchProviders: z.array(z.string()).optional(),
   allowedPlans: z.array(z.string()).optional(),
@@ -44,7 +42,7 @@ const PolicyFields = {
 const CreateSchema = z.object({
   name: z.string().trim().min(1).max(64),
   description: z.string().max(500).nullable().optional(),
-  ...PolicyFields,
+  ...ScopeFields,
 });
 
 export async function GET(): Promise<Response> {
