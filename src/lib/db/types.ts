@@ -135,6 +135,59 @@ export const DEFAULT_USER_ALLOCATION = Object.freeze({
   allowedPlans: [] as string[],
 });
 
+/**
+ * A named allocation template.
+ *
+ * ## Why a template and not an inheritance
+ *
+ * The group's values are **copied** onto every member when the group is
+ * assigned, and copied again when the group is edited. The user row stays the
+ * single source of truth for everything that enforces a limit — model access,
+ * quota checks, key caps, the two summaries — so an execution path can never
+ * disagree with what the screens advertise.
+ *
+ * A live lookup would have been smaller, but it puts a join in front of every
+ * model check and every quota read, and that is the one place this app cannot
+ * afford to be slow or clever.
+ *
+ * `quotaUsed` is deliberately not here. It belongs to the account, not the
+ * template: editing a group must not reset what its members have spent.
+ */
+export const UserGroupSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).max(64),
+  description: z.string().nullable().default(null),
+  // ----- Admin-controlled policy, same shape as a user's (see above) -----
+  quotaType: QuotaTypeSchema.default(DEFAULT_USER_ALLOCATION.quotaType),
+  quotaLimit: z
+    .number()
+    .int()
+    .nonnegative()
+    .default(DEFAULT_USER_ALLOCATION.quotaLimit),
+  maxActiveKeys: z
+    .number()
+    .int()
+    .nonnegative()
+    .default(DEFAULT_USER_ALLOCATION.maxActiveKeys),
+  allowedModels: z.array(z.string()).default([]),
+  allowedSearchProviders: z.array(z.string()).default([]),
+  allowedPlans: z.array(z.string()).default([]),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type UserGroup = z.infer<typeof UserGroupSchema>;
+
+/** The policy fields a group carries — the ones assignment copies onto a user. */
+export type AllocationPolicy = Pick<
+  UserGroup,
+  | "quotaType"
+  | "quotaLimit"
+  | "maxActiveKeys"
+  | "allowedModels"
+  | "allowedSearchProviders"
+  | "allowedPlans"
+>;
+
 export const UserSchema = z.object({
   id: z.string().min(1),
   username: z.string().min(3).max(32),
@@ -168,6 +221,15 @@ export const UserSchema = z.object({
   allowedPlans: z
     .array(z.string())
     .default([]),
+  /**
+   * The group whose policy this account mirrors, or null for a hand-managed
+   * account.
+   *
+   * While set, the allocation fields above are a copy of the group's and an
+   * edit to the user must not change them — see `lib/db/groups.ts` for the
+   * propagation that keeps the copy current.
+   */
+  groupId: z.string().nullable().default(null),
 });
 export type User = z.infer<typeof UserSchema>;
 

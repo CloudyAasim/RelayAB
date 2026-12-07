@@ -6,16 +6,31 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import type { UserGroup } from "@/lib/db/types";
 
-export function CreateUserButton() {
+/** The sentinel for "explicitly no group"; the empty string means "use the default". */
+const NO_GROUP = "__none__";
+
+export function CreateUserButton({
+  groups,
+  defaultGroupId,
+}: {
+  groups: UserGroup[];
+  defaultGroupId: string | null;
+}) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
   const [role, setRole] = useState<"user" | "admin">("user");
+  const [groupChoice, setGroupChoice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const defaultGroupName = defaultGroupId
+    ? groups.find((group) => group.id === defaultGroupId)?.name
+    : undefined;
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -25,7 +40,17 @@ export function CreateUserButton() {
       const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, displayName, password, role }),
+        body: JSON.stringify({
+          username,
+          displayName,
+          password,
+          role,
+          // Omitting `groupId` lets the server apply the default group; the
+          // sentinel detaches; an id names the group explicitly.
+          ...(groupChoice === ""
+            ? {}
+            : { groupId: groupChoice === NO_GROUP ? null : groupChoice }),
+        }),
       });
       const data = (await res.json().catch(() => null)) as
         | { ok: boolean; error?: { code?: string; message?: string } }
@@ -78,6 +103,31 @@ export function CreateUserButton() {
               <option value="user">{t("admin.users.role.user")}</option>
               <option value="admin">{t("admin.users.role.admin")}</option>
             </select>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-foreground">
+              {t("admin.users.create.group")}
+            </label>
+            <select
+              value={groupChoice}
+              onChange={(e) => setGroupChoice(e.target.value)}
+              className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
+              <option value="">
+                {defaultGroupName
+                  ? t("admin.users.create.groupDefaultNamed", { name: defaultGroupName })
+                  : t("admin.users.create.groupDefault")}
+              </option>
+              <option value={NO_GROUP}>{t("admin.users.create.groupNone")}</option>
+              {groups.map((group) => (
+                <option key={group.id} value={group.id}>
+                  {group.name}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {t("admin.users.create.groupHint")}
+            </p>
           </div>
           {error && <p className="text-sm text-red-600">{error}</p>}
           <div className="flex justify-end gap-2 pt-2">

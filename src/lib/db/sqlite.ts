@@ -33,11 +33,13 @@ import { DatabaseSync } from "node:sqlite";
 import {
   ApiKeySchema,
   ProviderSchema,
+  UserGroupSchema,
   UserSchema,
   UsageLogSchema,
   type ApiKey,
   type Provider,
   type User,
+  type UserGroup,
   type UsageLog,
 } from "./types";
 import type { MediaProvider } from "../media/spec";
@@ -93,6 +95,23 @@ CREATE TABLE IF NOT EXISTS users (
   quota_used     INTEGER NOT NULL DEFAULT 0,
   max_active_keys INTEGER NOT NULL,
   allowed_models TEXT NOT NULL DEFAULT '[]'
+);
+
+-- Assignment templates. A member's own row mirrors these values; the column
+-- is not a foreign key because SQLite cannot add one to an existing table, so
+-- deleting a group unbinds its members in the repository instead.
+CREATE TABLE IF NOT EXISTS user_groups (
+  id                       TEXT PRIMARY KEY,
+  name                     TEXT NOT NULL UNIQUE,
+  description              TEXT,
+  quota_type               TEXT NOT NULL,
+  quota_limit              INTEGER NOT NULL,
+  max_active_keys          INTEGER NOT NULL,
+  allowed_models           TEXT NOT NULL DEFAULT '[]',
+  allowed_search_providers TEXT NOT NULL DEFAULT '[]',
+  allowed_plans            TEXT NOT NULL DEFAULT '[]',
+  created_at               TEXT NOT NULL,
+  updated_at               TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS api_keys (
@@ -836,6 +855,23 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
       conn.prepare("DELETE FROM settings WHERE key = 'announcement'").run();
     },
   },
+  {
+    /**
+     * v8 — grants stop outliving the models they name.
+     *
+     * Removing a model from a provider used to leave its name in every grant
+     * that mentioned it. The account stayed "allowed" a model no provider
+     * serves, the user page showed it under 「其他模型」, and nothing in the
+     * picker could take it off — because the picker only knows the catalogue.
+     *
+     * Re-running is harmless: the prune is a fixed point, and the version row
+     * keeps it from running at all after the first time.
+     */
+    version: 8,
+    apply: (conn) => {
+      pruneUnknownModels(conn);
+    },
+  },
 ];
 
 function applyDataMigrations(conn: Database): void {
@@ -993,6 +1029,11 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // is the single address it forwards to, so `rowToPlan` synthesises that
   // catch-all instead of leaving the plan unroutable after an upgrade.
   { table: "plans", column: "upstreams", type: "TEXT NOT NULL DEFAULT '[]'" },
+  // The group an account is assigned to, if any. NULL for a hand-managed
+  // account and for every row written before groups existed. No foreign key:
+  // SQLite cannot add one to an existing table, so `deleteGroup` unbinds its
+  // members in the repository instead.
+  { table: "users", column: "group_id", type: "TEXT" },
 ];
 
 function addColumnIfMissing(
@@ -1124,6 +1165,64 @@ function parseJson<T>(raw: string, fallback: T): T {
   }
 }
 
+/**
+ * Drop granted model names that the catalogue no longer serves.
+ *
+ * A grant is only meaningful against a catalogue: it says "this account may
+ * call these models", and a model that no provider maps is not one of them.
+ * Deleting a model used to leave its name in every grant that mentioned it,
+ * which left the account advertised as allowed a model nobody serves — the
+ * 「其他模型」 bucket on the user page, with no checkbox to remove it.
+ *
+ * Callers are the provider repository (after a mapping or a provider changes)
+ * and the v8 data migration (to clean up rows that predate the repository
+ * guard). It is a fixed point: a second run rewrites nothing.
+ *
+ * A grant that would be pruned to **empty** is left alone. `[]` means *every*
+ * model in this codebase, not "none", so emptying a non-empty grant would
+ * widen it to the whole catalogue — the exact opposite of removing a model.
+ * Keeping the stale name is inert: no provider routes it, and the user page
+ * can now show and remove it.
+ *
+ * Returns the number of rows rewritten, for tests.
+ */
+export function pruneUnknownModels(conn: Database): number {
+  const known = new Set<string>();
+  const addKeys = (raw: unknown) => {
+    for (const name of Object.keys(parseJson<Record<string, unknown>>(String(raw ?? "{}"), {}))) {
+      known.add(name);
+    }
+  };
+  for (const row of conn.prepare("SELECT model_mapping FROM providers").all() as Array<{
+    model_mapping?: string;
+  }>) {
+    addKeys(row.model_mapping);
+  }
+  for (const row of conn.prepare("SELECT models FROM media_providers").all() as Array<{
+    models?: string;
+  }>) {
+    addKeys(row.models);
+  }
+
+  let rewritten = 0;
+  // The three table names are literals, never input.
+  for (const table of ["users", "user_groups", "api_keys"] as const) {
+    const rows = conn
+      .prepare(`SELECT id, allowed_models FROM ${table}`)
+      .all() as Array<{ id: string; allowed_models?: string }>;
+    for (const row of rows) {
+      const current = parseJson<string[]>(String(row.allowed_models ?? "[]"), []);
+      const next = current.filter((model) => known.has(model));
+      if (next.length === current.length || next.length === 0) continue;
+      conn
+        .prepare(`UPDATE ${table} SET allowed_models = ? WHERE id = ?`)
+        .run(JSON.stringify(next), row.id);
+      rewritten += 1;
+    }
+  }
+  return rewritten;
+}
+
 export function rowToUser(row: Record<string, unknown>): User {
   return UserSchema.parse({
     id: row.id,
@@ -1145,6 +1244,26 @@ export function rowToUser(row: Record<string, unknown>): User {
       [],
     ),
     allowedPlans: parseJson<string[]>(String(row.allowed_plans ?? "[]"), []),
+    groupId: row.group_id ? String(row.group_id) : null,
+  });
+}
+
+export function rowToUserGroup(row: Record<string, unknown>): UserGroup {
+  return UserGroupSchema.parse({
+    id: row.id,
+    name: row.name,
+    description: row.description ?? null,
+    quotaType: row.quota_type,
+    quotaLimit: row.quota_limit,
+    maxActiveKeys: row.max_active_keys,
+    allowedModels: parseJson<string[]>(String(row.allowed_models ?? "[]"), []),
+    allowedSearchProviders: parseJson<string[]>(
+      String(row.allowed_search_providers ?? "[]"),
+      [],
+    ),
+    allowedPlans: parseJson<string[]>(String(row.allowed_plans ?? "[]"), []),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
   });
 }
 
@@ -1345,6 +1464,18 @@ export function getAll<T>(
     .prepare(sql)
     .all(...(params as never[]))
     .map((r) => map(r as Record<string, unknown>));
+}
+
+/**
+ * True when SQLite rejected a write because a UNIQUE index was violated.
+ *
+ * `node:sqlite` surfaces constraint failures as a plain Error whose message
+ * carries the constraint name, so the check is on the message rather than on a
+ * typed error code. Used to turn a raw driver error back into the domain error
+ * callers already handle — usernames and group names each have one.
+ */
+export function isUniqueViolation(err: unknown): boolean {
+  return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
 }
 
 /** Number of rows an `UPDATE`/`DELETE` touched. */

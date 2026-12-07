@@ -4,15 +4,17 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
-import { AllowedModelsSummary, groupLabel } from "@/components/models/AllowedModelsSummary";
+import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
+import { ModelAccessField } from "@/components/models/ModelAccessField";
+import { GrantChecklist } from "@/components/admin/GrantChecklist";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { formatCredits, formatNumber } from "@/lib/utils";
 import { CREDIT_SCALE } from "@/lib/quota/credits";
 import { formatUserIdentity } from "@/lib/user-identity";
 import type { ModelGroup } from "@/lib/admin/model-groups";
-import type { PublicUser } from "@/lib/db/types";
-import { Settings2, ListChecks, Package, Pencil, Search, Wallet } from "lucide-react";
+import type { PublicUser, UserGroup } from "@/lib/db/types";
+import { Settings2, Layers, ListChecks, Package, Pencil, Search, Wallet } from "lucide-react";
 
 /** A search service the administrator can grant to an account. */
 export interface SearchServiceOption {
@@ -99,11 +101,13 @@ export function UserConfigButton({
   modelGroups,
   searchServices,
   plans,
+  groups,
 }: {
   user: PublicUser;
   modelGroups: ModelGroup[];
   searchServices: SearchServiceOption[];
   plans: PlanOption[];
+  groups: UserGroup[];
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -120,6 +124,7 @@ export function UserConfigButton({
           modelGroups={modelGroups}
           searchServices={searchServices}
           plans={plans}
+          groups={groups}
           onClose={() => setOpen(false)}
           onSaved={() => {
             setOpen(false);
@@ -136,6 +141,7 @@ function UserConfigModal({
   modelGroups,
   searchServices,
   plans,
+  groups,
   onClose,
   onSaved,
 }: {
@@ -143,6 +149,7 @@ function UserConfigModal({
   modelGroups: ModelGroup[];
   searchServices: SearchServiceOption[];
   plans: PlanOption[];
+  groups: UserGroup[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -176,8 +183,14 @@ function UserConfigModal({
     new Set(user.allowedPlans),
   );
   const [maxActiveKeys, setMaxActiveKeys] = useState(String(user.maxActiveKeys));
+  // Empty string = ungrouped. An account is never "implicitly default": the
+  // default group is applied at creation, and after that the link is explicit.
+  const [groupValue, setGroupValue] = useState(user.groupId ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const grouped = groupValue !== "";
+  const activeGroup = groups.find((group) => group.id === groupValue) ?? null;
 
   const usedLabel =
     user.quotaType === "tokens" ? formatNumber(user.quotaUsed) : formatCredits(user.quotaUsed);
@@ -214,7 +227,7 @@ function UserConfigModal({
   }
 
   /** Select or clear every model in one group. */
-  function toggleGroup(models: string[], selected: boolean) {
+  function toggleModelGroup(models: string[], selected: boolean) {
     setSelectedModels((prev) => {
       const next = new Set(prev);
       for (const model of models) {
@@ -223,6 +236,32 @@ function UserConfigModal({
       }
       return next;
     });
+  }
+
+  /**
+   * Show the selected group's policy in the controls.
+   *
+   * While grouped the controls are read-only and the server ignores whatever
+   * they hold, but leaving an old set of values on screen would make the group
+   * look like it grants something it does not. Switching back to "no group"
+   * keeps those values, which is what the account will keep once detached.
+   */
+  function chooseGroup(nextId: string) {
+    setGroupValue(nextId);
+    const group = groups.find((row) => row.id === nextId);
+    if (!group) return;
+    setQuotaType(group.quotaType);
+    setQuotaLimit(
+      group.quotaType === "credits"
+        ? String(group.quotaLimit / CREDIT_SCALE)
+        : String(group.quotaLimit),
+    );
+    setMaxActiveKeys(String(group.maxActiveKeys));
+    setSelectedModels(new Set(group.allowedModels));
+    setAllModels(group.allowedModels.length === 0);
+    setSelectedSearch(new Set(group.allowedSearchProviders));
+    setAllSearch(group.allowedSearchProviders.length === 0);
+    setSelectedPlans(new Set(group.allowedPlans));
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -240,6 +279,9 @@ function UserConfigModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName: trimmedName,
+          // Null detaches the account; an id attaches it and makes the group
+          // the source of truth for every allocation field below.
+          groupId: groupValue === "" ? null : groupValue,
           quotaType,
           // The box holds the number in the unit currently selected above it,
           // so the conversion has to follow that unit — not the stored one.
@@ -296,6 +338,35 @@ function UserConfigModal({
           />
         </section>
 
+        {/* ---- Group ---- */}
+        <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <Layers className="h-4 w-4 text-muted-foreground" />
+            {t("admin.users.config.group")}
+          </div>
+          <select
+            value={groupValue}
+            onChange={(e) => chooseGroup(e.target.value)}
+            aria-label={t("admin.users.config.group")}
+            className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <option value="">{t("admin.users.config.groupNone")}</option>
+            {groups.map((group) => (
+              <option key={group.id} value={group.id}>
+                {group.name}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-muted-foreground">
+            {t("admin.users.config.groupHint")}
+          </p>
+          {grouped && activeGroup && (
+            <p className="text-xs text-muted-foreground">
+              {t("admin.users.config.groupProvided", { name: activeGroup.name })}
+            </p>
+          )}
+        </section>
+
         {/* ---- Credit pool ---- */}
         <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
           <div className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -310,8 +381,9 @@ function UserConfigModal({
               </label>
               <select
                 value={quotaType}
+                disabled={grouped}
                 onChange={(e) => setQuotaType(e.target.value as "credits" | "tokens")}
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
               >
                 <option value="credits">{t("admin.keys.create.quotaType.credits")}</option>
                 <option value="tokens">{t("admin.keys.create.quotaType.tokens")}</option>
@@ -323,6 +395,7 @@ function UserConfigModal({
               type="number"
               min="0"
               required
+              disabled={grouped}
               value={quotaLimit}
               onChange={(e) => setQuotaLimit(e.target.value)}
               hint={t("admin.users.allocation.poolHint")}
@@ -341,6 +414,7 @@ function UserConfigModal({
                 type="button"
                 size="sm"
                 variant="secondary"
+                disabled={grouped}
                 onClick={() => setQuotaLimit(String((Number(quotaLimit) || 0) + n))}
               >
                 +{n}
@@ -375,71 +449,22 @@ function UserConfigModal({
               <input
                 type="checkbox"
                 checked={allModels}
+                disabled={grouped}
                 onChange={(e) => setAllModels(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring disabled:opacity-50"
               />
               {t("admin.users.allocation.allModelsToggle")}
             </label>
           </div>
 
-          {allModels ? null : modelGroups.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
-              {t("admin.users.allocation.noModelsConfigured")}
-            </p>
-          ) : (
-            /*
-             * One section per kind.
-             *
-             * The list used to be one flat alphabet, which made "give this
-             * account the image models" a reading exercise. Each group now
-             * carries its own heading and its own "select all" — the gesture
-             * people actually want is "the text ones" or "the image ones", not
-             * "these nine names".
-             */
-            <div className="max-h-64 space-y-3 overflow-y-auto pr-1">
-              {modelGroups.map((group) => {
-                const selectedCount = group.models.filter((m) => selectedModels.has(m)).length;
-                const allSelected = selectedCount === group.models.length;
-                return (
-                  <section key={group.kind} className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <h4 className="text-xs font-medium text-muted-foreground">
-                        {groupLabel(t, group.kind)}
-                        <span className="ml-1.5 font-normal text-muted-foreground/70">
-                          {selectedCount}/{group.models.length}
-                        </span>
-                      </h4>
-                      <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <input
-                          type="checkbox"
-                          checked={allSelected}
-                          onChange={() => toggleGroup(group.models, !allSelected)}
-                          className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
-                        />
-                        {t("admin.users.allocation.groupSelectAll")}
-                      </label>
-                    </div>
-                    <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                      {group.models.map((m) => (
-                        <label
-                          key={m}
-                          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={selectedModels.has(m)}
-                            onChange={() => toggleModel(m)}
-                            className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
-                          />
-                          <code className="truncate font-mono text-xs">{m}</code>
-                        </label>
-                      ))}
-                    </div>
-                  </section>
-                );
-              })}
-            </div>
-          )}
+          <ModelAccessField
+            modelGroups={modelGroups}
+            selected={selectedModels}
+            allModels={allModels}
+            disabled={grouped}
+            onToggleModel={toggleModel}
+            onToggleGroup={toggleModelGroup}
+          />
 
           {selectionEmpty && (
             <p className="text-xs text-muted-foreground">
@@ -459,8 +484,9 @@ function UserConfigModal({
               <input
                 type="checkbox"
                 checked={allSearch}
+                disabled={grouped}
                 onChange={(e) => setAllSearch(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring disabled:opacity-50"
               />
               {t("admin.users.allocation.allSearchServicesToggle")}
             </label>
@@ -476,25 +502,16 @@ function UserConfigModal({
              * sees in its own picker — granting a row by an id it never sees
              * would make the two lists unreadable side by side.
              */
-            <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {searchServices.map((service) => (
-                <label
-                  key={service.serviceId}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedSearch.has(service.serviceId)}
-                    onChange={() => toggleSearch(service.serviceId)}
-                    className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
-                  />
-                  <span className="truncate">{service.name}</span>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {service.kind}
-                  </span>
-                </label>
-              ))}
-            </div>
+            <GrantChecklist
+              options={searchServices.map((service) => ({
+                id: service.serviceId,
+                label: service.name,
+                meta: service.kind,
+              }))}
+              selected={selectedSearch}
+              disabled={grouped}
+              onToggle={toggleSearch}
+            />
           )}
 
           {searchSelectionEmpty && (
@@ -518,25 +535,16 @@ function UserConfigModal({
               {t("admin.users.allocation.noPlansConfigured")}
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-              {plans.map((plan) => (
-                <label
-                  key={plan.id}
-                  className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent"
-                >
-                  <input
-                    type="checkbox"
-                    checked={selectedPlans.has(plan.id)}
-                    onChange={() => togglePlan(plan.id)}
-                    className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
-                  />
-                  <span className="truncate">{plan.name}</span>
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {plan.kind}
-                  </span>
-                </label>
-              ))}
-            </div>
+            <GrantChecklist
+              options={plans.map((plan) => ({
+                id: plan.id,
+                label: plan.name,
+                meta: plan.kind,
+              }))}
+              selected={selectedPlans}
+              disabled={grouped}
+              onToggle={togglePlan}
+            />
           )}
 
           {/* Stated for the whole section, not as a validation: ticked plans are
@@ -551,6 +559,7 @@ function UserConfigModal({
           type="number"
           min="0"
           required
+          disabled={grouped}
           value={maxActiveKeys}
           onChange={(e) => setMaxActiveKeys(e.target.value)}
           hint={t("admin.users.allocation.maxActiveKeysHint")}

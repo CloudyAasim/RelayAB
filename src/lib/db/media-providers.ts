@@ -34,7 +34,16 @@
  */
 import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
-import { getAll, getOne, rowToMediaProvider, run, toDbBool } from "./sqlite";
+import {
+  getAll,
+  getDb,
+  getOne,
+  pruneUnknownModels,
+  rowToMediaProvider,
+  run,
+  toDbBool,
+  withTransaction,
+} from "./sqlite";
 import { MEDIA_PROVIDER_MODES, canonicalMediaProviderMode, isPassthroughMode, isSpecMode, parseMediaSpec, validateMediaSpecs, type MediaCapability, type MediaProvider, type MediaProviderMode, type MediaSpec, type PublicMediaProvider } from "../media/spec";
 import { compareText } from "../utils";
 
@@ -199,52 +208,67 @@ export async function updateMediaProvider(
   id: string,
   patch: UpdateMediaProviderInput,
 ): Promise<MediaProvider | null> {
-  const existing = await getMediaProviderById(id);
-  if (!existing) return null;
+  // The read-decide-write is transactional so a concurrent edit cannot land
+  // between the merge and the UPDATE and be silently overwritten by stale
+  // values from `existing`. The grant prune rides in the same transaction as
+  // the `models` column it depends on: a crash in between would leave accounts
+  // holding media models this provider no longer serves.
+  return withTransaction(async () => {
+    const existing = await getMediaProviderById(id);
+    if (!existing) return null;
 
-  const normalized = normalizeProviderMode(
-    patch.mode ?? existing.mode,
-    patch.passthroughPaths ?? existing.passthroughPaths,
-  );
-  const merged: MediaProvider = {
-    ...existing,
-    name: patch.name ?? existing.name,
-    baseUrl: patch.baseUrl ?? existing.baseUrl,
-    encryptedApiKey: patch.apiKey ? encryptSecret(patch.apiKey) : existing.encryptedApiKey,
-    enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
-    priority: patch.priority ?? existing.priority,
-    mode: normalized.mode,
-    passthroughPaths: normalized.passthroughPaths,
-    models: patch.models ?? existing.models,
-    specs: patch.specs === undefined ? existing.specs : parseSpecs(patch.specs),
-    updatedAt: new Date().toISOString(),
-  };
+    const normalized = normalizeProviderMode(
+      patch.mode ?? existing.mode,
+      patch.passthroughPaths ?? existing.passthroughPaths,
+    );
+    const merged: MediaProvider = {
+      ...existing,
+      name: patch.name ?? existing.name,
+      baseUrl: patch.baseUrl ?? existing.baseUrl,
+      encryptedApiKey: patch.apiKey ? encryptSecret(patch.apiKey) : existing.encryptedApiKey,
+      enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
+      priority: patch.priority ?? existing.priority,
+      mode: normalized.mode,
+      passthroughPaths: normalized.passthroughPaths,
+      models: patch.models ?? existing.models,
+      specs: patch.specs === undefined ? existing.specs : parseSpecs(patch.specs),
+      updatedAt: new Date().toISOString(),
+    };
 
-  // Full-row UPDATE rather than Redis's partial HSET: every mutable column is
-  // derived from `merged`, so the two write paths cannot disagree about which
-  // fields are writable. It is one statement, so a reader never observes a
-  // half-updated provider.
-  run(
-    `UPDATE media_providers SET
-       name = ?, base_url = ?, encrypted_api_key = ?, enabled = ?,
-       priority = ?, mode = ?, passthrough_paths = ?,
-       models = ?, specs = ?, updated_at = ?
-     WHERE id = ?`,
-    [
-      merged.name,
-      merged.baseUrl,
-      merged.encryptedApiKey,
-      toDbBool(merged.enabled),
-      merged.priority,
-      merged.mode,
-      JSON.stringify(merged.passthroughPaths),
-      JSON.stringify(merged.models),
-      JSON.stringify(merged.specs),
-      merged.updatedAt,
-      id,
-    ],
-  );
-  return merged;
+    // Full-row UPDATE rather than Redis's partial HSET: every mutable column is
+    // derived from `merged`, so the two write paths cannot disagree about which
+    // fields are writable. It is one statement, so a reader never observes a
+    // half-updated provider.
+    run(
+      `UPDATE media_providers SET
+         name = ?, base_url = ?, encrypted_api_key = ?, enabled = ?,
+         priority = ?, mode = ?, passthrough_paths = ?,
+         models = ?, specs = ?, updated_at = ?
+       WHERE id = ?`,
+      [
+        merged.name,
+        merged.baseUrl,
+        merged.encryptedApiKey,
+        toDbBool(merged.enabled),
+        merged.priority,
+        merged.mode,
+        JSON.stringify(merged.passthroughPaths),
+        JSON.stringify(merged.models),
+        JSON.stringify(merged.specs),
+        merged.updatedAt,
+        id,
+      ],
+    );
+
+    // A model dropped from `models` is gone from the catalogue, so grants that
+    // still name it would render under the "other models" bucket with no way to
+    // untick them — the exact orphan state the prune exists to remove. It runs
+    // on every edit because the prune is a fixed point and also repairs grants
+    // orphaned by any other path.
+    pruneUnknownModels(getDb());
+
+    return merged;
+  });
 }
 
 export async function getMediaProviderById(id: string): Promise<MediaProvider | null> {
@@ -271,11 +295,20 @@ export async function listMediaProviders(
 }
 
 export async function deleteMediaProvider(id: string): Promise<boolean> {
-  // Existence is the affected-row count, so the read-then-delete pair the Redis
-  // version needed (HGETALL to distinguish "gone" from "deleted") collapses into
-  // the statement itself — and cannot report success for a row it did not
-  // delete.
-  return run("DELETE FROM media_providers WHERE id = ?", [id]) > 0;
+  return withTransaction(async () => {
+    // Existence is the affected-row count, so the read-then-delete pair the
+    // Redis version needed (HGETALL to distinguish "gone" from "deleted")
+    // collapses into the statement itself — and cannot report success for a row
+    // it did not delete.
+    if (run("DELETE FROM media_providers WHERE id = ?", [id]) === 0) return false;
+
+    // The provider's models stop existing with its row; pruning in the same
+    // transaction keeps grants from pointing at a catalogue that no longer has
+    // them.
+    pruneUnknownModels(getDb());
+
+    return true;
+  });
 }
 
 /**

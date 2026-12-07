@@ -13,8 +13,16 @@
  */
 import { hashPassword } from "../crypto/password";
 import { generateId } from "../crypto/hashing";
-import { UserSchema, DEFAULT_USER_ALLOCATION, DEFAULT_TIMEZONE, type User, type Timezone } from "./types";
-import { getAll, getDb, getOne, rowToUser, run } from "./sqlite";
+import {
+  UserSchema,
+  DEFAULT_USER_ALLOCATION,
+  DEFAULT_TIMEZONE,
+  type User,
+  type Timezone,
+  type UserGroup,
+} from "./types";
+import { getAll, getDb, getOne, isUniqueViolation, rowToUser, run, withTransaction } from "./sqlite";
+import { getDefaultGroup, getGroupById, GroupNotFoundError } from "./groups";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -34,18 +42,6 @@ export class UserNotFoundError extends Error {
   }
 }
 
-/**
- * True when SQLite rejected a write because a UNIQUE index was violated.
- *
- * `node:sqlite` surfaces constraint failures as a plain Error whose message
- * carries the constraint name, so the check is on the message rather than on a
- * typed error code. Used to turn a raw driver error back into the domain error
- * callers already handle.
- */
-function isUniqueViolation(err: unknown): boolean {
-  return err instanceof Error && /UNIQUE constraint failed/i.test(err.message);
-}
-
 // ---------------------------------------------------------------------------
 // Inputs
 // ---------------------------------------------------------------------------
@@ -57,6 +53,14 @@ export interface CreateUserInput {
   displayName?: string;
   /** Per-user display timezone; defaults to Shanghai. */
   timezone?: Timezone;
+  /**
+   * Group whose policy the account should copy.
+   *
+   * `undefined` means "no preference" and applies the deployment default;
+   * `null` explicitly creates an ungrouped account; a string names a group.
+   * When a group resolves, its allocation fields override the ones below.
+   */
+  groupId?: string | null;
   /** Admin-controlled policy applied at creation. Defaults come from
    *  `DEFAULT_USER_ALLOCATION` if not supplied. */
   quotaType?: "credits" | "tokens";
@@ -74,7 +78,10 @@ export interface UpdateUserInput {
   /** Per-user display timezone (self-service). */
   timezone?: Timezone;
   role?: "admin" | "user";
-  // Admin-controlled policy (see UserSchema).
+  /** Move the account to this group, or to none with null. */
+  groupId?: string | null;
+  // Admin-controlled policy (see UserSchema). Ignored while the account is in
+  // a group — the group is the only place those fields are edited then.
   quotaType?: "credits" | "tokens";
   quotaLimit?: number;
   /** Admin can also top up / reset consumption. Never settable by the user. */
@@ -83,6 +90,25 @@ export interface UpdateUserInput {
   allowedModels?: string[];
   allowedSearchProviders?: string[];
   allowedPlans?: string[];
+}
+
+/**
+ * The group a new account should copy, if any.
+ *
+ * `undefined` is not the same as `null` here: it is what every caller that does
+ * not care about groups leaves out, and it means "use the default". `null` is
+ * the explicit opt-out, used by bootstrap so that a default added later never
+ * silently captures the first admin.
+ */
+async function resolveGroupForCreate(
+  groupId: string | null | undefined,
+): Promise<UserGroup | null> {
+  if (groupId === null) return null;
+  if (groupId === undefined) return getDefaultGroup();
+
+  const group = await getGroupById(groupId);
+  if (!group) throw new GroupNotFoundError(groupId);
+  return group;
 }
 
 // ---------------------------------------------------------------------------
@@ -100,68 +126,83 @@ export async function createUser(input: CreateUserInput): Promise<User> {
   const id = generateId();
   const now = new Date().toISOString();
 
-  const user: User = UserSchema.parse({
-    id,
-    username: input.username,
-    passwordHash,
-    role: input.role ?? "user",
-    displayName: input.displayName ?? input.username,
-    timezone: input.timezone ?? DEFAULT_TIMEZONE,
-    createdAt: now,
-    updatedAt: now,
-    lastLoginAt: null,
-    quotaType: input.quotaType ?? DEFAULT_USER_ALLOCATION.quotaType,
-    quotaLimit: input.quotaLimit ?? DEFAULT_USER_ALLOCATION.quotaLimit,
-    quotaUsed: 0,
-    maxActiveKeys: input.maxActiveKeys ?? DEFAULT_USER_ALLOCATION.maxActiveKeys,
-    allowedModels: input.allowedModels ?? [],
-    allowedSearchProviders:
-      input.allowedSearchProviders ?? DEFAULT_USER_ALLOCATION.allowedSearchProviders,
-    allowedPlans: input.allowedPlans ?? DEFAULT_USER_ALLOCATION.allowedPlans,
-  });
+  // The group is read and the account written in one transaction: a group
+  // edited between the two would otherwise be copied in its old state into a
+  // row that group propagation had already passed over. The password hash
+  // stays outside — bcrypt is deliberately slow, and the write lock should
+  // not be held for it.
+  return withTransaction(async () => {
+    const group = await resolveGroupForCreate(input.groupId);
 
-  // ATOMIC CONFLICT CHECK + INSERT.
-  //
-  // The Redis version needed SETNX on a secondary index to avoid a TOCTOU
-  // race between two concurrent createUser() calls. Here the UNIQUE index on
-  // `username` makes the check and the write a single statement, so the race
-  // cannot exist — and the secondary index can no longer drift out of sync
-  // with the record it points at.
-  try {
-    run(
-      `INSERT INTO users
-         (id, username, password_hash, role, display_name, timezone,
-          created_at, updated_at, last_login_at, quota_type, quota_limit,
-          quota_used, max_active_keys, allowed_models, allowed_search_providers,
-          allowed_plans)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [
-        user.id,
-        user.username,
-        user.passwordHash,
-        user.role,
-        user.displayName,
-        user.timezone ?? DEFAULT_TIMEZONE,
-        user.createdAt,
-        user.updatedAt,
-        null,
-        user.quotaType,
-        user.quotaLimit,
-        user.quotaUsed,
-        user.maxActiveKeys,
-        JSON.stringify(user.allowedModels),
-        JSON.stringify(user.allowedSearchProviders),
-        JSON.stringify(user.allowedPlans),
-      ],
-    );
-  } catch (err) {
-    if (isUniqueViolation(err)) {
-      throw new UsernameConflictError(user.username);
+    const user: User = UserSchema.parse({
+      id,
+      username: input.username,
+      passwordHash,
+      role: input.role ?? "user",
+      displayName: input.displayName ?? input.username,
+      timezone: input.timezone ?? DEFAULT_TIMEZONE,
+      createdAt: now,
+      updatedAt: now,
+      lastLoginAt: null,
+      groupId: group?.id ?? null,
+      quotaType: group?.quotaType ?? input.quotaType ?? DEFAULT_USER_ALLOCATION.quotaType,
+      quotaLimit: group?.quotaLimit ?? input.quotaLimit ?? DEFAULT_USER_ALLOCATION.quotaLimit,
+      quotaUsed: 0,
+      maxActiveKeys:
+        group?.maxActiveKeys ?? input.maxActiveKeys ?? DEFAULT_USER_ALLOCATION.maxActiveKeys,
+      allowedModels: group?.allowedModels ?? input.allowedModels ?? [],
+      allowedSearchProviders:
+        group?.allowedSearchProviders ??
+        input.allowedSearchProviders ??
+        DEFAULT_USER_ALLOCATION.allowedSearchProviders,
+      allowedPlans:
+        group?.allowedPlans ?? input.allowedPlans ?? DEFAULT_USER_ALLOCATION.allowedPlans,
+    });
+
+    // ATOMIC CONFLICT CHECK + INSERT.
+    //
+    // The Redis version needed SETNX on a secondary index to avoid a TOCTOU
+    // race between two concurrent createUser() calls. Here the UNIQUE index on
+    // `username` makes the check and the write a single statement, so the race
+    // cannot exist — and the secondary index can no longer drift out of sync
+    // with the record it points at.
+    try {
+      run(
+        `INSERT INTO users
+           (id, username, password_hash, role, display_name, timezone,
+            created_at, updated_at, last_login_at, group_id, quota_type,
+            quota_limit, quota_used, max_active_keys, allowed_models,
+            allowed_search_providers, allowed_plans)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [
+          user.id,
+          user.username,
+          user.passwordHash,
+          user.role,
+          user.displayName,
+          user.timezone ?? DEFAULT_TIMEZONE,
+          user.createdAt,
+          user.updatedAt,
+          null,
+          user.groupId,
+          user.quotaType,
+          user.quotaLimit,
+          user.quotaUsed,
+          user.maxActiveKeys,
+          JSON.stringify(user.allowedModels),
+          JSON.stringify(user.allowedSearchProviders),
+          JSON.stringify(user.allowedPlans),
+        ],
+      );
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        throw new UsernameConflictError(user.username);
+      }
+      throw err;
     }
-    throw err;
-  }
 
-  return user;
+    return user;
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -226,57 +267,84 @@ export async function verifyUserCredentials(
 // Update
 // ---------------------------------------------------------------------------
 
-/** Apply a partial update to a user. Returns the updated user, or null if not found. */
+/**
+ * Apply a partial update to a user. Returns the updated user, or null if not
+ * found. Throws `GroupNotFoundError` if `groupId` names a group that is gone.
+ *
+ * ## While a group is assigned, the group wins
+ *
+ * A one-off quota or model list typed on a grouped account would be erased by
+ * the next group edit — the propagation copies the template onto every member
+ * and has no way to know the row was meant to differ. So the allocation fields
+ * come from the group and the patch is ignored, which makes the screen agree
+ * with what happens later. Un-grouping (`groupId: null`) frees them again.
+ */
 export async function updateUser(
   userId: string,
   patch: UpdateUserInput,
 ): Promise<User | null> {
-  const existing = await getUserById(userId);
-  if (!existing) return null;
+  return withTransaction(async () => {
+    const existing = await getUserById(userId);
+    if (!existing) return null;
 
-  const now = new Date().toISOString();
-  const merged: User = {
-    ...existing,
-    displayName: patch.displayName ?? existing.displayName,
-    timezone: patch.timezone ?? existing.timezone,
-    role: patch.role ?? existing.role,
-    quotaType: patch.quotaType ?? existing.quotaType,
-    quotaLimit: patch.quotaLimit ?? existing.quotaLimit,
-    quotaUsed: patch.quotaUsed ?? existing.quotaUsed,
-    maxActiveKeys: patch.maxActiveKeys ?? existing.maxActiveKeys,
-    allowedModels: patch.allowedModels ?? existing.allowedModels,
-    allowedSearchProviders:
-      patch.allowedSearchProviders ?? existing.allowedSearchProviders,
-    allowedPlans: patch.allowedPlans ?? existing.allowedPlans,
-    updatedAt: now,
-  };
-  // Re-validate.
-  const validated = UserSchema.parse(merged);
+    const targetGroupId =
+      patch.groupId !== undefined ? patch.groupId : existing.groupId;
 
-  run(
-    `UPDATE users SET
-       display_name = ?, timezone = ?, role = ?, quota_type = ?,
-       quota_limit = ?, quota_used = ?, max_active_keys = ?,
-       allowed_models = ?, allowed_search_providers = ?, allowed_plans = ?,
-       updated_at = ?
-     WHERE id = ?`,
-    [
-      validated.displayName,
-      validated.timezone ?? DEFAULT_TIMEZONE,
-      validated.role,
-      validated.quotaType,
-      validated.quotaLimit,
-      validated.quotaUsed,
-      validated.maxActiveKeys,
-      JSON.stringify(validated.allowedModels),
-      JSON.stringify(validated.allowedSearchProviders),
-      JSON.stringify(validated.allowedPlans),
-      validated.updatedAt,
-      userId,
-    ],
-  );
+    let group: UserGroup | null = null;
+    if (targetGroupId !== null) {
+      group = await getGroupById(targetGroupId);
+      if (!group) throw new GroupNotFoundError(targetGroupId);
+    }
 
-  return validated;
+    const now = new Date().toISOString();
+    const merged: User = {
+      ...existing,
+      displayName: patch.displayName ?? existing.displayName,
+      timezone: patch.timezone ?? existing.timezone,
+      role: patch.role ?? existing.role,
+      groupId: group ? group.id : null,
+      quotaType: group ? group.quotaType : (patch.quotaType ?? existing.quotaType),
+      quotaLimit: group ? group.quotaLimit : (patch.quotaLimit ?? existing.quotaLimit),
+      quotaUsed: patch.quotaUsed ?? existing.quotaUsed,
+      maxActiveKeys: group
+        ? group.maxActiveKeys
+        : (patch.maxActiveKeys ?? existing.maxActiveKeys),
+      allowedModels: group ? group.allowedModels : (patch.allowedModels ?? existing.allowedModels),
+      allowedSearchProviders: group
+        ? group.allowedSearchProviders
+        : (patch.allowedSearchProviders ?? existing.allowedSearchProviders),
+      allowedPlans: group ? group.allowedPlans : (patch.allowedPlans ?? existing.allowedPlans),
+      updatedAt: now,
+    };
+    // Re-validate.
+    const validated = UserSchema.parse(merged);
+
+    run(
+      `UPDATE users SET
+         display_name = ?, timezone = ?, role = ?, group_id = ?, quota_type = ?,
+         quota_limit = ?, quota_used = ?, max_active_keys = ?,
+         allowed_models = ?, allowed_search_providers = ?, allowed_plans = ?,
+         updated_at = ?
+       WHERE id = ?`,
+      [
+        validated.displayName,
+        validated.timezone ?? DEFAULT_TIMEZONE,
+        validated.role,
+        validated.groupId,
+        validated.quotaType,
+        validated.quotaLimit,
+        validated.quotaUsed,
+        validated.maxActiveKeys,
+        JSON.stringify(validated.allowedModels),
+        JSON.stringify(validated.allowedSearchProviders),
+        JSON.stringify(validated.allowedPlans),
+        validated.updatedAt,
+        userId,
+      ],
+    );
+
+    return validated;
+  });
 }
 
 /** Reset a user's password and return the new plaintext. */
@@ -369,11 +437,14 @@ export async function bootstrapAdminIfNeeded(args: {
     return null;
   }
 
+  // Explicitly ungrouped: bootstrap may run long before an admin configures a
+  // default group, and it must not change meaning if one is added later.
   const user = await createUser({
     username: args.username,
     password: args.password,
     role: "admin",
     displayName: "Initial Admin",
+    groupId: null,
   });
   run("INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)", ["initialized", "1"]);
   return user;
