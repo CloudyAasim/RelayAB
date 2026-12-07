@@ -2,7 +2,7 @@
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
-import { formatCredits, formatCreditsFloor, formatCreditsCeil, formatNumber } from "@/lib/utils";
+import { formatCredits, formatNumber } from "@/lib/utils";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import { ListChecks, KeyRound, Wallet } from "lucide-react";
 
@@ -37,9 +37,9 @@ export function AllocationSummary({
   const unitLabel = t("admin.keys.create.quotaType." + quotaType);
 
   const fmtOverviewRemaining = (n: number) =>
-    quotaType === "tokens" ? `${formatNumber(n)} ${unitLabel}` : `${formatCreditsFloor(n)} ${unitLabel}`;
+    quotaType === "tokens" ? `${formatNumber(n)} ${unitLabel}` : `${formatCredits(n)} ${unitLabel}`;
   const fmtOverviewUsed = (n: number) =>
-    quotaType === "tokens" ? `${formatNumber(n)} ${unitLabel}` : `${formatCreditsCeil(n)} ${unitLabel}`;
+    quotaType === "tokens" ? `${formatNumber(n)} ${unitLabel}` : `${formatCredits(n)} ${unitLabel}`;
 
   const remaining = Math.max(0, quotaLimit - quotaUsed);
   const pct = quotaLimit > 0 ? Math.min(100, (quotaUsed / quotaLimit) * 100) : 0;

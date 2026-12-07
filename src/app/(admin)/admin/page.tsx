@@ -15,7 +15,7 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui/Table";
-import { formatNumber, formatDate } from "@/lib/utils";
+import { formatCredits, formatNumber, formatDate } from "@/lib/utils";
 import { timezoneToIana } from "@/lib/timezone";
 import { formatUserIdentity } from "@/lib/user-identity";
 import { getT } from "@/lib/i18n/server";
@@ -179,7 +179,7 @@ export default async function AdminOverviewPage() {
               />
               <Metric
                 label={t("admin.overview.usageTotalCredits")}
-                value={formatNumber(aggTotals.creditsUsed / 1000)}
+                value={formatCredits(aggTotals.creditsUsed)}
               />
               <Metric
                 label={t("admin.overview.usageActiveKeys")}
@@ -262,7 +262,7 @@ export default async function AdminOverviewPage() {
                       {row.status === "success" ? formatNumber(row.totalTokens) : "—"}
                     </TD>
                     <TD className="whitespace-nowrap text-right">
-                      {row.status === "success" ? formatNumber(row.creditsUsed / 1000) : "—"}
+                      {row.status === "success" ? formatCredits(row.creditsUsed) : "—"}
                     </TD>
                     <TD className="hidden xl:table-cell text-right text-xs whitespace-nowrap">
                       {row.cachedPromptTokens || row.cacheWriteTokens ? (

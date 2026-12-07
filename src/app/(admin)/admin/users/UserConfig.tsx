@@ -7,7 +7,7 @@ import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { AllowedModelsSummary, groupLabel } from "@/components/models/AllowedModelsSummary";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
-import { formatCredits, formatCreditsFloor, formatCreditsCeil, formatNumber } from "@/lib/utils";
+import { formatCredits, formatNumber } from "@/lib/utils";
 import { CREDIT_SCALE } from "@/lib/quota/credits";
 import { formatUserIdentity } from "@/lib/user-identity";
 import type { ModelGroup } from "@/lib/admin/model-groups";
@@ -41,23 +41,6 @@ export interface PlanOption {
 function amount(type: PublicUser["quotaType"], n: number): string {
   return type === "tokens" ? formatNumber(n) : formatCredits(n);
 }
-
-/**
- * Floor version for remaining/balance display.
- * Uses floor — shows conservative estimate to avoid decimal/comma confusion.
- */
-function amountFloor(type: PublicUser["quotaType"], n: number): string {
-  return type === "tokens" ? formatNumber(n) : formatCreditsFloor(n);
-}
-
-/**
- * Ceiling version for consumed/used display.
- * Uses ceiling — shows worst-case, not less than actual.
- */
-function amountCeil(type: PublicUser["quotaType"], n: number): string {
-  return type === "tokens" ? formatNumber(n) : formatCreditsCeil(n);
-}
-
 
 /**
  * The account's quota pool, on one line.
@@ -101,8 +84,8 @@ export function UserPoolSummary({ user }: { user: PublicUser }) {
         </div>
         <span className="whitespace-nowrap text-xs text-muted-foreground">
           {t("admin.users.allocation.poolUsage", {
-            used: amountCeil(user.quotaType, user.quotaUsed),
-            remaining: amountFloor(user.quotaType, remaining),
+            used: amount(user.quotaType, user.quotaUsed),
+            remaining: amount(user.quotaType, remaining),
           })}
         </span>
       </div>
