@@ -169,7 +169,7 @@ export function GroupsList({
                 <TH>{t("admin.groups.column.quota")}</TH>
                 <TH>{t("admin.groups.column.models")}</TH>
                 <TH className="hidden xl:table-cell">
-                  {t("admin.users.allocation.maxActiveKeys")}
+                  {t("admin.groups.column.maxActiveKeys")}
                 </TH>
                 <TH className="w-28 text-right">{t("common.actions")}</TH>
               </TR>
