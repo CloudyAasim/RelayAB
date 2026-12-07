@@ -54,11 +54,12 @@ export interface CreateUserInput {
   /** Per-user display timezone; defaults to Shanghai. */
   timezone?: Timezone;
   /**
-   * Group whose policy the account should copy.
+   * Group whose access scope the account should copy.
    *
    * `undefined` means "no preference" and applies the deployment default;
    * `null` explicitly creates an ungrouped account; a string names a group.
-   * When a group resolves, its allocation fields override the ones below.
+   * When a group resolves, its three `allowed*` fields override the ones below.
+   * Quota and the key cap are never taken from a group.
    */
   groupId?: string | null;
   /** Admin-controlled policy applied at creation. Defaults come from
@@ -80,13 +81,15 @@ export interface UpdateUserInput {
   role?: "admin" | "user";
   /** Move the account to this group, or to none with null. */
   groupId?: string | null;
-  // Admin-controlled policy (see UserSchema). Ignored while the account is in
-  // a group — the group is the only place those fields are edited then.
+  // Admin-controlled policy (see UserSchema).
   quotaType?: "credits" | "tokens";
   quotaLimit?: number;
   /** Admin can also top up / reset consumption. Never settable by the user. */
   quotaUsed?: number;
   maxActiveKeys?: number;
+  // Access scope only: while the account is in a group these three are
+  // ignored, because the group is the only place they are edited then. Quota
+  // and the key cap above stay editable per account even when grouped.
   allowedModels?: string[];
   allowedSearchProviders?: string[];
   allowedPlans?: string[];
@@ -145,11 +148,10 @@ export async function createUser(input: CreateUserInput): Promise<User> {
       updatedAt: now,
       lastLoginAt: null,
       groupId: group?.id ?? null,
-      quotaType: group?.quotaType ?? input.quotaType ?? DEFAULT_USER_ALLOCATION.quotaType,
-      quotaLimit: group?.quotaLimit ?? input.quotaLimit ?? DEFAULT_USER_ALLOCATION.quotaLimit,
+      quotaType: input.quotaType ?? DEFAULT_USER_ALLOCATION.quotaType,
+      quotaLimit: input.quotaLimit ?? DEFAULT_USER_ALLOCATION.quotaLimit,
       quotaUsed: 0,
-      maxActiveKeys:
-        group?.maxActiveKeys ?? input.maxActiveKeys ?? DEFAULT_USER_ALLOCATION.maxActiveKeys,
+      maxActiveKeys: input.maxActiveKeys ?? DEFAULT_USER_ALLOCATION.maxActiveKeys,
       allowedModels: group?.allowedModels ?? input.allowedModels ?? [],
       allowedSearchProviders:
         group?.allowedSearchProviders ??
@@ -271,13 +273,17 @@ export async function verifyUserCredentials(
  * Apply a partial update to a user. Returns the updated user, or null if not
  * found. Throws `GroupNotFoundError` if `groupId` names a group that is gone.
  *
- * ## While a group is assigned, the group wins
+ * ## While a group is assigned, the group owns the access scope
  *
- * A one-off quota or model list typed on a grouped account would be erased by
- * the next group edit — the propagation copies the template onto every member
- * and has no way to know the row was meant to differ. So the allocation fields
- * come from the group and the patch is ignored, which makes the screen agree
- * with what happens later. Un-grouping (`groupId: null`) frees them again.
+ * A one-off model list typed on a grouped account would be erased by the next
+ * group edit — the propagation copies the template onto every member and has no
+ * way to know the row was meant to differ. So the three `allowed*` fields come
+ * from the group and the patch is ignored, which makes the screen agree with
+ * what happens later. Un-grouping (`groupId: null`) frees them again.
+ *
+ * Quota, its usage counter and the active-key cap are not scope: they belong to
+ * the account, so they are always taken from the patch or the row and a group
+ * never overwrites them.
  */
 export async function updateUser(
   userId: string,
@@ -303,12 +309,10 @@ export async function updateUser(
       timezone: patch.timezone ?? existing.timezone,
       role: patch.role ?? existing.role,
       groupId: group ? group.id : null,
-      quotaType: group ? group.quotaType : (patch.quotaType ?? existing.quotaType),
-      quotaLimit: group ? group.quotaLimit : (patch.quotaLimit ?? existing.quotaLimit),
+      quotaType: patch.quotaType ?? existing.quotaType,
+      quotaLimit: patch.quotaLimit ?? existing.quotaLimit,
       quotaUsed: patch.quotaUsed ?? existing.quotaUsed,
-      maxActiveKeys: group
-        ? group.maxActiveKeys
-        : (patch.maxActiveKeys ?? existing.maxActiveKeys),
+      maxActiveKeys: patch.maxActiveKeys ?? existing.maxActiveKeys,
       allowedModels: group ? group.allowedModels : (patch.allowedModels ?? existing.allowedModels),
       allowedSearchProviders: group
         ? group.allowedSearchProviders

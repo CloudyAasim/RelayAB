@@ -2,11 +2,11 @@
  * app/api/admin/groups/[id]/route.ts
  *
  *   GET     → one group
- *   PATCH   → edit it; the new policy is pushed onto every member
- *   DELETE  → remove it, leaving members ungrouped with their current policy
+ *   PATCH   → edit it; the new scope is pushed onto every member
+ *   DELETE  → remove it, leaving members ungrouped with their current scope
  *
  * PATCH is a merge, so the toggle that only changes `allowedModels` does not
- * have to resend the quota or the name.
+ * have to resend the name or the other scope fields.
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -36,9 +36,6 @@ async function requireAdmin(): Promise<NextResponse | null> {
 const PatchSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
   description: z.string().max(500).nullable().optional(),
-  quotaType: z.enum(["credits", "tokens"]).optional(),
-  quotaLimit: z.number().int().nonnegative().optional(),
-  maxActiveKeys: z.number().int().nonnegative().optional(),
   allowedModels: z.array(z.string()).optional(),
   allowedSearchProviders: z.array(z.string()).optional(),
   allowedPlans: z.array(z.string()).optional(),

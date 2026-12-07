@@ -97,16 +97,14 @@ CREATE TABLE IF NOT EXISTS users (
   allowed_models TEXT NOT NULL DEFAULT '[]'
 );
 
--- Assignment templates. A member's own row mirrors these values; the column
--- is not a foreign key because SQLite cannot add one to an existing table, so
--- deleting a group unbinds its members in the repository instead.
+-- Assignment templates for access scope only. Quota and key caps belong to the
+-- account, never to a group. A member's own row mirrors these values; the
+-- column is not a foreign key because SQLite cannot add one to an existing
+-- table, so deleting a group unbinds its members in the repository instead.
 CREATE TABLE IF NOT EXISTS user_groups (
   id                       TEXT PRIMARY KEY,
   name                     TEXT NOT NULL UNIQUE,
   description              TEXT,
-  quota_type               TEXT NOT NULL,
-  quota_limit              INTEGER NOT NULL,
-  max_active_keys          INTEGER NOT NULL,
   allowed_models           TEXT NOT NULL DEFAULT '[]',
   allowed_search_providers TEXT NOT NULL DEFAULT '[]',
   allowed_plans            TEXT NOT NULL DEFAULT '[]',
@@ -872,6 +870,25 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
       pruneUnknownModels(conn);
     },
   },
+  {
+    /**
+     * v9 — groups stop carrying quota.
+     *
+     * Quota and the active-key cap are what an account *has*, not which models
+     * it *may use*. Keeping them on the template made the group screen read
+     * like a place to set a member's balance, and every group edit silently
+     * re-granted quota — overwriting recharges an admin had made by hand.
+     *
+     * Members keep whatever their own rows already carry: those values were
+     * copied at assignment and are not touched here.
+     */
+    version: 9,
+    apply: (conn) => {
+      dropColumnIfPresent(conn, "user_groups", "quota_type");
+      dropColumnIfPresent(conn, "user_groups", "quota_limit");
+      dropColumnIfPresent(conn, "user_groups", "max_active_keys");
+    },
+  },
 ];
 
 function applyDataMigrations(conn: Database): void {
@@ -1044,6 +1061,19 @@ function addColumnIfMissing(
   if (existing.length === 0 || existing.some((c) => c.name === column)) return;
   // The table and column names are literals in ADDED_COLUMNS, never input.
   conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+
+/**
+ * Drop a column a later design removed from a table.
+ *
+ * The old column was `NOT NULL` without a default, so leaving it in place would
+ * make every insert that no longer names it fail — it has to go, not just stop
+ * being read. Names are literals in DATA_MIGRATIONS, never input.
+ */
+function dropColumnIfPresent(conn: Database, table: string, column: string): void {
+  const existing = conn.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
+  if (!existing.some((c) => c.name === column)) return;
+  conn.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
 }
 
 /** Test-only: drop the cached handle so the next call reopens. */
@@ -1253,9 +1283,6 @@ export function rowToUserGroup(row: Record<string, unknown>): UserGroup {
     id: row.id,
     name: row.name,
     description: row.description ?? null,
-    quotaType: row.quota_type,
-    quotaLimit: row.quota_limit,
-    maxActiveKeys: row.max_active_keys,
     allowedModels: parseJson<string[]>(String(row.allowed_models ?? "[]"), []),
     allowedSearchProviders: parseJson<string[]>(
       String(row.allowed_search_providers ?? "[]"),

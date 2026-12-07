@@ -19,8 +19,9 @@ export async function generateMetadata() {
 }
 
 /**
- * Groups are allocation templates: one place to describe a quota, a model
- * whitelist and the rest, then one assignment per account.
+ * Groups are access-scope templates: one place to describe the allowed models,
+ * search services and plans, then one assignment per account. Quota and the key
+ * cap belong to the account itself.
  *
  * The catalogue is loaded on the server for the same reason the users page does
  * it — the picker needs the real provider models, not a client-side guess.

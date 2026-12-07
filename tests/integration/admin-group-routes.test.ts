@@ -64,9 +64,10 @@ describe("POST /api/admin/groups", () => {
       new Request("http://localhost/api/admin/groups", {
         ...json({
           name: "Team",
-          description: "Shared limits",
-          quotaLimit: 500,
+          description: "Shared access",
           allowedModels: ["m-1"],
+          allowedSearchProviders: ["s-1"],
+          allowedPlans: ["p-1"],
         }),
         method: "POST",
       }),
@@ -76,9 +77,13 @@ describe("POST /api/admin/groups", () => {
     const body = await res.json();
     expect(body.ok).toBe(true);
     expect(body.data.group.name).toBe("Team");
-    expect(body.data.group.quotaLimit).toBe(500);
     expect(body.data.group.allowedModels).toEqual(["m-1"]);
+    expect(body.data.group.allowedSearchProviders).toEqual(["s-1"]);
+    expect(body.data.group.allowedPlans).toEqual(["p-1"]);
     expect(body.data.group.memberCount).toBe(0);
+    // Quota and the key cap are account resources; the group never carries them.
+    expect(body.data.group).not.toHaveProperty("quotaLimit");
+    expect(body.data.group).not.toHaveProperty("maxActiveKeys");
   });
 
   it("refuses a non-admin", async () => {
@@ -117,13 +122,15 @@ describe("POST /api/admin/groups", () => {
 });
 
 describe("PATCH/DELETE /api/admin/groups/[id]", () => {
-  it("propagates an edit to the members", async () => {
+  it("propagates a scope edit to the members without touching quota", async () => {
     await loginAdmin();
-    const group = await createGroup({ name: "Team", quotaLimit: 100 });
+    const group = await createGroup({ name: "Team", allowedModels: ["old"] });
     const member = await createUser({
       username: "member",
       password: "pw",
       groupId: group.id,
+      quotaLimit: 100,
+      maxActiveKeys: 1,
     });
 
     const { PATCH } = await import("@/app/api/admin/groups/[id]/route");
@@ -131,24 +138,27 @@ describe("PATCH/DELETE /api/admin/groups/[id]", () => {
       new Request(`http://localhost/api/admin/groups/${group.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ quotaLimit: 900, allowedModels: ["new"] }),
+        body: JSON.stringify({ allowedModels: ["new"], allowedSearchProviders: ["s"] }),
       }),
       { params: Promise.resolve({ id: group.id }) },
     );
 
     expect(res.status).toBe(200);
     const after = await getUserById(member.id);
-    expect(after!.quotaLimit).toBe(900);
     expect(after!.allowedModels).toEqual(["new"]);
+    expect(after!.allowedSearchProviders).toEqual(["s"]);
+    expect(after!.quotaLimit).toBe(100);
+    expect(after!.maxActiveKeys).toBe(1);
   });
 
-  it("deletes a group and leaves its member ungrouped with the old policy", async () => {
+  it("deletes a group and leaves its member ungrouped with the old scope", async () => {
     await loginAdmin();
-    const group = await createGroup({ name: "Team", quotaLimit: 50 });
+    const group = await createGroup({ name: "Team", allowedModels: ["a"] });
     const member = await createUser({
       username: "member",
       password: "pw",
       groupId: group.id,
+      quotaLimit: 50,
     });
 
     const { DELETE } = await import("@/app/api/admin/groups/[id]/route");
@@ -160,6 +170,7 @@ describe("PATCH/DELETE /api/admin/groups/[id]", () => {
     expect(res.status).toBe(200);
     const after = await getUserById(member.id);
     expect(after!.groupId).toBeNull();
+    expect(after!.allowedModels).toEqual(["a"]);
     expect(after!.quotaLimit).toBe(50);
   });
 });
@@ -210,19 +221,21 @@ describe("POST /api/admin/users with groupId", () => {
 
   it("applies the default when groupId is omitted, and honours an explicit null", async () => {
     await loginAdmin();
-    const group = await createGroup({ name: "Starter", quotaLimit: 400 });
+    const group = await createGroup({ name: "Starter", allowedModels: ["m-1"] });
     await setDefaultGroupId(group.id);
     const { POST } = await import("@/app/api/admin/users/route");
 
     const withDefault = await POST(
       new Request("http://localhost/api/admin/users", {
-        ...json({ username: "defaulted", password: "pw" }),
+        ...json({ username: "defaulted", password: "pw", quotaLimit: 400 }),
         method: "POST",
       }),
     );
     expect(withDefault.status).toBe(200);
     const defaulted = (await withDefault.json()).data.user;
     expect(defaulted.groupId).toBe(group.id);
+    expect(defaulted.allowedModels).toEqual(["m-1"]);
+    // Quota comes from the request, not from the group.
     expect(defaulted.quotaLimit).toBe(400);
 
     const ungrouped = await POST(
