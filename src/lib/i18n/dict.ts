@@ -850,6 +850,12 @@ const zhCN: Dict = {
   "admin.groups.form.description": "描述",
   "admin.groups.form.nameRequired": "请输入分组名称。",
   "admin.groups.form.propagate": "保存后会把新的配额与可用范围同步到组内 {count} 个用户。",
+  "admin.groups.quota.title": "分组成员配额",
+  "admin.groups.quota.amountLabel": "每人积分总量",
+  "admin.groups.quota.amountHint": "组内每个用户都会获得这一份额度，其所有密钥共用；用完即全部停止。",
+  "admin.groups.maxActiveKeys.label": "每人活跃密钥数上限",
+  "admin.groups.maxActiveKeys.hint": "0 表示无上限。组内每个用户的已启用密钥超过此值时不能再创建新密钥。",
+  "admin.groups.plansHint": "勾选的套餐会授权给组内每个成员；一个都不勾选表示没有任何套餐。",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   // Neutral namespace: both surfaces render the same component, so the keys
@@ -2897,6 +2903,12 @@ const en: Dict = {
   "admin.groups.form.description": "Description",
   "admin.groups.form.nameRequired": "Enter a group name.",
   "admin.groups.form.propagate": "Saving pushes the new quota and access onto {count} members.",
+  "admin.groups.quota.title": "Member quota",
+  "admin.groups.quota.amountLabel": "Credits per member",
+  "admin.groups.quota.amountHint": "Every member receives this pool, shared by all of their keys; when it runs out they all stop.",
+  "admin.groups.maxActiveKeys.label": "Active-key cap per member",
+  "admin.groups.maxActiveKeys.hint": "0 = no cap. A member cannot create a new key once their enabled keys reach this limit.",
+  "admin.groups.plansHint": "Ticked plans are granted to every member; ticking nothing means no plans at all.",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   "models.summary.group.chat": "Text & chat models",

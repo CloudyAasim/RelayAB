@@ -208,7 +208,7 @@ export function GroupForm({
       <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
         <div className="flex items-center gap-2 text-sm font-medium text-foreground">
           <Wallet className="h-4 w-4 text-muted-foreground" />
-          {t("admin.users.allocation.quota")}
+          {t("admin.groups.quota.title")}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -225,23 +225,23 @@ export function GroupForm({
             </select>
           </div>
           <Input
-            label={t("admin.users.allocation.quotaLimit")}
+            label={t("admin.groups.quota.amountLabel")}
             type="number"
             min="0"
             required
             value={quotaLimit}
             onChange={(e) => setQuotaLimit(e.target.value)}
-            hint={t("admin.users.allocation.poolHint")}
+            hint={t("admin.groups.quota.amountHint")}
           />
         </div>
         <Input
-          label={t("admin.users.allocation.maxActiveKeysLabel")}
+          label={t("admin.groups.maxActiveKeys.label")}
           type="number"
           min="0"
           required
           value={maxActiveKeys}
           onChange={(e) => setMaxActiveKeys(e.target.value)}
-          hint={t("admin.users.allocation.maxActiveKeysHint")}
+          hint={t("admin.groups.maxActiveKeys.hint")}
         />
       </section>
 
@@ -333,7 +333,7 @@ export function GroupForm({
           />
         )}
         <p className="text-xs text-muted-foreground">
-          {t("admin.users.allocation.plansHint")}
+          {t("admin.groups.plansHint")}
         </p>
       </section>
 
