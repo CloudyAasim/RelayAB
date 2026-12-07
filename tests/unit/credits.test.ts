@@ -41,9 +41,30 @@ describe("formatCredits", () => {
     expect(formatCredits(1000)).toBe("1");
   });
 
-  it("keeps up to 3 decimals for partial amounts", () => {
-    expect(formatCredits(1234)).toBe("1.234");
-    expect(formatCredits(1)).toBe("0.001");
+  // 面板只展示整数积分：小数位属于计费细节，展示时四舍五入。
+  it("rounds partial amounts to the nearest whole credit", () => {
+    expect(formatCredits(1234)).toBe("1"); // 1.234
+    expect(formatCredits(1600)).toBe("2"); // 1.6
+    expect(formatCredits(1499)).toBe("1"); // 1.499
+    expect(formatCredits(1)).toBe("0"); // 0.001
+    expect(formatCredits(499)).toBe("0"); // 0.499
+  });
+
+  // .5 必须向上进位 —— toFixed 会按银行家舍入到偶数。
+  it("rounds halves up, not to even", () => {
+    expect(formatCredits(500)).toBe("1");
+    expect(formatCredits(1500)).toBe("2");
+    expect(formatCredits(2500)).toBe("3");
+  });
+
+  it("keeps thousand separators", () => {
+    expect(formatCredits(123_456_000)).toBe("123,456");
+  });
+
+  // Math.round(-0.4) 是 -0，Intl 会把它印成 "-0"。
+  it("never prints negative zero", () => {
+    expect(formatCredits(-400)).toBe("0");
+    expect(formatCredits(-1)).toBe("0");
   });
 
   it("formats zero", () => {
@@ -52,5 +73,6 @@ describe("formatCredits", () => {
 
   it("survives non-finite input", () => {
     expect(formatCredits(Number.NaN)).toBe("0");
+    expect(formatCredits(Number.POSITIVE_INFINITY)).toBe("0");
   });
 });

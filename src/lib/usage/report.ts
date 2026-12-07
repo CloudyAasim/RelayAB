@@ -323,7 +323,7 @@ export function metricValue(
 /**
  * A metric's value, formatted the way the interface shows it.
  *
- * Credits are shown in their own unit (「12.3 积分」) and the rest as plain
+ * Credits are rounded to whole 积分 (「12 积分」) and the rest as plain
  * numbers, and the two must agree everywhere they appear — the axis, the
  * hover card, the rate line. One helper, so they cannot drift.
  */

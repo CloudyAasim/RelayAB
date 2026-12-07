@@ -18,43 +18,21 @@ export function cn(...inputs: ClassValue[]): string {
 /**
  * Format a 积分 amount stored in integer 0.001-积分 units.
  *
- * Whole amounts render as "500"; fractional amounts keep up to 3 decimals
- * ("1.234", "0.001") so tiny requests stay visible without noise.
+ * 积分 are shown rounded to the nearest whole number ("1.6" → "2", "0.4" →
+ * "0") on every panel screen: the sub-credit precision of the ledger is a
+ * billing detail, and a decimal point next to a thousands separator reads as
+ * ambiguity at a glance. Round with `Math.round`, not `toFixed`: the latter
+ * rounds .5 to even, so "2.5" would display as "2".
+ *
+ * Display only — storage, quotas and billing keep their 0.001 resolution.
  */
 export function formatCredits(units: number): string {
-  const credits = unitsToCredits(units);
+  // `|| 0` folds -0 (Math.round(-0.4)) into 0, which Intl would print as "-0".
+  const credits = Math.round(unitsToCredits(units)) || 0;
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: 0,
-    maximumFractionDigits: 3,
+    maximumFractionDigits: 0,
   }).format(credits);
-}
-
-/**
- * Format credits with floor (round down) — for remaining/balance display.
- * 4.1 and 4.8 both display as "4".
- * This avoids visual confusion between decimal points and thousand-separators.
- */
-export function formatCreditsFloor(units: number): string {
-  const credits = unitsToCredits(units);
-  const floored = Math.floor(credits);
-  return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(floored);
-}
-
-/**
- * Format credits with ceiling (round up) — for consumed/used display.
- * 4.1 and 4.8 both display as "5".
- * Shows users what they've potentially spent, not less.
- */
-export function formatCreditsCeil(units: number): string {
-  const credits = unitsToCredits(units);
-  const ceiled = Math.ceil(credits);
-  return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(ceiled);
 }
 
 /**
