@@ -32,6 +32,10 @@ const CODE_TO_KEY: Record<string, string> = {
   // admin user actions
   self_delete: "apiError.selfDelete",
   username_conflict: "apiError.usernameConflict",
+  // Groups: assignment and name collisions. Both are fixed sentences, so the
+  // form can resolve the code instead of printing the repository's English.
+  group_not_found: "apiError.groupNotFound",
+  name_conflict: "apiError.nameConflict",
   // assistant upstream / search settings. The codes that carry a value the
   // server interpolated — `unknown_search_service`, `search_service_not_allowed`
   // — are absent on purpose: their message names the service, and a key with no

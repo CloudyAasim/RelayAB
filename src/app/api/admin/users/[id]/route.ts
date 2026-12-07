@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getUserById, updateUser, deleteUser } from "@/lib/db/users";
+import { GroupNotFoundError } from "@/lib/db/groups";
 import { deleteApiKeysByUser } from "@/lib/db/keys";
 import { toPublicUser } from "@/lib/db/types";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -14,6 +15,9 @@ import { getCurrentUser } from "@/lib/auth/session";
 const PatchSchema = z.object({
   displayName: z.string().optional(),
   role: z.enum(["admin", "user"]).optional(),
+  // Moving the account into a group, or out of one with null. While grouped,
+  // the allocation fields below are ignored — the group is the source of truth.
+  groupId: z.string().nullable().optional(),
   // Admin-controlled policy. `quotaLimit` is the size of the user's pool;
   // `quotaUsed` lets an admin top someone up or reset consumption.
   quotaType: z.enum(["credits", "tokens"]).optional(),
@@ -71,6 +75,12 @@ export async function PATCH(
   try {
     updated = await updateUser(id, parsed.data);
   } catch (err) {
+    if (err instanceof GroupNotFoundError) {
+      return NextResponse.json(
+        { ok: false, error: { code: "group_not_found", message: err.message } },
+        { status: 404 },
+      );
+    }
     if (err instanceof Error && err.name === "ZodError") {
       return NextResponse.json(
         { ok: false, error: { code: "bad_request", message: "Invalid user data" } },

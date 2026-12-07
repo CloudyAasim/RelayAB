@@ -30,6 +30,7 @@ function makeUser(over: Partial<User> = {}): User {
     allowedModels: [],
     allowedSearchProviders: [],
     allowedPlans: [],
+    groupId: null,
     ...over,
   };
 }

@@ -120,6 +120,7 @@ describe("db types - toPublic helpers", () => {
       allowedModels: [],
       allowedSearchProviders: [],
       allowedPlans: [],
+      groupId: null,
     };
     const pub = toPublicUser(u);
     expect("passwordHash" in pub).toBe(false);

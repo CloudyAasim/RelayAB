@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createUser, listUsers } from "@/lib/db/users";
+import { GroupNotFoundError } from "@/lib/db/groups";
 import { generateInitialPassword } from "@/lib/crypto/password";
 import { toPublicUser } from "@/lib/db/types";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -16,6 +17,9 @@ const PostSchema = z.object({
   password: z.string().optional(),
   role: z.enum(["admin", "user"]).optional(),
   displayName: z.string().optional(),
+  // Optional group. Omitting it applies the deployment default group; null
+  // creates an ungrouped account. A group's policy overrides the fields below.
+  groupId: z.string().nullable().optional(),
   // Optional initial allocation. Omit to create the account with an empty
   // pool — the admin can grant credits later from the allocation editor.
   quotaType: z.enum(["credits", "tokens"]).optional(),
@@ -83,6 +87,7 @@ export async function POST(req: Request): Promise<Response> {
       password,
       role: parsed.data.role,
       displayName: parsed.data.displayName,
+      groupId: parsed.data.groupId,
       quotaType: parsed.data.quotaType,
       quotaLimit: parsed.data.quotaLimit,
       maxActiveKeys: parsed.data.maxActiveKeys,
@@ -98,6 +103,12 @@ export async function POST(req: Request): Promise<Response> {
       },
     });
   } catch (err) {
+    if (err instanceof GroupNotFoundError) {
+      return NextResponse.json(
+        { ok: false, error: { code: "group_not_found", message: err.message } },
+        { status: 404 },
+      );
+    }
     const msg = err instanceof Error ? err.message : "Unknown error";
     if (msg.includes("already exists")) {
       return NextResponse.json(

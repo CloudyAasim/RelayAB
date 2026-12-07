@@ -29,7 +29,16 @@ import {
   type ModelConfigPatch,
 } from "./types";
 import { revalidateTag, unstable_cache } from "next/cache";
-import { getAll, getOne, rowToProvider, run, toDbBool, withTransaction } from "./sqlite";
+import {
+  getAll,
+  getDb,
+  getOne,
+  pruneUnknownModels,
+  rowToProvider,
+  run,
+  toDbBool,
+  withTransaction,
+} from "./sqlite";
 import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
 import {
@@ -574,6 +583,15 @@ export async function updateProvider(
       ],
     );
 
+    // A model dropped from the mapping is no longer in the catalogue, so the
+    // grants that still name it have to go with it — otherwise the account
+    // keeps advertising a model no provider serves, under a bucket the user
+    // page cannot uncheck. Same transaction as the mapping that orphaned them:
+    // a half-applied edit would leave exactly that state behind. Runs on every
+    // edit rather than only when `modelMapping` is patched, because the prune
+    // is a fixed point and repairs grants orphaned by any other path.
+    pruneUnknownModels(getDb());
+
     // Revalidate the providers cache
     revalidateTag("providers");
 
@@ -585,17 +603,28 @@ export async function updateProvider(
 // Delete
 // ---------------------------------------------------------------------------
 
-/** Hard-delete a provider. Returns false if it did not exist. */
+/**
+ * Hard-delete a provider. Returns false if it did not exist.
+ *
+ * The delete and the grant prune share a transaction: the provider's models
+ * stop existing the moment its row does, so a failure between the two would
+ * leave grants pointing at a catalogue that no longer has them — the orphan
+ * state this prune exists to remove.
+ */
 export async function deleteProvider(id: string): Promise<boolean> {
-  // The row count of the DELETE is the existence check the Redis version got
-  // from a separate HGETALL, so a miss neither writes nor revalidates.
-  const removed = run("DELETE FROM providers WHERE id = ?", [id]);
-  if (removed === 0) return false;
+  return withTransaction(async () => {
+    // The row count of the DELETE is the existence check the Redis version got
+    // from a separate HGETALL, so a miss neither writes nor revalidates.
+    const removed = run("DELETE FROM providers WHERE id = ?", [id]);
+    if (removed === 0) return false;
 
-  // Revalidate the providers cache
-  revalidateTag("providers");
+    pruneUnknownModels(getDb());
 
-  return true;
+    // Revalidate the providers cache
+    revalidateTag("providers");
+
+    return true;
+  });
 }
 
 // ---------------------------------------------------------------------------

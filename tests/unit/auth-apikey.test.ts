@@ -60,6 +60,7 @@ function makeUser(overrides: Partial<User> = {}): User {
     allowedModels: [],
     allowedSearchProviders: [],
     allowedPlans: [],
+    groupId: null,
     ...overrides,
   };
 }

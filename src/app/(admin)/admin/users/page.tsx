@@ -6,6 +6,7 @@ import { listProviders } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
 import { listSearchProviders } from "@/lib/db/search-providers";
 import { listPlans } from "@/lib/db/plans";
+import { getDefaultGroupId, listGroups } from "@/lib/db/groups";
 import { toPublicUser } from "@/lib/db/types";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -37,13 +38,26 @@ export default async function UsersPage() {
   const timeZone = timezoneToIana(user.timezone);
 
   const { t } = await getT();
-  const [{ users }, providers, mediaProviders, searchProviders, plans] = await Promise.all([
+  const [
+    { users },
+    providers,
+    mediaProviders,
+    searchProviders,
+    plans,
+    groups,
+    defaultGroupId,
+  ] = await Promise.all([
     listUsers({ limit: 200 }),
     listProviders({ enabledOnly: true }),
     listMediaProviders({ enabledOnly: true }),
     listSearchProviders({ enabledOnly: true }),
     listPlans({ enabledOnly: true }),
+    listGroups(),
+    getDefaultGroupId(),
   ]);
+
+  // The table needs the name, not the id; the groups page owns the full rows.
+  const groupNameById = new Map(groups.map((group) => [group.id, group.name]));
 
   // Media models are authorized through the same per-account whitelist, so
   // they have to appear in the picker — otherwise an image model could never
@@ -84,7 +98,7 @@ export default async function UsersPage() {
       {/* No description: the table's own column headers and the row actions
           say what this page is for. */}
       <SectionPageLayout.Actions>
-        <CreateUserButton />
+        <CreateUserButton groups={groups} defaultGroupId={defaultGroupId} />
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         {/*
@@ -110,6 +124,7 @@ export default async function UsersPage() {
                 <TR>
                   <TH>{t("admin.users.create.username")}</TH>
                   <TH>{t("admin.users.create.role")}</TH>
+                  <TH>{t("admin.users.group.column")}</TH>
                   <TH>{t("admin.users.allocation.quota")}</TH>
                   <TH>{t("admin.users.allocation.models")}</TH>
                   <TH className="hidden xl:table-cell">
@@ -139,6 +154,19 @@ export default async function UsersPage() {
                           : t("admin.users.role.user")}
                       </Badge>
                     </TD>
+                    <TD className="whitespace-nowrap">
+                      {u.groupId ? (
+                        (groupNameById.get(u.groupId) ?? (
+                          <span className="text-muted-foreground">
+                            {t("admin.users.group.unknown")}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-muted-foreground">
+                          {t("admin.users.group.none")}
+                        </span>
+                      )}
+                    </TD>
                     <TD>
                       <UserPoolSummary user={u} />
                     </TD>
@@ -162,6 +190,7 @@ export default async function UsersPage() {
                           modelGroups={modelGroups}
                           searchServices={searchServices}
                           plans={planOptions}
+                          groups={groups}
                         />
                         <UserActions user={u} />
                       </div>
