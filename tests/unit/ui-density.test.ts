@@ -51,10 +51,10 @@ describe("a card's content does not draw a second border", () => {
     // left of the card with the figure pinned to the far right.
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
     expect(overview).not.toContain("rounded-md border border-border");
-    expect(overview).toContain("function Metric(");
+    expect(overview).toContain("function Figure(");
     // Two up on a phone: four figures in a four-column grid would be under a
     // word wide each below `sm`.
-    expect(overview).toMatch(/grid grid-cols-2 gap-4 sm:grid-cols-4/);
+    expect(overview).toMatch(/grid grid-cols-2 content-start[^"]*sm:grid-cols-4/);
   });
 });
 
@@ -137,13 +137,16 @@ describe("a table too wide for a phone drops its quiet columns", () => {
     ).toEqual([]);
   });
 
-  it("the admin overview's usage table gives up its two quiet columns", () => {
+  it("the admin overview's recent-requests table gives up its quietest column", () => {
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
     // The class lists grew a `whitespace-nowrap` (a header that can wrap is a
-    // header row twice as tall as it needs to be), but the breakpoints did not
-    // move: the same two columns step aside, on the same widths as before.
+    // header row twice as tall as it needs to be). One column steps aside now:
+    // the account identity, on `sm`. The time, the model and the two figures
+    // are what an operator opens this page on a phone to read.
     expect(overview).toContain('className="hidden sm:table-cell whitespace-nowrap"');
-    expect(overview).toContain('className="hidden xl:table-cell whitespace-nowrap text-right"');
+    // The header, a filled row, and the reserved row that holds its width.
+    expect(overview.match(/hidden sm:table-cell/g)?.length).toBe(3);
+    expect(overview).not.toMatch(/hidden (?:lg|xl):table-cell/);
   });
 
   it("and so do the admin keys table and the providers table", () => {
@@ -398,6 +401,7 @@ describe("the layout says it, so the page does not", () => {
     for (const key of [
       "dashboard.subtitle",
       "admin.overview.description",
+      "admin.overview.recentUsageEmpty",
       "admin.users.description",
       "admin.searchProviders.summary",
       "admin.settings.description",

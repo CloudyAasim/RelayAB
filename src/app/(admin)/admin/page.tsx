@@ -20,6 +20,7 @@ import { formatUserIdentity } from "@/lib/user-identity";
 import { getT } from "@/lib/i18n/server";
 import { SectionPageLayout } from "@/components/layouts";
 import { sumAllTimeCached } from "@/lib/usage/load";
+import type { UsageSummary } from "@/lib/usage/report";
 import {
   Users,
   KeyRound,
@@ -29,9 +30,9 @@ import {
   TrendingUp,
 } from "lucide-react";
 
-/** Rows each panel reserves. Data never changes it — see the note on the pair. */
+/** Rows each table reserves. Data never changes it — see the note on the pair. */
 const RECENT_USERS = 5;
-const RECENT_REQUESTS = 8;
+const RECENT_REQUESTS = 5;
 
 export default async function AdminOverviewPage() {
   const user = await getCurrentUser();
@@ -51,23 +52,53 @@ export default async function AdminOverviewPage() {
   ]);
 
   // Lifetime totals come from the same cached aggregate the usage screen
-  // renders, so the overview does not re-read every key on each visit.
-  const lifetime = await sumAllTimeCached(usageKeyIds);
+  // renders, so the overview does not re-read every key on each visit. A
+  // failure there is reported on the usage screen; it must not take the whole
+  // overview down with it, so the figures fall back to zero.
+  const lifetime = await safeLifetime(usageKeyIds);
+
+  const activeKeys = keys.filter((k) => k.enabled).length;
+  const hitRate =
+    lifetime.cacheReportedPromptTokens > 0
+      ? Math.round((lifetime.cachedPromptTokens / lifetime.cacheReportedPromptTokens) * 100)
+      : null;
 
   const recentUsers = [...users]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, RECENT_USERS);
 
-  // Recent requests, with the billing mode surfaced. `estimated` means the
-  // stream ended before an upstream usage frame arrived, so the tokens were
-  // derived from text length rather than measured.
+  // Recent requests. `billingMode` is carried through so the mode column can
+  // tell an estimated row (the stream ended before an upstream usage frame
+  // arrived) from a measured one.
   const recentUsage = await listRecentUsage(usageKeyIds, { limit: RECENT_REQUESTS });
-  // Recent-usage rows reference an account by id. Show the unique username
-  // first (with the display name as a secondary hint) so an operator can tell
-  // two accounts apart even when they share a display name.
+  // Recent-usage rows reference an account by id. The unique username is the
+  // label: it is what tells two accounts apart when display names collide.
   const userLabelById = new Map(
     users.map((u) => [u.id, formatUserIdentity(u.username, u.displayName)]),
   );
+
+  // Quiet numbers for the usage card. They are what is known about the same
+  // totals, not a second report — no chart, no table, four lines.
+  const notes: { label: string; value: string; hint: string }[] = [
+    {
+      label: t("admin.overview.usageCache"),
+      value: hitRate === null ? "—" : `${hitRate}%`,
+      hint:
+        hitRate === null
+          ? t("admin.overview.usageCacheUnreported")
+          : t("admin.overview.usageCacheHint"),
+    },
+    {
+      label: t("admin.overview.usageTokenSplit"),
+      value: `${formatNumber(lifetime.promptTokens)} / ${formatNumber(lifetime.completionTokens)}`,
+      hint: t("admin.overview.usageTokenSplitHint"),
+    },
+    {
+      label: t("admin.overview.usageImages"),
+      value: formatNumber(lifetime.images),
+      hint: t("admin.overview.usageImagesHint"),
+    },
+  ];
 
   return (
     <SectionPageLayout>
@@ -78,8 +109,10 @@ export default async function AdminOverviewPage() {
         stops reading.
       */}
       <SectionPageLayout.Content>
-        {/* Stat row. `auto-rows-fr` gives all four tiles the tallest one's
-            height regardless of the screen width they reflow into. */}
+        {/*
+          Stat row. `auto-rows-fr` gives all four tiles the tallest one's
+          height regardless of the screen width they reflow into.
+        */}
         <div className="grid grid-cols-2 auto-rows-fr gap-3 sm:gap-4 lg:grid-cols-4">
           <StatCard
             label={t("admin.stat.users")}
@@ -111,13 +144,12 @@ export default async function AdminOverviewPage() {
           Height is fixed by the row, not by the data.
 
           These two used to each grow to whatever they held, so the summary
-          card stood some 200px shorter than the user table beside it, and the
-          blank page under it read as a rendering fault.
-          A rule that a panel reserves a stated number of rows, filled or not,
-          makes every panel the same height on every visit: `items-stretch`
-          makes the pair equal, `h-full` carries that height into each card,
-          and the padded rows below keep the two empty states the same size as
-          their filled tables.
+          card stood some 200px shorter than the table beside it, and the
+          blank page under it read as a rendering fault. `items-stretch` makes
+          the pair share one height on `lg`, and `h-full` carries that height
+          into each card. Nothing is pinned in pixels: the table's five rows
+          set the height, and the summary card spreads the difference between
+          its own blocks instead of leaving a pane of white under them.
         */}
         <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-2">
           <Card className="flex h-full flex-col">
@@ -129,23 +161,35 @@ export default async function AdminOverviewPage() {
                 </span>
               }
             />
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <Metric
-                label={t("admin.overview.usageTotalTokens")}
-                value={formatNumber(lifetime.totalTokens)}
-              />
-              <Metric
-                label={t("admin.overview.usageTotalCredits")}
-                value={formatCredits(lifetime.creditsUsed)}
-              />
-              <Metric
-                label={t("admin.stat.requests")}
-                value={formatNumber(lifetime.requests)}
-              />
-              <Metric
-                label={t("admin.overview.usageActiveKeys")}
-                value={`${keys.filter((k) => k.enabled).length} / ${keys.length}`}
-              />
+            <div className="flex flex-1 flex-col">
+              <dl className="grid grid-cols-2 content-start gap-3 sm:grid-cols-4">
+                <Figure label={t("admin.overview.usageTotalTokens")} value={formatNumber(lifetime.totalTokens)} />
+                <Figure label={t("admin.overview.usageTotalCredits")} value={formatCredits(lifetime.creditsUsed)} />
+                <Figure label={t("admin.stat.requests")} value={formatNumber(lifetime.requests)} />
+                <Figure
+                  label={t("admin.overview.usageActiveKeys")}
+                  value={`${activeKeys} / ${keys.length}`}
+                />
+              </dl>
+              {/* The remainder of the card is a short list of what else is
+                  known about the same totals: a hit rate, the input/output
+                  split, the media count. `mt-auto` parks it at the bottom of
+                  whatever height the card beside it sets, so the slack falls
+                  between two blocks the reader can see a reason for rather
+                  than under the last one as empty card. */}
+              <dl className="mt-auto divide-y divide-border border-t border-border">
+                {notes.map((note) => (
+                  <div key={note.label} className="flex items-baseline gap-3 py-2.5">
+                    <dt className="shrink-0 text-xs text-muted-foreground">{note.label}</dt>
+                    <dd className="ms-auto flex items-baseline gap-2 text-right">
+                      <span className="text-sm font-medium tabular-nums text-foreground">
+                        {note.value}
+                      </span>
+                      <span className="hidden text-xs text-muted-foreground sm:inline">{note.hint}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
           </Card>
 
@@ -158,14 +202,15 @@ export default async function AdminOverviewPage() {
                 </span>
               }
             />
-            {/* One row on a phone keeps a username and a display name on one
-                line, so the reserved five rows are five rows at every width. */}
-            <Table bare>
+            {/* Both tables reserve the same row count, so the pair shares one
+                height on `lg`: five rows filled or not, each as tall as a
+                filled one. */}
+            <Table bare className="flex flex-1 flex-col">
               <THead>
                 <TR>
-                  <TH>{t("admin.users.create.username")}</TH>
-                  <TH>{t("admin.users.create.role")}</TH>
-                  <TH>{t("dashboard.table.time")}</TH>
+                  <TH className="whitespace-nowrap">{t("admin.users.create.username")}</TH>
+                  <TH className="whitespace-nowrap">{t("admin.users.create.role")}</TH>
+                  <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
                 </TR>
               </THead>
               <TBody>
@@ -186,7 +231,7 @@ export default async function AdminOverviewPage() {
                         <span className="font-medium">{u.username}</span>
                         <span className="text-muted-foreground"> · {u.displayName}</span>
                       </TD>
-                      <TD>
+                      <TD className="whitespace-nowrap">
                         <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
                           {u.role === "admin"
                             ? t("admin.users.role.admin")
@@ -204,11 +249,12 @@ export default async function AdminOverviewPage() {
           </Card>
         </div>
 
-        {/* Recent requests — the only place the billing mode is visible, so an
-            operator can tell an estimated row (stream ended without an
-            upstream usage frame) from a measured one. Same reservation: the
-            table is always eight rows tall. */}
-        <Card className="mt-6">
+        {/* Recent requests, under the pair rather than beside it: the pair is
+            a fixed-height block, and a second table inside it would have made
+            each card grow with its own data again. The billing mode lives
+            here as a column — the tooltip that used to explain it is a
+            tooltip on this header. */}
+        <Card className="mt-6 flex flex-col">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -221,28 +267,16 @@ export default async function AdminOverviewPage() {
             <THead>
               <TR>
                 <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
-                {/* The two quietest columns go first on a narrow screen, the
-                    same way the account's own key table does it: seven
-                    columns on a phone is a row of crumbs and a sideways
-                    scroll, and neither of these is what the operator came
-                    to read. */}
+                {/* The identity waits for `sm`: on a phone the time, the model
+                    and the billing mode are what the operator came to read. */}
                 <TH className="hidden sm:table-cell whitespace-nowrap">{t("admin.keys.create.user")}</TH>
-                {/* 「模型」, not 「模型名称与映射」. The header had borrowed the
-                    docs page's section title, and the docs page really does
-                    show a mapping — the catalog is where a name and the
-                    upstream name it is sent as belong side by side. This table
-                    shows neither: a usage row shows the client-visible model
-                    name (`model` is documented as exactly that), and the
-                    upstream name is what the rate table keys on. So the
-                    header was promising a second thing the column never
-                    said — and being four characters wider than the data it
-                    sat over, it was also the widest thing in the column on a
-                    narrow screen. */}
+                {/* 「模型」, not 「模型名称与映射」. A usage row shows the
+                    client-visible model name; the upstream name is what the
+                    rate table keys on, and the catalog is where the two
+                    belong side by side. */}
                 <TH className="whitespace-nowrap">{t("admin.overview.recentUsageModel")}</TH>
-                {/* 「词元」 and 「积分」, not 「总词元用量」 and 「总积分用量」. */}
                 <TH className="whitespace-nowrap text-right">{t("admin.overview.recentUsageTokens")}</TH>
                 <TH className="whitespace-nowrap text-right">{t("admin.overview.recentUsageCredits")}</TH>
-                <TH className="hidden xl:table-cell whitespace-nowrap text-right">{t("admin.overview.usageCache")}</TH>
                 <TH className="whitespace-nowrap" title={t("admin.overview.recentUsageDesc")}>
                   {t("admin.overview.billingMode")}
                 </TH>
@@ -265,7 +299,6 @@ export default async function AdminOverviewPage() {
                       <TD className="whitespace-nowrap">&nbsp;</TD>
                       <TD className="whitespace-nowrap">&nbsp;</TD>
                       <TD className="whitespace-nowrap">&nbsp;</TD>
-                      <TD className="hidden xl:table-cell whitespace-nowrap">&nbsp;</TD>
                       <TD className="whitespace-nowrap">&nbsp;</TD>
                     </TR>
                   );
@@ -281,26 +314,13 @@ export default async function AdminOverviewPage() {
                       {userLabelById.get(row.userId) ?? row.userId}
                     </TD>
                     {/* An identifier, not prose: 「MiniMax-M3.1-Flash」 broken
-                        into 「MiniMax-」/「M3.1-」/「Flash」 is not a model
-                        name any more, it is three fragments of one. */}
+                        into three fragments is not a model name any more. */}
                     <TD className="font-mono text-xs whitespace-nowrap">{row.model}</TD>
                     <TD className="whitespace-nowrap text-right">
                       {row.status === "success" ? formatNumber(row.totalTokens) : "—"}
                     </TD>
                     <TD className="whitespace-nowrap text-right">
                       {row.status === "success" ? formatCredits(row.creditsUsed) : "—"}
-                    </TD>
-                    <TD className="hidden xl:table-cell text-right text-xs whitespace-nowrap">
-                      {row.cachedPromptTokens || row.cacheWriteTokens ? (
-                        <span title={t("admin.overview.usageCacheHint")}>
-                          {row.cacheWriteTokens
-                            ? `+${formatNumber(row.cacheWriteTokens)} 写 / `
-                            : ""}
-                          {formatNumber(row.cachedPromptTokens ?? 0)} 读
-                        </span>
-                      ) : (
-                        <span className="text-muted-foreground">—</span>
-                      )}
                     </TD>
                     <TD className="whitespace-nowrap">
                       {row.status !== "success" ? (
@@ -323,18 +343,46 @@ export default async function AdminOverviewPage() {
 }
 
 /**
- * One figure, with its name above it.
+ * One lifetime total, with the name above it.
  *
- * These were three bordered boxes in a row — a border inside the card's own
- * border, one line of text in 42 pixels, the name pinned to the far left and
- * the figure to the far right. The name now sits on top of the figure, in the
- * width the figure needs, and nothing is boxed.
+ * Labels sit above rather than beside the figure, so four of them fit two to
+ * a phone row and stand one beside the other on a desktop.
  */
-function Metric({ label, value }: { label: string; value: string }) {
+function Figure({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <div className="text-xs text-muted-foreground">{label}</div>
-      <div className="mt-1 font-mono text-lg font-medium text-foreground">{value}</div>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight text-foreground sm:text-2xl">
+        {value}
+      </dd>
     </div>
   );
+}
+
+const EMPTY_USAGE: UsageSummary = {
+  requests: 0,
+  promptTokens: 0,
+  completionTokens: 0,
+  totalTokens: 0,
+  creditsUsed: 0,
+  images: 0,
+  cachedPromptTokens: 0,
+  cacheReportedPromptTokens: 0,
+  cacheReportedRequests: 0,
+};
+
+/**
+ * The cached lifetime aggregate, or zeroes if it could not be read.
+ *
+ * The usage screen is where a failing aggregate is reported. Here it only
+ * feeds a few numbers, and a throw would turn the whole overview — users,
+ * keys, providers — into an error page over a figure that is already 0 on a
+ * fresh deployment.
+ */
+async function safeLifetime(usageKeyIds: readonly string[]): Promise<UsageSummary> {
+  try {
+    return await sumAllTimeCached(usageKeyIds);
+  } catch {
+    return EMPTY_USAGE;
+  }
 }
