@@ -78,25 +78,19 @@ export default async function AdminOverviewPage() {
   );
 
   // Quiet numbers for the usage card. They are what is known about the same
-  // totals, not a second report — no chart, no table, four lines.
-  const notes: { label: string; value: string; hint: string }[] = [
+  // totals, not a second report — no chart, no table, three lines.
+  const notes: { label: string; value: string }[] = [
     {
       label: t("admin.overview.usageCache"),
       value: hitRate === null ? "—" : `${hitRate}%`,
-      hint:
-        hitRate === null
-          ? t("admin.overview.usageCacheUnreported")
-          : t("admin.overview.usageCacheHint"),
     },
     {
       label: t("admin.overview.usageTokenSplit"),
       value: `${formatNumber(lifetime.promptTokens)} / ${formatNumber(lifetime.completionTokens)}`,
-      hint: t("admin.overview.usageTokenSplitHint"),
     },
     {
       label: t("admin.overview.usageImages"),
       value: formatNumber(lifetime.images),
-      hint: t("admin.overview.usageImagesHint"),
     },
   ];
 
@@ -185,11 +179,8 @@ export default async function AdminOverviewPage() {
                 {notes.map((note) => (
                   <div key={note.label} className="flex items-baseline gap-3 py-2.5">
                     <dt className="shrink-0 text-xs text-muted-foreground">{note.label}</dt>
-                    <dd className="ms-auto flex items-baseline gap-2 text-right">
-                      <span className="text-sm font-medium tabular-nums text-foreground">
-                        {note.value}
-                      </span>
-                      <span className="hidden text-xs text-muted-foreground sm:inline">{note.hint}</span>
+                    <dd className="ms-auto text-sm font-medium tabular-nums text-foreground">
+                      {note.value}
                     </dd>
                   </div>
                 ))}
