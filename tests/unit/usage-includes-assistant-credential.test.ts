@@ -352,7 +352,8 @@ describe("the admin entry points read the same universe", () => {
 
   it("the overview totals and recent requests cover the same set", () => {
     const src = readFileSync(ADMIN_OVERVIEW_PAGE, "utf8");
-    expect(src).toMatch(/aggregateByKeyMany\(usageKeyIds\)/);
+    // Totals come from the same cached all-time aggregate the usage screen uses.
+    expect(src).toMatch(/sumAllTimeCached\(usageKeyIds\)/);
     expect(src).toMatch(/listRecentUsage\(usageKeyIds/);
     expect(src).not.toMatch(/aggregateByKeyMany\(keys\.map/);
     expect(src).not.toMatch(/listRecentUsage\(keys\.map/);

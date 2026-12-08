@@ -1,9 +1,10 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listUsers } from "@/lib/db/users";
 import { listAllApiKeyIdsForUsage, listAllApiKeys } from "@/lib/db/keys";
 import { listProviders } from "@/lib/db/providers";
-import { aggregateByKeyMany, listRecentUsage } from "@/lib/db/usage";
+import { listRecentUsage } from "@/lib/db/usage";
 import { Card, CardHeader, StatCard } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import {
@@ -16,10 +17,14 @@ import {
   EmptyState,
 } from "@/components/ui/Table";
 import { formatCredits, formatNumber, formatDate } from "@/lib/utils";
-import { timezoneToIana } from "@/lib/timezone";
+import { timezoneToIana, timezoneOffsetMinutes } from "@/lib/timezone";
 import { formatUserIdentity } from "@/lib/user-identity";
 import { getT } from "@/lib/i18n/server";
 import { SectionPageLayout } from "@/components/layouts";
+import { UsageBarChart } from "@/components/usage/UsageBarChart";
+import { cacheHitRate, resolveRange, sortByMetric, usagePace } from "@/lib/usage/report";
+import type { UsageGroupRow } from "@/lib/usage/report";
+import { loadUsageReportCached, sumAllTimeCached } from "@/lib/usage/load";
 import {
   Users,
   KeyRound,
@@ -27,6 +32,9 @@ import {
   Activity,
   Coins,
   TrendingUp,
+  Zap,
+  FileText,
+  Cpu,
 } from "lucide-react";
 
 export default async function AdminOverviewPage() {
@@ -35,6 +43,7 @@ export default async function AdminOverviewPage() {
   if (user.role !== "admin") redirect("/dashboard");
 
   const timeZone = timezoneToIana(user.timezone);
+  const tzOffsetMinutes = timezoneOffsetMinutes(user.timezone);
 
   const [{ t }, { users }, keys, providers, usageKeyIds] = await Promise.all([
     getT(),
@@ -46,15 +55,23 @@ export default async function AdminOverviewPage() {
     listAllApiKeyIdsForUsage(),
   ]);
 
-  // Best-effort usage aggregate. Fetched as one pipeline for the whole table —
-  // a per-key `aggregateByKey` loop was a Redis round trip per key.
-  const aggTotals = (await aggregateByKeyMany(usageKeyIds)).reduce(
-    (acc, x) => ({
-      totalTokens: acc.totalTokens + x.totalTokens,
-      creditsUsed: acc.creditsUsed + x.creditsUsed,
+  // Lifetime totals and the last seven days are already cached per key set on
+  // the usage screen; reusing them here keeps the overview off the hot path
+  // instead of re-reading every key's counters on each visit.
+  const weekRange = resolveRange({ key: "7d", from: null, to: null, tzOffsetMinutes });
+  const [lifetime, week] = await Promise.all([
+    sumAllTimeCached(usageKeyIds),
+    loadUsageReportCached({
+      keyIds: usageKeyIds,
+      tzOffsetMinutes,
+      range: weekRange,
     }),
-    { totalTokens: 0, creditsUsed: 0 },
-  );
+  ]);
+  const weekCacheHit = cacheHitRate(week.summary);
+  const weekPace = usagePace(week.series, "credits");
+
+  // Provider ids are what the usage rows carry; the cards need names.
+  const providerNameById = new Map(providers.map((p) => [p.id, p.name]));
 
   const recentUsers = [...users]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -110,14 +127,147 @@ export default async function AdminOverviewPage() {
             tone="success"
           />
           <StatCard
-            label={t("admin.stat.tokens")}
-            value={formatNumber(aggTotals.totalTokens)}
-            icon={<Activity className="h-4 w-4" />}
+            label={t("admin.stat.credits")}
+            value={formatCredits(lifetime.creditsUsed)}
+            icon={<Coins className="h-4 w-4" />}
             tone="warning"
           />
         </div>
 
+        {/* Seven-day trend — the one figure that changes daily, so it sits
+            directly under the counters instead of behind a link. */}
+        <Card className="mt-6">
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                {t("admin.overview.trend")}
+              </span>
+            }
+            action={
+              <Link
+                href="/admin/usage"
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                {t("admin.overview.trendLink")}
+              </Link>
+            }
+          />
+          <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
+            <Metric
+              label={t("admin.overview.trendCredits")}
+              value={formatCredits(week.summary.creditsUsed)}
+            />
+            <Metric
+              label={t("admin.overview.trendTokens")}
+              value={formatNumber(week.summary.totalTokens)}
+            />
+            <Metric
+              label={t("admin.overview.trendRequests")}
+              value={formatNumber(week.summary.requests)}
+            />
+            <Metric
+              label={t("usage.stat.cacheHit")}
+              value={weekCacheHit ? `${Math.round(weekCacheHit.rate * 100)}%` : t("usage.stat.cacheUnreported")}
+            />
+          </div>
+          {/* No `summary` prop: the four figures above already say the same
+              totals, and saying them twice in one card is noise. */}
+          <UsageBarChart
+            points={week.series}
+            grain={week.range.grain}
+            metric="credits"
+            metricLabel={t("usage.table.credits")}
+            labels={{
+              credits: t("usage.table.credits"),
+              tokens: t("usage.table.tokens"),
+              requests: t("usage.table.requests"),
+              images: t("usage.table.images"),
+            }}
+            paceLabel={t("usage.chart.average", {
+              unit: t(week.range.grain === "hour" ? "usage.chart.grainHour" : "usage.chart.grainDay"),
+              value: formatCredits(weekPace.average),
+              peak: formatCredits(weekPace.peak),
+            })}
+            emptyLabel={t("usage.empty")}
+          />
+        </Card>
+
+        {/* Where the spend goes, next to what happened this minute. */}
         <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <Cpu className="h-4 w-4 text-muted-foreground" />
+                  {t("admin.overview.topModels")}
+                </span>
+              }
+              action={
+                <span className="text-xs text-muted-foreground">{t("admin.overview.trend")}</span>
+              }
+            />
+            <ShareList
+              rows={week.byModel}
+              labelOf={(row) => row.id}
+              emptyLabel={t("usage.empty")}
+              creditsLabel={t("usage.table.credits")}
+              shareLabel={t("usage.table.share")}
+            />
+          </Card>
+
+          <Card>
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <Zap className="h-4 w-4 text-muted-foreground" />
+                  {t("admin.overview.topProviders")}
+                </span>
+              }
+              action={
+                <span className="text-xs text-muted-foreground">{t("admin.overview.trend")}</span>
+              }
+            />
+            <ShareList
+              rows={week.byProvider}
+              labelOf={(row) => providerNameById.get(row.id) ?? t("admin.overview.removedProvider")}
+              emptyLabel={t("usage.empty")}
+              creditsLabel={t("usage.table.credits")}
+              shareLabel={t("usage.table.share")}
+            />
+          </Card>
+        </div>
+
+        <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader
+              title={
+                <span className="flex items-center gap-2">
+                  <Activity className="h-4 w-4 text-muted-foreground" />
+                  {t("admin.overview.usage")}
+                </span>
+              }
+            />
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <Metric
+                label={t("admin.overview.usageTotalTokens")}
+                value={formatNumber(lifetime.totalTokens)}
+              />
+              <Metric
+                label={t("admin.overview.usageTotalCredits")}
+                value={formatCredits(lifetime.creditsUsed)}
+              />
+              <Metric
+                label={t("admin.stat.requests")}
+                value={formatNumber(lifetime.requests)}
+              />
+              <Metric
+                label={t("admin.overview.usageActiveKeys")}
+                value={`${keys.filter((k) => k.enabled).length} / ${keys.length}`}
+              />
+            </div>
+          </Card>
+
           <Card>
             <CardHeader
               title={
@@ -162,31 +312,6 @@ export default async function AdminOverviewPage() {
               </Table>
             )}
           </Card>
-
-          <Card>
-            <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <Coins className="h-4 w-4 text-muted-foreground" />
-                  {t("admin.overview.usage")}
-                </span>
-              }
-            />
-            <div className="grid gap-4 sm:grid-cols-3">
-              <Metric
-                label={t("admin.overview.usageTotalTokens")}
-                value={formatNumber(aggTotals.totalTokens)}
-              />
-              <Metric
-                label={t("admin.overview.usageTotalCredits")}
-                value={formatCredits(aggTotals.creditsUsed)}
-              />
-              <Metric
-                label={t("admin.overview.usageActiveKeys")}
-                value={`${keys.filter((k) => k.enabled).length} / ${keys.length}`}
-              />
-            </div>
-          </Card>
         </div>
 
         {/* Recent requests — the only place the billing mode is visible, so an
@@ -196,9 +321,17 @@ export default async function AdminOverviewPage() {
           <CardHeader
             title={
               <span className="flex items-center gap-2">
-                <Activity className="h-4 w-4 text-muted-foreground" />
+                <FileText className="h-4 w-4 text-muted-foreground" />
                 {t("admin.overview.recentUsage")}
               </span>
+            }
+            action={
+              <Link
+                href="/admin/usage"
+                className="text-xs text-muted-foreground hover:text-foreground"
+              >
+                {t("admin.overview.trendLink")}
+              </Link>
             }
           />
           {recentUsage.length === 0 ? (
@@ -313,6 +446,68 @@ function Metric({ label, value }: { label: string; value: string }) {
     <div>
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 font-mono text-lg font-medium text-foreground">{value}</div>
+    </div>
+  );
+}
+
+/**
+ * Top spenders by credits, as a ranked bar list.
+ *
+ * A table of model names was one column of text beside a column of numbers;
+ * the bar carries the same comparison by length, so the ranking reads without
+ * subtracting figures. Zero-credit rows are dropped — seven days of a key that
+ * only ever failed requests still qualifies for the list, and 0 next to 0 says
+ * nothing.
+ *
+ * A share under half a percent still gets a sliver: the bar is a proportion,
+ * and rounding a real number to an invisible one reads as "no spend at all".
+ */
+function ShareList({
+  rows,
+  labelOf,
+  emptyLabel,
+  creditsLabel,
+  shareLabel,
+}: {
+  rows: UsageGroupRow[];
+  labelOf: (row: UsageGroupRow) => string;
+  emptyLabel: string;
+  creditsLabel: string;
+  shareLabel: string;
+}) {
+  const top = sortByMetric(rows.filter((row) => row.creditsUsed > 0), "credits").slice(0, 5);
+  if (top.length === 0) {
+    return <p className="py-6 text-center text-sm text-muted-foreground">{emptyLabel}</p>;
+  }
+  const total = top.reduce((sum, row) => sum + row.creditsUsed, 0);
+  return (
+    <div className="space-y-3">
+      {top.map((row) => {
+        const share = row.creditsUsed / total;
+        return (
+          <div key={row.id}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="truncate font-mono text-xs" title={labelOf(row)}>
+                {labelOf(row)}
+              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">
+                <span className="font-mono text-foreground">{formatCredits(row.creditsUsed)}</span>
+                {" · "}
+                {Math.round(share * 100)}% {shareLabel}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 rounded-full bg-muted" aria-hidden>
+              <div
+                className="h-full rounded-full bg-primary"
+                style={{ width: `${Math.max(share * 100, 1)}%` }}
+              />
+            </div>
+            <span className="sr-only">
+              {labelOf(row)}: {formatCredits(row.creditsUsed)} {creditsLabel}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }
