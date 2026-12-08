@@ -84,18 +84,29 @@ describe("admin overview: fixed-height panels", () => {
       "admin.overview.usageTotalCredits",
       "admin.overview.usageActiveKeys",
       "admin.overview.usageCache",
-      "admin.overview.usageCacheHint",
-      "admin.overview.usageCacheUnreported",
       "admin.overview.usageTokenSplit",
-      "admin.overview.usageTokenSplitHint",
       "admin.overview.usageImages",
-      "admin.overview.usageImagesHint",
       "admin.overview.recentUsers",
     ]) {
       const occurrences = DICT.split(`"${key}":`).length - 1;
       expect(occurrences, `${key} should exist in zh-CN and en`).toBe(2);
       expect(PAGE).toContain(`t("${key}")`);
     }
+  });
+
+  it("has no hint text left for the quiet usage readouts", () => {
+    // The three readouts under the totals are a label and a figure. The hints
+    // that explained them turned the card into prose, so they are gone along
+    // with their dictionaries, including the fallback for an unreported rate.
+    for (const key of [
+      "admin.overview.usageCacheHint",
+      "admin.overview.usageCacheUnreported",
+      "admin.overview.usageTokenSplitHint",
+      "admin.overview.usageImagesHint",
+    ]) {
+      expect(DICT, `"${key}" is no longer used by anything`).not.toContain(`"${key}":`);
+    }
+    expect(PAGE).not.toContain("note.hint");
   });
 
   it("has no key left for the trend and ranking blocks that were removed", () => {
