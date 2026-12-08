@@ -53,8 +53,10 @@ describe("a card's content does not draw a second border", () => {
     expect(overview).not.toContain("rounded-md border border-border");
     expect(overview).toContain("function Figure(");
     // Two up on a phone: four figures in a four-column grid would be under a
-    // word wide each below `sm`.
-    expect(overview).toMatch(/grid grid-cols-2 content-start[^"]*sm:grid-cols-4/);
+    // word wide each below `sm`. Four across only while the card owns the full
+    // width — from `lg` the pair halves it, and a quarter of 300px is narrow
+    // enough for `truncate` to eat a thousands separator.
+    expect(overview).toMatch(/grid grid-cols-2 content-start[^"]*sm:grid-cols-4 lg:grid-cols-2/);
   });
 });
 

@@ -162,7 +162,11 @@ export default async function AdminOverviewPage() {
               }
             />
             <div className="flex flex-1 flex-col">
-              <dl className="grid grid-cols-2 content-start gap-3 sm:grid-cols-4">
+              {/* Four across only while the card owns the full width. From
+                  `lg` the pair halves it, and four figures in ~300px of card
+                  would each be narrow enough for `truncate` to eat the
+                  thousands separator — two columns keep them readable. */}
+              <dl className="grid grid-cols-2 content-start gap-3 sm:grid-cols-4 lg:grid-cols-2">
                 <Figure label={t("admin.overview.usageTotalTokens")} value={formatNumber(lifetime.totalTokens)} />
                 <Figure label={t("admin.overview.usageTotalCredits")} value={formatCredits(lifetime.creditsUsed)} />
                 <Figure label={t("admin.stat.requests")} value={formatNumber(lifetime.requests)} />
