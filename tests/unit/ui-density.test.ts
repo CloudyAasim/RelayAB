@@ -45,32 +45,33 @@ function filesIn(dir: string): string[] {
 const APP_FILES = filesIn(join(ROOT, "src", "app"));
 
 describe("a card's content does not draw a second border", () => {
-  it("the overview's usage figures are a plain grid", () => {
+  it("the overview's figures are a plain grid", () => {
     // They were three bordered boxes in a row: a border inside the card's own
     // border, one line of text in 42 pixels, and the name pinned to the far
     // left of the card with the figure pinned to the far right.
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
     expect(overview).not.toContain("rounded-md border border-border");
     expect(overview).toContain("function Figure(");
-    // Two up on a phone: four figures in a four-column grid would be under a
-    // word wide each below `sm`. Four across only while the card owns the full
-    // width — from `lg` the pair halves it, and a quarter of 300px is narrow
-    // enough for `truncate` to eat a thousands separator.
-    expect(overview).toMatch(/grid grid-cols-2 content-start[^"]*sm:grid-cols-4 lg:grid-cols-2/);
+    // Two up on a phone, three from `sm`, six across from `lg`. The card now
+    // owns the full width, so six is a third wider per figure than the four
+    // tiles had, and the column count is the breakpoint's — never the data's.
+    expect(overview).toMatch(/grid grid-cols-2[^"]*sm:grid-cols-3[^"]*lg:grid-cols-6/);
   });
 });
 
 describe("a panel is the same height whatever data it holds", () => {
-  it("the overview's two cards share one height, and so do their tables", () => {
+  it("the overview's cards stack full width", () => {
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
-    // Each card grew to its own content, so the summary card stood some 200px
-    // shorter than the table beside it with a pane of blank page underneath.
-    // The pair now stretches to one height, and each table reserves a fixed
-    // number of rows so a quiet dataset does not shrink the card either.
-    expect(overview).toContain("mt-6 grid items-stretch gap-6 lg:grid-cols-2");
-    expect(overview).toContain("flex h-full flex-col");
-    expect(overview).not.toContain("items-start");
-    expect(overview).toMatch(/<div className="grid grid-cols-2 auto-rows-fr /);
+    // The summary card stood beside the users table and the pair stretched to
+    // one height, so one of them always ended in a pane of blank card. Stacked,
+    // each card is as tall as its own five rows and no pane is left over.
+    expect(overview).not.toContain("lg:grid-cols-2\"");
+    expect(overview).not.toContain("items-stretch");
+    expect(overview).not.toContain("flex h-full flex-col");
+    expect(overview).not.toContain("mt-auto");
+    // The two tables are siblings under the summary card, each one a `mt-6`
+    // card of its own.
+    expect(overview.match(/<Card className="mt-6">/g)?.length).toBe(2);
     for (const slots of ["RECENT_USERS", "RECENT_REQUESTS"]) {
       expect(overview).toContain(`const ${slots} = `);
       expect(overview).toContain(`Array.from({ length: ${slots} }`);
@@ -290,12 +291,12 @@ describe("the stat tile is as tall as its two lines", () => {
  * value is what it is, what happens if you touch it, what a badge means).
  */
 describe("the phone layout is two up, not one", () => {
-  it("the overview's four figures stand two to a row", () => {
-    // One column below `sm` meant four tiles stood in a stack on a phone —
+  it("the overview's six figures stand two to a row", () => {
+    // One column below `sm` meant the tiles stood in a stack on a phone —
     // 84 pixels each, 384 of them, and the page's real content started
     // below the fold.
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
-    expect(overview).toMatch(/grid grid-cols-2[^"]*lg:grid-cols-4/);
+    expect(overview).toMatch(/grid grid-cols-2[^"]*lg:grid-cols-6/);
   });
 
   it("and so do the account's two", () => {
@@ -410,6 +411,9 @@ describe("the layout says it, so the page does not", () => {
       "settings.subtitle",
       "dashboard.apiKeys.description",
       "admin.stat.tokensHint",
+      "admin.overview.usage",
+      "admin.stat.apiKeys",
+      "admin.stat.credits",
       "login.signInDesc",
       "settings.assistantCredential.desc",
       "settings.password.desc",
