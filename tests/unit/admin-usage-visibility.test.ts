@@ -45,3 +45,41 @@ describe("admin overview: recent usage table", () => {
     }
   });
 });
+
+describe("admin overview: dense layout", () => {
+  it("charts the last seven days from the cached report", () => {
+    expect(PAGE).toContain("loadUsageReportCached");
+    expect(PAGE).toContain("sumAllTimeCached");
+    expect(PAGE).toMatch(/key: "7d"/);
+    expect(PAGE).toContain("<UsageBarChart");
+  });
+
+  it("draws the cache hit rate only when the vendor reported one", () => {
+    // A rendered `0%` for a vendor that never reported would be a claim, not a
+    // reading — the null branch has to stay reachable.
+    expect(PAGE).toContain("cacheHitRate(week.summary)");
+    expect(PAGE).toMatch(/weekCacheHit \?/);
+  });
+
+  it("drops zero-credit rows before ranking spenders", () => {
+    expect(PAGE).toMatch(/rows\.filter\(\(row\) => row\.creditsUsed > 0\)/);
+  });
+
+  it("localizes every key the layout added", () => {
+    for (const key of [
+      "admin.stat.credits",
+      "admin.overview.trend",
+      "admin.overview.trendLink",
+      "admin.overview.trendCredits",
+      "admin.overview.trendTokens",
+      "admin.overview.trendRequests",
+      "admin.overview.topModels",
+      "admin.overview.topProviders",
+      "admin.overview.removedProvider",
+    ]) {
+      const occurrences = DICT.split(`"${key}":`).length - 1;
+      expect(occurrences, `${key} should exist in zh-CN and en`).toBe(2);
+      expect(PAGE).toContain(`t("${key}")`);
+    }
+  });
+});

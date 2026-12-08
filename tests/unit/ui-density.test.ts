@@ -51,7 +51,9 @@ describe("a card's content does not draw a second border", () => {
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
     expect(overview).not.toContain("rounded-md border border-border");
     expect(overview).toContain("function Metric(");
-    expect(overview).toMatch(/grid gap-4 sm:grid-cols-3/);
+    // Two up on a phone: four figures in a four-column grid would be under a
+    // word wide each below `sm`.
+    expect(overview).toMatch(/grid grid-cols-2 gap-4 sm:grid-cols-4/);
   });
 });
 
