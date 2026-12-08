@@ -34,7 +34,6 @@ describe("admin overview: recent usage table", () => {
     for (const key of [
       "admin.overview.recentUsage",
       "admin.overview.recentUsageDesc",
-      "admin.overview.recentUsageEmpty",
       "admin.overview.billingMode",
       "admin.overview.billingMeasured",
       "admin.overview.billingEstimated",
@@ -84,6 +83,13 @@ describe("admin overview: fixed-height panels", () => {
       "admin.overview.usageTotalTokens",
       "admin.overview.usageTotalCredits",
       "admin.overview.usageActiveKeys",
+      "admin.overview.usageCache",
+      "admin.overview.usageCacheHint",
+      "admin.overview.usageCacheUnreported",
+      "admin.overview.usageTokenSplit",
+      "admin.overview.usageTokenSplitHint",
+      "admin.overview.usageImages",
+      "admin.overview.usageImagesHint",
       "admin.overview.recentUsers",
     ]) {
       const occurrences = DICT.split(`"${key}":`).length - 1;

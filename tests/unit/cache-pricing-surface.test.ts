@@ -115,10 +115,14 @@ describe("cache pricing: one rate list, typed in three places", () => {
     }
   });
 
-  it("and the usage table shows what the upstream reported", () => {
+  it("and the overview says what the upstream reported about the cache", () => {
+    // Rows no longer carry a cache column. The overview is five figures and
+    // three notes; a per-row cache figure was one of the columns nobody opened
+    // the page for. What the upstream reported is still on the screen — as the
+    // lifetime hit rate, over the prompt tokens it actually reported.
     expect(USAGE_PAGE).toContain("admin.overview.usageCache");
-    expect(USAGE_PAGE).toContain("row.cachedPromptTokens");
-    expect(USAGE_PAGE).toContain("row.cacheWriteTokens");
+    expect(USAGE_PAGE).toContain("lifetime.cachedPromptTokens");
+    expect(USAGE_PAGE).toContain("lifetime.cacheReportedPromptTokens");
   });
 });
 
