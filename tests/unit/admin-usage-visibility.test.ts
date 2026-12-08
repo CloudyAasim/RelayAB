@@ -53,12 +53,14 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE).toContain("lifetime.requests");
   });
 
-  it("makes the side-by-side pair share one height", () => {
-    // `items-start` let each card grow to its own content, which is how the
-    // summary card ended up shorter than the table beside it.
-    expect(PAGE).toContain("mt-6 grid items-stretch gap-6 lg:grid-cols-2");
-    expect(PAGE).toContain("flex h-full flex-col");
+  it("stacks its cards full width instead of pairing them", () => {
+    // Side by side the pair had to share one height, so one of them always
+    // ended in a pane of blank card. Stacked, each card is its own height.
+    expect(PAGE).not.toContain("lg:grid-cols-2");
+    expect(PAGE).not.toContain("items-stretch");
+    expect(PAGE).not.toContain("flex h-full flex-col");
     expect(PAGE).not.toContain("items-start");
+    expect(PAGE.match(/<Card className="mt-6">/g)?.length).toBe(2);
   });
 
   it("reserves a fixed number of rows in each table", () => {
@@ -75,11 +77,25 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE.match(/aria-hidden/g)?.length).toBe(2);
   });
 
+  it("states each figure once", () => {
+    // The credit total and the key count used to be a stat tile each and then
+    // again inside 「用量汇总」. One surface, one rendering.
+    expect(PAGE.match(/formatCredits\(lifetime\.creditsUsed\)/g)?.length).toBe(1);
+    expect(PAGE.match(/keys\.length/g)?.length).toBe(1);
+    for (const key of [
+      "admin.overview.usage",
+      "admin.stat.credits",
+      "admin.stat.apiKeys",
+    ]) {
+      expect(DICT, `"${key}" was merged away`).not.toContain(`"${key}":`);
+    }
+  });
+
   it("localizes every key the layout uses", () => {
     for (const key of [
-      "admin.stat.credits",
+      "admin.stat.users",
+      "admin.stat.providers",
       "admin.stat.requests",
-      "admin.overview.usage",
       "admin.overview.usageTotalTokens",
       "admin.overview.usageTotalCredits",
       "admin.overview.usageActiveKeys",

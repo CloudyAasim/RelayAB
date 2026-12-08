@@ -4,7 +4,7 @@ import { listUsers } from "@/lib/db/users";
 import { listAllApiKeyIdsForUsage, listAllApiKeys } from "@/lib/db/keys";
 import { listProviders } from "@/lib/db/providers";
 import { listRecentUsage } from "@/lib/db/usage";
-import { Card, CardHeader, StatCard } from "@/components/ui/Card";
+import { Card, CardHeader } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import {
   Table,
@@ -21,16 +21,9 @@ import { getT } from "@/lib/i18n/server";
 import { SectionPageLayout } from "@/components/layouts";
 import { sumAllTimeCached } from "@/lib/usage/load";
 import type { UsageSummary } from "@/lib/usage/report";
-import {
-  Users,
-  KeyRound,
-  Server,
-  Activity,
-  Coins,
-  TrendingUp,
-} from "lucide-react";
+import { Activity, TrendingUp } from "lucide-react";
 
-/** Rows each table reserves. Data never changes it — see the note on the pair. */
+/** Rows each table reserves. Data never changes it — that is what keeps the card's height off the data. */
 const RECENT_USERS = 5;
 const RECENT_REQUESTS = 5;
 
@@ -77,8 +70,8 @@ export default async function AdminOverviewPage() {
     users.map((u) => [u.id, formatUserIdentity(u.username, u.displayName)]),
   );
 
-  // Quiet numbers for the usage card. They are what is known about the same
-  // totals, not a second report — no chart, no table, three lines.
+  // What else is known about the same totals. They sit under the grid as one
+  // line of footnotes, not as a second report — no chart, no table.
   const notes: { label: string; value: string }[] = [
     {
       label: t("admin.overview.usageCache"),
@@ -98,158 +91,125 @@ export default async function AdminOverviewPage() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("admin.overview.title")}</SectionPageLayout.Title>
       {/*
-        No description under the title. The tiles below say what this page is —
-        用量、用户、密钥 — and saying it twice is the kind of sentence a reader
-        stops reading.
+        No description under the title. The figures below say what this page is
+        — 用户、密钥、用量 — and saying it twice is the kind of sentence a
+        reader stops reading.
       */}
       <SectionPageLayout.Content>
         {/*
-          Stat row. `auto-rows-fr` gives all four tiles the tallest one's
-          height regardless of the screen width they reflow into.
+          One summary surface for the page's own numbers.
+
+          There used to be two blocks here: four stat tiles across the top, then
+          a 「用量汇总」 card below them, and between the two they said the same
+          things twice — the credit total as a tile and again as a figure, the
+          key count as a tile and again as 「活跃 / 全部」. Merged, every figure
+          appears once, and the six of them read as one row of totals instead of
+          two panels a reader has to reconcile.
+
+          The grid's column count comes from the breakpoint, never from the
+          data, so the card keeps one height whether the deployment is a day old
+          or a year: two up on a phone, three from `sm`, six across from `lg`.
         */}
-        <div className="grid grid-cols-2 auto-rows-fr gap-3 sm:gap-4 lg:grid-cols-4">
-          <StatCard
-            label={t("admin.stat.users")}
-            value={formatNumber(users.length)}
-            icon={<Users className="h-4 w-4" />}
-            tone="primary"
-          />
-          <StatCard
-            label={t("admin.stat.apiKeys")}
-            value={formatNumber(keys.length)}
-            icon={<KeyRound className="h-4 w-4" />}
-            tone="info"
-          />
-          <StatCard
-            label={t("admin.stat.providers")}
-            value={formatNumber(providers.length)}
-            icon={<Server className="h-4 w-4" />}
-            tone="success"
-          />
-          <StatCard
-            label={t("admin.stat.credits")}
-            value={formatCredits(lifetime.creditsUsed)}
-            icon={<Coins className="h-4 w-4" />}
-            tone="warning"
-          />
-        </div>
+        <Card>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
+            <Figure label={t("admin.stat.users")} value={formatNumber(users.length)} />
+            <Figure
+              label={t("admin.overview.usageActiveKeys")}
+              value={`${activeKeys} / ${keys.length}`}
+            />
+            <Figure label={t("admin.stat.providers")} value={formatNumber(providers.length)} />
+            <Figure label={t("admin.stat.requests")} value={formatNumber(lifetime.requests)} />
+            <Figure
+              label={t("admin.overview.usageTotalTokens")}
+              value={formatNumber(lifetime.totalTokens)}
+            />
+            <Figure
+              label={t("admin.overview.usageTotalCredits")}
+              value={formatCredits(lifetime.creditsUsed)}
+            />
+          </dl>
+          {/*
+            The rest of what is known about the same totals, on one line: a hit
+            rate, the input/output split, the media count. They were three
+            stacked rows because the card was half width; full width, each pair
+            takes a third of the strip and the card ends where the figures do.
+          */}
+          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 border-t border-border pt-3 sm:mt-5 sm:grid-cols-3">
+            {notes.map((note) => (
+              <div key={note.label} className="flex items-baseline justify-between gap-2">
+                <dt className="shrink-0 text-xs text-muted-foreground">{note.label}</dt>
+                <dd className="text-sm font-medium tabular-nums text-foreground">
+                  {note.value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
 
         {/*
-          Height is fixed by the row, not by the data.
+          The two tables stack full width instead of standing side by side.
 
-          These two used to each grow to whatever they held, so the summary
-          card stood some 200px shorter than the table beside it, and the
-          blank page under it read as a rendering fault. `items-stretch` makes
-          the pair share one height on `lg`, and `h-full` carries that height
-          into each card. Nothing is pinned in pixels: the table's five rows
-          set the height, and the summary card spreads the difference between
-          its own blocks instead of leaving a pane of white under them.
+          Side by side they had to be the same height, so one of them always
+          ended in a pane of blank card; stacked, each card is as tall as its
+          own five rows. `RECENT_USERS` / `RECENT_REQUESTS` fix the row count,
+          so a quiet dataset fills the card with reserved rows rather than
+          shrinking it.
         */}
-        <div className="mt-6 grid items-stretch gap-6 lg:grid-cols-2">
-          <Card className="flex h-full flex-col">
-            <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <Activity className="h-4 w-4 text-muted-foreground" />
-                  {t("admin.overview.usage")}
-                </span>
-              }
-            />
-            <div className="flex flex-1 flex-col">
-              {/* Four across only while the card owns the full width. From
-                  `lg` the pair halves it, and four figures in ~300px of card
-                  would each be narrow enough for `truncate` to eat the
-                  thousands separator — two columns keep them readable. */}
-              <dl className="grid grid-cols-2 content-start gap-3 sm:grid-cols-4 lg:grid-cols-2">
-                <Figure label={t("admin.overview.usageTotalTokens")} value={formatNumber(lifetime.totalTokens)} />
-                <Figure label={t("admin.overview.usageTotalCredits")} value={formatCredits(lifetime.creditsUsed)} />
-                <Figure label={t("admin.stat.requests")} value={formatNumber(lifetime.requests)} />
-                <Figure
-                  label={t("admin.overview.usageActiveKeys")}
-                  value={`${activeKeys} / ${keys.length}`}
-                />
-              </dl>
-              {/* The remainder of the card is a short list of what else is
-                  known about the same totals: a hit rate, the input/output
-                  split, the media count. `mt-auto` parks it at the bottom of
-                  whatever height the card beside it sets, so the slack falls
-                  between two blocks the reader can see a reason for rather
-                  than under the last one as empty card. */}
-              <dl className="mt-auto divide-y divide-border border-t border-border">
-                {notes.map((note) => (
-                  <div key={note.label} className="flex items-baseline gap-3 py-2.5">
-                    <dt className="shrink-0 text-xs text-muted-foreground">{note.label}</dt>
-                    <dd className="ms-auto text-sm font-medium tabular-nums text-foreground">
-                      {note.value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </Card>
-
-          <Card className="flex h-full flex-col">
-            <CardHeader
-              title={
-                <span className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                  {t("admin.overview.recentUsers")}
-                </span>
-              }
-            />
-            {/* Both tables reserve the same row count, so the pair shares one
-                height on `lg`: five rows filled or not, each as tall as a
-                filled one. */}
-            <Table bare className="flex flex-1 flex-col">
-              <THead>
-                <TR>
-                  <TH className="whitespace-nowrap">{t("admin.users.create.username")}</TH>
-                  <TH className="whitespace-nowrap">{t("admin.users.create.role")}</TH>
-                  <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {Array.from({ length: RECENT_USERS }, (_, i) => {
-                  const u = recentUsers[i];
-                  if (!u) {
-                    return (
-                      <TR key={`empty-${i}`} className="hover:bg-transparent" aria-hidden>
-                        <TD>&nbsp;</TD>
-                        <TD>&nbsp;</TD>
-                        <TD>&nbsp;</TD>
-                      </TR>
-                    );
-                  }
+        <Card className="mt-6">
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                {t("admin.overview.recentUsers")}
+              </span>
+            }
+          />
+          <Table bare>
+            <THead>
+              <TR>
+                <TH className="whitespace-nowrap">{t("admin.users.create.username")}</TH>
+                <TH className="whitespace-nowrap">{t("admin.users.create.role")}</TH>
+                <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {Array.from({ length: RECENT_USERS }, (_, i) => {
+                const u = recentUsers[i];
+                if (!u) {
                   return (
-                    <TR key={u.id}>
-                      <TD className="whitespace-nowrap">
-                        <span className="font-medium">{u.username}</span>
-                        <span className="text-muted-foreground"> · {u.displayName}</span>
-                      </TD>
-                      <TD className="whitespace-nowrap">
-                        <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
-                          {u.role === "admin"
-                            ? t("admin.users.role.admin")
-                            : t("admin.users.role.user")}
-                        </Badge>
-                      </TD>
-                      <TD className="whitespace-nowrap text-muted-foreground">
-                        {formatDate(u.createdAt, timeZone)}
-                      </TD>
+                    <TR key={`empty-${i}`} className="hover:bg-transparent" aria-hidden>
+                      <TD>&nbsp;</TD>
+                      <TD>&nbsp;</TD>
+                      <TD>&nbsp;</TD>
                     </TR>
                   );
-                })}
-              </TBody>
-            </Table>
-          </Card>
-        </div>
+                }
+                return (
+                  <TR key={u.id}>
+                    <TD className="whitespace-nowrap">
+                      <span className="font-medium">{u.username}</span>
+                      <span className="text-muted-foreground"> · {u.displayName}</span>
+                    </TD>
+                    <TD className="whitespace-nowrap">
+                      <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
+                        {u.role === "admin"
+                          ? t("admin.users.role.admin")
+                          : t("admin.users.role.user")}
+                      </Badge>
+                    </TD>
+                    <TD className="whitespace-nowrap text-muted-foreground">
+                      {formatDate(u.createdAt, timeZone)}
+                    </TD>
+                  </TR>
+                );
+              })}
+            </TBody>
+          </Table>
+        </Card>
 
-        {/* Recent requests, under the pair rather than beside it: the pair is
-            a fixed-height block, and a second table inside it would have made
-            each card grow with its own data again. The billing mode lives
-            here as a column — the tooltip that used to explain it is a
-            tooltip on this header. */}
-        <Card className="mt-6 flex flex-col">
+        {/* Recent requests. The billing mode lives here as a column — the
+            tooltip that used to explain it is a tooltip on this header. */}
+        <Card className="mt-6">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -304,7 +264,7 @@ export default async function AdminOverviewPage() {
                       {formatDate(row.createdAt, timeZone)}
                     </TD>
                     {/* An identity, not prose: 「admin（管理员）」 broken into
-                        「admin（管理」/「员）」 is one account's name cut in two. */}
+                        「admin（管理」/「员」 is one account's name cut in two. */}
                     <TD className="hidden sm:table-cell font-mono text-xs whitespace-nowrap">
                       {userLabelById.get(row.userId) ?? row.userId}
                     </TD>
@@ -340,8 +300,8 @@ export default async function AdminOverviewPage() {
 /**
  * One lifetime total, with the name above it.
  *
- * Labels sit above rather than beside the figure, so four of them fit two to
- * a phone row and stand one beside the other on a desktop.
+ * Labels sit above rather than beside the figure, so six of them fit two to a
+ * phone row and stand one beside the other on a desktop.
  */
 function Figure({ label, value }: { label: string; value: string }) {
   return (
