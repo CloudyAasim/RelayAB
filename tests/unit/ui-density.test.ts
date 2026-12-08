@@ -12,9 +12,10 @@
  *   1. **A card's content does not draw a second border.** A row inside a card
  *      that carries its own border is a box in a box, and it reads as one more
  *      surface where there was one.
- *   2. **A card does not get taller because its neighbour is tall.** Two cards
- *      side by side stretch to the taller one, so the shorter one ends up with
- *      a pane of empty space inside it.
+ *   2. **A card is the same height on every visit.** Its size comes from the
+ *      rows it reserves, not from how much data happens to exist, and two cards
+ *      side by side share one height — otherwise the shorter one leaves a pane
+ *      of blank page under it that reads as a rendering fault.
  *   3. **The drawer is closed without JavaScript.** `isMobile` is decided in an
  *      effect, so the first paint — and any page with no script at all — drew
  *      the panel `fixed` and untransformed, straight over the content.
@@ -57,10 +58,21 @@ describe("a card's content does not draw a second border", () => {
   });
 });
 
-describe("a card does not get taller because its neighbour is tall", () => {
-  it("the overview's two cards keep their own heights", () => {
+describe("a panel is the same height whatever data it holds", () => {
+  it("the overview's two cards share one height, and so do their tables", () => {
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
-    expect(overview).toContain("mt-6 grid items-start gap-6 lg:grid-cols-2");
+    // Each card grew to its own content, so the summary card stood some 200px
+    // shorter than the table beside it with a pane of blank page underneath.
+    // The pair now stretches to one height, and each table reserves a fixed
+    // number of rows so a quiet dataset does not shrink the card either.
+    expect(overview).toContain("mt-6 grid items-stretch gap-6 lg:grid-cols-2");
+    expect(overview).toContain("flex h-full flex-col");
+    expect(overview).not.toContain("items-start");
+    expect(overview).toMatch(/<div className="grid grid-cols-2 auto-rows-fr /);
+    for (const slots of ["RECENT_USERS", "RECENT_REQUESTS"]) {
+      expect(overview).toContain(`const ${slots} = `);
+      expect(overview).toContain(`Array.from({ length: ${slots} }`);
+    }
   });
 });
 
