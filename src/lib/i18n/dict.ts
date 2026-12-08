@@ -732,14 +732,6 @@ const zhCN: Dict = {
   "admin.overview.title": "概览",
   "admin.overview.recentUsers": "最近注册用户",
   "admin.overview.usage": "用量汇总",
-  "admin.overview.trend": "最近 7 天",
-  "admin.overview.trendLink": "查看用量明细",
-  "admin.overview.trendCredits": "7 日积分",
-  "admin.overview.trendTokens": "7 日词元",
-  "admin.overview.trendRequests": "7 日请求",
-  "admin.overview.topModels": "模型消耗",
-  "admin.overview.topProviders": "提供商消耗",
-  "admin.overview.removedProvider": "已删除的提供商",
   "admin.overview.usageTotalTokens": "总词元用量",
   "admin.overview.usageTotalCredits": "总积分用量",
   "admin.overview.usageActiveKeys": "活跃 / 全部密钥",
@@ -2082,8 +2074,6 @@ const zhCN: Dict = {
   "admin.modelNotes.description": "助手与用户文档都会读它。",
   "admin.mediaProviders.empty.description":
     "图片、视频、语音、音乐的上游供应商。",
-  "admin.overview.recentUsersEmptyDescription":
-    "还没有用户。建好第一个之后，这里会显示最近登录过的账号。",
 };
 
 const en: Dict = {
@@ -2791,14 +2781,6 @@ const en: Dict = {
   "admin.overview.title": "Overview",
   "admin.overview.recentUsers": "Recent users",
   "admin.overview.usage": "Usage summary",
-  "admin.overview.trend": "Last 7 days",
-  "admin.overview.trendLink": "Open usage details",
-  "admin.overview.trendCredits": "Credits (7d)",
-  "admin.overview.trendTokens": "Tokens (7d)",
-  "admin.overview.trendRequests": "Requests (7d)",
-  "admin.overview.topModels": "Spend by model",
-  "admin.overview.topProviders": "Spend by provider",
-  "admin.overview.removedProvider": "Deleted provider",
   "admin.overview.usageTotalTokens": "Total tokens",
   "admin.overview.usageTotalCredits": "Total credits",
   "admin.overview.usageActiveKeys": "Active / total keys",
@@ -4149,8 +4131,6 @@ const en: Dict = {
   "admin.modelNotes.description": "The assistant and the user docs read them.",
   "admin.mediaProviders.empty.description":
     "The upstream vendors behind images, video, speech and music.",
-  "admin.overview.recentUsersEmptyDescription":
-    "No users yet. Once the first one exists, the accounts that signed in recently show up here.",
 };
 
 export const DICTS: Record<Locale, Dict> = { "zh-CN": zhCN, en };

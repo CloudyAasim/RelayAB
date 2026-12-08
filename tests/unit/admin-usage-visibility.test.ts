@@ -46,28 +46,54 @@ describe("admin overview: recent usage table", () => {
   });
 });
 
-describe("admin overview: dense layout", () => {
-  it("charts the last seven days from the cached report", () => {
-    expect(PAGE).toContain("loadUsageReportCached");
-    expect(PAGE).toContain("sumAllTimeCached");
-    expect(PAGE).toMatch(/key: "7d"/);
-    expect(PAGE).toContain("<UsageBarChart");
+describe("admin overview: fixed-height panels", () => {
+  it("takes its lifetime totals from the cached aggregate", () => {
+    expect(PAGE).toContain("sumAllTimeCached(usageKeyIds)");
+    expect(PAGE).toContain("lifetime.creditsUsed");
+    expect(PAGE).toContain("lifetime.totalTokens");
+    expect(PAGE).toContain("lifetime.requests");
   });
 
-  it("draws the cache hit rate only when the vendor reported one", () => {
-    // A rendered `0%` for a vendor that never reported would be a claim, not a
-    // reading — the null branch has to stay reachable.
-    expect(PAGE).toContain("cacheHitRate(week.summary)");
-    expect(PAGE).toMatch(/weekCacheHit \?/);
+  it("makes the side-by-side pair share one height", () => {
+    // `items-start` let each card grow to its own content, which is how the
+    // summary card ended up shorter than the table beside it.
+    expect(PAGE).toContain("mt-6 grid items-stretch gap-6 lg:grid-cols-2");
+    expect(PAGE).toContain("flex h-full flex-col");
+    expect(PAGE).not.toContain("items-start");
   });
 
-  it("drops zero-credit rows before ranking spenders", () => {
-    expect(PAGE).toMatch(/rows\.filter\(\(row\) => row\.creditsUsed > 0\)/);
+  it("reserves a fixed number of rows in each table", () => {
+    // The panels keep their height because the row count is a constant, not a
+    // property of the data: empty slots render a `&nbsp;` to hold the row.
+    expect(PAGE).toMatch(/const RECENT_USERS = \d+;/);
+    expect(PAGE).toMatch(/const RECENT_REQUESTS = \d+;/);
+    expect(PAGE).toContain("Array.from({ length: RECENT_USERS }");
+    expect(PAGE).toContain("Array.from({ length: RECENT_REQUESTS }");
+    expect(PAGE.match(/<TD>&nbsp;<\/TD>/g)?.length).toBe(3);
+    expect(PAGE).toContain("<TD className=\"whitespace-nowrap\">&nbsp;</TD>");
+    // A reserved row must not light up under the pointer.
+    expect(PAGE.match(/hover:bg-transparent/g)?.length).toBe(2);
+    expect(PAGE.match(/aria-hidden/g)?.length).toBe(2);
   });
 
-  it("localizes every key the layout added", () => {
+  it("localizes every key the layout uses", () => {
     for (const key of [
       "admin.stat.credits",
+      "admin.stat.requests",
+      "admin.overview.usage",
+      "admin.overview.usageTotalTokens",
+      "admin.overview.usageTotalCredits",
+      "admin.overview.usageActiveKeys",
+      "admin.overview.recentUsers",
+    ]) {
+      const occurrences = DICT.split(`"${key}":`).length - 1;
+      expect(occurrences, `${key} should exist in zh-CN and en`).toBe(2);
+      expect(PAGE).toContain(`t("${key}")`);
+    }
+  });
+
+  it("has no key left for the trend and ranking blocks that were removed", () => {
+    for (const key of [
       "admin.overview.trend",
       "admin.overview.trendLink",
       "admin.overview.trendCredits",
@@ -76,10 +102,9 @@ describe("admin overview: dense layout", () => {
       "admin.overview.topModels",
       "admin.overview.topProviders",
       "admin.overview.removedProvider",
+      "admin.overview.recentUsersEmptyDescription",
     ]) {
-      const occurrences = DICT.split(`"${key}":`).length - 1;
-      expect(occurrences, `${key} should exist in zh-CN and en`).toBe(2);
-      expect(PAGE).toContain(`t("${key}")`);
+      expect(DICT, `"${key}" is no longer used by anything`).not.toContain(`"${key}":`);
     }
   });
 });
