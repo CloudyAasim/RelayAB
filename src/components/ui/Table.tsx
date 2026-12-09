@@ -2,8 +2,14 @@
  * Table — a data table on the Breeze skeleton.
  *
  * Look — a tinted head band (`bg-muted/50 text-muted-foreground text-xs
- * font-semibold`), hairline row separators at full `--border`, one hover
- * surface (`hover:bg-accent`), and uniform cells.
+ * font-semibold tracking-wider`), hairline row separators at full `--border`,
+ * one hover surface (`hover:bg-accent`), and uniform cells.
+ *
+ * The head label carries `tracking-wider`: at 12px the default spacing closes
+ * 「模型」and 「API」up until a two-word header reads as one word. Uppercasing the
+ * label — what the reference sheet does — is not used here, because it turns
+ * `API Key` into `API KEY` while leaving every Chinese header untouched, so the
+ * row would be half capitalised and half not.
  *
  * The hover used to be `bg-muted/40`. `--accent` is the token the theme
  * reserves for exactly this — `globals.css` calls it "the pastel selection
@@ -37,6 +43,15 @@
  * has to fit a 375px screen, and sixteen pixels of padding per column is
  * sixteen pixels of nothing to read.
  *
+ * A row may also carry a `tone`, painted as a hairline bar in the gutter of its
+ * first cell: the status of a row is then legible from the far left of the
+ * table, at a glance, without reading the badge three columns over. The bar is
+ * a pseudo-element of `td:first-child` rather than of the row — a `<tr>` is a
+ * table-row box and browsers do not render pseudo-elements on it. It is 16px
+ * tall inside the 44px row and sits in the existing 12px gutter, so turning it
+ * on moves no pixel of the layout. Rows without a `tone` get no classes at all;
+ * a neutral default would paint a bar on every row of every table in the app.
+ *
  * `bare` drops the table's own frame — border, rounding, shadow and surface.
  * A table that lives **inside** a card is that card's content, not a second
  * surface: framed, it reads as a box inside a box, with two borders and two
@@ -44,6 +59,27 @@
  */
 import { cn } from "@/lib/utils";
 import type { HTMLAttributes, ReactNode } from "react";
+
+/**
+ * Tone of a row, used to paint the left bar. The bar is a pseudo-element of
+ * the first cell, not of the row: a `<tr>` cannot hold one.
+ */
+export type TRTone = "ok" | "warn" | "danger" | "neutral";
+
+const TR_TONE_BAR: Record<TRTone, string> = {
+  ok: "[&>td:first-child]:before:bg-success",
+  warn: "[&>td:first-child]:before:bg-warning",
+  danger: "[&>td:first-child]:before:bg-destructive",
+  neutral: "[&>td:first-child]:before:bg-border",
+};
+
+/**
+ * The bar itself: 3px wide, 16px tall, rounded, centered on the first cell's
+ * vertical axis. `[&>td:first-child]` composes the whole thing onto the cell so
+ * nothing leaks onto the row or the table.
+ */
+const TR_TONE_BAR_BASE =
+  "[&>td:first-child]:relative [&>td:first-child]:before:absolute [&>td:first-child]:before:left-0 [&>td:first-child]:before:top-1/2 [&>td:first-child]:before:h-4 [&>td:first-child]:before:w-[3px] [&>td:first-child]:before:-translate-y-1/2 [&>td:first-child]:before:rounded-full [&>td:first-child]:before:content-['']";
 
 export function Table({
   children,
@@ -82,9 +118,25 @@ export function TBody({ children }: { children: ReactNode }) {
   return <tbody className="divide-y divide-border">{children}</tbody>;
 }
 
-export function TR({ children, className, ...rest }: HTMLAttributes<HTMLTableRowElement> & { children: ReactNode }) {
+export function TR({
+  children,
+  className,
+  tone,
+  ...rest
+}: HTMLAttributes<HTMLTableRowElement> & {
+  children: ReactNode;
+  /** Tone of the row, painted as a left bar on the first cell. */
+  tone?: TRTone;
+}) {
   return (
-    <tr className={cn("transition-colors hover:bg-accent", className)} {...rest}>
+    <tr
+      className={cn(
+        "transition-colors hover:bg-accent",
+        tone && [TR_TONE_BAR_BASE, TR_TONE_BAR[tone]],
+        className,
+      )}
+      {...rest}
+    >
       {children}
     </tr>
   );
@@ -94,7 +146,7 @@ export function TH({ children, className, ...rest }: HTMLAttributes<HTMLTableCel
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-3 py-3 align-middle text-xs font-semibold text-muted-foreground sm:px-4",
+        "whitespace-nowrap px-3 py-3 align-middle text-xs font-semibold tracking-wider text-muted-foreground sm:px-4",
         className,
       )}
       {...rest}

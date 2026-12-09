@@ -93,7 +93,7 @@ export default async function PlansPage() {
             </THead>
             <TBody>
               {plans.map((p) => (
-                <TR key={p.id}>
+                <TR key={p.id} tone={p.enabled ? "ok" : "neutral"}>
                   <TD>
                     {/* The plan ledger is one merged report now, so there is no
                         per-plan section to anchor to; this table already shows

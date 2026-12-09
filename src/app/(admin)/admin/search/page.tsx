@@ -218,6 +218,12 @@ export default async function SearchAdminPage() {
               {providers.map((p) => (
                 <TR
                   key={p.id}
+                  // A row that cannot answer outranks its own switch: it is
+                  // enabled and still failing, which is the one case the badge
+                  // column alone is easy to misread.
+                  tone={
+                    unusable.get(p.id) ? "danger" : p.enabled ? "ok" : "neutral"
+                  }
                   className={
                     defaultServiceId === p.serviceId ? "bg-primary/[0.04]" : undefined
                   }
