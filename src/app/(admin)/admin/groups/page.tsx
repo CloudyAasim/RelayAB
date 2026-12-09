@@ -8,7 +8,7 @@ import { listMediaProviders } from "@/lib/db/media-providers";
 import { listSearchProviders } from "@/lib/db/search-providers";
 import { listPlans } from "@/lib/db/plans";
 import { getT } from "@/lib/i18n/server";
-import { SectionPageLayout } from "@/components/layouts";
+import { AccountsShell } from "@/components/admin/AccountsShell";
 import { groupModelsByKind } from "@/lib/admin/model-groups";
 import { CreateGroupButton } from "./CreateGroupButton";
 import { GroupsList } from "./GroupsList";
@@ -65,27 +65,24 @@ export default async function GroupsPage() {
   }));
 
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t("admin.groups.title")}</SectionPageLayout.Title>
-      <SectionPageLayout.Description>
-        {t("admin.groups.description")}
-      </SectionPageLayout.Description>
-      <SectionPageLayout.Actions>
+    <AccountsShell
+      active="groups"
+      description={t("admin.groups.description")}
+      actions={
         <CreateGroupButton
           modelGroups={modelGroups}
           searchServices={searchServices}
           plans={planOptions}
         />
-      </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
-        <GroupsList
-          groups={rows}
-          defaultGroupId={defaultGroupId}
-          modelGroups={modelGroups}
-          searchServices={searchServices}
-          plans={planOptions}
-        />
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+      }
+    >
+      <GroupsList
+        groups={rows}
+        defaultGroupId={defaultGroupId}
+        modelGroups={modelGroups}
+        searchServices={searchServices}
+        plans={planOptions}
+      />
+    </AccountsShell>
   );
 }

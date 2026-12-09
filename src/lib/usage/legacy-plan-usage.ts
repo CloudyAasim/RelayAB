@@ -23,7 +23,10 @@ export const PLAN_USAGE_PATH = "/admin/usage";
  * added later — because the old page forwarded its whole query string.
  * `metric=credits` is rewritten rather than dropped: credits do not exist on
  * the plan ledger, and letting it through would leave the merged screen to
- * silently clamp the tab while the URL claimed otherwise.
+ * silently clamp the tab while the URL claimed otherwise. `billing` and
+ * `scope` are the two parameters this route owns: it always lands on the plan
+ * ledger with the scope wide open (the page's default), because the retired
+ * page had no narrower view to forward.
  */
 export function planUsageRedirectSearch(
   pathname: string,
@@ -37,8 +40,12 @@ export function planUsageRedirectSearch(
 
   const query = new URLSearchParams();
   for (const [key, value] of searchParams) {
-    // The scope is what this route sets; anything else belongs to the reader.
-    if (key === "scope" || !value) continue;
+    // The ledger and the scope are what this route sets; anything else belongs
+    // to the reader. `keyId`/`model` without a scope would only be dead weight.
+    if (key === "scope" || key === "billing" || key === "keyId" || key === "model") {
+      continue;
+    }
+    if (!value) continue;
     if (key === "metric" && value === "credits") {
       query.set(key, "tokens");
       continue;
@@ -46,6 +53,6 @@ export function planUsageRedirectSearch(
     query.set(key, value);
   }
 
-  query.set("scope", "plan");
+  query.set("billing", "plan");
   return `?${query.toString()}`;
 }

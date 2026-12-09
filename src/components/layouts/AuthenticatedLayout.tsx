@@ -33,8 +33,6 @@ import Link from "next/link";
 import {
   BarChart3,
   BookOpen,
-  KeyRound,
-  Layers,
   LayoutDashboard,
   Server,
   Settings,
@@ -109,12 +107,17 @@ export const ADMIN_NAV: NavSection[] = [
     labelKey: "nav.sidebar.admin",
     items: [
       { href: "/admin", labelKey: "nav.overview", titleKey: "admin.overview.title", icon: LayoutDashboard, exact: true },
-      { href: "/admin/users", labelKey: "nav.users", titleKey: "admin.users.title", icon: Users },
-      // Beside users because it answers the same question for a cohort: which
-      // limits does this account get. Assigning a group is the shortcut the
-      // per-account modal used to make people repeat.
-      { href: "/admin/groups", labelKey: "nav.groups", titleKey: "admin.groups.title", icon: Layers },
-      { href: "/admin/keys", labelKey: "nav.keys", titleKey: "admin.keys.title", icon: KeyRound },
+      // Users, groups and keys are one hub: who may use this deployment, what
+      // scope they get, and with which credential. Three sidebar entries made an
+      // operator walk back to the sidebar between steps of one task; the tab bar
+      // inside the page does the same switch in a click.
+      {
+        href: "/admin/users",
+        labelKey: "nav.accounts",
+        titleKey: "admin.accounts.hub.title",
+        icon: Users,
+        altHrefs: ["/admin/groups", "/admin/keys"],
+      },
       // One entry: plan usage is a scope tab inside this page, not a page of its
       // own. Its ledger is separate (paid upstream, never deducted here), but
       // the question — what was used, by whom, over what window — is the same.

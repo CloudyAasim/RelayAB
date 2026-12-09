@@ -6,12 +6,15 @@ interface Option {
   label: string;
 }
 
-type Scope = "all" | "key" | "model" | "plan";
+type Billing = "usage" | "plan";
+type Scope = "all" | "key" | "model";
 
 interface Props {
   basePath: string;
-  /** Non-scope params to preserve (metric, group). */
+  /** Non-scope params to preserve (range, metric, group). */
   params: Record<string, string | undefined>;
+  /** Which ledger to chart. Omitted means the ordinary relay-credit ledger. */
+  billing?: Billing;
   scope: Scope;
   keyId?: string;
   model?: string;
@@ -23,9 +26,11 @@ interface Props {
     key: string;
     model: string;
     /**
-     * Only the admin page has the plan ledger. Omitting the label hides the tab
-     * rather than showing users a scope whose data is not theirs to read.
+     * Only the admin page has the plan ledger. Omitting either tier label hides
+     * the two-tier layout entirely rather than showing users a ledger whose
+     * data is not theirs to read.
      */
+    usage?: string;
     plan?: string;
     keyPlaceholder: string;
     modelPlaceholder: string;
@@ -34,14 +39,15 @@ interface Props {
 }
 
 /**
- * "统计范围" control: chart the whole deployment/account, narrow it to one key
- * or one model, or switch to the plan ledger. The tabs are plain links; the
- * entity picker is a GET form, so both work without client JS and produce
- * shareable URLs.
+ * "统计范围" control: one radio set of six choices — two ledgers (pay-as-you-go,
+ * plans) times three scopes (everything, one key, one model). Tabs are plain
+ * links; the entity picker is a GET form, so both work without client JS and
+ * produce shareable URLs.
  */
 export function UsageScopePicker({
   basePath,
   params,
+  billing = "usage",
   scope,
   keyId,
   model,
@@ -58,28 +64,62 @@ export function UsageScopePicker({
     return qs ? `${basePath}?${qs}` : basePath;
   };
 
-  const tabs: Array<{ value: Scope; label: string }> = [
+  const scopeTabs: Array<{ value: Scope; label: string }> = [
     { value: "all", label: labels.all },
     { value: "key", label: labels.key },
     { value: "model", label: labels.model },
-    ...(labels.plan ? [{ value: "plan" as const, label: labels.plan }] : []),
   ];
 
-  const hrefForTab = (value: Scope) => {
-    if (value === "all") return hrefFor({ scope: "all", keyId: undefined, model: undefined });
-    if (value === "key")
-      return hrefFor({ scope: "key", model: undefined, keyId: keyId || keys[0]?.value });
-    if (value === "plan")
-      // Credits do not exist on this ledger, so the default tab is tokens; the
-      // redirect from the old page rewrites it the same way.
-      return hrefFor({
-        scope: "plan",
-        keyId: undefined,
-        model: undefined,
-        metric: params.metric === "credits" ? "tokens" : params.metric,
-      });
-    return hrefFor({ scope: "model", keyId: undefined, model: model || models[0]?.value });
+  const tiers: Array<{ value: Billing; label: string }> =
+    labels.usage && labels.plan
+      ? [
+          { value: "usage", label: labels.usage },
+          { value: "plan", label: labels.plan },
+        ]
+      : [];
+
+  const hrefForTab = (tier: Billing, next: Scope) => {
+    // Switching ledgers starts from "everything" in the new ledger rather than
+    // carrying an id that belongs to the other one.
+    const base = {
+      billing: tier === "plan" ? "plan" : undefined,
+      scope: next,
+      keyId: undefined as string | undefined,
+      model: undefined as string | undefined,
+      // Plan usage is not billed by this relay, so credits are always zero
+      // there; the page would fall back anyway, but the link should not lie.
+      metric: tier === "plan" && params.metric === "credits" ? "tokens" : params.metric,
+    };
+    if (next === "key") {
+      base.keyId = tier === billing && keyId ? keyId : keys[0]?.value;
+    } else if (next === "model") {
+      base.model = tier === billing && model ? model : models[0]?.value;
+    }
+    return hrefFor(base);
   };
+
+  const tierTabs = (tier: Billing) => (
+    <div className="flex flex-wrap">
+      {scopeTabs.map((tab) => {
+        const active = tier === billing && tab.value === scope;
+        return (
+          <Link
+            key={tab.value}
+            href={hrefForTab(tier, tab.value)}
+            aria-current={active ? "true" : undefined}
+            className={cn(
+              "rounded px-2.5 py-1 text-xs transition-colors",
+              active
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-foreground",
+            )}
+          >
+            {tab.label}
+          </Link>
+        );
+      })}
+    </div>
+  );
 
   const entityOptions = scope === "key" ? keys : models;
   const entityName = scope === "key" ? "keyId" : "model";
@@ -89,30 +129,30 @@ export function UsageScopePicker({
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
       <span className="text-xs text-muted-foreground">{labels.scope}</span>
-      <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
-        {tabs.map((tab) => (
-          <Link
-            key={tab.value}
-            href={hrefForTab(tab.value)}
-            aria-current={scope === tab.value ? "true" : undefined}
-            className={cn(
-              "rounded px-2.5 py-1 text-xs transition-colors",
-              scope === tab.value
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
-          >
-            {tab.label}
-          </Link>
-        ))}
-      </div>
+      {tiers.length > 0 ? (
+        <div className="inline-flex flex-col gap-0.5 rounded-md border border-border p-0.5">
+          {tiers.map((tier) => (
+            <div key={tier.value} className="flex items-center gap-1">
+              <span className="w-14 shrink-0 pl-1.5 text-xs text-muted-foreground">
+                {tier.label}
+              </span>
+              {tierTabs(tier.value)}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
+          {tierTabs(billing)}
+        </div>
+      )}
 
-      {(scope === "key" || scope === "model") && (
+      {scope !== "all" && (
         <form method="get" action={basePath} className="flex flex-wrap items-center gap-2">
           {Object.entries(params).map(([key, value]) =>
             value ? <input key={key} type="hidden" name={key} value={value} /> : null,
           )}
           <input type="hidden" name="scope" value={scope} />
+          {billing === "plan" && <input type="hidden" name="billing" value="plan" />}
           <select
             name={entityName}
             defaultValue={entityValue ?? ""}
