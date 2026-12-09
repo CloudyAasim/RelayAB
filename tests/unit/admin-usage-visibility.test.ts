@@ -77,6 +77,14 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE.match(/aria-hidden/g)?.length).toBe(2);
   });
 
+  it("keeps each note's label next to its value", () => {
+    // Stretched across the full cell, 「缓存命中率」 and 「98%」 stood a third of
+    // the card apart and the strip read as the header row of a broken table.
+    expect(PAGE).not.toContain("justify-between");
+    expect(PAGE).toMatch(/mt-4 grid grid-cols-1 [^"]*sm:grid-cols-3/);
+    expect(PAGE).toContain('<div key={note.label} className="flex items-baseline gap-2">');
+  });
+
   it("states each figure once", () => {
     // The credit total and the key count used to be a stat tile each and then
     // again inside 「用量汇总」. One surface, one rendering.

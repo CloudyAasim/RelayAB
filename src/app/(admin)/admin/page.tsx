@@ -130,13 +130,16 @@ export default async function AdminOverviewPage() {
           </dl>
           {/*
             The rest of what is known about the same totals, on one line: a hit
-            rate, the input/output split, the media count. They were three
-            stacked rows because the card was half width; full width, each pair
-            takes a third of the strip and the card ends where the figures do.
+            rate, the input/output split, the media count.
+
+            Label and value sit next to each other, never at the two ends of a
+            column: spread apart, 「缓存命中率」 and 「98%」 were a third of the
+            card away from each other and the strip read as a cut-off table.
+            One column on a phone, three whole cells from `sm`.
           */}
-          <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 border-t border-border pt-3 sm:mt-5 sm:grid-cols-3">
+          <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-2 border-t border-border pt-3 sm:mt-5 sm:grid-cols-3">
             {notes.map((note) => (
-              <div key={note.label} className="flex items-baseline justify-between gap-2">
+              <div key={note.label} className="flex items-baseline gap-2">
                 <dt className="shrink-0 text-xs text-muted-foreground">{note.label}</dt>
                 <dd className="text-sm font-medium tabular-nums text-foreground">
                   {note.value}
