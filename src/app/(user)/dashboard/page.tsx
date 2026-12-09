@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { Card, StatCard, CardHeader } from "@/components/ui/Card";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
+import { keyStatus, keyStatusTone } from "@/lib/keys/status";
 import {
   Table,
   THead,
@@ -354,7 +355,16 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       First, not last: it is the account-level credential, the
                       one that outlives every key below it, and it is the row a
                       new account has before it has any key at all. */}
-                  <TR key="assistant">
+                  <TR
+                    key="assistant"
+                    // No credential yet is not a state of a key, so the row
+                    // gets no bar at all rather than a grey one claiming one.
+                    tone={
+                      assistantCredential
+                        ? keyStatusTone(keyStatus(assistantCredential.key))
+                        : undefined
+                    }
+                  >
                     <TD className="font-medium">{assistantRowLabel}</TD>
                     <TD>
                       <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
@@ -387,7 +397,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </TR>
 
                   {keys.map((k) => (
-                    <TR key={k.id}>
+                    <TR key={k.id} tone={keyStatusTone(keyStatus(k))}>
                       <TD className="font-medium">{k.label}</TD>
                       <TD>
                         <code className="rounded bg-muted px-1.5 py-0.5 text-xs">

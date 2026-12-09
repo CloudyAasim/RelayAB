@@ -86,7 +86,11 @@ describe("credential UI: one key field, owned by the panel", () => {
     const dashboard = read("app/(user)/dashboard/page.tsx");
     expect(dashboard, "the dashboard does not render the assistant row").toContain("<AssistantKeyActions");
     const mapEnd = dashboard.indexOf("</TBody>");
-    const row = dashboard.lastIndexOf('<TR key="assistant">', mapEnd);
+    // The opening tag, not the exact attribute list: the row now carries a
+    // `tone` when a credential exists, and what this test is about is where
+    // the row sits, not which props it takes.
+    const rowMatch = /<TR\s+key="assistant"[^>]*>/.exec(dashboard.slice(0, mapEnd));
+    const row = rowMatch ? rowMatch.index : -1;
     expect(row, "the assistant row is missing").toBeGreaterThan(-1);
     expect(row, "the assistant row is not drawn above the user's own keys").toBeLessThan(
       dashboard.indexOf("{keys.map("),

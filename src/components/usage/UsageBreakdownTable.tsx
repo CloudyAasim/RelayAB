@@ -70,10 +70,11 @@ export function UsageBreakdownTable({
   const shareTotal = shareOf
     ? rows.reduce((sum, row) => sum + metricValue(row, shareOf), 0)
     : 0;
+  /** Raw percentage, for the bar's width. `0` when there is nothing to share. */
+  const sharePct = (row: UsageBreakdownRow) =>
+    shareOf && shareTotal > 0 ? (metricValue(row, shareOf) / shareTotal) * 100 : 0;
   const share = (row: UsageBreakdownRow) =>
-    shareOf && shareTotal > 0
-      ? `${((metricValue(row, shareOf) / shareTotal) * 100).toFixed(1)}%`
-      : "—";
+    shareOf && shareTotal > 0 ? `${sharePct(row).toFixed(1)}%` : "—";
 
   const totals = rows.reduce(
     (sum, row) => ({
@@ -126,7 +127,12 @@ export function UsageBreakdownTable({
               {formatNumber(row.images)}
             </TD>
             {shareOf && (
-              <TD className="text-right tabular-nums">{share(row)}</TD>
+              <TD className="text-right">
+                <div className="flex items-center justify-end gap-2 tabular-nums">
+                  <ShareBar pct={sharePct(row)} />
+                  <span className="w-14 shrink-0 text-right">{share(row)}</span>
+                </div>
+              </TD>
             )}
             {detailLabel && (
               <TD className="text-right">
@@ -150,11 +156,42 @@ export function UsageBreakdownTable({
               <TD className="text-right tabular-nums">{formatCredits(totals.creditsUsed)}</TD>
             )}
             <TD className="text-right tabular-nums">{formatNumber(totals.images)}</TD>
-            {shareOf && <TD className="text-right tabular-nums">{shareTotal > 0 ? "100.0%" : "—"}</TD>}
+            {shareOf && (
+              <TD className="text-right">
+                <div className="flex items-center justify-end gap-2 tabular-nums">
+                  {shareTotal > 0 && <ShareBar pct={100} />}
+                  <span className="w-14 shrink-0 text-right">
+                    {shareTotal > 0 ? "100.0%" : "—"}
+                  </span>
+                </div>
+              </TD>
+            )}
             {detailLabel && <TD>{null}</TD>}
           </tr>
         </tfoot>
       )}
     </Table>
+  );
+}
+
+/**
+ * The share column's bar: a 72px track with a filled portion.
+ *
+ * The reference sheet draws this with two gradient stops (sky → indigo). The
+ * app owns exactly one accent token, and a second hue introduced just for a
+ * bar would be the only place in the product using it — `bg-primary` keeps the
+ * column reading as part of the same UI. Hidden below `sm`: 72px of a 375px
+ * screen is a fifth of the row, and the percentage beside it already says the
+ * same thing.
+ */
+function ShareBar({ pct }: { pct: number }) {
+  const width = Math.max(0, Math.min(100, pct));
+  return (
+    <span
+      aria-hidden
+      className="hidden h-1.5 w-[72px] shrink-0 overflow-hidden rounded-full bg-muted sm:block"
+    >
+      <span className="block h-full rounded-full bg-primary" style={{ width: `${width}%` }} />
+    </span>
   );
 }

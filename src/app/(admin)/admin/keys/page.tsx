@@ -7,6 +7,7 @@ import { listPlans } from "@/lib/db/plans";
 import { listUsers } from "@/lib/db/users";
 import { Card } from "@/components/ui/Card";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
+import { keyStatus, keyStatusTone } from "@/lib/keys/status";
 import {
   Table,
   THead,
@@ -161,7 +162,7 @@ export default async function KeysPage() {
                     </THead>
                     <TBody>
                       {groupKeys.map((k) => (
-                        <TR key={k.id}>
+                        <TR key={k.id} tone={keyStatusTone(keyStatus(k))}>
                           <TD className="font-medium">{assistantKeyLabel(k.label, t)}</TD>
                           <TD className="hidden xl:table-cell text-muted-foreground">
                             {k.allowedModels.length > 0
@@ -226,7 +227,7 @@ export default async function KeysPage() {
                   </THead>
                   <TBody>
                     {groupKeys.map((k) => (
-                      <TR key={k.id}>
+                      <TR key={k.id} tone={keyStatusTone(keyStatus(k))}>
                         <TD className="text-muted-foreground">
                           {userLabelById.get(k.userId) ?? k.userId}
                         </TD>
