@@ -53,18 +53,34 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE).toContain("lifetime.requests");
   });
 
-  it("stacks its cards full width instead of pairing them", () => {
-    // Side by side the pair had to share one height, so one of them always
-    // ended in a pane of blank card. Stacked, each card is its own height.
+  it("puts both tables in one card, side by side from xl", () => {
+    // Two full-width cards stacked were a band of empty card on both sides of
+    // every short row. One card, two panes: the tables share the width and
+    // their reserved row counts make them end together. The pair only pairs
+    // from `xl` — at `lg` each pane is too narrow for a timestamp, a model
+    // name, a figure and a badge.
+    expect(PAGE.match(/<Card className="mt-6">/g)?.length).toBe(1);
+    expect(PAGE).toContain("xl:grid-cols-2");
+    expect(PAGE).toContain("xl:divide-x");
+    // The panes are divided by a rule, not stretched to match each other by
+    // the grid: `items-stretch` and a full-height column each reintroduce the
+    // blank card the merge removed.
     expect(PAGE).not.toContain("lg:grid-cols-2");
     expect(PAGE).not.toContain("items-stretch");
     expect(PAGE).not.toContain("flex h-full flex-col");
     expect(PAGE).not.toContain("items-start");
-    expect(PAGE.match(/<Card className="mt-6">/g)?.length).toBe(2);
+  });
+
+  it("gives every reserved row one fixed height", () => {
+    // A filled row is `text-sm` in `py-3` (44px). An empty row holding only
+    // `&nbsp;` once rendered at 40px, so the card's height followed the data.
+    expect(PAGE).toContain('const ROW = "h-11";');
+    expect(PAGE.match(/className=\{ROW\}/g)?.length).toBe(2);
+    expect(PAGE.match(/hover:bg-transparent/g)?.length).toBe(2);
   });
 
   it("reserves a fixed number of rows in each table", () => {
-    // The panels keep their height because the row count is a constant, not a
+    // The panes keep their height because the row count is a constant, not a
     // property of the data: empty slots render a `&nbsp;` to hold the row.
     expect(PAGE).toMatch(/const RECENT_USERS = \d+;/);
     expect(PAGE).toMatch(/const RECENT_REQUESTS = \d+;/);
@@ -73,16 +89,17 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE.match(/<TD>&nbsp;<\/TD>/g)?.length).toBe(3);
     expect(PAGE).toContain("<TD className=\"whitespace-nowrap\">&nbsp;</TD>");
     // A reserved row must not light up under the pointer.
-    expect(PAGE.match(/hover:bg-transparent/g)?.length).toBe(2);
     expect(PAGE.match(/aria-hidden/g)?.length).toBe(2);
   });
 
-  it("keeps each note's label next to its value", () => {
-    // Stretched across the full cell, 「缓存命中率」 and 「98%」 stood a third of
-    // the card apart and the strip read as the header row of a broken table.
+  it("carries no note strip under the totals", () => {
+    // The three labelled notes were a second row of readouts under six
+    // figures, and the strip read as the header row of a broken table. The
+    // overview is one row of figures and two tables now.
     expect(PAGE).not.toContain("justify-between");
-    expect(PAGE).toMatch(/mt-4 grid grid-cols-1 [^"]*sm:grid-cols-3/);
-    expect(PAGE).toContain('<div key={note.label} className="flex items-baseline gap-2">');
+    expect(PAGE).not.toContain("border-t border-border");
+    expect(PAGE).not.toContain("hitRate");
+    expect(PAGE).not.toContain("admin.overview.usageCache");
   });
 
   it("states each figure once", () => {
@@ -107,14 +124,28 @@ describe("admin overview: fixed-height panels", () => {
       "admin.overview.usageTotalTokens",
       "admin.overview.usageTotalCredits",
       "admin.overview.usageActiveKeys",
-      "admin.overview.usageCache",
-      "admin.overview.usageTokenSplit",
-      "admin.overview.usageImages",
       "admin.overview.recentUsers",
+      "admin.overview.recentUsageModel",
+      "admin.overview.recentUsageCredits",
     ]) {
       const occurrences = DICT.split(`"${key}":`).length - 1;
       expect(occurrences, `${key} should exist in zh-CN and en`).toBe(2);
       expect(PAGE).toContain(`t("${key}")`);
+    }
+  });
+
+  it("has no key left for the readouts the merge removed", () => {
+    // The cache, the token split and the image count left the overview with
+    // the note strip; the per-row token count left with the fifth column. The
+    // cache figure is on the user dashboard, where the trend it explains lives.
+    for (const key of [
+      "admin.overview.usageCache",
+      "admin.overview.usageTokenSplit",
+      "admin.overview.usageImages",
+      "admin.overview.recentUsageTokens",
+    ]) {
+      expect(DICT, `"${key}" is no longer used by anything`).not.toContain(`"${key}":`);
+      expect(PAGE, `"${key}" is no longer rendered`).not.toContain(`t("${key}")`);
     }
   });
 

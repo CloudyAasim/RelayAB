@@ -47,7 +47,8 @@ const MODEL_ROWS = read("src", "app", "(admin)", "admin", "providers", "model-ro
 const MODEL_CONFIG = read("src", "lib", "admin", "model-config.ts");
 const MODEL_CONFIG_ROUTE = read("src", "app", "api", "admin", "model-config", "route.ts");
 const TOOLS = read("src", "lib", "assistant", "tools.ts");
-const USAGE_PAGE = read("src", "app", "(admin)", "admin", "page.tsx");
+const OVERVIEW_PAGE = read("src", "app", "(admin)", "admin", "page.tsx");
+const DASHBOARD_PAGE = read("src", "app", "(user)", "dashboard", "page.tsx");
 
 /** Every rate a model row can carry. The three editors must agree on this list. */
 const RATES = ["inputCost", "outputCost", "cachedInputCost", "cacheWriteCost"] as const;
@@ -115,14 +116,17 @@ describe("cache pricing: one rate list, typed in three places", () => {
     }
   });
 
-  it("and the overview says what the upstream reported about the cache", () => {
-    // Rows no longer carry a cache column. The overview is five figures and
-    // three notes; a per-row cache figure was one of the columns nobody opened
-    // the page for. What the upstream reported is still on the screen — as the
-    // lifetime hit rate, over the prompt tokens it actually reported.
-    expect(USAGE_PAGE).toContain("admin.overview.usageCache");
-    expect(USAGE_PAGE).toContain("lifetime.cachedPromptTokens");
-    expect(USAGE_PAGE).toContain("lifetime.cacheReportedPromptTokens");
+  it("and the cache figure sits on the dashboard, over the trend it explains", () => {
+    // The overview used to carry a lifetime hit rate beside the totals it was
+    // computed from — a seventh reading on a page that now has six figures and
+    // two tables. The dashboard prints the rate over the prompt tokens the
+    // upstream actually reported, next to the trend the cache explains.
+    expect(OVERVIEW_PAGE).not.toContain("admin.overview.usageCache");
+    expect(OVERVIEW_PAGE).not.toContain("lifetime.cachedPromptTokens");
+    expect(OVERVIEW_PAGE).not.toContain("lifetime.cacheReportedPromptTokens");
+    expect(DASHBOARD_PAGE).toContain("cacheHitRate(report.summary)");
+    expect(DASHBOARD_PAGE).toContain('t("usage.stat.cacheHit")');
+    expect(DASHBOARD_PAGE).toContain('t("usage.stat.cacheUnreported")');
   });
 });
 

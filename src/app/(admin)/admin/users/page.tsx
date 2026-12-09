@@ -22,7 +22,7 @@ import {
 import { formatDate } from "@/lib/utils";
 import { timezoneToIana } from "@/lib/timezone";
 import { getT } from "@/lib/i18n/server";
-import { SectionPageLayout } from "@/components/layouts";
+import { AccountsShell } from "@/components/admin/AccountsShell";
 import { CreateUserButton } from "./CreateUserButton";
 import { UserActions } from "./UserActions";
 import { UserConfigButton, UserPoolSummary } from "./UserConfig";
@@ -93,115 +93,112 @@ export default async function UsersPage() {
   const publicUsers = users.map(toPublicUser);
 
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t("admin.users.title")}</SectionPageLayout.Title>
-      {/* No description: the table's own column headers and the row actions
-          say what this page is for. */}
-      <SectionPageLayout.Actions>
-        <CreateUserButton groups={groups} defaultGroupId={defaultGroupId} />
-      </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
-        {/*
-          One table, not a table plus a card grid.
+    <AccountsShell
+      active="users"
+      // No description: the table's own column headers and the row actions
+      // say what this page is for.
+      actions={<CreateUserButton groups={groups} defaultGroupId={defaultGroupId} />}
+    >
+      {/*
+        One table, not a table plus a card grid.
 
-          The page used to list every account twice — identity in the table,
-          quota allocation in cards below it — so "change this person's pool
-          and their display name" was two modals on two halves of one page. The
-          allocation is now columns of the same row, and one modal holds every
-          per-account setting.
-        */}
-        <Card data-users-table padded={false} className="overflow-hidden">
-          {publicUsers.length === 0 ? (
-            <div className="p-4 sm:p-6">
-              <EmptyState
-                icon={<UsersIcon className="h-5 w-5" />}
-                title={t("admin.users.empty.title")}
-              />
-            </div>
-          ) : (
-            <Table bare>
-              <THead>
-                <TR>
-                  <TH>{t("admin.users.create.username")}</TH>
-                  <TH>{t("admin.users.create.role")}</TH>
-                  <TH>{t("admin.users.group.column")}</TH>
-                  <TH>{t("admin.users.allocation.quota")}</TH>
-                  <TH>{t("admin.users.allocation.models")}</TH>
-                  <TH className="hidden xl:table-cell">
-                    {t("admin.users.allocation.maxActiveKeys")}
-                  </TH>
-                  <TH className="hidden lg:table-cell">{t("dashboard.table.time")}</TH>
-                  <TH className="w-44 text-right">{t("common.actions")}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {publicUsers.map((u) => (
-                  <TR key={u.id}>
-                    <TD>
-                      <div className="font-medium">{u.username}</div>
-                      {/* The panel writes the username into the display-name
-                          field on creation, so most rows would print the same
-                          string twice. Only the alias that carries information
-                          earns a second line. */}
-                      {u.displayName && u.displayName !== u.username ? (
-                        <div className="text-xs text-muted-foreground">{u.displayName}</div>
-                      ) : null}
-                    </TD>
-                    <TD>
-                      <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
-                        {u.role === "admin"
-                          ? t("admin.users.role.admin")
-                          : t("admin.users.role.user")}
-                      </Badge>
-                    </TD>
-                    <TD className="whitespace-nowrap">
-                      {u.groupId ? (
-                        (groupNameById.get(u.groupId) ?? (
-                          <span className="text-muted-foreground">
-                            {t("admin.users.group.unknown")}
-                          </span>
-                        ))
-                      ) : (
+        The page used to list every account twice — identity in the table,
+        quota allocation in cards below it — so "change this person's pool
+        and their display name" was two modals on two halves of one page. The
+        allocation is now columns of the same row, and one modal holds every
+        per-account setting.
+      */}
+      <Card data-users-table padded={false} className="overflow-hidden">
+        {publicUsers.length === 0 ? (
+          <div className="p-4 sm:p-6">
+            <EmptyState
+              icon={<UsersIcon className="h-5 w-5" />}
+              title={t("admin.users.empty.title")}
+            />
+          </div>
+        ) : (
+          <Table bare>
+            <THead>
+              <TR>
+                <TH>{t("admin.users.create.username")}</TH>
+                <TH>{t("admin.users.create.role")}</TH>
+                <TH>{t("admin.users.group.column")}</TH>
+                <TH>{t("admin.users.allocation.quota")}</TH>
+                <TH>{t("admin.users.allocation.models")}</TH>
+                <TH className="hidden xl:table-cell">
+                  {t("admin.users.allocation.maxActiveKeys")}
+                </TH>
+                <TH className="hidden lg:table-cell">{t("dashboard.table.time")}</TH>
+                <TH className="w-44 text-right">{t("common.actions")}</TH>
+              </TR>
+            </THead>
+            <TBody>
+              {publicUsers.map((u) => (
+                <TR key={u.id}>
+                  <TD>
+                    <div className="font-medium">{u.username}</div>
+                    {/* The panel writes the username into the display-name
+                        field on creation, so most rows would print the same
+                        string twice. Only the alias that carries information
+                        earns a second line. */}
+                    {u.displayName && u.displayName !== u.username ? (
+                      <div className="text-xs text-muted-foreground">{u.displayName}</div>
+                    ) : null}
+                  </TD>
+                  <TD>
+                    <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
+                      {u.role === "admin"
+                        ? t("admin.users.role.admin")
+                        : t("admin.users.role.user")}
+                    </Badge>
+                  </TD>
+                  <TD className="whitespace-nowrap">
+                    {u.groupId ? (
+                      (groupNameById.get(u.groupId) ?? (
                         <span className="text-muted-foreground">
-                          {t("admin.users.group.none")}
+                          {t("admin.users.group.unknown")}
                         </span>
-                      )}
-                    </TD>
-                    <TD>
-                      <UserPoolSummary user={u} />
-                    </TD>
-                    {/* One line: the summary is a count plus a chevron, and a
-                        narrow column used to break 「全部模型」 across two rows. */}
-                    <TD className="whitespace-nowrap">
-                      <AllowedModelsSummary allowedModels={u.allowedModels} groups={modelGroups} />
-                    </TD>
-                    <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
-                      {u.maxActiveKeys > 0
-                        ? u.maxActiveKeys
-                        : t("admin.users.allocation.uncapped")}
-                    </TD>
-                    <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
-                      {formatDate(u.createdAt, timeZone)}
-                    </TD>
-                    <TD className="text-right">
-                      <div className="flex items-center justify-end gap-1">
-                        <UserConfigButton
-                          user={u}
-                          modelGroups={modelGroups}
-                          searchServices={searchServices}
-                          plans={planOptions}
-                          groups={groups}
-                        />
-                        <UserActions user={u} />
-                      </div>
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
-          )}
-        </Card>
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+                      ))
+                    ) : (
+                      <span className="text-muted-foreground">
+                        {t("admin.users.group.none")}
+                      </span>
+                    )}
+                  </TD>
+                  <TD>
+                    <UserPoolSummary user={u} />
+                  </TD>
+                  {/* One line: the summary is a count plus a chevron, and a
+                      narrow column used to break 「全部模型」 across two rows. */}
+                  <TD className="whitespace-nowrap">
+                    <AllowedModelsSummary allowedModels={u.allowedModels} groups={modelGroups} />
+                  </TD>
+                  <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
+                    {u.maxActiveKeys > 0
+                      ? u.maxActiveKeys
+                      : t("admin.users.allocation.uncapped")}
+                  </TD>
+                  <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                    {formatDate(u.createdAt, timeZone)}
+                  </TD>
+                  <TD className="text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      <UserConfigButton
+                        user={u}
+                        modelGroups={modelGroups}
+                        searchServices={searchServices}
+                        plans={planOptions}
+                        groups={groups}
+                      />
+                      <UserActions user={u} />
+                    </div>
+                  </TD>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        )}
+      </Card>
+    </AccountsShell>
   );
 }

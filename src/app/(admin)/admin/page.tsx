@@ -4,7 +4,7 @@ import { listUsers } from "@/lib/db/users";
 import { listAllApiKeyIdsForUsage, listAllApiKeys } from "@/lib/db/keys";
 import { listProviders } from "@/lib/db/providers";
 import { listRecentUsage } from "@/lib/db/usage";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import {
   Table,
@@ -23,9 +23,18 @@ import { sumAllTimeCached } from "@/lib/usage/load";
 import type { UsageSummary } from "@/lib/usage/report";
 import { Activity, TrendingUp } from "lucide-react";
 
-/** Rows each table reserves. Data never changes it — that is what keeps the card's height off the data. */
+/** Rows each pane reserves. Data never changes it — that is what keeps the card's height off the data. */
 const RECENT_USERS = 5;
 const RECENT_REQUESTS = 5;
+
+/**
+ * One body row, at a fixed height.
+ *
+ * A filled row is a line of `text-sm` (20px) inside `py-3` (24px): 44px. An
+ * empty row holds only `&nbsp;`, and `text-xs` there once made it 40px — five
+ * rows of a card whose height changed with whether a request had happened yet.
+ */
+const ROW = "h-11";
 
 export default async function AdminOverviewPage() {
   const user = await getCurrentUser();
@@ -51,10 +60,6 @@ export default async function AdminOverviewPage() {
   const lifetime = await safeLifetime(usageKeyIds);
 
   const activeKeys = keys.filter((k) => k.enabled).length;
-  const hitRate =
-    lifetime.cacheReportedPromptTokens > 0
-      ? Math.round((lifetime.cachedPromptTokens / lifetime.cacheReportedPromptTokens) * 100)
-      : null;
 
   const recentUsers = [...users]
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -64,28 +69,6 @@ export default async function AdminOverviewPage() {
   // tell an estimated row (the stream ended before an upstream usage frame
   // arrived) from a measured one.
   const recentUsage = await listRecentUsage(usageKeyIds, { limit: RECENT_REQUESTS });
-  // Recent-usage rows reference an account by id. The unique username is the
-  // label: it is what tells two accounts apart when display names collide.
-  const userLabelById = new Map(
-    users.map((u) => [u.id, formatUserIdentity(u.username, u.displayName)]),
-  );
-
-  // What else is known about the same totals. They sit under the grid as one
-  // line of footnotes, not as a second report — no chart, no table.
-  const notes: { label: string; value: string }[] = [
-    {
-      label: t("admin.overview.usageCache"),
-      value: hitRate === null ? "—" : `${hitRate}%`,
-    },
-    {
-      label: t("admin.overview.usageTokenSplit"),
-      value: `${formatNumber(lifetime.promptTokens)} / ${formatNumber(lifetime.completionTokens)}`,
-    },
-    {
-      label: t("admin.overview.usageImages"),
-      value: formatNumber(lifetime.images),
-    },
-  ];
 
   return (
     <SectionPageLayout>
@@ -99,12 +82,8 @@ export default async function AdminOverviewPage() {
         {/*
           One summary surface for the page's own numbers.
 
-          There used to be two blocks here: four stat tiles across the top, then
-          a 「用量汇总」 card below them, and between the two they said the same
-          things twice — the credit total as a tile and again as a figure, the
-          key count as a tile and again as 「活跃 / 全部」. Merged, every figure
-          appears once, and the six of them read as one row of totals instead of
-          two panels a reader has to reconcile.
+          Every figure appears once: the six of them read as one row of totals
+          instead of two panels a reader has to reconcile.
 
           The grid's column count comes from the breakpoint, never from the
           data, so the card keeps one height whether the deployment is a day old
@@ -128,172 +107,162 @@ export default async function AdminOverviewPage() {
               value={formatCredits(lifetime.creditsUsed)}
             />
           </dl>
-          {/*
-            The rest of what is known about the same totals, on one line: a hit
-            rate, the input/output split, the media count.
-
-            Label and value sit next to each other, never at the two ends of a
-            column: spread apart, 「缓存命中率」 and 「98%」 were a third of the
-            card away from each other and the strip read as a cut-off table.
-            One column on a phone, three whole cells from `sm`.
-          */}
-          <dl className="mt-4 grid grid-cols-1 gap-x-8 gap-y-2 border-t border-border pt-3 sm:mt-5 sm:grid-cols-3">
-            {notes.map((note) => (
-              <div key={note.label} className="flex items-baseline gap-2">
-                <dt className="shrink-0 text-xs text-muted-foreground">{note.label}</dt>
-                <dd className="text-sm font-medium tabular-nums text-foreground">
-                  {note.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
         </Card>
 
         {/*
-          The two tables stack full width instead of standing side by side.
+          Two panes, one card.
 
-          Side by side they had to be the same height, so one of them always
-          ended in a pane of blank card; stacked, each card is as tall as its
-          own five rows. `RECENT_USERS` / `RECENT_REQUESTS` fix the row count,
-          so a quiet dataset fills the card with reserved rows rather than
-          shrinking it.
+          Stacked full width, each table was a 1280px card holding three or
+          four short columns — a band of empty card on both sides of every row,
+          and two card borders for what is one block of recent activity. Side by
+          side they share the width, and because both reserve the same five rows
+          the panes end together: neither leaves a pane of blank card.
+
+          The pair only pairs from `xl`. At `lg` each pane is about 460px wide,
+          which is not enough for a timestamp, a model name, a figure and a
+          badge — they would wrap into a header row twice as tall as its
+          contents.
         */}
         <Card className="mt-6">
-          <CardHeader
-            title={
-              <span className="flex items-center gap-2">
+          <div className="grid gap-6 xl:grid-cols-2 xl:gap-0 xl:divide-x xl:divide-border">
+            <section className="min-w-0 xl:pr-6">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
                 <TrendingUp className="h-4 w-4 text-muted-foreground" />
                 {t("admin.overview.recentUsers")}
-              </span>
-            }
-          />
-          <Table bare>
-            <THead>
-              <TR>
-                <TH className="whitespace-nowrap">{t("admin.users.create.username")}</TH>
-                <TH className="whitespace-nowrap">{t("admin.users.create.role")}</TH>
-                <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {Array.from({ length: RECENT_USERS }, (_, i) => {
-                const u = recentUsers[i];
-                if (!u) {
-                  return (
-                    <TR key={`empty-${i}`} className="hover:bg-transparent" aria-hidden>
-                      <TD>&nbsp;</TD>
-                      <TD>&nbsp;</TD>
-                      <TD>&nbsp;</TD>
-                    </TR>
-                  );
-                }
-                return (
-                  <TR key={u.id}>
-                    <TD className="whitespace-nowrap">
-                      <span className="font-medium">{u.username}</span>
-                      <span className="text-muted-foreground"> · {u.displayName}</span>
-                    </TD>
-                    <TD className="whitespace-nowrap">
-                      <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
-                        {u.role === "admin"
-                          ? t("admin.users.role.admin")
-                          : t("admin.users.role.user")}
-                      </Badge>
-                    </TD>
-                    <TD className="whitespace-nowrap text-muted-foreground">
-                      {formatDate(u.createdAt, timeZone)}
-                    </TD>
+              </h3>
+              <Table bare>
+                <THead>
+                  <TR>
+                    <TH className="whitespace-nowrap">{t("admin.users.create.username")}</TH>
+                    <TH className="whitespace-nowrap">{t("admin.users.create.role")}</TH>
+                    <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
                   </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        </Card>
+                </THead>
+                <TBody>
+                  {Array.from({ length: RECENT_USERS }, (_, i) => {
+                    const u = recentUsers[i];
+                    if (!u) {
+                      return (
+                        <TR
+                          key={`empty-${i}`}
+                          className={`${ROW} hover:bg-transparent`}
+                          aria-hidden
+                        >
+                          <TD>&nbsp;</TD>
+                          <TD>&nbsp;</TD>
+                          <TD>&nbsp;</TD>
+                        </TR>
+                      );
+                    }
+                    const alias = u.displayName?.trim();
+                    const hasAlias = Boolean(alias) && alias !== u.username;
+                    return (
+                      <TR key={u.id} className={ROW}>
+                        {/* An identity, not prose: a long display name must not
+                            push the pane wider than its half of the card. */}
+                        <TD className="whitespace-nowrap">
+                          <span
+                            className="block max-w-[14rem] truncate"
+                            title={formatUserIdentity(u.username, u.displayName)}
+                          >
+                            <span className="font-medium">{u.username}</span>
+                            {hasAlias && (
+                              <span className="text-muted-foreground"> · {alias}</span>
+                            )}
+                          </span>
+                        </TD>
+                        <TD className="whitespace-nowrap">
+                          <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
+                            {u.role === "admin"
+                              ? t("admin.users.role.admin")
+                              : t("admin.users.role.user")}
+                          </Badge>
+                        </TD>
+                        <TD className="whitespace-nowrap text-muted-foreground">
+                          {formatDate(u.createdAt, timeZone)}
+                        </TD>
+                      </TR>
+                    );
+                  })}
+                </TBody>
+              </Table>
+            </section>
 
-        {/* Recent requests. The billing mode lives here as a column — the
-            tooltip that used to explain it is a tooltip on this header. */}
-        <Card className="mt-6">
-          <CardHeader
-            title={
-              <span className="flex items-center gap-2">
+            {/* Recent requests. The billing mode lives here as a column — the
+                tooltip that used to explain it is a tooltip on this header. */}
+            <section className="min-w-0 xl:pl-6">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
                 <Activity className="h-4 w-4 text-muted-foreground" />
                 {t("admin.overview.recentUsage")}
-              </span>
-            }
-          />
-          <Table bare>
-            <THead>
-              <TR>
-                <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
-                {/* The identity waits for `sm`: on a phone the time, the model
-                    and the billing mode are what the operator came to read. */}
-                <TH className="hidden sm:table-cell whitespace-nowrap">{t("admin.keys.create.user")}</TH>
-                {/* 「模型」, not 「模型名称与映射」. A usage row shows the
-                    client-visible model name; the upstream name is what the
-                    rate table keys on, and the catalog is where the two
-                    belong side by side. */}
-                <TH className="whitespace-nowrap">{t("admin.overview.recentUsageModel")}</TH>
-                <TH className="whitespace-nowrap text-right">{t("admin.overview.recentUsageTokens")}</TH>
-                <TH className="whitespace-nowrap text-right">{t("admin.overview.recentUsageCredits")}</TH>
-                <TH className="whitespace-nowrap" title={t("admin.overview.recentUsageDesc")}>
-                  {t("admin.overview.billingMode")}
-                </TH>
-              </TR>
-            </THead>
-            <TBody>
-              {/* `font-mono text-xs` on the reserved row as well, so an empty
-                  row is the same height as a filled one. */}
-              {Array.from({ length: RECENT_REQUESTS }, (_, i) => {
-                const row = recentUsage[i];
-                if (!row) {
-                  return (
-                    <TR
-                      key={`empty-${i}`}
-                      className="font-mono text-xs hover:bg-transparent"
-                      aria-hidden
-                    >
-                      <TD className="whitespace-nowrap">&nbsp;</TD>
-                      <TD className="hidden sm:table-cell whitespace-nowrap">&nbsp;</TD>
-                      <TD className="whitespace-nowrap">&nbsp;</TD>
-                      <TD className="whitespace-nowrap">&nbsp;</TD>
-                      <TD className="whitespace-nowrap">&nbsp;</TD>
-                      <TD className="whitespace-nowrap">&nbsp;</TD>
-                    </TR>
-                  );
-                }
-                return (
-                  <TR key={row.id}>
-                    <TD className="whitespace-nowrap text-muted-foreground">
-                      {formatDate(row.createdAt, timeZone)}
-                    </TD>
-                    {/* An identity, not prose: 「admin（管理员）」 broken into
-                        「admin（管理」/「员」 is one account's name cut in two. */}
-                    <TD className="hidden sm:table-cell font-mono text-xs whitespace-nowrap">
-                      {userLabelById.get(row.userId) ?? row.userId}
-                    </TD>
-                    {/* An identifier, not prose: 「MiniMax-M3.1-Flash」 broken
-                        into three fragments is not a model name any more. */}
-                    <TD className="font-mono text-xs whitespace-nowrap">{row.model}</TD>
-                    <TD className="whitespace-nowrap text-right">
-                      {row.status === "success" ? formatNumber(row.totalTokens) : "—"}
-                    </TD>
-                    <TD className="whitespace-nowrap text-right">
-                      {row.status === "success" ? formatCredits(row.creditsUsed) : "—"}
-                    </TD>
-                    <TD className="whitespace-nowrap">
-                      {row.status !== "success" ? (
-                        <Badge tone="danger">{t("admin.overview.billingFailed")}</Badge>
-                      ) : row.billingMode === "estimated" ? (
-                        <Badge tone="warning">{t("admin.overview.billingEstimated")}</Badge>
-                      ) : (
-                        <Badge tone="neutral">{t("admin.overview.billingMeasured")}</Badge>
-                      )}
-                    </TD>
+              </h3>
+              <Table bare>
+                <THead>
+                  <TR>
+                    <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
+                    {/* 「模型」, not 「模型名称与映射」. A usage row shows the
+                        client-visible model name; the upstream name is what the
+                        rate table keys on, and the catalog is where the two
+                        belong side by side. */}
+                    <TH className="whitespace-nowrap">{t("admin.overview.recentUsageModel")}</TH>
+                    <TH className="whitespace-nowrap text-right">
+                      {t("admin.overview.recentUsageCredits")}
+                    </TH>
+                    <TH className="whitespace-nowrap" title={t("admin.overview.recentUsageDesc")}>
+                      {t("admin.overview.billingMode")}
+                    </TH>
                   </TR>
-                );
-              })}
-            </TBody>
-          </Table>
+                </THead>
+                <TBody>
+                  {Array.from({ length: RECENT_REQUESTS }, (_, i) => {
+                    const row = recentUsage[i];
+                    if (!row) {
+                      return (
+                        <TR
+                          key={`empty-${i}`}
+                          className={`${ROW} hover:bg-transparent`}
+                          aria-hidden
+                        >
+                          <TD className="whitespace-nowrap">&nbsp;</TD>
+                          <TD className="whitespace-nowrap">&nbsp;</TD>
+                          <TD className="whitespace-nowrap">&nbsp;</TD>
+                          <TD className="whitespace-nowrap">&nbsp;</TD>
+                        </TR>
+                      );
+                    }
+                    return (
+                      <TR key={row.id} className={ROW}>
+                        <TD className="whitespace-nowrap text-muted-foreground">
+                          {formatDate(row.createdAt, timeZone)}
+                        </TD>
+                        {/* An identifier, not prose: 「MiniMax-M3.1-Flash」 broken
+                            into three fragments is not a model name any more. */}
+                        <TD className="whitespace-nowrap">
+                          <span
+                            className="block max-w-[12rem] truncate font-mono text-xs"
+                            title={row.model}
+                          >
+                            {row.model}
+                          </span>
+                        </TD>
+                        <TD className="whitespace-nowrap text-right">
+                          {row.status === "success" ? formatCredits(row.creditsUsed) : "—"}
+                        </TD>
+                        <TD className="whitespace-nowrap">
+                          {row.status !== "success" ? (
+                            <Badge tone="danger">{t("admin.overview.billingFailed")}</Badge>
+                          ) : row.billingMode === "estimated" ? (
+                            <Badge tone="warning">{t("admin.overview.billingEstimated")}</Badge>
+                          ) : (
+                            <Badge tone="neutral">{t("admin.overview.billingMeasured")}</Badge>
+                          )}
+                        </TD>
+                      </TR>
+                    );
+                  })}
+                </TBody>
+              </Table>
+            </section>
+          </div>
         </Card>
       </SectionPageLayout.Content>
     </SectionPageLayout>

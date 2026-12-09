@@ -60,22 +60,27 @@ describe("a card's content does not draw a second border", () => {
 });
 
 describe("a panel is the same height whatever data it holds", () => {
-  it("the overview's cards stack full width", () => {
+  it("the overview's two tables share one card", () => {
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
-    // The summary card stood beside the users table and the pair stretched to
-    // one height, so one of them always ended in a pane of blank card. Stacked,
-    // each card is as tall as its own five rows and no pane is left over.
+    // Stacked full width, each table was a band of empty card on both sides of
+    // every short row and the two of them read as one block of recent activity
+    // split by a border. One card, two panes from `xl`, and both panes reserve
+    // the same five rows so neither leaves a pane of blank card.
+    expect(overview.match(/<Card className="mt-6">/g)?.length).toBe(1);
+    expect(overview).toContain("xl:grid-cols-2");
+    expect(overview).toContain("xl:divide-x");
+    // Pairing them at `lg` was not width: two 460px panes wrap their headers.
     expect(overview).not.toContain("lg:grid-cols-2\"");
     expect(overview).not.toContain("items-stretch");
     expect(overview).not.toContain("flex h-full flex-col");
     expect(overview).not.toContain("mt-auto");
-    // The two tables are siblings under the summary card, each one a `mt-6`
-    // card of its own.
-    expect(overview.match(/<Card className="mt-6">/g)?.length).toBe(2);
     for (const slots of ["RECENT_USERS", "RECENT_REQUESTS"]) {
       expect(overview).toContain(`const ${slots} = `);
       expect(overview).toContain(`Array.from({ length: ${slots} }`);
     }
+    // A reserved row is `h-11` — the height of a filled row, so the card's
+    // height is the constant row count and nothing else.
+    expect(overview).toContain('const ROW = "h-11";');
   });
 });
 
@@ -140,16 +145,20 @@ describe("a table too wide for a phone drops its quiet columns", () => {
     ).toEqual([]);
   });
 
-  it("the admin overview's recent-requests table gives up its quietest column", () => {
+  it("the admin overview's two panes are three and four columns, all visible", () => {
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
-    // The class lists grew a `whitespace-nowrap` (a header that can wrap is a
-    // header row twice as tall as it needs to be). One column steps aside now:
-    // the account identity, on `sm`. The time, the model and the two figures
-    // are what an operator opens this page on a phone to read.
-    expect(overview).toContain('className="hidden sm:table-cell whitespace-nowrap"');
-    // The header, a filled row, and the reserved row that holds its width.
-    expect(overview.match(/hidden sm:table-cell/g)?.length).toBe(3);
-    expect(overview).not.toMatch(/hidden (?:lg|xl):table-cell/);
+    // Five columns once: a token count sat beside the credits, and the pair did
+    // not fit a half-width pane. The token count left with the fifth column;
+    // four fit, so no column has to step aside — and every header keeps its
+    // `whitespace-nowrap`, because a header that can wrap is a header row twice
+    // as tall as it needs to be.
+    expect(overview).not.toMatch(/hidden (?:sm|lg|xl):table-cell/);
+    const heads = [...overview.matchAll(/<THead>([\s\S]*?)<\/THead>/g)].map(
+      (m) => (m[1].match(/<TH\b/g) ?? []).length,
+    );
+    // Users: username, role, created. Requests: time, model, credits, billing.
+    // Frozen, so a fifth column has to be argued for against this line.
+    expect(heads).toEqual([3, 4]);
   });
 
   it("and so do the admin keys table and the providers table", () => {
@@ -238,16 +247,17 @@ describe("a squeezed cell keeps its shape", () => {
     expect(overview).toContain('t("admin.overview.recentUsageModel")');
   });
 
-  it("and its headers are phrases, not two-line stacks", () => {
+  it("and its headers are one word each", () => {
     // 「总词元用量」 broke into 「总词元用」/「量」, and 「总积分用量」 into
-    // 「总积分用」/「量」. The tiles above the table keep the 「总」, because
+    // 「总积分用」/「量」. The figures above the panes keep the 「总」, because
     // across a whole deployment the total is the point. Here a row is one
-    // request, so its tokens are already that request's total: 「总…用量」
-    // said it twice, and at four characters wider than the number underneath
-    // it was the thing that made the header break in the first place.
+    // request, so its tokens are already that request's total — the header
+    // said it twice, and the token column itself is gone: the pane is wide
+    // enough for four columns, not five.
     const overview = read("src", "app", "(admin)", "admin", "page.tsx");
-    expect(overview).toContain('t("admin.overview.recentUsageTokens")');
     expect(overview).toContain('t("admin.overview.recentUsageCredits")');
+    expect(overview).toContain('t("admin.overview.billingMode")');
+    expect(overview).not.toContain('t("admin.overview.recentUsageTokens")');
   });
 });
 
@@ -412,6 +422,10 @@ describe("the layout says it, so the page does not", () => {
       "dashboard.apiKeys.description",
       "admin.stat.tokensHint",
       "admin.overview.usage",
+      "admin.overview.usageCache",
+      "admin.overview.usageTokenSplit",
+      "admin.overview.usageImages",
+      "admin.overview.recentUsageTokens",
       "admin.stat.apiKeys",
       "admin.stat.credits",
       "login.signInDesc",

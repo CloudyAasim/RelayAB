@@ -20,7 +20,7 @@ import { formatNumber, formatDate, formatCredits } from "@/lib/utils";
 import { timezoneToIana } from "@/lib/timezone";
 import { formatUserIdentity } from "@/lib/user-identity";
 import { getT } from "@/lib/i18n/server";
-import { SectionPageLayout } from "@/components/layouts";
+import { AccountsShell } from "@/components/admin/AccountsShell";
 import { CreateKeyButton } from "./CreateKeyButton";
 import { KeyActions } from "./KeyActions";
 import { KeyGroup } from "./KeyGroup";
@@ -95,131 +95,66 @@ export default async function KeysPage() {
   }
 
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t("admin.keys.title")}</SectionPageLayout.Title>
-      <SectionPageLayout.Description>{t("admin.keys.description")}</SectionPageLayout.Description>
-      <SectionPageLayout.Actions>
+    <AccountsShell
+      active="keys"
+      description={t("admin.keys.description")}
+      actions={
         <CreateKeyButton users={users.map((u) => ({ id: u.id, username: u.username, displayName: u.displayName }))} />
-      </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
-        <h2 className="mb-2 text-sm font-medium text-muted-foreground">
-          {t("admin.keys.section.keys")}
-        </h2>
-        <Card padded={false} className="overflow-hidden">
-          {keys.length === 0 ? (
-            <div className="p-4 sm:p-6">
-              <EmptyState
-                icon={<KeyRound className="h-5 w-5" />}
-                title={t("admin.keys.empty.title")}
-              />
-            </div>
-          ) : (
-            /*
-              One collapsible group per owner.
+      }
+    >
+      <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+        {t("admin.keys.section.keys")}
+      </h2>
+      <Card padded={false} className="overflow-hidden">
+        {keys.length === 0 ? (
+          <div className="p-4 sm:p-6">
+            <EmptyState
+              icon={<KeyRound className="h-5 w-5" />}
+              title={t("admin.keys.empty.title")}
+            />
+          </div>
+        ) : (
+          /*
+            One collapsible group per owner.
 
-              The owner and its balance moved out of the rows and into the group
-              header: repeating them on every row of a group whose only job is to
-              hold that owner's keys was the same fact twenty times, and it kept
-              the table wider than the columns that actually differ per key.
-            */
-            <div className="divide-y divide-border">
-              {ownerIds.map((ownerId) => {
-                const owner = userById.get(ownerId);
-                // The assistant credential rides at the top of its owner's
-                // group, as it does everywhere else the owner's keys are
-                // listed. `sort` is stable, so the server's created_at DESC
-                // order survives inside each half.
-                const groupKeys = [...(keysByOwner.get(ownerId) ?? [])].sort(
-                  (a, b) =>
-                    Number(b.label === ASSISTANT_KEY_LABEL) -
-                    Number(a.label === ASSISTANT_KEY_LABEL),
-                );
-                return (
-                  <KeyGroup
-                    key={ownerId}
-                    label={userLabelById.get(ownerId) ?? ownerId}
-                    meta={ownerPoolLabel(owner)}
-                    countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
-                    toggleHint={t("admin.keys.groups.toggle")}
-                  >
-                    <Table bare>
-                      <THead>
-                        <TR>
-                          <TH>{t("admin.keys.create.label")}</TH>
-                          {/* The two quietest columns step aside on a narrow
-                              screen: neither is what the operator came to read,
-                              and the pattern is the account's own key table's. */}
-                          <TH className="hidden xl:table-cell">
-                            {t("admin.keys.table.modelScope")}
-                          </TH>
-                          <TH className="hidden lg:table-cell">
-                            {t("admin.keys.create.expiresAt")}
-                          </TH>
-                          <TH>{t("dashboard.table.status")}</TH>
-                          <TH className="w-20 text-right">{t("common.actions")}</TH>
-                        </TR>
-                      </THead>
-                      <TBody>
-                        {groupKeys.map((k) => (
-                          <TR key={k.id}>
-                            <TD className="font-medium">{assistantKeyLabel(k.label, t)}</TD>
-                            <TD className="hidden xl:table-cell text-muted-foreground">
-                              {k.allowedModels.length > 0
-                                ? k.allowedModels.join(", ")
-                                : t("dashboard.table.inheritsAccount")}
-                            </TD>
-                            <TD className="hidden lg:table-cell text-muted-foreground">
-                              {formatDate(k.expiresAt, timeZone)}
-                            </TD>
-                            <TD>
-                              {/* The same badge the user's own page draws, so a
-                                  key cannot read one way here and another way
-                                  there — and so an expired key says so here. */}
-                              <KeyStatusBadge apiKey={k} />
-                            </TD>
-                            <TD className="text-right">
-                              <KeyActions apiKey={k} />
-                            </TD>
-                          </TR>
-                        ))}
-                      </TBody>
-                    </Table>
-                  </KeyGroup>
-                );
-              })}
-            </div>
-          )}
-        </Card>
-
-        <h2 className="mb-2 mt-6 text-sm font-medium text-muted-foreground">
-          {t("admin.keys.section.plans")}
-        </h2>
-        <Card padded={false} className="overflow-hidden">
-          {planKeys.length === 0 ? (
-            <div className="p-4 sm:p-6">
-              <EmptyState
-                icon={<Package className="h-5 w-5" />}
-                title={t("admin.keys.plans.empty")}
-              />
-            </div>
-          ) : (
-            <div className="divide-y divide-border">
-              {[...planGroups.entries()].map(([planId, groupKeys]) => (
+            The owner and its balance moved out of the rows and into the group
+            header: repeating them on every row of a group whose only job is to
+            hold that owner's keys was the same fact twenty times, and it kept
+            the table wider than the columns that actually differ per key.
+          */
+          <div className="divide-y divide-border">
+            {ownerIds.map((ownerId) => {
+              const owner = userById.get(ownerId);
+              // The assistant credential rides at the top of its owner's
+              // group, as it does everywhere else the owner's keys are
+              // listed. `sort` is stable, so the server's created_at DESC
+              // order survives inside each half.
+              const groupKeys = [...(keysByOwner.get(ownerId) ?? [])].sort(
+                (a, b) =>
+                  Number(b.label === ASSISTANT_KEY_LABEL) -
+                  Number(a.label === ASSISTANT_KEY_LABEL),
+              );
+              return (
                 <KeyGroup
-                  key={planId}
-                  label={planNameById.get(planId) ?? planId}
-                  // No `meta` here: a plan group has no pool to report, and the
-                  // only thing left to put on the right was the key count — the
-                  // same number the badge beside the name already shows. Closed,
-                  // that repetition was the entire line.
+                  key={ownerId}
+                  label={userLabelById.get(ownerId) ?? ownerId}
+                  meta={ownerPoolLabel(owner)}
                   countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
                   toggleHint={t("admin.keys.groups.toggle")}
                 >
                   <Table bare>
                     <THead>
                       <TR>
-                        <TH>{t("admin.keys.table.owner")}</TH>
                         <TH>{t("admin.keys.create.label")}</TH>
+                        {/* The two quietest columns step aside on a narrow
+                            screen: neither is what the operator came to read,
+                            and the pattern is the account's own key table's. */}
+                        <TH className="hidden xl:table-cell">
+                          {t("admin.keys.table.modelScope")}
+                        </TH>
+                        <TH className="hidden lg:table-cell">
+                          {t("admin.keys.create.expiresAt")}
+                        </TH>
                         <TH>{t("dashboard.table.status")}</TH>
                         <TH className="w-20 text-right">{t("common.actions")}</TH>
                       </TR>
@@ -227,16 +162,19 @@ export default async function KeysPage() {
                     <TBody>
                       {groupKeys.map((k) => (
                         <TR key={k.id}>
-                          <TD className="text-muted-foreground">
-                            {userLabelById.get(k.userId) ?? k.userId}
+                          <TD className="font-medium">{assistantKeyLabel(k.label, t)}</TD>
+                          <TD className="hidden xl:table-cell text-muted-foreground">
+                            {k.allowedModels.length > 0
+                              ? k.allowedModels.join(", ")
+                              : t("dashboard.table.inheritsAccount")}
+                          </TD>
+                          <TD className="hidden lg:table-cell text-muted-foreground">
+                            {formatDate(k.expiresAt, timeZone)}
                           </TD>
                           <TD>
-                            <div className="font-medium">{assistantKeyLabel(k.label, t)}</div>
-                            <div className="font-mono text-xs text-muted-foreground">
-                              {k.keyPrefix}…
-                            </div>
-                          </TD>
-                          <TD>
+                            {/* The same badge the user's own page draws, so a
+                                key cannot read one way here and another way
+                                there — and so an expired key says so here. */}
                             <KeyStatusBadge apiKey={k} />
                           </TD>
                           <TD className="text-right">
@@ -247,11 +185,72 @@ export default async function KeysPage() {
                     </TBody>
                   </Table>
                 </KeyGroup>
-              ))}
-            </div>
-          )}
-        </Card>
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+              );
+            })}
+          </div>
+        )}
+      </Card>
+
+      <h2 className="mb-2 mt-6 text-sm font-medium text-muted-foreground">
+        {t("admin.keys.section.plans")}
+      </h2>
+      <Card padded={false} className="overflow-hidden">
+        {planKeys.length === 0 ? (
+          <div className="p-4 sm:p-6">
+            <EmptyState
+              icon={<Package className="h-5 w-5" />}
+              title={t("admin.keys.plans.empty")}
+            />
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {[...planGroups.entries()].map(([planId, groupKeys]) => (
+              <KeyGroup
+                key={planId}
+                label={planNameById.get(planId) ?? planId}
+                // No `meta` here: a plan group has no pool to report, and the
+                // only thing left to put on the right was the key count — the
+                // same number the badge beside the name already shows. Closed,
+                // that repetition was the entire line.
+                countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
+                toggleHint={t("admin.keys.groups.toggle")}
+              >
+                <Table bare>
+                  <THead>
+                    <TR>
+                      <TH>{t("admin.keys.table.owner")}</TH>
+                      <TH>{t("admin.keys.create.label")}</TH>
+                      <TH>{t("dashboard.table.status")}</TH>
+                      <TH className="w-20 text-right">{t("common.actions")}</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {groupKeys.map((k) => (
+                      <TR key={k.id}>
+                        <TD className="text-muted-foreground">
+                          {userLabelById.get(k.userId) ?? k.userId}
+                        </TD>
+                        <TD>
+                          <div className="font-medium">{assistantKeyLabel(k.label, t)}</div>
+                          <div className="font-mono text-xs text-muted-foreground">
+                            {k.keyPrefix}…
+                          </div>
+                        </TD>
+                        <TD>
+                          <KeyStatusBadge apiKey={k} />
+                        </TD>
+                        <TD className="text-right">
+                          <KeyActions apiKey={k} />
+                        </TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </KeyGroup>
+            ))}
+          </div>
+        )}
+      </Card>
+    </AccountsShell>
   );
 }

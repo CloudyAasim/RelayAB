@@ -12,12 +12,12 @@ describe("planUsageRedirectSearch", () => {
     expect(planUsageRedirectSearch("/", qs())).toBeNull();
   });
 
-  it("forwards the bare path to the plan scope", () => {
-    expect(planUsageRedirectSearch("/admin/plan-usage", qs())).toBe("?scope=plan");
+  it("forwards the bare path to the plan ledger", () => {
+    expect(planUsageRedirectSearch("/admin/plan-usage", qs())).toBe("?billing=plan");
   });
 
   it("treats a trailing slash as the same retired screen", () => {
-    expect(planUsageRedirectSearch("/admin/plan-usage/", qs())).toBe("?scope=plan");
+    expect(planUsageRedirectSearch("/admin/plan-usage/", qs())).toBe("?billing=plan");
   });
 
   // The old page forwarded its whole query string; the merged screen has to
@@ -25,7 +25,7 @@ describe("planUsageRedirectSearch", () => {
   it("keeps the reader's parameters", () => {
     expect(
       planUsageRedirectSearch("/admin/plan-usage", qs("range=30d&group=model")),
-    ).toBe("?range=30d&group=model&scope=plan");
+    ).toBe("?range=30d&group=model&billing=plan");
   });
 
   // Credits do not exist on the plan ledger. Passing it through would leave the
@@ -33,26 +33,29 @@ describe("planUsageRedirectSearch", () => {
   it("rewrites metric=credits to tokens", () => {
     expect(
       planUsageRedirectSearch("/admin/plan-usage", qs("range=7d&metric=credits")),
-    ).toBe("?range=7d&metric=tokens&scope=plan");
+    ).toBe("?range=7d&metric=tokens&billing=plan");
   });
 
   it("keeps a metric the plan ledger does have", () => {
     expect(
       planUsageRedirectSearch("/admin/plan-usage", qs("metric=images")),
-    ).toBe("?metric=images&scope=plan");
+    ).toBe("?metric=images&billing=plan");
   });
 
-  // The destination is the plan scope by definition; a stale link carrying
-  // `scope=all` must not undo that.
-  it("overrides a supplied scope", () => {
+  // The destination is the plan ledger by definition; a stale link carrying
+  // the other ledger, or a scope it never had, must not undo that.
+  it("overrides a supplied ledger and scope", () => {
     expect(
       planUsageRedirectSearch("/admin/plan-usage", qs("scope=key&keyId=k1")),
-    ).toBe("?keyId=k1&scope=plan");
+    ).toBe("?billing=plan");
+    expect(
+      planUsageRedirectSearch("/admin/plan-usage", qs("billing=usage&scope=model&model=m1")),
+    ).toBe("?billing=plan");
   });
 
   it("drops empty values instead of emitting `key=`", () => {
     expect(
       planUsageRedirectSearch("/admin/plan-usage", qs("range=&metric=&group=model")),
-    ).toBe("?group=model&scope=plan");
+    ).toBe("?group=model&billing=plan");
   });
 });

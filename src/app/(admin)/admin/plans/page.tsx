@@ -95,8 +95,11 @@ export default async function PlansPage() {
               {plans.map((p) => (
                 <TR key={p.id}>
                   <TD>
+                    {/* The plan ledger is one merged report now, so there is no
+                        per-plan section to anchor to; this table already shows
+                        each plan's own key and owner counts. */}
                     <Link
-                      href={`/admin/usage?scope=plan#plan-${p.id}`}
+                      href="/admin/usage?billing=plan"
                       className="flex items-center gap-2 font-medium text-foreground hover:underline"
                     >
                       {p.name}
