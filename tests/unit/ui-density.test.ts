@@ -78,9 +78,9 @@ describe("a panel is the same height whatever data it holds", () => {
       expect(overview).toContain(`const ${slots} = `);
       expect(overview).toContain(`Array.from({ length: ${slots} }`);
     }
-    // A reserved row is `h-11` — the height of a filled row, so the card's
+    // A reserved row matches a filled row at both breakpoints, so the card's
     // height is the constant row count and nothing else.
-    expect(overview).toContain('const ROW = "h-11";');
+    expect(overview).toContain('const ROW = "h-12 sm:h-[52px]";');
   });
 });
 

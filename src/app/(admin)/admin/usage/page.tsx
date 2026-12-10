@@ -40,7 +40,12 @@ import {
 } from "@/lib/usage/load";
 import { assistantKeyLabel } from "@/lib/assistant-key-label";
 import { formatUserIdentity } from "@/lib/user-identity";
-import { formatCredits, formatNumber } from "@/lib/utils";
+import {
+  formatCredits,
+  formatCreditsExact,
+  formatNumber,
+  formatNumberExact,
+} from "@/lib/utils";
 import { Activity, Coins, Image as ImageIcon, KeyRound, Package, Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -268,6 +273,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
           {
             label: t("usage.table.tokens"),
             value: formatNumber(planSummary.totalTokens),
+            exact: formatNumberExact(planSummary.totalTokens),
             hint: `${formatNumber(planSummary.requests)} ${labels.requests}`,
             icon: <Coins className="h-4 w-4" />,
             tone: "primary",
@@ -275,6 +281,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
           {
             label: t("usage.table.requests"),
             value: formatNumber(planSummary.requests),
+            exact: formatNumberExact(planSummary.requests),
             icon: <Activity className="h-4 w-4" />,
             tone: "neutral",
           },
@@ -290,6 +297,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                 {
                   label: t("usage.stat.images"),
                   value: formatNumber(planSummary.images),
+                  exact: formatNumberExact(planSummary.images),
                   icon: <ImageIcon className="h-4 w-4" />,
                   tone: "success" as const,
                 },
@@ -300,6 +308,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
           {
             label: t("usage.stat.used"),
             value: formatCredits(lifetime?.creditsUsed ?? 0),
+            exact: formatCreditsExact(lifetime?.creditsUsed ?? 0),
             hint: `${formatNumber(lifetime?.totalTokens ?? 0)} ${labels.tokens}`,
             icon: <Coins className="h-4 w-4" />,
             tone: "orange",

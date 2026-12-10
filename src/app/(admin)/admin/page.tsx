@@ -14,7 +14,13 @@ import {
   TH,
   TD,
 } from "@/components/ui/Table";
-import { formatCredits, formatNumber, formatDate } from "@/lib/utils";
+import {
+  formatCredits,
+  formatCreditsExact,
+  formatNumber,
+  formatNumberExact,
+  formatDate,
+} from "@/lib/utils";
 import { timezoneToIana } from "@/lib/timezone";
 import { formatUserIdentity } from "@/lib/user-identity";
 import { getT } from "@/lib/i18n/server";
@@ -30,11 +36,12 @@ const RECENT_REQUESTS = 5;
 /**
  * One body row, at a fixed height.
  *
- * A filled row is a line of `text-sm` (20px) inside `py-3` (24px): 44px. An
- * empty row holds only `&nbsp;`, and `text-xs` there once made it 40px — five
- * rows of a card whose height changed with whether a request had happened yet.
+ * A filled row is a line of `text-sm` (20px) inside the table's cell padding:
+ * `py-3.5` on a phone (48px), `py-4` from `sm` up (52px). An empty row holds
+ * only `&nbsp;`, and its height must track the filled row at both breakpoints —
+ * otherwise the card changes height with whether a request has happened yet.
  */
-const ROW = "h-11";
+const ROW = "h-12 sm:h-[52px]";
 
 export default async function AdminOverviewPage() {
   const user = await getCurrentUser();
@@ -97,14 +104,20 @@ export default async function AdminOverviewPage() {
               value={`${activeKeys} / ${keys.length}`}
             />
             <Figure label={t("admin.stat.providers")} value={formatNumber(providers.length)} />
-            <Figure label={t("admin.stat.requests")} value={formatNumber(lifetime.requests)} />
+            <Figure
+              label={t("admin.stat.requests")}
+              value={formatNumber(lifetime.requests)}
+              exact={formatNumberExact(lifetime.requests)}
+            />
             <Figure
               label={t("admin.overview.usageTotalTokens")}
               value={formatNumber(lifetime.totalTokens)}
+              exact={formatNumberExact(lifetime.totalTokens)}
             />
             <Figure
               label={t("admin.overview.usageTotalCredits")}
               value={formatCredits(lifetime.creditsUsed)}
+              exact={formatCreditsExact(lifetime.creditsUsed)}
             />
           </dl>
         </Card>
@@ -275,11 +288,17 @@ export default async function AdminOverviewPage() {
  * Labels sit above rather than beside the figure, so six of them fit two to a
  * phone row and stand one beside the other on a desktop.
  */
-function Figure({ label, value }: { label: string; value: string }) {
+function Figure({ label, value, exact }: { label: string; value: string; exact?: string }) {
   return (
-    <div>
+    <div className="min-w-0">
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight text-foreground sm:text-2xl">
+      {/* `break-words`, not `truncate`: these are lifetime totals, and the one
+          thing worse than a wrapped figure is an ellipsis where the number
+          should be. */}
+      <dd
+        className="mt-0.5 break-words text-xl font-semibold tabular-nums tracking-tight text-foreground sm:text-2xl"
+        {...(exact ? { title: exact } : {})}
+      >
         {value}
       </dd>
     </div>

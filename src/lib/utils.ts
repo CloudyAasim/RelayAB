@@ -29,10 +29,15 @@ export function cn(...inputs: ClassValue[]): string {
 export function formatCredits(units: number): string {
   // `|| 0` folds -0 (Math.round(-0.4)) into 0, which Intl would print as "-0".
   const credits = Math.round(unitsToCredits(units)) || 0;
-  return new Intl.NumberFormat("en-US", {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(credits);
+  if (!Number.isFinite(credits)) return "0";
+  return Math.abs(credits) < 1e5 ? groupDigits(credits) : compactNumber(credits);
+}
+
+/** The same 积分 at full precision, for tooltips and `title` attributes. */
+export function formatCreditsExact(units: number): string {
+  const credits = Math.round(unitsToCredits(units)) || 0;
+  if (!Number.isFinite(credits)) return "0";
+  return groupDigits(credits);
 }
 
 /**
@@ -60,9 +65,73 @@ export function compareText(a: string, b: string): number {
   return 0;
 }
 
-/** Format a number with thousand separators. */
-export function formatNumber(n: number): string {
+/** Group digits the en-US way. */
+function groupDigits(n: number): string {
   return new Intl.NumberFormat("en-US").format(n);
+}
+
+/**
+ * Three significant digits, with the superfluous zeros trimmed.
+ *
+ * Hand-written rather than `Intl.NumberFormat(…, { notation: "compact" })`
+ * because that notation's output is ICU data: the same call renders "4.6亿"
+ * on one Node build and "462M" on another depending on which locale data was
+ * compiled in. A number that changes its unit between environments is worse
+ * than one that is slightly verbose.
+ */
+function threeSignificant(v: number): string {
+  const fixed = v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  // Only decimals get trimmed: "100" must not become "1".
+  return fixed.includes(".")
+    ? fixed.replace(/0+$/, "").replace(/\.$/, "")
+    : fixed;
+}
+
+/**
+ * 万 / 亿 / 万亿, largest unit first.
+ *
+ * Order matters. A value is promoted by rounding, not by a threshold test:
+ * 99,999,999 divided by 1e8 is 0.99999999, which rounds to "1" and is
+ * therefore printed as "1亿" rather than "9999.99万".
+ */
+const COMPACT_UNITS = [
+  { div: 1e12, suffix: "万亿" },
+  { div: 1e8, suffix: "亿" },
+  { div: 1e4, suffix: "万" },
+] as const;
+
+/** The unit a value is printed in, or `null` when it should stay exact. */
+function compactNumber(n: number): string {
+  const abs = Math.abs(n);
+  for (const { div, suffix } of COMPACT_UNITS) {
+    const text = threeSignificant(abs / div);
+    if (Number(text) >= 1) return `${n < 0 ? "-" : ""}${text}${suffix}`;
+  }
+  return groupDigits(n);
+}
+
+/**
+ * Format a count for display.
+ *
+ * Below 100,000 the exact figure is short enough to read and the four or five
+ * significant digits are worth keeping, so it is printed in full. Above that
+ * a six-figure number in a table cell is a wall of digits that the eye cannot
+ * compare against its neighbour, and the same figure in a stat card is what
+ * gets clipped; from there the 万/亿/万亿 ladder takes over with three
+ * significant digits. `462,065,977` therefore reads `4.62亿`.
+ *
+ * The exact value is never lost — `formatNumberExact` renders it for the
+ * `title` attribute of anything that shows the compact form.
+ */
+export function formatNumber(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  return Math.abs(n) < 1e5 ? groupDigits(n) : compactNumber(n);
+}
+
+/** The same count at full precision, for tooltips and `title` attributes. */
+export function formatNumberExact(n: number): string {
+  if (!Number.isFinite(n)) return "—";
+  return groupDigits(n);
 }
 
 /**

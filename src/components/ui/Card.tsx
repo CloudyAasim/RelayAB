@@ -179,7 +179,7 @@ function StatCard({
         // 12/16px, on the 4px grid — and the same family the content cards
         // use, so a stat tile and a card around it do not look like two
         // different products.
-        "rounded-lg border border-border bg-card p-3 shadow-card transition-colors sm:p-4",
+        "min-w-0 rounded-lg border border-border bg-card p-3 shadow-card transition-colors sm:p-4",
         className,
       )}
       {...rest}
@@ -212,7 +212,12 @@ function StatCard({
           </span>
         )}
       </div>
-      <div className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:mt-2 sm:text-2xl">
+      {/*
+        `break-words`, not `truncate`: a tile two-up on a phone is 160 pixels
+        wide, and 「462,065…」 is a number the reader cannot use. A wrapped
+        figure is ugly for one row; an ellipsis is wrong forever.
+      */}
+      <div className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:mt-2 sm:text-2xl min-w-0 break-words">
         {value}
       </div>
     </div>

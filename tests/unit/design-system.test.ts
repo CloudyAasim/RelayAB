@@ -133,16 +133,28 @@ describe("flat, not decorative", () => {
 
 describe("one corner radius", () => {
   it("the shared components use the radius scale, not ad-hoc values", () => {
+    /*
+      The allowlist is a spec, not a style preference, so every entry above the
+      scale carries the reason it exists:
+
+      - `xl` (12px) is the frame of a data table, which the reference sheet
+        draws at 12px. `lg` is 10px, so swapping one for the other is a
+        two-pixel tell on the one surface the app shows most.
+      - `[4px]` is the switch thumb.
+      - `[3px]` is the status bar in the first cell of a table row, which the
+        sheet draws 3px wide and 3px rounded; on a 20px-tall bar `sm` would
+        round it into a lozenge.
+    */
+    const ALLOWED = ["lg", "md", "sm", "xl", "full", "none", "[4px]", "[3px]"];
     for (const file of UI_FILES) {
       const source = readFileSync(file, "utf-8");
       // `rounded-lg`, `rounded-b-lg`, `rounded-t-[4px]` … — the side prefix
       // does not change the value.
       for (const match of source.match(/rounded-((?:[trbl]{1,2}-)?(?:\[[^\]]+\]|[a-z0-9]+))/g) ?? []) {
         const value = match.replace(/^rounded-(?:[trbl]{1,2}-)?/, "");
-        const allowed = ["lg", "md", "sm", "full", "none", "[4px]"];
         expect(
-          allowed,
-          `${file} uses ${match}: the radius scale is lg / md / sm / full`,
+          ALLOWED,
+          `${file} uses ${match}: the radius scale is lg / md / sm / xl / full, plus the sheet's 3px row bar and the 4px switch thumb`,
         ).toContain(value);
       }
     }
