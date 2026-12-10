@@ -177,7 +177,7 @@ export function PlanCard({
               <THead>
                 <TR>
                   <TH className="whitespace-nowrap">{labels.keyLabel}</TH>
-                  <TH className="whitespace-nowrap text-center">{labels.keyStatus}</TH>
+                  <TH className="whitespace-nowrap">{labels.keyStatus}</TH>
                   <TH className="hidden whitespace-nowrap md:table-cell">{labels.keyLastUsed}</TH>
                   <TH className="hidden whitespace-nowrap lg:table-cell">{labels.keyExpires}</TH>
                   <TH className="whitespace-nowrap text-right">{labels.keyActions}</TH>
@@ -192,7 +192,7 @@ export function PlanCard({
                         {key.keyPrefix}…
                       </div>
                     </TD>
-                    <TD className="whitespace-nowrap text-center text-muted-foreground">
+                    <TD className="whitespace-nowrap text-muted-foreground">
                       {key.enabled ? labels.keyEnabled : labels.keyDisabled}
                     </TD>
                     <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">

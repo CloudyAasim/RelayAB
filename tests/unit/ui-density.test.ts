@@ -627,7 +627,9 @@ describe("secondary labels and descriptions that the layout already says", () =>
     const zh = DICTS["zh-CN"];
     expect(zh["admin.settings.envOverride"]).toContain("数据库");
   });
-});describe("the rendered screens do not repeat their own primary action", () => {
+});
+
+describe("the rendered screens do not repeat their own primary action", () => {
   const pages = [
     ["users", ["src", "app", "(admin)", "admin", "users", "page.tsx"]],
     ["providers", ["src", "app", "(admin)", "admin", "providers", "page.tsx"]],
@@ -653,11 +655,105 @@ describe("secondary labels and descriptions that the layout already says", () =>
     expect(overview).not.toContain("recentUsageEmptyDescription");
   });
 
-  it("the usage page says the lag caveat once", () => {
-    const zh = DICTS["zh-CN"];
-    expect(zh["usage.tzNote"]).not.toContain("延迟");
-    expect(zh["usage.description"]).toContain("延迟");
-    expect(DICTS["en"]["usage.tzNote"]).not.toMatch(/lag/i);
+  it("the usage page no longer explains itself above the controls", () => {
+    // The paragraph said three things the screen already says: the range label
+    // names the window, the picker carries the zone, and the plan ledger's own
+    // sentence is still there. Its two keys went with it, so a stale `t()` call
+    // could not put the bare key back on screen.
+    const page = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
+    expect(page).not.toContain('t("usage.description")');
+    expect(page).not.toContain('t("usage.tzNote"');
+    for (const locale of ["zh-CN", "en"] as const) {
+      expect(DICTS[locale], `${locale} usage.description should be gone`).not.toHaveProperty(
+        "usage.description",
+      );
+      expect(DICTS[locale], `${locale} usage.tzNote should be gone`).not.toHaveProperty(
+        "usage.tzNote",
+      );
+    }
+  });
+
+  it("the usage controls are one wrapping strip, not stacked bands", () => {
+    // Each control group keeps its own pill border, but they sit in one row:
+    // three stacked bands with rules between them read as three screens.
+    const page = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
+    expect(page).toContain('flex flex-wrap items-center gap-x-6 gap-y-3');
+    expect(page).not.toContain("border-t border-border pt-2.5");
+
+    const scope = read("src", "components", "usage", "UsageScopePicker.tsx");
+    // The two ledgers are readings of one picker, so they sit side by side.
+    expect(scope).toContain("inline-flex flex-wrap items-center gap-x-2 gap-y-0.5");
+    expect(scope).not.toContain("w-14");
+
+    const range = read("src", "components", "usage", "UsageRangePicker.tsx");
+    expect(range).toContain('className="flex flex-wrap items-center gap-2"');
+    expect(range).not.toContain("flex flex-col gap-2");
+  });
+
+  it("the dashboard's usage card is one strip too", () => {
+    const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+    expect(dashboard).toContain('flex flex-wrap items-center gap-x-6 gap-y-3');
+    // The chart is a sibling of the controls inside the same card, so the card
+    // keeps `space-y-2.5` and the strip is a wrapper — not the card itself.
+    expect(dashboard).toContain('className="space-y-2.5 p-3 sm:p-4"');
+  });
+
+  it("the removed paragraphs have no dictionary entry left behind", () => {
+    const removed = [
+      "admin.groups.description",
+      "admin.groups.default.title",
+      "admin.groups.default.hint",
+      "admin.groups.default.none",
+      "admin.keys.description",
+    ] as const;
+    for (const locale of ["zh-CN", "en"] as const) {
+      for (const key of removed) {
+        expect(DICTS[locale], `${locale} ${key} should be gone`).not.toHaveProperty(key);
+      }
+    }
+  });
+
+  it("the groups list marks the default with a star, and the star clears it", () => {
+    const list = read("src", "app", "(admin)", "admin", "groups", "GroupsList.tsx");
+    expect(list).toContain('t("admin.groups.setDefault")');
+    expect(list).toContain('t("admin.groups.unsetDefault")');
+    // One button, both directions: pressing the mark on the default clears it,
+    // the same gesture the search-provider screen uses.
+    expect(list).toContain("groupId: group.id === defaultGroupId ? null : group.id");
+    // The old screen had a separate card for the default group; the star is
+    // the whole control now.
+    expect(list).not.toContain("admin.groups.default.title");
+
+    for (const locale of ["zh-CN", "en"] as const) {
+      expect(DICTS[locale], `${locale} setDefault should exist`).toHaveProperty(
+        "admin.groups.setDefault",
+      );
+      expect(DICTS[locale], `${locale} unsetDefault should exist`).toHaveProperty(
+        "admin.groups.unsetDefault",
+      );
+    }
+  });
+
+  it("the keys table names the key, and prints no masked secret", () => {
+    const keys = read("src", "app", "(admin)", "admin", "keys", "page.tsx");
+    expect(keys).not.toContain("keyPrefix");
+    expect(keys).not.toContain("maskApiKey");
+    expect(keys).toContain("assistantKeyLabel");
+  });
+
+  it("the table has no per-row tone and no first-column gutter", () => {
+    const table = read("src", "components", "ui", "Table.tsx");
+    expect(table).not.toContain("tone");
+    expect(table).not.toContain("TR_TONE_BAR");
+    // The left gutter was a 3px bar that repeated what the first cell already
+    // said, and at rest it was a vertical line beside every table.
+    expect(table).not.toContain("absolute inset-y-0 left-0");
+  });
+
+  it("the key status module answers the status question only", () => {
+    const status = read("src", "lib", "keys", "status.ts");
+    expect(status).not.toContain("keyStatusTone");
+    expect(status).toContain("export function keyStatus");
   });
 
   it("the web-search card shows its subset note only when there is search usage", () => {

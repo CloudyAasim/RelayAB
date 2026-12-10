@@ -668,7 +668,6 @@ const zhCN: Dict = {
 
   // ===== Usage =====
   "usage.title": "用量统计",
-  "usage.tzNote": "所有日期按 {zone} 显示。",
   "usage.range.label": "时间范围",
   "usage.range.today": "今天",
   "usage.range.7d": "近 7 天",
@@ -830,7 +829,6 @@ const zhCN: Dict = {
 
   // ===== Admin User Groups =====
   "admin.groups.title": "用户分组",
-  "admin.groups.description": "分组是可复用的可用范围模板：可用模型、搜索服务与套餐。修改分组会把新的范围同步到组内所有成员；配额与密钥上限属于账号自身，不在分组里配置。",
   "admin.groups.create": "新建分组",
   "admin.groups.edit": "编辑分组",
   "admin.groups.delete": "删除分组",
@@ -844,10 +842,9 @@ const zhCN: Dict = {
   "admin.groups.column.plans": "套餐",
   "admin.groups.members": "{count} 人",
   "admin.groups.countSelected": "已选 {count} 项",
-  "admin.groups.default.title": "默认分组",
-  "admin.groups.default.hint": "注册时如果没有指定分组，就套用这个分组。",
-  "admin.groups.default.none": "不设置默认分组",
   "admin.groups.default.badge": "默认",
+  "admin.groups.setDefault": "设为默认分组",
+  "admin.groups.unsetDefault": "取消默认",
   "admin.groups.form.identity": "分组信息",
   "admin.groups.form.name": "分组名称",
   "admin.groups.form.description": "描述",
@@ -2069,8 +2066,6 @@ const zhCN: Dict = {
   // it matters — what changing something here actually does. A page whose
   // only label is its title makes the reader guess; these are the sentences
   // that answer "what am I looking at, and what happens if I touch it".
-  "usage.description": "数字来自用量日志，可能有轻微延迟。切到「套餐」可看上游套餐用量——那部分不从中转站积分里扣。",
-  "admin.keys.description": "密钥只显示一次，丢失只能重建。",
   "admin.modelNotes.description": "助手与用户文档都会读它。",
   "admin.mediaProviders.empty.description":
     "图片、视频、语音、音乐的上游供应商。",
@@ -2715,7 +2710,6 @@ const en: Dict = {
 
   // ===== Usage =====
   "usage.title": "Usage",
-  "usage.tzNote": "All dates are shown in {zone}.",
   "usage.range.label": "Range",
   "usage.range.today": "Today",
   "usage.range.7d": "Last 7 days",
@@ -2879,7 +2873,6 @@ const en: Dict = {
 
   // ===== Admin User Groups =====
   "admin.groups.title": "User groups",
-  "admin.groups.description": "A group is a reusable access-scope template: allowed models, search services and plans. Modify the group and the new scope is pushed onto every member; quota and the key cap belong to the account and are not configured here.",
   "admin.groups.create": "New group",
   "admin.groups.edit": "Edit group",
   "admin.groups.delete": "Delete group",
@@ -2893,10 +2886,9 @@ const en: Dict = {
   "admin.groups.column.plans": "Plans",
   "admin.groups.members": "{count} members",
   "admin.groups.countSelected": "{count} selected",
-  "admin.groups.default.title": "Default group",
-  "admin.groups.default.hint": "Applied at registration when no group is named.",
-  "admin.groups.default.none": "No default group",
   "admin.groups.default.badge": "Default",
+  "admin.groups.setDefault": "Make this the default group",
+  "admin.groups.unsetDefault": "Remove the default",
   "admin.groups.form.identity": "Group details",
   "admin.groups.form.name": "Group name",
   "admin.groups.form.description": "Description",
@@ -4124,10 +4116,6 @@ const en: Dict = {
   //
   // One sentence under each page's title: what the page is for, and — where
   // it matters — what changing something here actually does.
-  "usage.description":
-    "The numbers come from the usage log, so they can lag by a moment. Switch scope to plans for the vendor's own plan usage — those figures are not deducted from relay credits.",
-  "admin.keys.description":
-    "A key is shown once — if it is lost, it has to be replaced.",
   "admin.modelNotes.description": "The assistant and the user docs read them.",
   "admin.mediaProviders.empty.description":
     "The upstream vendors behind images, video, speech and music.",

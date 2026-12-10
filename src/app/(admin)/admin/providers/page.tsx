@@ -255,7 +255,7 @@ export default async function ProvidersPage() {
             </THead>
             <TBody>
               {providers.map((p) => (
-                <TR key={p.id} tone={p.enabled ? "ok" : "neutral"}>
+                <TR key={p.id}>
                   <TD>
                     <div className="font-medium text-foreground">{p.name}</div>
                     <div className="font-mono text-xs text-muted-foreground">{p.id}</div>

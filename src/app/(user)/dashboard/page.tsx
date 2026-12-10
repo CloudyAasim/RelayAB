@@ -4,7 +4,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { Card, StatCard, CardHeader } from "@/components/ui/Card";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
-import { keyStatus, keyStatusTone } from "@/lib/keys/status";
 import {
   Table,
   THead,
@@ -21,7 +20,7 @@ import {
   formatDate,
   cn,
 } from "@/lib/utils";
-import { timezoneToIana, timezoneLabelKey, timezoneOffsetMinutes } from "@/lib/timezone";
+import { timezoneToIana, timezoneOffsetMinutes } from "@/lib/timezone";
 import { getT } from "@/lib/i18n/server";
 import { listProviders } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
@@ -351,7 +350,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                     <TH className="hidden md:table-cell whitespace-nowrap">{t("dashboard.table.modelScope")}</TH>
                     <TH className="hidden lg:table-cell whitespace-nowrap">{t("dashboard.table.lastUsed")}</TH>
                     <TH className="hidden xl:table-cell whitespace-nowrap">{t("admin.keys.create.expiresAt")}</TH>
-                    <TH className="whitespace-nowrap text-center">{t("dashboard.table.status")}</TH>
+                    <TH className="whitespace-nowrap">{t("dashboard.table.status")}</TH>
                     <TH className="whitespace-nowrap text-right">{t("common.actions")}</TH>
                   </TR>
                 </THead>
@@ -367,16 +366,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       First, not last: it is the account-level credential, the
                       one that outlives every key below it, and it is the row a
                       new account has before it has any key at all. */}
-                  <TR
-                    key="assistant"
-                    // No credential yet is not a state of a key, so the row
-                    // gets no bar at all rather than a grey one claiming one.
-                    tone={
-                      assistantCredential
-                        ? keyStatusTone(keyStatus(assistantCredential.key))
-                        : undefined
-                    }
-                  >
+                  <TR key="assistant">
                     <TD className="font-medium">{assistantRowLabel}</TD>
                     <TD>
                       <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
@@ -394,7 +384,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                     <TD className="hidden xl:table-cell text-muted-foreground">
                       {formatDate(assistantCredential?.key.expiresAt, timeZone)}
                     </TD>
-                    <TD className="text-center">
+                    <TD>
                       {assistantCredential ? (
                         <KeyStatusBadge apiKey={assistantCredential.key} />
                       ) : (
@@ -409,7 +399,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </TR>
 
                   {keys.map((k) => (
-                    <TR key={k.id} tone={keyStatusTone(keyStatus(k))}>
+                    <TR key={k.id}>
                       <TD className="font-medium">{k.label}</TD>
                       <TD>
                         <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
@@ -427,7 +417,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       <TD className="hidden xl:table-cell text-muted-foreground">
                         {formatDate(k.expiresAt, timeZone)}
                       </TD>
-                      <TD className="text-center">
+                      <TD>
                         {/* The status, once. It used to be a bare dot here
                             and a badge in the actions cell — the same fact
                             twice in one row, and the two disagreed about a
@@ -446,41 +436,39 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
           {/* Usage: the trend, where the credits went, and the filters for both. */}
           <section>
-            {/* The zone note is a footnote, not a subtitle: beside the title it costs
-                no line of its own above the tab bar. */}
-            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 className="text-base font-semibold tracking-tight text-foreground">
-                {t("usage.title")}
-              </h2>
-              <p className="text-xs text-muted-foreground">
-                {t("usage.tzNote", { zone: t(timezoneLabelKey(sessionUser.timezone)) })}
-              </p>
-            </div>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              {t("usage.title")}
+            </h2>
 
             <div className="mt-3 space-y-3">
               <Card padded={false} className="space-y-2.5 p-3 sm:p-4">
-                <UsageScopePicker
-                  basePath={BASE_PATH}
-                  params={{ range: range.key, ...rangeParams, metric, group }}
-                  scope={scope}
-                  keyId={effectiveKeyId}
-                  model={effectiveModel}
-                  keys={keys.map((key) => ({
-                    value: key.id,
-                    label: `${key.label} · ${key.keyPrefix}`,
-                  }))}
-                  models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
-                  labels={{
-                    scope: t("usage.scope.label"),
-                    all: t("usage.scope.all"),
-                    key: t("usage.scope.key"),
-                    model: t("usage.scope.model"),
-                    keyPlaceholder: t("usage.scope.keyPlaceholder"),
-                    modelPlaceholder: t("usage.scope.modelPlaceholder"),
-                    apply: t("usage.scope.apply"),
-                  }}
-                />
-                <div className="flex flex-col gap-2 border-t border-border pt-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
+                {/*
+                  One row, like the admin usage screen: the controls are one
+                  strip that wraps at the group boundary, not three stacked
+                  bands with rules between them.
+                */}
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                  <UsageScopePicker
+                    basePath={BASE_PATH}
+                    params={{ range: range.key, ...rangeParams, metric, group }}
+                    scope={scope}
+                    keyId={effectiveKeyId}
+                    model={effectiveModel}
+                    keys={keys.map((key) => ({
+                      value: key.id,
+                      label: `${key.label} · ${key.keyPrefix}`,
+                    }))}
+                    models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
+                    labels={{
+                      scope: t("usage.scope.label"),
+                      all: t("usage.scope.all"),
+                      key: t("usage.scope.key"),
+                      model: t("usage.scope.model"),
+                      keyPlaceholder: t("usage.scope.keyPlaceholder"),
+                      modelPlaceholder: t("usage.scope.modelPlaceholder"),
+                      apply: t("usage.scope.apply"),
+                    }}
+                  />
                   <UsageRangePicker
                     basePath={BASE_PATH}
                     params={{ ...scopeParams, metric, group }}

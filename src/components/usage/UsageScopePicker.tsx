@@ -130,12 +130,16 @@ export function UsageScopePicker({
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
       <span className="text-xs text-muted-foreground">{labels.scope}</span>
       {tiers.length > 0 ? (
-        <div className="inline-flex flex-col gap-0.5 rounded-md border border-border p-0.5">
+        <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-border p-0.5">
+          {/*
+            The two ledgers sit side by side, not stacked: they are two readings
+            of the same picker, and the label in front of each one already says
+            which is which. The label used to be a fixed 14-unit column, which
+            only earned its keep while the rows were stacked.
+          */}
           {tiers.map((tier) => (
             <div key={tier.value} className="flex items-center gap-1">
-              <span className="w-14 shrink-0 pl-1.5 text-xs text-muted-foreground">
-                {tier.label}
-              </span>
+              <span className="shrink-0 pl-1.5 text-xs text-muted-foreground">{tier.label}</span>
               {tierTabs(tier.value)}
             </div>
           ))}

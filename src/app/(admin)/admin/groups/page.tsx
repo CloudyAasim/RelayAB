@@ -31,7 +31,6 @@ export default async function GroupsPage() {
   if (!user) redirect("/login");
   if (user.role !== "admin") redirect("/dashboard");
 
-  const { t } = await getT();
   const [
     groups,
     counts,
@@ -67,7 +66,6 @@ export default async function GroupsPage() {
   return (
     <AccountsShell
       active="groups"
-      description={t("admin.groups.description")}
       actions={
         <CreateGroupButton
           modelGroups={modelGroups}

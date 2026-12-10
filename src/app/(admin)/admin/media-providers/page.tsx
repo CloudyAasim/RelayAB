@@ -74,7 +74,7 @@ export default async function MediaProvidersPage() {
             </THead>
             <TBody>
               {providers.map((p) => (
-                <TR key={p.id} tone={p.enabled ? "ok" : "neutral"}>
+                <TR key={p.id}>
                   <TD>
                     <div className="flex items-center gap-2 font-medium text-foreground">
                       {p.name}
