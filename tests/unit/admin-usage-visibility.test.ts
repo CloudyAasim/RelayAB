@@ -72,9 +72,10 @@ describe("admin overview: fixed-height panels", () => {
   });
 
   it("gives every reserved row one fixed height", () => {
-    // A filled row is `text-sm` in `py-3` (44px). An empty row holding only
-    // `&nbsp;` once rendered at 40px, so the card's height followed the data.
-    expect(PAGE).toContain('const ROW = "h-11";');
+    // A filled row is `text-sm` in the cell's own padding: 48px on a phone,
+    // 52px from `sm` up. An empty row holds only `&nbsp;`, so its height must
+    // be pinned at both breakpoints or the card's height follows the data.
+    expect(PAGE).toContain('const ROW = "h-12 sm:h-[52px]";');
     expect(PAGE.match(/className=\{ROW\}/g)?.length).toBe(2);
     expect(PAGE.match(/hover:bg-transparent/g)?.length).toBe(2);
   });

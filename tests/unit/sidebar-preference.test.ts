@@ -155,9 +155,10 @@ describe("the panel on a phone", () => {
   });
 
   it("the table gives the phone some of its width back", () => {
-    // Four columns on a 375px screen: sixteen pixels of padding per column
-    // is sixteen pixels of nothing to read.
+    // Four columns on a 375px screen: twelve pixels of padding per column
+    // is twelve pixels of nothing to read. From `sm` up, the desktop gets
+    // the reference sheet's 20px back.
     expect(table).toContain("px-3 py-3");
-    expect(table).toContain("sm:px-4");
+    expect(table).toContain("sm:px-5");
   });
 });

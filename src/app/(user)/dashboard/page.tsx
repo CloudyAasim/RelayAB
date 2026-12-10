@@ -13,7 +13,14 @@ import {
   TH,
   TD,
 } from "@/components/ui/Table";
-import { formatCredits, formatNumber, formatDate, cn } from "@/lib/utils";
+import {
+  formatCredits,
+  formatCreditsExact,
+  formatNumber,
+  formatNumberExact,
+  formatDate,
+  cn,
+} from "@/lib/utils";
 import { timezoneToIana, timezoneLabelKey, timezoneOffsetMinutes } from "@/lib/timezone";
 import { getT } from "@/lib/i18n/server";
 import { listProviders } from "@/lib/db/providers";
@@ -298,15 +305,20 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             "keys" tile and a second "used" tile would restate the panel.
           */}
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
+            {/* The tile shows the compact form; `title` carries the exact
+                figure, because a total that reads 「4.62亿」 must still be
+                inspectable down to the digit. */}
             <StatCard
               label={t("dashboard.stat.tokensUsed")}
               value={formatNumber(agg.totalTokens)}
+              title={formatNumberExact(agg.totalTokens)}
               icon={<Activity className="h-4 w-4" />}
               tone="info"
             />
             <StatCard
               label={t("dashboard.stat.creditsUsed")}
               value={formatCredits(agg.creditsUsed)}
+              title={formatCreditsExact(agg.creditsUsed)}
               icon={<Coins className="h-4 w-4" />}
               tone="orange"
             />

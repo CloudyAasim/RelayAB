@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { ProgressBar } from "@/components/ui/ProgressBar";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { ModelAccessField } from "@/components/models/ModelAccessField";
 import { GrantChecklist } from "@/components/admin/GrantChecklist";
@@ -74,16 +75,12 @@ export function UserPoolSummary({ user }: { user: PublicUser }) {
         })}
       </div>
       <div className="mt-1 flex items-center gap-2">
-        <div
-          className="h-1 w-12 shrink-0 overflow-hidden rounded-full bg-muted"
-          role="img"
-          aria-label={`${usedPct}%`}
-        >
-          <div
-            className={usedPct >= 90 ? "h-full rounded-full bg-destructive" : "h-full rounded-full bg-primary"}
-            style={{ width: `${usedPct}%` }}
-          />
-        </div>
+        <ProgressBar
+          pct={usedPct}
+          tone={usedPct >= 90 ? "danger" : "primary"}
+          label={`${usedPct}%`}
+          className="w-12 shrink-0"
+        />
         <span className="whitespace-nowrap text-xs text-muted-foreground">
           {t("admin.users.allocation.poolUsage", {
             used: amount(user.quotaType, user.quotaUsed),

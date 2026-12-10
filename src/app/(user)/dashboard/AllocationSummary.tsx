@@ -2,6 +2,7 @@
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
+import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { formatCredits, formatNumber } from "@/lib/utils";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import { ListChecks, KeyRound, Wallet } from "lucide-react";
@@ -46,7 +47,7 @@ export function AllocationSummary({
   const exhausted = quotaLimit > 0 && quotaUsed >= quotaLimit;
   const neverGranted = quotaLimit === 0;
 
-  const barTone = exhausted ? "bg-destructive" : pct >= 80 ? "bg-warning" : "bg-primary";
+  const barTone: ProgressTone = exhausted ? "danger" : pct >= 80 ? "warn" : "primary";
 
   return (
     <div className="rounded-lg border border-border bg-card p-3 shadow-card sm:p-4">
@@ -96,10 +97,8 @@ export function AllocationSummary({
       </div>
 
       {!neverGranted && (
-        <div className="mt-2 flex items-center gap-2">
-          <div className="h-1 flex-1 overflow-hidden rounded-full bg-muted">
-            <div className={`h-full rounded-full transition-[width] ${barTone}`} style={{ width: `${pct}%` }} />
-          </div>
+        <div className="mt-2.5 flex items-center gap-2">
+          <ProgressBar pct={pct} tone={barTone} className="flex-1" />
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{Math.round(pct)}%</span>
           <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
             {t("dashboard.pool.sharedByKeys")}

@@ -1,10 +1,13 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
+import { ProgressBar } from "@/components/ui/ProgressBar";
 import { cn } from "@/lib/utils";
 
 export interface AccountFigure {
   label: string;
   value: string;
+  /** Full-precision figure, shown on hover when `value` is compacted (4.62亿). */
+  exact?: string;
   hint?: string;
   icon?: ReactNode;
   tone?: "primary" | "success" | "neutral" | "orange";
@@ -63,7 +66,10 @@ export function UsageAccountSummary({ figures, progress }: Props) {
               <div className="text-xs uppercase tracking-wider text-muted-foreground">
                 {figure.label}
               </div>
-              <div className="mt-0.5 truncate text-lg font-semibold tracking-tight text-foreground sm:text-xl">
+              <div
+                className="mt-0.5 break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+                {...(figure.exact ? { title: figure.exact } : {})}
+              >
                 {figure.value}
               </div>
               {figure.hint && (
@@ -76,15 +82,11 @@ export function UsageAccountSummary({ figures, progress }: Props) {
 
       {progress && (
         <div className="mt-4">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className={cn(
-                "h-full rounded-full",
-                progress.exhausted ? "bg-destructive" : "bg-primary",
-              )}
-              style={{ width: `${Math.min(100, Math.max(0, progress.percent))}%` }}
-            />
-          </div>
+          <ProgressBar
+            pct={progress.percent}
+            tone={progress.exhausted ? "danger" : "primary"}
+            className="w-full"
+          />
           <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
             <span>{Math.round(progress.percent)}%</span>
             <span>{progress.caption}</span>

@@ -20,6 +20,7 @@ import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { Check, Copy, KeyRound } from "lucide-react";
 import type { ReactNode } from "react";
@@ -226,16 +227,16 @@ function percent(v: number | undefined): number | null {
 }
 
 function QuotaBar({ label, value }: { label: string; value: number }) {
-  const tone = value <= 10 ? "bg-destructive" : value <= 30 ? "bg-warning" : "bg-primary";
+  // Low remaining quota is the bad end here, so the ramp runs the other way
+  // from the spend bars: under 10% is a warning, under 30% a caution.
+  const tone: ProgressTone = value <= 10 ? "danger" : value <= 30 ? "warn" : "primary";
   return (
     <div className="space-y-1">
       <div className="flex items-baseline justify-between text-xs">
         <span className="text-muted-foreground">{label}</span>
         <span className="font-mono text-foreground">{Math.round(value)}%</span>
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div className={`h-full rounded-full ${tone}`} style={{ width: `${value}%` }} />
-      </div>
+      <ProgressBar pct={value} tone={tone} />
     </div>
   );
 }

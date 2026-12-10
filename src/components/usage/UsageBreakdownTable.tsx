@@ -1,7 +1,22 @@
 import Link from "next/link";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
-import { cn, formatCredits, formatNumber } from "@/lib/utils";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import {
+  cn,
+  formatCredits,
+  formatCreditsExact,
+  formatNumber,
+  formatNumberExact,
+} from "@/lib/utils";
 import { metricValue, type UsageGroupRow, type UsageMetric } from "@/lib/usage/report";
+
+/**
+ * Full precision on hover, but only where the cell actually shortened the
+ * figure — a tooltip that repeats the same digits teaches the reader nothing.
+ */
+function exactTitle(shown: string, full: string): string | undefined {
+  return shown === full ? undefined : full;
+}
 
 export interface UsageBreakdownRow extends UsageGroupRow {
   /** Display label (key name, model id, username…). */
@@ -112,24 +127,39 @@ export function UsageBreakdownTable({
                 </div>
               )}
             </TD>
-            <TD className={cn("text-right tabular-nums", emph("requests"))}>
+            <TD
+              className={cn("text-right tabular-nums", emph("requests"))}
+              title={exactTitle(formatNumber(row.requests), formatNumberExact(row.requests))}
+            >
               {formatNumber(row.requests)}
             </TD>
-            <TD className={cn("text-right tabular-nums", emph("tokens"))}>
+            <TD
+              className={cn("text-right tabular-nums", emph("tokens"))}
+              title={exactTitle(formatNumber(row.totalTokens), formatNumberExact(row.totalTokens))}
+            >
               {formatNumber(row.totalTokens)}
             </TD>
             {!hideCredits && (
-              <TD className={cn("text-right tabular-nums", emph("credits"))}>
+              <TD
+                className={cn("text-right tabular-nums", emph("credits"))}
+                title={exactTitle(formatCredits(row.creditsUsed), formatCreditsExact(row.creditsUsed))}
+              >
                 {formatCredits(row.creditsUsed)}
               </TD>
             )}
-            <TD className={cn("text-right tabular-nums", emph("images"))}>
+            <TD
+              className={cn("text-right tabular-nums", emph("images"))}
+              title={exactTitle(formatNumber(row.images), formatNumberExact(row.images))}
+            >
               {formatNumber(row.images)}
             </TD>
             {shareOf && (
               <TD className="text-right">
                 <div className="flex items-center justify-end gap-2 tabular-nums">
-                  <ShareBar pct={sharePct(row)} />
+                  <ProgressBar
+                    pct={sharePct(row)}
+                    className="hidden w-[110px] shrink-0 sm:inline-block"
+                  />
                   <span className="w-14 shrink-0 text-right">{share(row)}</span>
                 </div>
               </TD>
@@ -150,16 +180,44 @@ export function UsageBreakdownTable({
         <tfoot>
           <tr className="border-t border-border bg-muted/30 font-medium">
             <TD className="text-muted-foreground">{totalLabel}</TD>
-            <TD className="text-right tabular-nums">{formatNumber(totals.requests)}</TD>
-            <TD className="text-right tabular-nums">{formatNumber(totals.totalTokens)}</TD>
+            <TD
+              className="text-right tabular-nums"
+              title={exactTitle(formatNumber(totals.requests), formatNumberExact(totals.requests))}
+            >
+              {formatNumber(totals.requests)}
+            </TD>
+            <TD
+              className="text-right tabular-nums"
+              title={exactTitle(
+                formatNumber(totals.totalTokens),
+                formatNumberExact(totals.totalTokens),
+              )}
+            >
+              {formatNumber(totals.totalTokens)}
+            </TD>
             {!hideCredits && (
-              <TD className="text-right tabular-nums">{formatCredits(totals.creditsUsed)}</TD>
+              <TD
+                className="text-right tabular-nums"
+                title={exactTitle(
+                  formatCredits(totals.creditsUsed),
+                  formatCreditsExact(totals.creditsUsed),
+                )}
+              >
+                {formatCredits(totals.creditsUsed)}
+              </TD>
             )}
-            <TD className="text-right tabular-nums">{formatNumber(totals.images)}</TD>
+            <TD
+              className="text-right tabular-nums"
+              title={exactTitle(formatNumber(totals.images), formatNumberExact(totals.images))}
+            >
+              {formatNumber(totals.images)}
+            </TD>
             {shareOf && (
               <TD className="text-right">
                 <div className="flex items-center justify-end gap-2 tabular-nums">
-                  {shareTotal > 0 && <ShareBar pct={100} />}
+                  {shareTotal > 0 && (
+                    <ProgressBar pct={100} className="hidden w-[110px] shrink-0 sm:inline-block" />
+                  )}
                   <span className="w-14 shrink-0 text-right">
                     {shareTotal > 0 ? "100.0%" : "—"}
                   </span>
@@ -171,27 +229,5 @@ export function UsageBreakdownTable({
         </tfoot>
       )}
     </Table>
-  );
-}
-
-/**
- * The share column's bar: a 72px track with a filled portion.
- *
- * The reference sheet draws this with two gradient stops (sky → indigo). The
- * app owns exactly one accent token, and a second hue introduced just for a
- * bar would be the only place in the product using it — `bg-primary` keeps the
- * column reading as part of the same UI. Hidden below `sm`: 72px of a 375px
- * screen is a fifth of the row, and the percentage beside it already says the
- * same thing.
- */
-function ShareBar({ pct }: { pct: number }) {
-  const width = Math.max(0, Math.min(100, pct));
-  return (
-    <span
-      aria-hidden
-      className="hidden h-1.5 w-[72px] shrink-0 overflow-hidden rounded-full bg-muted sm:block"
-    >
-      <span className="block h-full rounded-full bg-primary" style={{ width: `${width}%` }} />
-    </span>
   );
 }

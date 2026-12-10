@@ -1,61 +1,49 @@
 /**
  * Table — a data table on the Breeze skeleton.
  *
- * Look — a tinted head band (`bg-muted/50 text-muted-foreground text-xs
- * font-semibold tracking-wider`), hairline row separators at full `--border`,
- * one hover surface (`hover:bg-accent`), and uniform cells.
+ * Look — the reference sheet's "minimal lines + left status bar" template: a
+ * borderless card, rounded 12px, on `shadow-card` (the sheet's own shadow is
+ * `0 1px 3px rgb(15 23 42 / .06)` — `shadow-card` is that shadow), hairline
+ * row separators one step lighter than the frame border (`border/60` — the
+ * sheet separates rows with `#f1f5f9` against an `#e2e8f0` frame), one hover
+ * surface (`hover:bg-accent`), and a 3px status bar in the gutter of every
+ * row's first cell.
  *
- * The head label carries `tracking-wider`: at 12px the default spacing closes
- * 「模型」and 「API」up until a two-word header reads as one word. Uppercasing the
- * label — what the reference sheet does — is not used here, because it turns
- * `API Key` into `API KEY` while leaving every Chinese header untouched, so the
- * row would be half capitalised and half not.
- *
- * The hover used to be `bg-muted/40`. `--accent` is the token the theme
- * reserves for exactly this — `globals.css` calls it "the pastel selection
- * tint, a hover surface, not a colour of its own" — and the rest of the app
- * already hovered with `accent`, so the table was the one surface that
- * answered a pointer in a different colour. The head label is
- * `text-muted-foreground` rather than a 70% mix of the body ink: a header is
- * a label, not text at reduced contrast, and the muted token carries exactly
- * that role.
+ * The head label carries `uppercase` + `tracking-wider`, as the sheet draws
+ * it. At 12px the default spacing closes 「模型」 and 「API」 up until a
+ * two-word header reads as one word.
  *
  * `tabular-nums` on the table root: every numeric column in the app (credits,
  * tokens, counts, dates) then holds its columns still when the digits change
  * width, which is the difference between a column you can scan and one that
  * shivers on refresh. It costs nothing on Chinese text.
  *
- * The separators used to be `divide-border/60`, and a 60% mix of the border
- * token on a white card was invisible on most screens: rows merged into one
- * block of text and the eye had to follow the padding to keep its place. The
- * head is the other half of that problem — `text-muted-foreground` at
- * `font-medium` is what Chinese body text already looks like on Windows,
- * because the system face has no 500 weight and the browser quietly falls back
- * to the regular one. `font-semibold` is the first weight the platform
- * actually honours.
- *
  * A header cell never wraps. Table headers are one or two words, and when the
  * browser squeezed a column it broke 「模型映射」 into four stacked glyphs
  * rather than truncating anything: a header row 120 pixels tall. Making the
  * cell single-line pushes the width onto the body, where it belongs.
  *
- * The cells are `px-3` on a phone and `px-4` from `sm` up: a four-column table
- * has to fit a 375px screen, and sixteen pixels of padding per column is
- * sixteen pixels of nothing to read.
+ * The cells are `px-3` on a phone and `px-5` from `sm` up (the sheet's 20px):
+ * a four-column table has to fit a 375px screen, and twenty pixels of padding
+ * per column is twenty pixels of nothing to read. The first cell gets extra
+ * left padding on the desktop (`sm:first:pl-7`, the sheet's 28px) so the
+ * status bar has a gutter to sit in.
  *
- * A row may also carry a `tone`, painted as a hairline bar in the gutter of its
- * first cell: the status of a row is then legible from the far left of the
- * table, at a glance, without reading the badge three columns over. The bar is
- * a pseudo-element of `td:first-child` rather than of the row — a `<tr>` is a
- * table-row box and browsers do not render pseudo-elements on it. It is 16px
- * tall inside the 44px row and sits in the existing 12px gutter, so turning it
- * on moves no pixel of the layout. Rows without a `tone` get no classes at all;
- * a neutral default would paint a bar on every row of every table in the app.
+ * Every row carries a `tone` — painted as a hairline bar in the gutter of
+ * its first cell, the status of a row then legible from the far left of the
+ * table, without reading the badge three columns over. The default is
+ * `neutral`: the sheet paints a grey bar on every row and lets colour mark
+ * the exceptions, so a row without a status still reads as a row. The bar
+ * is a pseudo-element of `td:first-child` rather than of the row — a `<tr>`
+ * is a table-row box and browsers do not render pseudo-elements on it. It
+ * is 20px tall, stretches to 34px under the pointer (the sheet's
+ * `transition: height .25s ease`), and sits in the first cell's gutter so
+ * turning it on moves no pixel of the layout.
  *
- * `bare` drops the table's own frame — border, rounding, shadow and surface.
- * A table that lives **inside** a card is that card's content, not a second
- * surface: framed, it reads as a box inside a box, with two borders and two
- * shadows eight pixels apart.
+ * `bare` drops the table's own frame — rounding, shadow and surface. A table
+ * that lives **inside** a card is that card's content, not a second surface:
+ * framed, it reads as a box inside a box, with two borders and two shadows
+ * eight pixels apart.
  */
 import { cn } from "@/lib/utils";
 import type { HTMLAttributes, ReactNode } from "react";
@@ -74,12 +62,13 @@ const TR_TONE_BAR: Record<TRTone, string> = {
 };
 
 /**
- * The bar itself: 3px wide, 16px tall, rounded, centered on the first cell's
- * vertical axis. `[&>td:first-child]` composes the whole thing onto the cell so
- * nothing leaks onto the row or the table.
+ * The bar itself: 3px wide, 20px tall, 3px radius, centered on the first
+ * cell's vertical axis; `[&>td:first-child]` composes the whole thing onto the
+ * cell so nothing leaks onto the row or the table. Under the pointer it
+ * grows to 34px over 250ms, as the sheet draws it.
  */
 const TR_TONE_BAR_BASE =
-  "[&>td:first-child]:relative [&>td:first-child]:before:absolute [&>td:first-child]:before:left-0 [&>td:first-child]:before:top-1/2 [&>td:first-child]:before:h-4 [&>td:first-child]:before:w-[3px] [&>td:first-child]:before:-translate-y-1/2 [&>td:first-child]:before:rounded-full [&>td:first-child]:before:content-['']";
+  "[&>td:first-child]:before:absolute [&>td:first-child]:before:left-0 [&>td:first-child]:before:top-1/2 [&>td:first-child]:before:h-5 [&>td:first-child]:before:w-[3px] [&>td:first-child]:before:-translate-y-1/2 [&>td:first-child]:before:rounded-[3px] [&>td:first-child]:before:content-[''] [&>td:first-child]:before:transition-[height] [&>td:first-child]:before:duration-[250ms] hover:[&>td:first-child]:before:h-[34px]";
 
 export function Table({
   children,
@@ -95,12 +84,12 @@ export function Table({
     <div
       className={cn(
         "overflow-hidden",
-        !bare && "rounded-lg border border-border bg-card shadow-card",
+        !bare && "rounded-xl bg-card shadow-card",
         className,
       )}
     >
       <div className="overflow-x-auto">
-        <table className="w-full text-left text-sm tabular-nums">{children}</table>
+        <table className="w-full min-w-[560px] text-left text-sm tabular-nums">{children}</table>
       </div>
     </div>
   );
@@ -108,20 +97,20 @@ export function Table({
 
 export function THead({ children }: { children: ReactNode }) {
   return (
-    <thead className="border-b border-border bg-muted/50">
+    <thead className="border-b border-border">
       {children}
     </thead>
   );
 }
 
 export function TBody({ children }: { children: ReactNode }) {
-  return <tbody className="divide-y divide-border">{children}</tbody>;
+  return <tbody className="divide-y divide-border/60">{children}</tbody>;
 }
 
 export function TR({
   children,
   className,
-  tone,
+  tone = "neutral",
   ...rest
 }: HTMLAttributes<HTMLTableRowElement> & {
   children: ReactNode;
@@ -132,7 +121,8 @@ export function TR({
     <tr
       className={cn(
         "transition-colors hover:bg-accent",
-        tone && [TR_TONE_BAR_BASE, TR_TONE_BAR[tone]],
+        TR_TONE_BAR_BASE,
+        TR_TONE_BAR[tone],
         className,
       )}
       {...rest}
@@ -146,7 +136,7 @@ export function TH({ children, className, ...rest }: HTMLAttributes<HTMLTableCel
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-3 py-3 align-middle text-xs font-semibold tracking-wider text-muted-foreground sm:px-4",
+        "whitespace-nowrap px-3 py-3 align-middle text-xs font-semibold uppercase tracking-wider text-muted-foreground first:pl-4 sm:px-5 sm:py-3.5 sm:first:pl-7",
         className,
       )}
       {...rest}
@@ -158,7 +148,14 @@ export function TH({ children, className, ...rest }: HTMLAttributes<HTMLTableCel
 
 export function TD({ children, className, colSpan, ...rest }: HTMLAttributes<HTMLTableCellElement> & { children: ReactNode; className?: string; colSpan?: number }) {
   return (
-    <td className={cn("px-3 py-3 align-middle sm:px-4", className)} colSpan={colSpan} {...rest}>
+    <td
+      className={cn(
+        "px-3 py-3.5 align-middle text-muted-foreground first:relative first:pl-4 first:font-medium first:text-foreground sm:px-5 sm:py-4 sm:first:pl-7",
+        className,
+      )}
+      colSpan={colSpan}
+      {...rest}
+    >
       {children}
     </td>
   );
