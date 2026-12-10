@@ -135,6 +135,17 @@ export function formatNumberExact(n: number): string {
 }
 
 /**
+ * The `title` for a figure, but only where the figure was actually shortened.
+ *
+ * `4.62亿` earns a tooltip with `462,065,977` behind it; `4,044` does not —
+ * a tooltip that repeats the digits already on screen teaches nothing and
+ * makes every cell look like it is hiding something.
+ */
+export function exactTitle(shown: string, full: string | undefined): string | undefined {
+  return full === undefined || shown === full ? undefined : full;
+}
+
+/**
  * Format an ISO timestamp as `YYYY-MM-DD, HH:mm` (24-hour, log-friendly and
  * unambiguous for a Chinese-first UI).
  *

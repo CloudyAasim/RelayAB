@@ -48,7 +48,7 @@ export function CollapsibleCard({
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-card text-card-foreground shadow-card",
+        "rounded-lg border border-border bg-card text-card-foreground shadow-paper",
         className,
       )}
     >

@@ -118,13 +118,13 @@ describe("flat, not decorative", () => {
   it("one shadow family: the two named ones", () => {
     for (const file of UI_FILES) {
       const source = readFileSync(file, "utf-8");
-      for (const match of source.match(/shadow-(?!float|card|xs|sm)[a-z]+/g) ?? []) {
+      for (const match of source.match(/shadow-(?!paper|float|xs|sm)[a-z]+/g) ?? []) {
         // `shadow-lg` in the drawer is pinned by a test that matches the class
         // string verbatim; the light `shadow-float` is put on top of it with
         // `!shadow-float`, so the drawer still shows the one soft shadow.
         expect(
           match,
-          `${file} uses ${match}: only shadow-card, shadow-float, shadow-xs, shadow-sm and the pinned shadow-lg belong to this theme`,
+          `${file} uses ${match}: only shadow-paper, shadow-float, shadow-xs, shadow-sm and the pinned shadow-lg belong to this theme`,
         ).toBe("shadow-lg");
       }
     }

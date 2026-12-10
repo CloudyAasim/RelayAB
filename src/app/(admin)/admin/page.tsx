@@ -15,6 +15,7 @@ import {
   TD,
 } from "@/components/ui/Table";
 import {
+  exactTitle,
   formatCredits,
   formatCreditsExact,
   formatNumber,
@@ -297,7 +298,7 @@ function Figure({ label, value, exact }: { label: string; value: string; exact?:
           should be. */}
       <dd
         className="mt-0.5 break-words text-xl font-semibold tabular-nums tracking-tight text-foreground sm:text-2xl"
-        {...(exact ? { title: exact } : {})}
+        title={exactTitle(value, exact)}
       >
         {value}
       </dd>

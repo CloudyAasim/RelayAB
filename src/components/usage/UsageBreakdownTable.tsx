@@ -3,20 +3,13 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import {
   cn,
+  exactTitle,
   formatCredits,
   formatCreditsExact,
   formatNumber,
   formatNumberExact,
 } from "@/lib/utils";
 import { metricValue, type UsageGroupRow, type UsageMetric } from "@/lib/usage/report";
-
-/**
- * Full precision on hover, but only where the cell actually shortened the
- * figure — a tooltip that repeats the same digits teaches the reader nothing.
- */
-function exactTitle(shown: string, full: string): string | undefined {
-  return shown === full ? undefined : full;
-}
 
 export interface UsageBreakdownRow extends UsageGroupRow {
   /** Display label (key name, model id, username…). */

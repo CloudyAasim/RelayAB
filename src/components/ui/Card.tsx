@@ -42,7 +42,7 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
     <div
       ref={ref}
       className={cn(
-        "rounded-lg border border-border bg-card text-card-foreground shadow-card",
+        "rounded-lg border border-border bg-card text-card-foreground shadow-paper",
         padded && "p-4 sm:p-6",
         className,
       )}
@@ -179,7 +179,7 @@ function StatCard({
         // 12/16px, on the 4px grid — and the same family the content cards
         // use, so a stat tile and a card around it do not look like two
         // different products.
-        "min-w-0 rounded-lg border border-border bg-card p-3 shadow-card transition-colors sm:p-4",
+        "min-w-0 rounded-lg border border-border bg-card p-3 shadow-paper transition-colors sm:p-4",
         className,
       )}
       {...rest}

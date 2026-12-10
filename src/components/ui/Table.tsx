@@ -2,8 +2,8 @@
  * Table — a data table on the Breeze skeleton.
  *
  * Look — the reference sheet's "minimal lines + left status bar" template: a
- * borderless card, rounded 12px, on `shadow-card` (the sheet's own shadow is
- * `0 1px 3px rgb(15 23 42 / .06)` — `shadow-card` is that shadow), hairline
+ * borderless card, rounded 12px, on `shadow-paper` (the sheet's own shadow is
+ * `0 1px 3px rgb(15 23 42 / .06)` — `shadow-paper` is that shadow), hairline
  * row separators one step lighter than the frame border (`border/60` — the
  * sheet separates rows with `#f1f5f9` against an `#e2e8f0` frame), one hover
  * surface (`hover:bg-accent`), and a 3px status bar in the gutter of every
@@ -84,7 +84,7 @@ export function Table({
     <div
       className={cn(
         "overflow-hidden",
-        !bare && "rounded-xl bg-card shadow-card",
+        !bare && "rounded-xl bg-card shadow-paper",
         className,
       )}
     >

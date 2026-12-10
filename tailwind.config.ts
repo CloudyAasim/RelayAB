@@ -156,9 +156,17 @@ const config: Config = {
        * Breeze's discipline is one shadow, not three: a card lifted off the
        * page should read as *paper on paper*, so the shadow is short and
        * slightly blue rather than a grey blur.
+       *
+       * The key is `paper`, not `card`, and that is load-bearing. Tailwind
+       * resolves `shadow-<name>` against both this map and the colour palette,
+       * so a shadow named `card` collides with `colors.card` and the build
+       * emits two `.shadow-card` rules: this one, then the shadow-colour
+       * plugin's `--tw-shadow: var(--tw-shadow-colored)` with
+       * `--tw-shadow-color: var(--card)`. The later rule wins, the shadow is
+       * painted in the card's own white, and every card loses its lift.
        */
       boxShadow: {
-        card: "0 1px 2px 0 rgb(15 40 60 / 0.04), 0 1px 3px -1px rgb(15 40 60 / 0.06)",
+        paper: "0 1px 2px 0 rgb(15 40 60 / 0.04), 0 1px 3px -1px rgb(15 40 60 / 0.06)",
         float: "0 12px 32px -12px rgb(15 40 60 / 0.18)",
       },
       fontFamily: {
