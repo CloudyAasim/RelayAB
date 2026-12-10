@@ -15,6 +15,7 @@
  * and overrideable.
  */
 import type { UsageLog } from "@/lib/db/types";
+import type { Locale } from "@/lib/i18n/dict";
 import { formatCredits, formatNumber } from "@/lib/utils";
 
 const DAY_MS = 86_400_000;
@@ -327,8 +328,12 @@ export function metricValue(
  * numbers, and the two must agree everywhere they appear — the axis, the
  * hover card, the rate line. One helper, so they cannot drift.
  */
-export function formatUsageMetric(value: number, metric: UsageMetric): string {
-  return metric === "credits" ? formatCredits(value) : formatNumber(value);
+export function formatUsageMetric(
+  value: number,
+  metric: UsageMetric,
+  locale: Locale,
+): string {
+  return metric === "credits" ? formatCredits(value, locale) : formatNumber(value, locale);
 }
 
 /**

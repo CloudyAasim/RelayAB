@@ -46,7 +46,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   const sessionUser = await getCurrentUser();
   if (!sessionUser) redirect("/login");
 
-  const [{ t }, fullUser, plans, base] = await Promise.all([
+  const [{ t, locale }, fullUser, plans, base] = await Promise.all([
     getT(),
     getUserById(sessionUser.id),
     listPlans({ enabledOnly: true }),
@@ -262,10 +262,12 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                           value: formatUsageMetric(
                             usagePace(planReports.get(plan.id)!.series, "tokens").average,
                             "tokens",
+                            locale,
                           ),
                           peak: formatUsageMetric(
                             usagePace(planReports.get(plan.id)!.series, "tokens").peak,
                             "tokens",
+                            locale,
                           ),
                         })}
                         emptyLabel={t("usage.empty")}

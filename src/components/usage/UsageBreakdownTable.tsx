@@ -10,6 +10,7 @@ import {
   formatNumberExact,
 } from "@/lib/utils";
 import { metricValue, type UsageGroupRow, type UsageMetric } from "@/lib/usage/report";
+import type { Locale } from "@/lib/i18n/dict";
 
 export interface UsageBreakdownRow extends UsageGroupRow {
   /** Display label (key name, model id, username…). */
@@ -23,6 +24,12 @@ export interface UsageBreakdownRow extends UsageGroupRow {
 interface Props {
   rows: UsageBreakdownRow[];
   emptyLabel: string;
+  /**
+   * The interface language, which picks the compact-number ladder (万/亿 vs
+   * K/M/B/T). This is a server component, so it arrives as a prop from the
+   * page's `getT()` rather than from a hook.
+   */
+  locale: Locale;
   headers: {
     item: string;
     requests: string;
@@ -59,6 +66,7 @@ interface Props {
 export function UsageBreakdownTable({
   rows,
   emptyLabel,
+  locale,
   headers,
   emphasis,
   detailLabel,
@@ -122,29 +130,29 @@ export function UsageBreakdownTable({
             </TD>
             <TD
               className={cn("text-right tabular-nums", emph("requests"))}
-              title={exactTitle(formatNumber(row.requests), formatNumberExact(row.requests))}
+              title={exactTitle(formatNumber(row.requests, locale), formatNumberExact(row.requests))}
             >
-              {formatNumber(row.requests)}
+              {formatNumber(row.requests, locale)}
             </TD>
             <TD
               className={cn("text-right tabular-nums", emph("tokens"))}
-              title={exactTitle(formatNumber(row.totalTokens), formatNumberExact(row.totalTokens))}
+              title={exactTitle(formatNumber(row.totalTokens, locale), formatNumberExact(row.totalTokens))}
             >
-              {formatNumber(row.totalTokens)}
+              {formatNumber(row.totalTokens, locale)}
             </TD>
             {!hideCredits && (
               <TD
                 className={cn("text-right tabular-nums", emph("credits"))}
-                title={exactTitle(formatCredits(row.creditsUsed), formatCreditsExact(row.creditsUsed))}
+                title={exactTitle(formatCredits(row.creditsUsed, locale), formatCreditsExact(row.creditsUsed))}
               >
-                {formatCredits(row.creditsUsed)}
+                {formatCredits(row.creditsUsed, locale)}
               </TD>
             )}
             <TD
               className={cn("text-right tabular-nums", emph("images"))}
-              title={exactTitle(formatNumber(row.images), formatNumberExact(row.images))}
+              title={exactTitle(formatNumber(row.images, locale), formatNumberExact(row.images))}
             >
-              {formatNumber(row.images)}
+              {formatNumber(row.images, locale)}
             </TD>
             {shareOf && (
               <TD className="text-right">
@@ -175,35 +183,35 @@ export function UsageBreakdownTable({
             <TD className="text-muted-foreground">{totalLabel}</TD>
             <TD
               className="text-right tabular-nums"
-              title={exactTitle(formatNumber(totals.requests), formatNumberExact(totals.requests))}
+              title={exactTitle(formatNumber(totals.requests, locale), formatNumberExact(totals.requests))}
             >
-              {formatNumber(totals.requests)}
+              {formatNumber(totals.requests, locale)}
             </TD>
             <TD
               className="text-right tabular-nums"
               title={exactTitle(
-                formatNumber(totals.totalTokens),
+                formatNumber(totals.totalTokens, locale),
                 formatNumberExact(totals.totalTokens),
               )}
             >
-              {formatNumber(totals.totalTokens)}
+              {formatNumber(totals.totalTokens, locale)}
             </TD>
             {!hideCredits && (
               <TD
                 className="text-right tabular-nums"
                 title={exactTitle(
-                  formatCredits(totals.creditsUsed),
+                  formatCredits(totals.creditsUsed, locale),
                   formatCreditsExact(totals.creditsUsed),
                 )}
               >
-                {formatCredits(totals.creditsUsed)}
+                {formatCredits(totals.creditsUsed, locale)}
               </TD>
             )}
             <TD
               className="text-right tabular-nums"
-              title={exactTitle(formatNumber(totals.images), formatNumberExact(totals.images))}
+              title={exactTitle(formatNumber(totals.images, locale), formatNumberExact(totals.images))}
             >
-              {formatNumber(totals.images)}
+              {formatNumber(totals.images, locale)}
             </TD>
             {shareOf && (
               <TD className="text-right">

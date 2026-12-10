@@ -8,9 +8,10 @@ import { ProgressBar } from "@/components/ui/ProgressBar";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { ModelAccessField } from "@/components/models/ModelAccessField";
 import { GrantChecklist } from "@/components/admin/GrantChecklist";
-import { useT } from "@/components/i18n/I18nProvider";
+import { useLocale, useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { formatCredits, formatNumber } from "@/lib/utils";
+import type { Locale } from "@/lib/i18n/dict";
 import { CREDIT_SCALE } from "@/lib/quota/credits";
 import { formatUserIdentity } from "@/lib/user-identity";
 import type { ModelGroup } from "@/lib/admin/model-groups";
@@ -39,10 +40,12 @@ export interface PlanOption {
 
 /**
  * Format an amount in the unit the account is denominated in.
- * Locale-neutral on purpose — the surrounding template supplies the wording.
+ *
+ * The unit word comes from the surrounding template, but the compact ladder
+ * (万/亿 vs K/M/B/T) is the reader's, so it has to follow the locale.
  */
-function amount(type: PublicUser["quotaType"], n: number): string {
-  return type === "tokens" ? formatNumber(n) : formatCredits(n);
+function amount(type: PublicUser["quotaType"], n: number, locale: Locale): string {
+  return type === "tokens" ? formatNumber(n, locale) : formatCredits(n, locale);
 }
 
 /**
@@ -54,6 +57,7 @@ function amount(type: PublicUser["quotaType"], n: number): string {
  */
 export function UserPoolSummary({ user }: { user: PublicUser }) {
   const t = useT();
+  const locale = useLocale();
 
   if (user.quotaLimit === 0) {
     return <span className="text-muted-foreground">{t("admin.users.allocation.noPool")}</span>;
@@ -70,7 +74,7 @@ export function UserPoolSummary({ user }: { user: PublicUser }) {
     <div>
       <div className="whitespace-nowrap text-sm">
         {t("admin.users.allocation.poolValue", {
-          amount: amount(user.quotaType, user.quotaLimit),
+          amount: amount(user.quotaType, user.quotaLimit, locale),
           unit: user.quotaType === "tokens" ? "tokens" : t("admin.keys.create.quotaType.credits"),
         })}
       </div>
@@ -83,8 +87,8 @@ export function UserPoolSummary({ user }: { user: PublicUser }) {
         />
         <span className="whitespace-nowrap text-xs text-muted-foreground">
           {t("admin.users.allocation.poolUsage", {
-            used: amount(user.quotaType, user.quotaUsed),
-            remaining: amount(user.quotaType, remaining),
+            used: amount(user.quotaType, user.quotaUsed, locale),
+            remaining: amount(user.quotaType, remaining, locale),
           })}
         </span>
       </div>
@@ -151,6 +155,7 @@ function UserConfigModal({
   onSaved: () => void;
 }) {
   const t = useT();
+  const locale = useLocale();
   const [displayName, setDisplayName] = useState(user.displayName);
   const [quotaType, setQuotaType] = useState<"credits" | "tokens">(user.quotaType);
   // quotaLimit is stored in units; convert to credits for form display
@@ -190,7 +195,9 @@ function UserConfigModal({
   const activeGroup = groups.find((group) => group.id === groupValue) ?? null;
 
   const usedLabel =
-    user.quotaType === "tokens" ? formatNumber(user.quotaUsed) : formatCredits(user.quotaUsed);
+    user.quotaType === "tokens"
+      ? formatNumber(user.quotaUsed, locale)
+      : formatCredits(user.quotaUsed, locale);
   const selectionEmpty = !allModels && selectedModels.size === 0;
   // An empty search grant is not "none" but "all": submitting it unticked would
   // silently open every service to the account, the opposite of narrowing.
