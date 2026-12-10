@@ -64,6 +64,25 @@ describe("the header does not say one thing twice", () => {
   });
 
   it("an owner group still shows the pool beside the count", () => {
-    expect(PAGE).toMatch(/meta=\{ownerPoolLabel\(owner\)\}/);
+    expect(PAGE).toMatch(/meta=\{pool\.text\}/);
+  });
+});
+
+describe("a compressed pool can still be read exactly", () => {
+  it("the header carries the full figure as the meta's own tooltip", () => {
+    // The pair is two lifetime totals on one header line; once either half is
+    // compressed there is no way to recover the digits. `metaTitle` lands on
+    // the span that prints the figure rather than on the header button, which
+    // already owns `toggleHint`.
+    expect(PAGE).toMatch(/metaTitle=\{pool\.title\}/);
+    expect(GROUP).toMatch(/<span[^>]*title=\{metaTitle\}/);
+  });
+
+  it("the tooltip appears only when a half was actually shortened", () => {
+    // Same rule as every other figure in the app: `exactTitle` returns
+    // undefined when the shown string already is the exact one, so a pool small
+    // enough to print in full does not grow a tooltip that repeats it.
+    expect(PAGE).toMatch(/const leftFull = exactTitle\(left, full\(remaining\)\)/);
+    expect(PAGE).toMatch(/const rightFull = exactTitle\(right, full\(owner\.quotaLimit\)\)/);
   });
 });

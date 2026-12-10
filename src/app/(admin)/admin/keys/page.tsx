@@ -17,7 +17,14 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui/Table";
-import { formatNumber, formatDate, formatCredits } from "@/lib/utils";
+import {
+  exactTitle,
+  formatNumber,
+  formatNumberExact,
+  formatCredits,
+  formatCreditsExact,
+  formatDate,
+} from "@/lib/utils";
 import { timezoneToIana } from "@/lib/timezone";
 import { formatUserIdentity } from "@/lib/user-identity";
 import { getT } from "@/lib/i18n/server";
@@ -60,16 +67,37 @@ export default async function KeysPage() {
   const userById = new Map(users.map((u) => [u.id, u]));
 
   /**
-   * Render the owning account's remaining pool for a key row. Quota is not a
-   * property of the key, so showing a per-key number here would be a lie.
+   * The owning account's remaining pool for a key row. Quota is not a property
+   * of the key, so showing a per-key number here would be a lie.
+   *
+   * Two strings, not one: the header line is a name, a badge and a figure, so
+   * the pair is compressed to fit — and a compressed pair of lifetime totals is
+   * unreadable on its own. `title` carries the full digits, built from the same
+   * two halves so the halves cannot drift, and left undefined when neither was
+   * actually shortened: `exactTitle` per half, joined.
    */
-  const ownerPoolLabel = (owner: (typeof users)[number] | undefined): string => {
-    if (!owner) return "—";
-    if (owner.quotaLimit === 0) return t("admin.keys.table.noCredits");
+  const ownerPool = (owner: (typeof users)[number] | undefined) => {
+    if (!owner) return { text: "—" };
+    if (owner.quotaLimit === 0) return { text: t("admin.keys.table.noCredits") };
+
     const remaining = Math.max(0, owner.quotaLimit - owner.quotaUsed);
-    return owner.quotaType === "tokens"
-      ? `${formatNumber(remaining)} / ${formatNumber(owner.quotaLimit)} tokens`
-      : `${formatCredits(remaining)} / ${formatCredits(owner.quotaLimit)}`;
+    const isTokens = owner.quotaType === "tokens";
+    const short = isTokens ? formatNumber : formatCredits;
+    const full = isTokens ? formatNumberExact : formatCreditsExact;
+    const unit = isTokens ? " tokens" : "";
+
+    const left = short(remaining);
+    const right = short(owner.quotaLimit);
+    const leftFull = exactTitle(left, full(remaining));
+    const rightFull = exactTitle(right, full(owner.quotaLimit));
+
+    return {
+      text: `${left} / ${right}${unit}`,
+      title:
+        leftFull || rightFull
+          ? `${leftFull ?? left} / ${rightFull ?? right}${unit}`
+          : undefined,
+    };
   };
 
   /**
@@ -135,11 +163,13 @@ export default async function KeysPage() {
                   Number(b.label === ASSISTANT_KEY_LABEL) -
                   Number(a.label === ASSISTANT_KEY_LABEL),
               );
+              const pool = ownerPool(owner);
               return (
                 <KeyGroup
                   key={ownerId}
                   label={userLabelById.get(ownerId) ?? ownerId}
-                  meta={ownerPoolLabel(owner)}
+                  meta={pool.text}
+                  metaTitle={pool.title}
                   countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
                   toggleHint={t("admin.keys.groups.toggle")}
                 >

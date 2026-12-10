@@ -3,7 +3,7 @@
 import { useT } from "@/components/i18n/I18nProvider";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
-import { formatCredits, formatNumber } from "@/lib/utils";
+import { formatCredits, formatCreditsExact, formatNumber, formatNumberExact, exactTitle } from "@/lib/utils";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import { ListChecks, KeyRound, Wallet } from "lucide-react";
 
@@ -37,15 +37,26 @@ export function AllocationSummary({
   const t = useT();
   const unitLabel = t("admin.keys.create.quotaType." + quotaType);
 
-  const fmtOverviewRemaining = (n: number) =>
-    quotaType === "tokens" ? `${formatNumber(n)} ${unitLabel}` : `${formatCredits(n)} ${unitLabel}`;
-  const fmtOverviewUsed = (n: number) =>
-    quotaType === "tokens" ? `${formatNumber(n)} ${unitLabel}` : `${formatCredits(n)} ${unitLabel}`;
+  /**
+   * The compact figure next to the digits it stands for.
+   *
+   * A lifetime pool reads 「4.62亿」 once it is busy enough, and the balance is
+   * the one number on this band a reader may want to add up — so the hover
+   * carries the exact total. `exactTitle` keeps the tooltip off when the two
+   * strings are the same: repeating what is already on screen teaches nothing.
+   */
+  const figure = (n: number) => ({
+    shown: quotaType === "tokens" ? formatNumber(n) : formatCredits(n),
+    full: quotaType === "tokens" ? formatNumberExact(n) : formatCreditsExact(n),
+  });
 
   const remaining = Math.max(0, quotaLimit - quotaUsed);
   const pct = quotaLimit > 0 ? Math.min(100, (quotaUsed / quotaLimit) * 100) : 0;
   const exhausted = quotaLimit > 0 && quotaUsed >= quotaLimit;
   const neverGranted = quotaLimit === 0;
+
+  const balance = figure(remaining);
+  const used = figure(quotaUsed);
 
   const barTone: ProgressTone = exhausted ? "danger" : pct >= 80 ? "warn" : "primary";
 
@@ -61,8 +72,11 @@ export function AllocationSummary({
               <span className="text-xs uppercase tracking-wider text-muted-foreground">
                 {t("dashboard.pool.title")}
               </span>
-              <span className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
-                {neverGranted ? t("dashboard.pool.none") : fmtOverviewRemaining(remaining)}
+              <span
+                className="min-w-0 break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+                title={neverGranted ? undefined : exactTitle(balance.shown, balance.full)}
+              >
+                {neverGranted ? t("dashboard.pool.none") : `${balance.shown} ${unitLabel}`}
               </span>
               {exhausted && (
                 <span className="rounded-md border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
@@ -70,10 +84,17 @@ export function AllocationSummary({
                 </span>
               )}
             </div>
-            <div className="mt-0.5 text-xs text-muted-foreground">
+            <div
+              className="mt-0.5 break-words text-xs text-muted-foreground"
+              title={
+                neverGranted || !exactTitle(used.shown, used.full)
+                  ? undefined
+                  : t("dashboard.pool.used", { used: `${used.full} ${unitLabel}` })
+              }
+            >
               {neverGranted
                 ? t("dashboard.pool.noneHint")
-                : t("dashboard.pool.used", { used: fmtOverviewUsed(quotaUsed) })}
+                : t("dashboard.pool.used", { used: `${used.shown} ${unitLabel}` })}
             </div>
           </div>
         </div>

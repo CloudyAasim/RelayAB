@@ -26,6 +26,7 @@ import { cn } from "@/lib/utils";
 export function KeyGroup({
   label,
   meta,
+  metaTitle,
   countLabel,
   toggleHint,
   children,
@@ -39,6 +40,15 @@ export function KeyGroup({
    * passing the count here would make the header say one thing twice.
    */
   meta?: string;
+  /**
+   * The pool at full precision, for `meta`'s own tooltip.
+   *
+   * On the header button, not on the row: the button already carries
+   * `toggleHint`, and a `title` on it would win over the hint for the whole
+   * row. This goes on the span that prints the figure, so the hover says what
+   * the compressed pair stands for and nothing else.
+   */
+  metaTitle?: string;
   /** How many keys are inside, so a collapsed group still says something. */
   countLabel: string;
   /** A tooltip for the header button, which is a chevron and a name. */
@@ -65,7 +75,9 @@ export function KeyGroup({
         <span className="truncate font-medium text-foreground">{label}</span>
         <Badge tone="neutral">{countLabel}</Badge>
         {meta ? (
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">{meta}</span>
+          <span className="ml-auto shrink-0 text-xs text-muted-foreground" title={metaTitle}>
+            {meta}
+          </span>
         ) : null}
       </button>
       {open && <div className="pb-2 sm:pb-3">{children}</div>}
