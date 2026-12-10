@@ -41,7 +41,7 @@ export default async function KeysPage() {
 
   const timeZone = timezoneToIana(user.timezone);
 
-  const { t } = await getT();
+  const { t, locale } = await getT();
   const [{ users }, allKeys, plans] = await Promise.all([
     listUsers({ limit: 200 }),
     // Both classes of key live here now, in two sections: an operator revokes a
@@ -82,7 +82,9 @@ export default async function KeysPage() {
 
     const remaining = Math.max(0, owner.quotaLimit - owner.quotaUsed);
     const isTokens = owner.quotaType === "tokens";
-    const short = isTokens ? formatNumber : formatCredits;
+    const short = isTokens
+      ? (n: number) => formatNumber(n, locale)
+      : (n: number) => formatCredits(n, locale);
     const full = isTokens ? formatNumberExact : formatCreditsExact;
     const unit = isTokens ? " tokens" : "";
 

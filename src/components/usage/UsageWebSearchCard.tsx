@@ -8,12 +8,15 @@ import {
   formatNumberExact,
 } from "@/lib/utils";
 import type { UsageSummary } from "@/lib/usage/report";
+import type { Locale } from "@/lib/i18n/dict";
 
 interface Props {
   /** The subset's own totals. */
   summary: UsageSummary;
   /** The whole report's credits, for the share line. */
   totalCredits: number;
+  /** Picks the compact ladder: 万/亿 in Chinese, K/M/B/T in English. */
+  locale: Locale;
   labels: {
     title: string;
     description: string;
@@ -33,7 +36,7 @@ interface Props {
  * money counted a second way, to answer "how much of it was search". A row in
  * the table would look like one more category to add up.
  */
-export function UsageWebSearchCard({ summary, totalCredits, labels }: Props) {
+export function UsageWebSearchCard({ summary, totalCredits, locale, labels }: Props) {
   const share =
     totalCredits > 0 ? Math.min(100, (summary.creditsUsed / totalCredits) * 100) : null;
 
@@ -58,11 +61,11 @@ export function UsageWebSearchCard({ summary, totalCredits, labels }: Props) {
             <p
               className="mt-0.5 text-base font-medium"
               title={exactTitle(
-                formatNumber(summary.requests),
+                formatNumber(summary.requests, locale),
                 formatNumberExact(summary.requests),
               )}
             >
-              {formatNumber(summary.requests)}
+              {formatNumber(summary.requests, locale)}
             </p>
           </div>
           <div>
@@ -70,11 +73,11 @@ export function UsageWebSearchCard({ summary, totalCredits, labels }: Props) {
             <p
               className="mt-0.5 text-base font-medium"
               title={exactTitle(
-                formatCredits(summary.creditsUsed),
+                formatCredits(summary.creditsUsed, locale),
                 formatCreditsExact(summary.creditsUsed),
               )}
             >
-              {formatCredits(summary.creditsUsed)}
+              {formatCredits(summary.creditsUsed, locale)}
             </p>
           </div>
           <div>

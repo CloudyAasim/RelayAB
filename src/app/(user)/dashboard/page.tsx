@@ -111,7 +111,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const scope: Scope =
     requestedScope === "key" || requestedScope === "model" ? requestedScope : "all";
 
-  const [{ t }, fullUser, keyPage, usageKeyIds, assistantCredential] = await Promise.all([
+  const [{ t, locale }, fullUser, keyPage, usageKeyIds, assistantCredential] = await Promise.all([
     getT(),
     cachedGetUserById(sessionUser.id),
     cachedListApiKeysByUser(sessionUser.id, 200),
@@ -310,14 +310,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 inspectable down to the digit. */}
             <StatCard
               label={t("dashboard.stat.tokensUsed")}
-              value={formatNumber(agg.totalTokens)}
+              value={formatNumber(agg.totalTokens, locale)}
               exact={formatNumberExact(agg.totalTokens)}
               icon={<Activity className="h-4 w-4" />}
               tone="info"
             />
             <StatCard
               label={t("dashboard.stat.creditsUsed")}
-              value={formatCredits(agg.creditsUsed)}
+              value={formatCredits(agg.creditsUsed, locale)}
               exact={formatCreditsExact(agg.creditsUsed)}
               icon={<Coins className="h-4 w-4" />}
               tone="orange"
@@ -586,13 +586,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                             {hit === null
                               ? t("usage.stat.cacheUnreportedHint")
                               : t("usage.stat.cacheHitHint", {
-                                  cached: formatNumber(hit.cachedTokens),
+                                  cached: formatNumber(hit.cachedTokens, locale),
                                   // The denominator the rate was computed from,
                                   // taken from the same object. Printing the
                                   // whole period's prompt tokens here put two
                                   // different fractions on screen at once.
-                                  prompt: formatNumber(hit.reportedPromptTokens),
-                                  reported: formatNumber(hit.reportedRequests),
+                                  prompt: formatNumber(hit.reportedPromptTokens, locale),
+                                  reported: formatNumber(hit.reportedRequests, locale),
                                 })}
                           </span>
                         </div>
@@ -611,8 +611,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                             ? "usage.chart.grainHour"
                             : "usage.chart.grainDay",
                         ),
-                        value: formatUsageMetric(pace.average, metric),
-                        peak: formatUsageMetric(pace.peak, metric),
+                        value: formatUsageMetric(pace.average, metric, locale),
+                        peak: formatUsageMetric(pace.peak, metric, locale),
                       })}
                       emptyLabel={t("usage.empty")}
                     />
@@ -633,6 +633,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 <UsageWebSearchCard
                   summary={report.webSearch.summary}
                   totalCredits={report.summary.creditsUsed}
+                  locale={locale}
                   labels={{
                     title: t("usage.webSearch.title"),
                     description: t("usage.webSearch.description"),
@@ -655,6 +656,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
                   <UsageBreakdownTable
                     rows={rows}
+                    locale={locale}
                     headers={headers}
                     emphasis={metric}
                     shareOf={metric}

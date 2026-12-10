@@ -1,6 +1,6 @@
 "use client";
 
-import { useT } from "@/components/i18n/I18nProvider";
+import { useLocale, useT } from "@/components/i18n/I18nProvider";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { formatCredits, formatCreditsExact, formatNumber, formatNumberExact, exactTitle } from "@/lib/utils";
@@ -35,6 +35,7 @@ export function AllocationSummary({
   activeKeyCount,
 }: Props) {
   const t = useT();
+  const locale = useLocale();
   const unitLabel = t("admin.keys.create.quotaType." + quotaType);
 
   /**
@@ -46,7 +47,7 @@ export function AllocationSummary({
    * strings are the same: repeating what is already on screen teaches nothing.
    */
   const figure = (n: number) => ({
-    shown: quotaType === "tokens" ? formatNumber(n) : formatCredits(n),
+    shown: quotaType === "tokens" ? formatNumber(n, locale) : formatCredits(n, locale),
     full: quotaType === "tokens" ? formatNumberExact(n) : formatCreditsExact(n),
   });
 

@@ -51,7 +51,7 @@ export default async function AdminOverviewPage() {
 
   const timeZone = timezoneToIana(user.timezone);
 
-  const [{ t }, { users }, keys, providers, usageKeyIds] = await Promise.all([
+  const [{ t, locale }, { users }, keys, providers, usageKeyIds] = await Promise.all([
     getT(),
     listUsers({ limit: 200 }),
     listAllApiKeys({ excludePlanKeys: true }),
@@ -99,25 +99,25 @@ export default async function AdminOverviewPage() {
         */}
         <Card>
           <dl className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-6">
-            <Figure label={t("admin.stat.users")} value={formatNumber(users.length)} />
+            <Figure label={t("admin.stat.users")} value={formatNumber(users.length, locale)} />
             <Figure
               label={t("admin.overview.usageActiveKeys")}
               value={`${activeKeys} / ${keys.length}`}
             />
-            <Figure label={t("admin.stat.providers")} value={formatNumber(providers.length)} />
+            <Figure label={t("admin.stat.providers")} value={formatNumber(providers.length, locale)} />
             <Figure
               label={t("admin.stat.requests")}
-              value={formatNumber(lifetime.requests)}
+              value={formatNumber(lifetime.requests, locale)}
               exact={formatNumberExact(lifetime.requests)}
             />
             <Figure
               label={t("admin.overview.usageTotalTokens")}
-              value={formatNumber(lifetime.totalTokens)}
+              value={formatNumber(lifetime.totalTokens, locale)}
               exact={formatNumberExact(lifetime.totalTokens)}
             />
             <Figure
               label={t("admin.overview.usageTotalCredits")}
-              value={formatCredits(lifetime.creditsUsed)}
+              value={formatCredits(lifetime.creditsUsed, locale)}
               exact={formatCreditsExact(lifetime.creditsUsed)}
             />
           </dl>
@@ -259,7 +259,7 @@ export default async function AdminOverviewPage() {
                           </span>
                         </TD>
                         <TD className="whitespace-nowrap text-right">
-                          {row.status === "success" ? formatCredits(row.creditsUsed) : "—"}
+                          {row.status === "success" ? formatCredits(row.creditsUsed, locale) : "—"}
                         </TD>
                         <TD className="whitespace-nowrap">
                           {row.status !== "success" ? (

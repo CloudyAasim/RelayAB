@@ -117,7 +117,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
     billing === "plan" && requestedMetric === "credits" ? "tokens" : requestedMetric;
   const group = parseGroup(first(sp.group));
 
-  const [{ t }, allKeys, userPage, universeIds, plans] = await Promise.all([
+  const [{ t, locale }, allKeys, userPage, universeIds, plans] = await Promise.all([
     getT(),
     listAllApiKeys(),
     listUsers({ limit: 200 }),
@@ -272,23 +272,23 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
       ? [
           {
             label: t("usage.table.tokens"),
-            value: formatNumber(planSummary.totalTokens),
+            value: formatNumber(planSummary.totalTokens, locale),
             exact: formatNumberExact(planSummary.totalTokens),
-            hint: `${formatNumber(planSummary.requests)} ${labels.requests}`,
+            hint: `${formatNumber(planSummary.requests, locale)} ${labels.requests}`,
             icon: <Coins className="h-4 w-4" />,
             tone: "primary",
           },
           {
             label: t("usage.table.requests"),
-            value: formatNumber(planSummary.requests),
+            value: formatNumber(planSummary.requests, locale),
             exact: formatNumberExact(planSummary.requests),
             icon: <Activity className="h-4 w-4" />,
             tone: "neutral",
           },
           {
             label: t("admin.planUsage.keys"),
-            value: formatNumber(planKeys.length),
-            hint: `${formatNumber(plans.length)} ${t("nav.plans")}`,
+            value: formatNumber(planKeys.length, locale),
+            hint: `${formatNumber(plans.length, locale)} ${t("nav.plans")}`,
             icon: <KeyRound className="h-4 w-4" />,
             tone: "neutral",
           },
@@ -296,7 +296,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
             ? [
                 {
                   label: t("usage.stat.images"),
-                  value: formatNumber(planSummary.images),
+                  value: formatNumber(planSummary.images, locale),
                   exact: formatNumberExact(planSummary.images),
                   icon: <ImageIcon className="h-4 w-4" />,
                   tone: "success" as const,
@@ -307,21 +307,21 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
       : [
           {
             label: t("usage.stat.used"),
-            value: formatCredits(lifetime?.creditsUsed ?? 0),
+            value: formatCredits(lifetime?.creditsUsed ?? 0, locale),
             exact: formatCreditsExact(lifetime?.creditsUsed ?? 0),
-            hint: `${formatNumber(lifetime?.totalTokens ?? 0)} ${labels.tokens}`,
+            hint: `${formatNumber(lifetime?.totalTokens ?? 0, locale)} ${labels.tokens}`,
             icon: <Coins className="h-4 w-4" />,
             tone: "orange",
           },
           {
             label: t("admin.stat.users"),
-            value: formatNumber(users.length),
+            value: formatNumber(users.length, locale),
             icon: <Users className="h-4 w-4" />,
             tone: "primary",
           },
           {
             label: t("usage.stat.activeKeys"),
-            value: formatNumber(ordinaryKeys.filter((key) => key.enabled).length),
+            value: formatNumber(ordinaryKeys.filter((key) => key.enabled).length, locale),
             icon: <KeyRound className="h-4 w-4" />,
             tone: "neutral",
           },
@@ -471,8 +471,8 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                 labels={labels}
                 paceLabel={t("usage.chart.average", {
                   unit: t(range.grain === "hour" ? "usage.chart.grainHour" : "usage.chart.grainDay"),
-                  value: formatUsageMetric(pace?.average ?? 0, metric),
-                  peak: formatUsageMetric(pace?.peak ?? 0, metric),
+                  value: formatUsageMetric(pace?.average ?? 0, metric, locale),
+                  peak: formatUsageMetric(pace?.peak ?? 0, metric, locale),
                 })}
                 emptyLabel={emptyLabel}
                 hideCredits={hideCredits}
@@ -486,6 +486,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                 <UsageWebSearchCard
                   summary={report?.webSearch.summary ?? EMPTY_USAGE_SUMMARY}
                   totalCredits={report?.summary.creditsUsed ?? 0}
+                  locale={locale}
                   labels={{
                     title: t("usage.webSearch.title"),
                     description: t("usage.webSearch.description"),
@@ -503,6 +504,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
               <UsageBreakdownTable
                 rows={rows}
+                locale={locale}
                 headers={headers}
                 emphasis={metric}
                 shareOf={metric}

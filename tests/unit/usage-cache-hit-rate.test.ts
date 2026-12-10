@@ -228,9 +228,9 @@ describe("the page", () => {
     // The bug this pins: the percentage above and the numbers below were two
     // different denominators, and both were individually correct.
     const src = page();
-    expect(src).toContain("cached: formatNumber(hit.cachedTokens)");
-    expect(src).toContain("prompt: formatNumber(hit.reportedPromptTokens)");
-    expect(src).toContain("reported: formatNumber(hit.reportedRequests)");
+    expect(src).toContain("cached: formatNumber(hit.cachedTokens, locale)");
+    expect(src).toContain("prompt: formatNumber(hit.reportedPromptTokens, locale)");
+    expect(src).toContain("reported: formatNumber(hit.reportedRequests, locale)");
     // The one that made it look like 0.7% under a 100% heading.
     expect(src).not.toContain("prompt: formatNumber(report.summary.promptTokens)");
     expect(src).not.toContain("cached: formatNumber(report.summary.cachedPromptTokens)");

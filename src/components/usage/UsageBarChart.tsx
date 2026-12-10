@@ -10,10 +10,12 @@ import {
   type UsageSeriesPoint,
   type UsageSummary,
 } from "@/lib/usage/report";
+import type { Locale } from "@/lib/i18n/dict";
+import { useLocale } from "@/components/i18n/I18nProvider";
 import { cn, formatCredits, formatNumber } from "@/lib/utils";
 
-function formatMetric(value: number, metric: UsageMetric): string {
-  return formatUsageMetric(value, metric);
+function formatMetric(value: number, metric: UsageMetric, locale: Locale): string {
+  return formatUsageMetric(value, metric, locale);
 }
 
 interface Props {
@@ -63,6 +65,7 @@ export function UsageBarChart({
   hideCredits = false,
 }: Props) {
   const [active, setActive] = useState<number | null>(null);
+  const locale = useLocale();
 
   if (points.length === 0) {
     return (
@@ -88,21 +91,24 @@ export function UsageBarChart({
         <div className="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span className={cn(metric === "requests" && "font-semibold text-foreground")}>
             {labels.requests}{" "}
-            <span className="tabular-nums">{formatNumber(summary.requests)}</span>
+            <span className="tabular-nums">{formatNumber(summary.requests, locale)}</span>
           </span>
           <span className={cn(metric === "tokens" && "font-semibold text-foreground")}>
             {labels.tokens}{" "}
-            <span className="tabular-nums">{formatNumber(summary.totalTokens)}</span>
+            <span className="tabular-nums">{formatNumber(summary.totalTokens, locale)}</span>
           </span>
           {!hideCredits && (
             <span className={cn(metric === "credits" && "font-semibold text-foreground")}>
               {labels.credits}{" "}
-              <span className="tabular-nums">{formatCredits(summary.creditsUsed)}</span>
+              <span className="tabular-nums">
+                {formatCredits(summary.creditsUsed, locale)}
+              </span>
             </span>
           )}
           {summary.images > 0 && (
             <span className={cn(metric === "images" && "font-semibold text-foreground")}>
-              {labels.images} <span className="tabular-nums">{formatNumber(summary.images)}</span>
+              {labels.images}{" "}
+              <span className="tabular-nums">{formatNumber(summary.images, locale)}</span>
             </span>
           )}
         </div>
@@ -123,8 +129,8 @@ export function UsageBarChart({
       <div className="flex gap-2">
         {/* Y axis: max / mid / 0 */}
         <div className="flex h-28 w-16 shrink-0 flex-col justify-between text-right text-xs tabular-nums text-muted-foreground sm:h-36 sm:w-20">
-          <span>{formatMetric(max, metric)}</span>
-          <span>{formatMetric(max / 2, metric)}</span>
+          <span>{formatMetric(max, metric, locale)}</span>
+          <span>{formatMetric(max / 2, metric, locale)}</span>
           <span>0</span>
         </div>
 
@@ -139,11 +145,11 @@ export function UsageBarChart({
               const detailParts = [
                 ...(hideCredits
                   ? []
-                  : [`${labels.credits} ${formatCredits(point.creditsUsed)}`]),
-                `${labels.tokens} ${formatNumber(point.totalTokens)}`,
-                `${labels.requests} ${formatNumber(point.requests)}`,
+                  : [`${labels.credits} ${formatCredits(point.creditsUsed, locale)}`]),
+                `${labels.tokens} ${formatNumber(point.totalTokens, locale)}`,
+                `${labels.requests} ${formatNumber(point.requests, locale)}`,
                 ...(point.images > 0
-                  ? [`${labels.images} ${formatNumber(point.images)}`]
+                  ? [`${labels.images} ${formatNumber(point.images, locale)}`]
                   : []),
               ];
               const detail = `${bucket} · ${detailParts.join(" · ")}`;
@@ -179,17 +185,18 @@ export function UsageBarChart({
                   >
                     <div className="font-medium">{bucket}</div>
                     <div className="font-semibold text-primary">
-                      {metricLabel} {formatMetric(value, metric)}
+                      {metricLabel} {formatMetric(value, metric, locale)}
                     </div>
                     <div className="text-muted-foreground">
                       {!hideCredits && (
                         <>
-                          {labels.credits} {formatCredits(point.creditsUsed)} ·{" "}
+                          {labels.credits} {formatCredits(point.creditsUsed, locale)} ·{" "}
                         </>
                       )}
-                      {labels.tokens} {formatNumber(point.totalTokens)} ·{" "}
-                      {labels.requests} {formatNumber(point.requests)}
-                      {point.images > 0 && ` · ${labels.images} ${formatNumber(point.images)}`}
+                      {labels.tokens} {formatNumber(point.totalTokens, locale)} ·{" "}
+                      {labels.requests} {formatNumber(point.requests, locale)}
+                      {point.images > 0 &&
+                        ` · ${labels.images} ${formatNumber(point.images, locale)}`}
                     </div>
                   </div>
                 </div>

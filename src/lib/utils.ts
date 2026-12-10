@@ -6,6 +6,9 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { unitsToCredits } from "./quota/credits";
+// Type-only: erased at build time, so this file stays free of a runtime
+// dependency on the dictionary module.
+import type { Locale } from "./i18n/dict";
 
 /**
  * Standard `cn` helper: clsx + tailwind-merge so duplicate Tailwind
@@ -26,11 +29,11 @@ export function cn(...inputs: ClassValue[]): string {
  *
  * Display only — storage, quotas and billing keep their 0.001 resolution.
  */
-export function formatCredits(units: number): string {
+export function formatCredits(units: number, locale: Locale): string {
   // `|| 0` folds -0 (Math.round(-0.4)) into 0, which Intl would print as "-0".
   const credits = Math.round(unitsToCredits(units)) || 0;
   if (!Number.isFinite(credits)) return "0";
-  return Math.abs(credits) < 1e5 ? groupDigits(credits) : compactNumber(credits);
+  return Math.abs(credits) < 1e5 ? groupDigits(credits) : compactNumber(credits, locale);
 }
 
 /** The same 积分 at full precision, for tooltips and `title` attributes. */
@@ -88,22 +91,36 @@ function threeSignificant(v: number): string {
 }
 
 /**
- * 万 / 亿 / 万亿, largest unit first.
+ * The compact ladder, one per locale, largest unit first.
+ *
+ * Chinese counts in 万 (1e4), 亿 (1e8) and 万亿 (1e12); English in the
+ * internationally read K (1e3), M (1e6), B (1e9) and T (1e12). A Chinese
+ * "4.62亿" is not a unit an English reader parses — it is not a translation
+ * issue but a different numeral system, so the ladder has to switch with the
+ * interface language rather than be translated.
  *
  * Order matters. A value is promoted by rounding, not by a threshold test:
  * 99,999,999 divided by 1e8 is 0.99999999, which rounds to "1" and is
- * therefore printed as "1亿" rather than "9999.99万".
+ * therefore printed as "1亿" — just as 999,999 divides into "1M" in English.
  */
-const COMPACT_UNITS = [
-  { div: 1e12, suffix: "万亿" },
-  { div: 1e8, suffix: "亿" },
-  { div: 1e4, suffix: "万" },
-] as const;
+const COMPACT_LADDERS: Record<Locale, readonly { div: number; suffix: string }[]> = {
+  "zh-CN": [
+    { div: 1e12, suffix: "万亿" },
+    { div: 1e8, suffix: "亿" },
+    { div: 1e4, suffix: "万" },
+  ],
+  en: [
+    { div: 1e12, suffix: "T" },
+    { div: 1e9, suffix: "B" },
+    { div: 1e6, suffix: "M" },
+    { div: 1e3, suffix: "K" },
+  ],
+};
 
 /** The unit a value is printed in, or `null` when it should stay exact. */
-function compactNumber(n: number): string {
+function compactNumber(n: number, locale: Locale): string {
   const abs = Math.abs(n);
-  for (const { div, suffix } of COMPACT_UNITS) {
+  for (const { div, suffix } of COMPACT_LADDERS[locale]) {
     const text = threeSignificant(abs / div);
     if (Number(text) >= 1) return `${n < 0 ? "-" : ""}${text}${suffix}`;
   }
@@ -117,15 +134,20 @@ function compactNumber(n: number): string {
  * significant digits are worth keeping, so it is printed in full. Above that
  * a six-figure number in a table cell is a wall of digits that the eye cannot
  * compare against its neighbour, and the same figure in a stat card is what
- * gets clipped; from there the 万/亿/万亿 ladder takes over with three
- * significant digits. `462,065,977` therefore reads `4.62亿`.
+ * gets clipped; from there the locale's own ladder takes over with three
+ * significant digits — `462,065,977` reads `4.62亿` in Chinese and `462M` in
+ * English.
+ *
+ * `locale` is required on purpose: a call site that forgets it fails
+ * type-check instead of silently printing Chinese units in an English
+ * interface.
  *
  * The exact value is never lost — `formatNumberExact` renders it for the
  * `title` attribute of anything that shows the compact form.
  */
-export function formatNumber(n: number): string {
+export function formatNumber(n: number, locale: Locale): string {
   if (!Number.isFinite(n)) return "—";
-  return Math.abs(n) < 1e5 ? groupDigits(n) : compactNumber(n);
+  return Math.abs(n) < 1e5 ? groupDigits(n) : compactNumber(n, locale);
 }
 
 /** The same count at full precision, for tooltips and `title` attributes. */

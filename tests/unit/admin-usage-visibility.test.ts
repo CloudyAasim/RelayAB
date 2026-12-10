@@ -106,7 +106,7 @@ describe("admin overview: fixed-height panels", () => {
   it("states each figure once", () => {
     // The credit total and the key count used to be a stat tile each and then
     // again inside 「用量汇总」. One surface, one rendering.
-    expect(PAGE.match(/formatCredits\(lifetime\.creditsUsed\)/g)?.length).toBe(1);
+    expect(PAGE.match(/formatCredits\(lifetime\.creditsUsed, locale\)/g)?.length).toBe(1);
     expect(PAGE.match(/keys\.length/g)?.length).toBe(1);
     for (const key of [
       "admin.overview.usage",

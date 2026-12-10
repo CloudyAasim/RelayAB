@@ -68,7 +68,7 @@ async function main(): Promise<void> {
   console.log("  ─────────  ──────────  ──────────  ──────────");
   for (const b of recent) {
     console.log(
-      `  ${b.day}  ${String(b.requests).padStart(10)}  ${String(b.promptTokens + b.completionTokens).padStart(10)}  ${formatCredits(b.creditsUsed).padStart(10)}`,
+      `  ${b.day}  ${String(b.requests).padStart(10)}  ${String(b.promptTokens + b.completionTokens).padStart(10)}  ${formatCredits(b.creditsUsed, "zh-CN").padStart(10)}`,
     );
   }
   const totals = recent.reduce(
@@ -82,7 +82,7 @@ async function main(): Promise<void> {
   );
   console.log("  ─────────  ──────────  ──────────  ──────────");
   console.log(
-    `  TOTAL     ${String(totals.requests).padStart(10)}  ${String(totals.tokens).padStart(10)}  ${formatCredits(totals.credits).padStart(10)}`,
+    `  TOTAL     ${String(totals.requests).padStart(10)}  ${String(totals.tokens).padStart(10)}  ${formatCredits(totals.credits, "zh-CN").padStart(10)}`,
   );
 
   void listUsers;
