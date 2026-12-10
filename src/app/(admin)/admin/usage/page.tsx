@@ -32,7 +32,7 @@ import {
   type UsageGroupRow,
   type UsageMetric,
 } from "@/lib/usage/report";
-import { timezoneLabelKey, timezoneOffsetMinutes } from "@/lib/timezone";
+import { timezoneOffsetMinutes } from "@/lib/timezone";
 import {
   loadUsageReportCached,
   sumAllTimeCached,
@@ -355,17 +355,25 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("usage.title")}</SectionPageLayout.Title>
+      {/*
+        Only the plan ledger needs a sentence: it is the one whose numbers are
+        not deducted from the relay balance. The ordinary ledger's paragraph was
+        a caveat about lag that the page itself already showed by not pretending
+        to be real-time, and a timezone note the picker and the range label
+        already carry.
+      */}
       <SectionPageLayout.Description>
-        {billing === "plan" ? t("admin.planUsage.desc") : t("usage.description")}
+        {billing === "plan" ? t("admin.planUsage.desc") : null}
       </SectionPageLayout.Description>
       <SectionPageLayout.Content>
-        <p className="mb-4 text-xs text-muted-foreground">
-          {t("usage.tzNote", { zone: t(timezoneLabelKey(me.timezone)) })}
-        </p>
-
         <UsageAccountSummary figures={figures} />
 
-        <Card className="mb-4 space-y-3 sm:mb-6">
+        {/*
+          One row when the window is wide enough, wrapping at the group
+          boundary when it is not. Each group keeps its own pill border, so the
+          controls read as three sets rather than one undifferentiated strip.
+        */}
+        <Card className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 sm:mb-6">
           <UsageScopePicker
             basePath={BASE_PATH}
             params={{ range: range.key, ...rangeParams, metric, group }}
@@ -392,64 +400,60 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               apply: t("usage.scope.apply"),
             }}
           />
-          <div className="border-t border-border pt-3">
-            <UsageRangePicker
-              basePath={BASE_PATH}
-              params={{ ...scopeParams, metric, group }}
-              active={range.key}
-              from={fromParam}
-              to={toParam}
-              labels={{
-                label: t("usage.range.label"),
-                today: t("usage.range.today"),
-                d7: t("usage.range.7d"),
-                d30: t("usage.range.30d"),
-                d90: t("usage.range.90d"),
-                all: t("usage.range.all"),
-                custom: t("usage.range.custom"),
-                from: t("usage.range.from"),
-                to: t("usage.range.to"),
-                apply: t("usage.range.apply"),
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-6">
-            <UsageViewTabs
-              basePath={BASE_PATH}
-              params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
-              param="metric"
-              active={metric}
-              label={t("usage.view.metric")}
-              options={
-                hideCredits
-                  ? [
-                      { value: "tokens", label: labels.tokens },
-                      { value: "requests", label: labels.requests },
-                      { value: "images", label: labels.images },
-                    ]
-                  : [
-                      { value: "credits", label: labels.credits },
-                      { value: "tokens", label: labels.tokens },
-                      { value: "requests", label: labels.requests },
-                      { value: "images", label: labels.images },
-                    ]
-              }
-            />
-            <UsageViewTabs
-              basePath={BASE_PATH}
-              params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
-              param="group"
-              active={group}
-              label={t("usage.group.label")}
-              options={groupOptions}
-            />
-            <Link
-              href={`${BASE_PATH}?reset=1`}
-              className="text-xs text-muted-foreground hover:text-foreground hover:underline"
-            >
-              {t("usage.viewReset")}
-            </Link>
-          </div>
+          <UsageRangePicker
+            basePath={BASE_PATH}
+            params={{ ...scopeParams, metric, group }}
+            active={range.key}
+            from={fromParam}
+            to={toParam}
+            labels={{
+              label: t("usage.range.label"),
+              today: t("usage.range.today"),
+              d7: t("usage.range.7d"),
+              d30: t("usage.range.30d"),
+              d90: t("usage.range.90d"),
+              all: t("usage.range.all"),
+              custom: t("usage.range.custom"),
+              from: t("usage.range.from"),
+              to: t("usage.range.to"),
+              apply: t("usage.range.apply"),
+            }}
+          />
+          <UsageViewTabs
+            basePath={BASE_PATH}
+            params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
+            param="metric"
+            active={metric}
+            label={t("usage.view.metric")}
+            options={
+              hideCredits
+                ? [
+                    { value: "tokens", label: labels.tokens },
+                    { value: "requests", label: labels.requests },
+                    { value: "images", label: labels.images },
+                  ]
+                : [
+                    { value: "credits", label: labels.credits },
+                    { value: "tokens", label: labels.tokens },
+                    { value: "requests", label: labels.requests },
+                    { value: "images", label: labels.images },
+                  ]
+            }
+          />
+          <UsageViewTabs
+            basePath={BASE_PATH}
+            params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
+            param="group"
+            active={group}
+            label={t("usage.group.label")}
+            options={groupOptions}
+          />
+          <Link
+            href={`${BASE_PATH}?reset=1`}
+            className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+          >
+            {t("usage.viewReset")}
+          </Link>
         </Card>
 
         {showEmptyLedger ? (

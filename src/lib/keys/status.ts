@@ -57,30 +57,3 @@ export function keyStatus(key: KeyStatusInput, now: number = Date.now()): KeySta
 
   return "enabled";
 }
-
-/**
- * The status as a table row's tone.
- *
- * Separate from `KeyStatusBadge`'s tone on purpose: a badge is a label and can
- * afford the brand's full palette (`orange` for a locked key), while a row bar
- * is a 3px mark read from across the page and needs only three levels — the
- * bar cannot say "orange" and mean anything. `disabled` is `neutral`, not
- * `danger`: a key somebody switched off is the normal state of a key, and a red
- * bar down half the list would make the exception look like the rule.
- *
- * The return type is the literal union rather than an import of `TRTone`, so
- * this module stays free of `components/` and can be read by a client
- * component.
- */
-export function keyStatusTone(status: KeyStatus): "ok" | "warn" | "danger" | "neutral" {
-  switch (status) {
-    case "enabled":
-      return "ok";
-    case "expired":
-      return "warn";
-    case "forceDisabled":
-      return "danger";
-    case "disabled":
-      return "neutral";
-  }
-}

@@ -24,7 +24,6 @@ import {
   TH,
   TD,
   EmptyState,
-  type TRTone,
 } from "@/components/ui/Table";
 import { getT } from "@/lib/i18n/server";
 import { Megaphone, CalendarClock } from "lucide-react";
@@ -42,21 +41,6 @@ export const dynamic = "force-dynamic";
 const STATE_TONE: Record<AnnouncementState, Tone> = {
   live: "success",
   scheduled: "info",
-  expired: "neutral",
-  off: "neutral",
-};
-
-/**
- * The same state as a row bar.
- *
- * Only `live` gets a colour. A scheduled notice is not a warning and an
- * expired one is not a failure — they are two ordinary resting states, and a
- * bar on them would make the list look like it had three problems. What the
- * bar is for is the one row that is actually on air right now.
- */
-const STATE_ROW_TONE: Record<AnnouncementState, TRTone> = {
-  live: "ok",
-  scheduled: "neutral",
   expired: "neutral",
   off: "neutral",
 };
@@ -111,7 +95,7 @@ export default async function AnnouncementsPage() {
                 {announcements.map((a) => {
                   const state = announcementState(a, now);
                   return (
-                    <TR key={a.id} tone={STATE_ROW_TONE[state]}>
+                    <TR key={a.id}>
                       <TD>
                         <div className="flex items-center gap-2 font-medium text-foreground">
                           {a.title}

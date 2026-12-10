@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -11,7 +11,7 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { UserGroup } from "@/lib/db/types";
-import { Layers, Pencil, Trash2 } from "lucide-react";
+import { Layers, Pencil, Star, Trash2 } from "lucide-react";
 import { GroupForm } from "./GroupForm";
 
 interface SearchServiceOption {
@@ -46,37 +46,33 @@ export function GroupsList({
   plans,
 }: GroupsListProps) {
   const t = useT();
-  const [defaultId, setDefaultId] = useState(defaultGroupId);
-  const [savingDefault, setSavingDefault] = useState(false);
-  const [defaultError, setDefaultError] = useState<string | null>(null);
+  const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<GroupRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  async function changeDefault(value: string) {
-    const next = value === "" ? null : value;
-    setSavingDefault(true);
-    setDefaultError(null);
+  /**
+   * One button, both directions: the star shows whether this group is the
+   * default, and pressing it flips that. A separate "none" choice would be a
+   * third state the operator has to seek out to undo a mark they just made.
+   */
+  async function toggleDefault(group: GroupRow) {
     try {
       const res = await fetch("/api/admin/groups/default", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ groupId: next }),
+        body: JSON.stringify({ groupId: group.id === defaultGroupId ? null : group.id }),
       });
       const data = (await res.json().catch(() => null)) as
         | { ok: boolean; error?: { code?: string; message?: string } }
         | null;
       if (!data?.ok) {
-        setDefaultError(
-          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
-        );
+        alert(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
         return;
       }
-      setDefaultId(next);
+      startTransition(() => window.location.reload());
     } catch {
-      setDefaultError(t("common.networkError"));
-    } finally {
-      setSavingDefault(false);
+      alert(t("common.networkError"));
     }
   }
 
@@ -105,36 +101,6 @@ export function GroupsList({
 
   return (
     <div className="space-y-4">
-      <Card className="p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              {t("admin.groups.default.title")}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("admin.groups.default.hint")}
-            </p>
-          </div>
-          <select
-            value={defaultId ?? ""}
-            disabled={savingDefault}
-            onChange={(e) => changeDefault(e.target.value)}
-            aria-label={t("admin.groups.default.title")}
-            className="h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 sm:w-64"
-          >
-            <option value="">{t("admin.groups.default.none")}</option>
-            {groups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        {defaultError && (
-          <p className="mt-2 text-sm text-destructive">{defaultError}</p>
-        )}
-      </Card>
-
       {deleteError && (
         <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {deleteError}
@@ -161,16 +127,19 @@ export function GroupsList({
                   {t("admin.groups.column.searchServices")}
                 </TH>
                 <TH className="hidden xl:table-cell">{t("admin.groups.column.plans")}</TH>
-                <TH className="w-28 text-right">{t("common.actions")}</TH>
+                <TH className="w-32 text-right">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {groups.map((group) => (
-                <TR key={group.id}>
+                <TR
+                  key={group.id}
+                  className={group.id === defaultGroupId ? "bg-primary/[0.04]" : undefined}
+                >
                   <TD>
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{group.name}</span>
-                      {group.id === defaultId && (
+                      {group.id === defaultGroupId && (
                         <Badge tone="primary">{t("admin.groups.default.badge")}</Badge>
                       )}
                     </div>
@@ -201,6 +170,32 @@ export function GroupsList({
                   </TD>
                   <TD className="text-right">
                     <div className="flex items-center justify-end gap-1">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        aria-label={
+                          group.id === defaultGroupId
+                            ? t("admin.groups.unsetDefault")
+                            : t("admin.groups.setDefault")
+                        }
+                        title={
+                          group.id === defaultGroupId
+                            ? t("admin.groups.unsetDefault")
+                            : t("admin.groups.setDefault")
+                        }
+                        onClick={() => toggleDefault(group)}
+                        disabled={pending}
+                        className={
+                          group.id === defaultGroupId
+                            ? "text-primary"
+                            : "text-muted-foreground"
+                        }
+                      >
+                        <Star
+                          className="h-4 w-4"
+                          fill={group.id === defaultGroupId ? "currentColor" : "none"}
+                        />
+                      </Button>
                       <Button
                         size="icon"
                         variant="ghost"

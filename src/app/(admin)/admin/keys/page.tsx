@@ -7,7 +7,6 @@ import { listPlans } from "@/lib/db/plans";
 import { listUsers } from "@/lib/db/users";
 import { Card } from "@/components/ui/Card";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
-import { keyStatus, keyStatusTone } from "@/lib/keys/status";
 import {
   Table,
   THead,
@@ -128,7 +127,6 @@ export default async function KeysPage() {
   return (
     <AccountsShell
       active="keys"
-      description={t("admin.keys.description")}
       actions={
         <CreateKeyButton users={users.map((u) => ({ id: u.id, username: u.username, displayName: u.displayName }))} />
       }
@@ -194,7 +192,7 @@ export default async function KeysPage() {
                     </THead>
                     <TBody>
                       {groupKeys.map((k) => (
-                        <TR key={k.id} tone={keyStatusTone(keyStatus(k))}>
+                        <TR key={k.id}>
                           <TD className="font-medium">{assistantKeyLabel(k.label, t)}</TD>
                           <TD className="hidden xl:table-cell text-muted-foreground">
                             {k.allowedModels.length > 0
@@ -259,16 +257,11 @@ export default async function KeysPage() {
                   </THead>
                   <TBody>
                     {groupKeys.map((k) => (
-                      <TR key={k.id} tone={keyStatusTone(keyStatus(k))}>
+                      <TR key={k.id}>
                         <TD className="text-muted-foreground">
                           {userLabelById.get(k.userId) ?? k.userId}
                         </TD>
-                        <TD>
-                          <div className="font-medium">{assistantKeyLabel(k.label, t)}</div>
-                          <div className="font-mono text-xs text-muted-foreground">
-                            {k.keyPrefix}…
-                          </div>
-                        </TD>
+                        <TD className="font-medium">{assistantKeyLabel(k.label, t)}</TD>
                         <TD>
                           <KeyStatusBadge apiKey={k} />
                         </TD>

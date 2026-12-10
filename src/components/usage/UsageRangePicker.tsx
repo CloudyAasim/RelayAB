@@ -66,7 +66,7 @@ export function UsageRangePicker({
     "h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground";
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">{labels.label}</span>
         <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
