@@ -50,7 +50,7 @@ export function AllocationSummary({
   const barTone: ProgressTone = exhausted ? "danger" : pct >= 80 ? "warn" : "primary";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-3 shadow-card sm:p-4">
+    <div className="rounded-lg border border-border bg-card p-3 shadow-paper sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">

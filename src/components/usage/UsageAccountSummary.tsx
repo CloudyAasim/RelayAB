@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar } from "@/components/ui/ProgressBar";
-import { cn } from "@/lib/utils";
+import { cn, exactTitle } from "@/lib/utils";
 
 export interface AccountFigure {
   label: string;
@@ -68,7 +68,7 @@ export function UsageAccountSummary({ figures, progress }: Props) {
               </div>
               <div
                 className="mt-0.5 break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl"
-                {...(figure.exact ? { title: figure.exact } : {})}
+                title={exactTitle(figure.value, figure.exact)}
               >
                 {figure.value}
               </div>
