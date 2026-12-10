@@ -1,6 +1,12 @@
 import { Card, CardHeader } from "@/components/ui/Card";
 import { InfoHint } from "@/components/ui/InfoHint";
-import { formatCredits, formatNumber } from "@/lib/utils";
+import {
+  exactTitle,
+  formatCredits,
+  formatCreditsExact,
+  formatNumber,
+  formatNumberExact,
+} from "@/lib/utils";
 import type { UsageSummary } from "@/lib/usage/report";
 
 interface Props {
@@ -47,11 +53,29 @@ export function UsageWebSearchCard({ summary, totalCredits, labels }: Props) {
         <div className="grid gap-2 sm:grid-cols-3">
           <div>
             <p className="text-xs text-muted-foreground">{labels.calls}</p>
-            <p className="mt-0.5 text-base font-medium">{formatNumber(summary.requests)}</p>
+            {/* Same rule as everywhere else a figure is compressed: the hover
+                carries the digits only when the ones on screen are not them. */}
+            <p
+              className="mt-0.5 text-base font-medium"
+              title={exactTitle(
+                formatNumber(summary.requests),
+                formatNumberExact(summary.requests),
+              )}
+            >
+              {formatNumber(summary.requests)}
+            </p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{labels.credits}</p>
-            <p className="mt-0.5 text-base font-medium">{formatCredits(summary.creditsUsed)}</p>
+            <p
+              className="mt-0.5 text-base font-medium"
+              title={exactTitle(
+                formatCredits(summary.creditsUsed),
+                formatCreditsExact(summary.creditsUsed),
+              )}
+            >
+              {formatCredits(summary.creditsUsed)}
+            </p>
           </div>
           <div>
             <p className="text-xs text-muted-foreground">{labels.share}</p>

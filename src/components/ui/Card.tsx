@@ -16,7 +16,7 @@
  *     <CardContent>…</CardContent>
  *   </Card>
  */
-import { cn } from "@/lib/utils";
+import { cn, exactTitle } from "@/lib/utils";
 import {
   forwardRef,
   type HTMLAttributes,
@@ -148,9 +148,18 @@ CardFooter.displayName = "CardFooter";
  * needs a second line to explain itself is a card that wants two fields, not
  * a caption.
  */
-interface StatCardProps extends HTMLAttributes<HTMLDivElement> {
+interface StatCardProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
   label: string;
   value: string | number;
+  /**
+   * The figure at full precision, for the value's `title`.
+   *
+   * `value` is what fits the tile; a lifetime total does not, and `4.62亿` is
+   * a number the reader cannot add to anything. Hovering the figure itself
+   * reveals `462,065,977` — and only when the two differ, since a tooltip that
+   * repeats the digits already on screen teaches nothing.
+   */
+  exact?: string;
   icon?: ReactNode;
   tone?: "neutral" | "primary" | "success" | "warning" | "danger" | "info" | "orange";
 }
@@ -168,6 +177,7 @@ const iconToneClass: Record<NonNullable<StatCardProps["tone"]>, string> = {
 function StatCard({
   label,
   value,
+  exact,
   icon,
   tone = "neutral",
   className,
@@ -217,7 +227,10 @@ function StatCard({
         wide, and 「462,065…」 is a number the reader cannot use. A wrapped
         figure is ugly for one row; an ellipsis is wrong forever.
       */}
-      <div className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:mt-2 sm:text-2xl min-w-0 break-words">
+      <div
+        className="mt-1 text-xl font-semibold tracking-tight text-foreground sm:mt-2 sm:text-2xl min-w-0 break-words"
+        title={exactTitle(String(value), exact)}
+      >
         {value}
       </div>
     </div>
