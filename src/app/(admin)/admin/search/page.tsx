@@ -38,7 +38,6 @@ import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Tab
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { getT } from "@/lib/i18n/server";
-import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { CreateSearchProviderButton } from "./CreateSearchProviderButton";
 import { SearchProviderActions } from "./SearchProviderActions";
 import { EnvFallbackPrice } from "./EnvFallbackPrice";
@@ -133,28 +132,6 @@ export default async function SearchAdminPage() {
       active="search"
       actions={<CreateSearchProviderButton templates={TEMPLATE_OPTIONS} />}
     >
-      <p className="mb-4 text-sm text-muted-foreground">
-        {t("admin.searchProviders.description")}
-      </p>
-
-      {/*
-        The rule, said where the operator reads it.
-
-        There is no default service — that is the point. A deployment may
-        offer several, and the one that answers is the one somebody chose:
-        the client by name, the person in their own settings. So the panel
-        does not mark one as "the one that serves"; it says who chooses.
-
-        The sentence carries `**…**` around the part that matters, and it
-        used to reach the reader as literal asterisks — this was a `<p>` and
-        the dictionary is plain text. The markdown renderer the docs panel
-        already uses is what turns it into emphasis, and it escapes its
-        input before it emits any markup.
-      */}
-      <div className="mb-4 rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
-        <MarkdownText text={t("admin.searchProviders.noDefault")} />
-      </div>
-
       {/*
         The one thing the table cannot say on its own.
 

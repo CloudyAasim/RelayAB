@@ -1,7 +1,7 @@
 /**
  * ProvidersShell — the shared frame for the three provider screens.
  *
- * Model providers, media providers and search providers are three views of
+ * Text providers, media providers and search providers are three views of
  * one thing — "what this deployment can serve, and what it costs" — so they
  * live behind a single heading and one tab bar instead of three separate
  * sidebar entries. Each view keeps its own route (and therefore its own data
