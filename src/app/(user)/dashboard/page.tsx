@@ -246,7 +246,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     sourceRows.map((row) => {
       if (group === "model") return { ...row, label: row.id };
       const key = keys.find((candidate) => candidate.id === row.id);
-      if (key) return { ...row, label: key.label, sublabel: key.keyPrefix };
+      if (key) return { ...row, label: key.label };
       if (row.id === assistantKeyId) return { ...row, label: assistantRowLabel };
       return { ...row, label: t("usage.table.removedKey") };
     }),
@@ -346,12 +346,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 <THead>
                   <TR>
                     <TH className="whitespace-nowrap">{t("admin.keys.create.label")}</TH>
-                    <TH className="whitespace-nowrap">{t("dashboard.table.key")}</TH>
                     <TH className="hidden md:table-cell whitespace-nowrap">{t("dashboard.table.modelScope")}</TH>
                     <TH className="hidden lg:table-cell whitespace-nowrap">{t("dashboard.table.lastUsed")}</TH>
                     <TH className="hidden xl:table-cell whitespace-nowrap">{t("admin.keys.create.expiresAt")}</TH>
                     <TH className="whitespace-nowrap">{t("dashboard.table.status")}</TH>
-                    <TH className="whitespace-nowrap text-right">{t("common.actions")}</TH>
+                    <TH className="whitespace-nowrap">{t("common.actions")}</TH>
                   </TR>
                 </THead>
                 <TBody>
@@ -368,11 +367,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       new account has before it has any key at all. */}
                   <TR key="assistant">
                     <TD className="font-medium">{assistantRowLabel}</TD>
-                    <TD>
-                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                        {assistantCredential?.key.keyPrefix ?? "—"}
-                      </code>
-                    </TD>
                     <TD className="hidden md:table-cell text-muted-foreground">
                       {assistantCredential && assistantCredential.key.allowedModels.length > 0
                         ? assistantCredential.key.allowedModels.join(", ")
@@ -393,7 +387,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                         </span>
                       )}
                     </TD>
-                    <TD className="text-right">
+                    <TD>
                       <AssistantKeyActions />
                     </TD>
                   </TR>
@@ -401,11 +395,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   {keys.map((k) => (
                     <TR key={k.id}>
                       <TD className="font-medium">{k.label}</TD>
-                      <TD>
-                        <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                          {k.keyPrefix}
-                        </code>
-                      </TD>
                       <TD className="hidden md:table-cell text-muted-foreground">
                         {k.allowedModels.length > 0
                           ? k.allowedModels.join(", ")
@@ -424,7 +413,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                             key that was switched off or forced off. */}
                         <KeyStatusBadge apiKey={k} />
                       </TD>
-                      <TD className="text-right">
+                      <TD>
                         <UserKeyActions apiKey={k} timeZone={timeZone} />
                       </TD>
                     </TR>
@@ -456,7 +445,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                     model={effectiveModel}
                     keys={keys.map((key) => ({
                       value: key.id,
-                      label: `${key.label} · ${key.keyPrefix}`,
+                      label: key.label,
                     }))}
                     models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
                     labels={{

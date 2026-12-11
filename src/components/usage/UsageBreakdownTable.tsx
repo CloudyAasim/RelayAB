@@ -114,7 +114,10 @@ export function UsageBreakdownTable({
           )}
           <TH className={cn("text-right", emph("images"))}>{headers.images}</TH>
           {shareOf && <TH className="text-right">{headers.share}</TH>}
-          {detailLabel && <TH className="text-right">{headers.actions}</TH>}
+          {/* Not `text-right`: this column is a link, not a figure, so it keeps
+              the table's default left edge like the row label above it
+              (see `components/ui/Table.tsx`). */}
+          {detailLabel && <TH>{headers.actions}</TH>}
         </TR>
       </THead>
       <TBody>
@@ -166,7 +169,7 @@ export function UsageBreakdownTable({
               </TD>
             )}
             {detailLabel && (
-              <TD className="text-right">
+              <TD>
                 {row.href ? (
                   <Link href={row.href} className="text-sm text-primary hover:underline">
                     {detailLabel}

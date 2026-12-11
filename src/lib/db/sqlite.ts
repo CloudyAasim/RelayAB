@@ -1299,8 +1299,6 @@ export function rowToApiKey(row: Record<string, unknown>): ApiKey {
     id: row.id,
     userId: row.user_id,
     label: row.label,
-    keyHash: row.key_hash,
-    keyPrefix: row.key_prefix,
     expiresAt: row.expires_at ?? null,
     forceDisabled: fromDbBool(row.force_disabled),
     enabled: fromDbBool(row.enabled),

@@ -127,7 +127,7 @@ export function GroupsList({
                   {t("admin.groups.column.searchServices")}
                 </TH>
                 <TH className="hidden xl:table-cell">{t("admin.groups.column.plans")}</TH>
-                <TH className="w-32 text-right">{t("common.actions")}</TH>
+                <TH className="w-32">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -168,8 +168,8 @@ export function GroupsList({
                       ? t("admin.users.allocation.noPlansConfigured")
                       : t("admin.groups.countSelected", { count: group.allowedPlans.length })}
                   </TD>
-                  <TD className="text-right">
-                    <div className="flex items-center justify-end gap-1">
+                  <TD>
+                    <div className="flex items-center gap-1">
                       <Button
                         size="icon"
                         variant="ghost"

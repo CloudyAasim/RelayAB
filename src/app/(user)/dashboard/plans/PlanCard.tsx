@@ -180,7 +180,7 @@ export function PlanCard({
                   <TH className="whitespace-nowrap">{labels.keyStatus}</TH>
                   <TH className="hidden whitespace-nowrap md:table-cell">{labels.keyLastUsed}</TH>
                   <TH className="hidden whitespace-nowrap lg:table-cell">{labels.keyExpires}</TH>
-                  <TH className="whitespace-nowrap text-right">{labels.keyActions}</TH>
+                  <TH className="whitespace-nowrap">{labels.keyActions}</TH>
                 </TR>
               </THead>
               <TBody>
@@ -188,9 +188,6 @@ export function PlanCard({
                   <TR key={key.id}>
                     <TD>
                       <div className="font-medium">{key.label}</div>
-                      <div className="whitespace-nowrap font-mono text-xs text-muted-foreground">
-                        {key.keyPrefix}…
-                      </div>
                     </TD>
                     <TD className="whitespace-nowrap text-muted-foreground">
                       {key.enabled ? labels.keyEnabled : labels.keyDisabled}
@@ -201,7 +198,7 @@ export function PlanCard({
                     <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
                       {key.expiresAt ? key.expiresAt.slice(0, 10) : "—"}
                     </TD>
-                    <TD className="text-right">
+                    <TD>
                       <UserKeyActions apiKey={key} timeZone={timeZone} />
                     </TD>
                   </TR>

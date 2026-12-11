@@ -29,15 +29,14 @@ import {
 export const dynamic = "force-dynamic";
 
 /**
- * The public shape. Deliberately carries the key prefix and nothing more: the
- * prefix is already what the user sees in their own key list, and including the
- * real hash would be handing out the only value that identifies the row.
+ * The public shape. State and nothing else: `ApiKey` no longer carries any
+ * secret material, but this response is read by a client store that outlives
+ * the page, so it still gets its own projection rather than the row.
  */
 function publicState(credential: Awaited<ReturnType<typeof getAssistantCredential>>) {
   return {
     created: credential !== null,
     enabled: credential?.enabled ?? false,
-    keyPrefix: credential?.key.keyPrefix ?? null,
     createdAt: credential?.createdAt ?? null,
     /** Whether the underlying key would actually pass the proxy's own checks. */
     usable: credential !== null && credential.enabled && credential.key.enabled,

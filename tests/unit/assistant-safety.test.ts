@@ -1011,11 +1011,15 @@ describe("assistant: /api/assistant/credentials", () => {
     expect((await POST(post("enable"))).status).toBe(409);
 
     const created = await POST(post("create"));
-    const createdBody = (await created.json()) as { data: { created: boolean; enabled: boolean; keyPrefix: string } };
+    const createdBody = (await created.json()) as {
+      data: { created: boolean; enabled: boolean; createdAt: string | null; usable: boolean };
+    };
     expect(createdBody.data.created).toBe(true);
     // Created enabled: the consent is in the create action itself.
     expect(createdBody.data.enabled).toBe(true);
-    expect(createdBody.data.keyPrefix).toBeTruthy();
+    // State and nothing else: the response has no field that could carry a
+    // secret, so there is nothing here to mask at render time either.
+    expect(Object.keys(createdBody.data).sort()).toEqual(["created", "createdAt", "enabled", "usable"]);
 
     const enabled = (await (await POST(post("enable"))).json()) as { data: { enabled: boolean; usable: boolean } };
     expect(enabled.data).toMatchObject({ enabled: true, usable: true });
@@ -1024,8 +1028,11 @@ describe("assistant: /api/assistant/credentials", () => {
     expect(disabled.data.enabled).toBe(false);
 
     const before = await getAssistantCredential(userId);
-    const rotated = (await (await POST(post("rotate"))).json()) as { data: { keyPrefix: string } };
-    expect(rotated.data.keyPrefix).toBeTruthy();
+    const rotated = (await (await POST(post("rotate"))).json()) as {
+      data: { created: boolean; enabled: boolean; createdAt: string | null; usable: boolean };
+    };
+    expect(rotated.data.created).toBe(true);
+    expect(rotated.data).not.toHaveProperty("keyPrefix");
     expect((await getAssistantCredential(userId))?.apiKeyId).not.toBe(before?.apiKeyId);
 
     const removed = await POST(post("remove"));
@@ -1043,10 +1050,14 @@ describe("assistant: /api/assistant/credentials", () => {
 
     for (const res of [await GET(), await POST(post("enable"))]) {
       const body = await res.text();
-      // The hash is the only value that identifies the row, and the prefix is
-      // all the user is ever entitled to see — it is already in their own key
-      // list for any normal key.
-      expect(body).not.toContain(credential!.key.keyHash);
+      // The row's own identity must not travel: the hash is what an attacker
+      // would need to match, and the prefix is a fingerprint of the plaintext.
+      // Both are asserted as literals because the objects no longer carry them
+      // at all — a `toContain(credential.key.keyHash)` would be vacuous now.
+      expect(body).not.toContain('"keyHash"');
+      expect(body).not.toContain('"keyPrefix"');
+      expect(body).not.toContain("key_hash");
+      expect(body).not.toContain("key_prefix");
       expect(body).not.toMatch(/sk-relay-[A-Za-z0-9]{10,}/);
     }
     expect(JSON.stringify(credential)).not.toContain("encrypted");
@@ -1212,7 +1223,8 @@ describe("assistant: a turn spent on the caller's own account", () => {
     const transcript = persisted;
     expect(transcript).not.toContain("sk-upstream-key");
     expect(transcript).not.toContain("sk-relay-");
-    expect(transcript).not.toContain(credential.key.keyHash);
+    expect(transcript).not.toContain('"keyHash"');
+    expect(transcript).not.toContain('"keyPrefix"');
 
     // The spend landed on the user, not on a neighbour.
     const { listUsageByKey } = await import("@/lib/db/usage");

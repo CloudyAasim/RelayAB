@@ -234,8 +234,6 @@ export const ApiKeySchema = z.object({
   id: z.string().min(1),
   userId: z.string().min(1),
   label: z.string().min(1).max(64),
-  keyHash: z.string().length(64), // sha256 hex
-  keyPrefix: z.string().min(8), // "sk-relay-XXXX...YYYY"
   expiresAt: z.string().nullable(),
   /**
    * Admin-forced disable. When true, the key cannot be enabled by the user.
@@ -269,8 +267,14 @@ export const ApiKeySchema = z.object({
 export type ApiKey = z.infer<typeof ApiKeySchema>;
 
 /**
- * View of an API key safe to return to the admin panel: includes the
- * truncated prefix but never the plaintext.
+ * View of an API key safe to return to a client.
+ *
+ * `ApiKey` carries no secret material at all: the hash never leaves the query
+ * that looked the key up, and the plaintext is returned once, at creation. So
+ * the whole row can cross the RSC boundary — and must, since these rows are
+ * handed to `"use client"` components, whose props are serialised into the
+ * flight payload embedded in the HTML. Any field added here is therefore
+ * public: keep secrets out of the type rather than masking them at render.
  */
 export type PublicApiKey = ApiKey;
 

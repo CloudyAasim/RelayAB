@@ -66,11 +66,11 @@ export function MediaProviderActions({
 
   return (
     <>
-      {/* `justify-end`: the cell is `text-right` and `text-align` does not
-          move flex children, so the buttons used to sit at the left edge of a
-          column whose header sat at the right one. */}
+      {/* Left-aligned with the header: the action column is an ordinary text
+          column (see `components/ui/Table.tsx`), so the buttons start at the
+          same edge as 「操作」 above them. */}
       <div
-        className={`flex flex-row items-center justify-end gap-1 ${isPending ? "opacity-60" : ""}`}
+        className={`flex flex-row items-center gap-1 ${isPending ? "opacity-60" : ""}`}
       >
         <Button
           size="icon"

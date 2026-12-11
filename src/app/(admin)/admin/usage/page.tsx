@@ -208,9 +208,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
       label: assistantKeyLabel(key.label, t),
       // A plan key is usually picked among many, so the owner belongs on the
       // second line; on the ordinary page the key itself is enough.
-      sublabel: key.planId
-        ? `${userLabel(key.userId)} · ${key.keyPrefix}`
-        : key.keyPrefix,
+      sublabel: key.planId ? userLabel(key.userId) : undefined,
     };
   };
 
@@ -385,7 +383,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               value: key.id,
               // The assistant's own credential carries a stored marker, and it
               // is translated on the way to the screen.
-              label: `${userLabel(key.userId)} · ${assistantKeyLabel(key.label, t)} · ${key.keyPrefix}`,
+              label: `${userLabel(key.userId)} · ${assistantKeyLabel(key.label, t)}`,
             }))}
             models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
             labels={{

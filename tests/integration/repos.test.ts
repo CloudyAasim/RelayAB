@@ -164,7 +164,10 @@ describe("keys repository", () => {
       label: "Macbook",
     });
     expect(result.plainKey).toMatch(/^sk-relay-/);
-    expect(result.key.keyHash).toHaveLength(64);
+    // `key_hash` is written but never read back into the row: `ApiKey` crosses
+    // the RSC boundary, so it carries no secret material.
+    expect(result.key).not.toHaveProperty("keyHash");
+    expect(result.key).not.toHaveProperty("keyPrefix");
 
     // Plaintext must roundtrip via hash → id.
     const fetched = await getApiKeyByPlaintext(result.plainKey);

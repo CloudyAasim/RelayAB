@@ -119,11 +119,9 @@ export function ProviderActions({ providerId, providerName }: Props) {
 
   return (
     <>
-      {/* `justify-end`: `text-right` on the cell does nothing to flex children,
-          so the three icons sat at the left edge of a column whose 「操作」
-          header sat at the right one. The latency text beside them already
-          followed the cell. */}
-      <div className="flex flex-row items-center justify-end gap-1">
+      {/* Left-aligned with the header: the action column is an ordinary text
+          column (see `components/ui/Table.tsx`). */}
+      <div className="flex flex-row items-center gap-1">
         <Button size="icon" variant="ghost" onClick={runTest} loading={busy === "test"} title={t("admin.providers.test")}>
           <Zap className="h-4 w-4" />
         </Button>

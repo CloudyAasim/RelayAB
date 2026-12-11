@@ -88,7 +88,7 @@ export default async function PlansPage() {
                 <TH className="hidden text-right lg:table-cell">{t("admin.plans.keys")}</TH>
                 <TH className="hidden text-right xl:table-cell">{t("admin.plans.owners")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-40 text-right">{t("common.actions")}</TH>
+                <TH className="w-40">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -153,7 +153,7 @@ export default async function PlansPage() {
                         : t("dashboard.status.disabled")}
                     </Badge>
                   </TD>
-                  <TD className="text-right">
+                  <TD>
                     <PlanActions plan={p} />
                   </TD>
                 </TR>

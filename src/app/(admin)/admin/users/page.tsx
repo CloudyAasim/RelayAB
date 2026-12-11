@@ -129,7 +129,7 @@ export default async function UsersPage() {
                   {t("admin.users.allocation.maxActiveKeys")}
                 </TH>
                 <TH className="hidden lg:table-cell">{t("dashboard.table.time")}</TH>
-                <TH className="w-44 text-right">{t("common.actions")}</TH>
+                <TH className="w-44">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -181,8 +181,8 @@ export default async function UsersPage() {
                   <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
                     {formatDate(u.createdAt, timeZone)}
                   </TD>
-                  <TD className="text-right">
-                    <div className="flex items-center justify-end gap-1">
+                  <TD>
+                    <div className="flex items-center gap-1">
                       <UserConfigButton
                         user={u}
                         modelGroups={modelGroups}
