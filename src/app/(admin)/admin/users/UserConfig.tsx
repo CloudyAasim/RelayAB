@@ -16,7 +16,7 @@ import { CREDIT_SCALE } from "@/lib/quota/credits";
 import { formatUserIdentity } from "@/lib/user-identity";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { PublicUser, UserGroup } from "@/lib/db/types";
-import { Settings2, Layers, ListChecks, Package, Pencil, Search, Wallet } from "lucide-react";
+import { Layers, ListChecks, Package, Pencil, Search, Wallet } from "lucide-react";
 
 /** A search service the administrator can grant to an account. */
 export interface SearchServiceOption {
@@ -115,9 +115,9 @@ export function UserConfigButton({
 
   return (
     <>
-      {/* Icon-only, matching the rest of the action column: the row already
-          ends in an icon menu, and a labelled button made one cell twice as
-          wide as the others for no extra information. */}
+      {/* Same pencil as the groups table's edit action: an icon-only button
+          reads the same across every admin list, and the row already ends in
+          an icon menu — a labelled button just made this cell twice as wide. */}
       <Button
         size="icon"
         variant="ghost"
@@ -125,7 +125,7 @@ export function UserConfigButton({
         title={t("admin.users.config.open")}
         onClick={() => setOpen(true)}
       >
-        <Settings2 className="h-4 w-4" />
+        <Pencil className="h-4 w-4" />
       </Button>
       {open && (
         <UserConfigModal
