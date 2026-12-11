@@ -826,7 +826,7 @@ const zhCN: Dict = {
   "admin.users.allocation.searchSelectionEmpty": "一个都不勾选，等于允许全部搜索服务。仍然可以保存。",
   // Plans are granted by id, because that is what the proxy matches on.
   "admin.users.allocation.plansTitle": "可访问的套餐",
-  "admin.users.allocation.noPlansConfigured": "还没有配置任何套餐，请先去「供应商 → 套餐」添加。",
+  "admin.users.allocation.noPlansConfigured": "无套餐",
   "admin.users.allocation.plansHint": "勾选的套餐才会授权给该用户；一个都不勾选表示没有任何套餐。",
 
   // ===== Admin User Groups =====
@@ -2869,7 +2869,7 @@ const en: Dict = {
   "admin.users.allocation.searchSelectionEmpty": "With none ticked every search service is allowed. Saving is still allowed.",
   // Plans are granted by id, because that is what the proxy matches on.
   "admin.users.allocation.plansTitle": "Plan access",
-  "admin.users.allocation.noPlansConfigured": "No plans configured yet — add one under Providers → Plans first.",
+  "admin.users.allocation.noPlansConfigured": "No plans",
   "admin.users.allocation.plansHint": "Only the ticked plans are granted to this account; ticking nothing means no plans at all.",
 
   // ===== Admin User Groups =====
