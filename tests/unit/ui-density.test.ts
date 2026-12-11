@@ -688,7 +688,7 @@ describe("the rendered screens do not repeat their own primary action", () => {
 
     const scope = read("src", "components", "usage", "UsageScopePicker.tsx");
     // The two ledgers are readings of one picker, so they sit side by side.
-    expect(scope).toContain("inline-flex flex-wrap items-center gap-x-2 gap-y-0.5");
+    expect(scope).toContain("inline-flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5");
     expect(scope).not.toContain("w-14");
 
     const range = read("src", "components", "usage", "UsageRangePicker.tsx");
@@ -997,5 +997,65 @@ describe("explanations are behind a badge, not printed under the field", () => {
     expect(MODEL_FORM).toContain('labelHint={t("admin.providers.create.reasoningLevelsHint")}');
     expect(MODEL_FORM).toContain('labelHint={t("admin.providers.models.cacheCostHint")}');
     expect(USAGE_CARD).toContain("InfoHint");
+  });
+});
+
+/**
+ * One row of controls, one height.
+ *
+ * The usage filter card put a 46px custom-range block on the same line as
+ * 32px selects and buttons, because the block padded its contents 12px where
+ * the preset tabs beside it padded 2. Controls that each pick their own height
+ * read as a mistake in the page, not as a hierarchy.
+ *
+ * The 32px is not written on the boxes: a 1px border, 2px of padding and a
+ * 24px row is 30, so `min-h-8` does the lifting — and leaves the box free to
+ * grow when the row wraps on a phone, which a fixed height would not.
+ */
+describe("the filter card is one row of 32px controls", () => {
+  const RANGE = read("src", "components", "usage", "UsageRangePicker.tsx");
+  const VIEW = read("src", "components", "usage", "UsageViewTabs.tsx");
+  const SCOPE = read("src", "components", "usage", "UsageScopePicker.tsx");
+
+  /** The `className` lines that draw a segmented box, comments excluded. */
+  const boxes = (source: string) =>
+    source
+      .split("\n")
+      .filter((line) => line.includes("p-0.5") && line.includes("border"));
+
+  it("every segmented box is lifted to the card's 32px", () => {
+    // Each `p-0.5` box carries its `min-h-8`. A new box without one falls back
+    // to 30 and the row is crooked again next to a 32px select.
+    for (const [name, source] of [
+      ["range", RANGE],
+      ["view", VIEW],
+      ["scope", SCOPE],
+    ] as const) {
+      const found = boxes(source);
+      expect(found.length, `${name} has segmented boxes`).toBeGreaterThan(0);
+      for (const line of found) {
+        expect(line, `${name}: ${line.trim()}`).toContain("min-h-8");
+      }
+    }
+  });
+
+  it("the custom range is built like the presets it sits beside", () => {
+    // 12px of padding around 32px inputs made a block half again as tall as
+    // the preset box on its left. (`\b` keeps this off `gap-1.5`.)
+    expect(RANGE).not.toMatch(/\bp-1\.5\b/);
+    expect(RANGE).toContain(
+      "flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border p-0.5",
+    );
+  });
+
+  it("and what it holds is 24px, so the box is 30 before the lift", () => {
+    expect(RANGE).toMatch(/const dateInputClass =\s*"h-6 /);
+    expect(RANGE).toMatch(/<button[\s\S]{0,200}className="h-6 rounded-md bg-secondary/);
+  });
+
+  it("the controls outside the boxes were already 32px", () => {
+    // These are what the row is measured against, so they stay put.
+    expect(SCOPE).toMatch(/<select[\s\S]{0,200}className="h-8 /);
+    expect(SCOPE).toMatch(/<button[\s\S]{0,200}className="h-8 rounded-md bg-secondary/);
   });
 });

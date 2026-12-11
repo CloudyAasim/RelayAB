@@ -62,14 +62,17 @@ export function UsageRangePicker({
     return qs ? `${basePath}?${qs}` : basePath;
   };
 
+  // 24px, not 32: the box below adds two pixels of padding and a border, and
+  // 24 + 4 + 2 is the 30px row the tab links already occupy — lifted to the
+  // card's 32px by `min-h-8` below.
   const dateInputClass =
-    "h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground";
+    "h-6 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">{labels.label}</span>
-        <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
+        <div className="inline-flex min-h-8 flex-wrap items-center rounded-md border border-border p-0.5">
           {PRESETS.map((preset) => (
             <Link
               key={preset.value}
@@ -91,8 +94,14 @@ export function UsageRangePicker({
       <form
         method="get"
         action={basePath}
+        /*
+         * Same box as the preset tabs beside it: one border, two pixels of
+         * padding, a 24px row. With `min-h-8` both reach the 32px the select
+         * and the apply buttons use, so the custom range stands on the same
+         * line instead of 16px taller than everything next to it.
+         */
         className={cn(
-          "flex flex-wrap items-center gap-2 rounded-md border p-1.5",
+          "flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border p-0.5",
           active === "custom"
             ? "border-primary/40 bg-primary/5"
             : "border-border",
@@ -127,7 +136,7 @@ export function UsageRangePicker({
         </label>
         <button
           type="submit"
-          className="h-8 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+          className="h-6 rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
         >
           {labels.apply}
         </button>

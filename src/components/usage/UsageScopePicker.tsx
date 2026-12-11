@@ -130,7 +130,7 @@ export function UsageScopePicker({
     <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
       <span className="text-xs text-muted-foreground">{labels.scope}</span>
       {tiers.length > 0 ? (
-        <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-border p-0.5">
+        <div className="inline-flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-border p-0.5">
           {/*
             The two ledgers sit side by side, not stacked: they are two readings
             of the same picker, and the label in front of each one already says
@@ -145,7 +145,7 @@ export function UsageScopePicker({
           ))}
         </div>
       ) : (
-        <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
+        <div className="inline-flex min-h-8 flex-wrap items-center rounded-md border border-border p-0.5">
           {tierTabs(billing)}
         </div>
       )}
