@@ -41,7 +41,8 @@ export function UsageViewTabs({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
+      {/* One 32px row everywhere in the filter card; see UsageRangePicker. */}
+      <div className="inline-flex min-h-8 flex-wrap items-center rounded-md border border-border p-0.5">
         {options.map((option) => (
           <Link
             key={option.value}
