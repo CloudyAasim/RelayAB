@@ -696,6 +696,29 @@ describe("the rendered screens do not repeat their own primary action", () => {
     expect(range).not.toContain("flex flex-col gap-2");
   });
 
+  it("the usage page is three named blocks: overview, filters, results", () => {
+    // The screen used to run the account's standing figures, the pickers and
+    // the filtered charts together, so the figures above the controls read as
+    // though they moved with the pickers. Three section headings draw the
+    // line that was missing.
+    const page = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
+    for (const key of [
+      "usage.section.overview",
+      "usage.section.filters",
+      "usage.section.results",
+    ] as const) {
+      expect(page, `${key} heading should be rendered`).toContain(`t("${key}")`);
+      for (const locale of ["zh-CN", "en"] as const) {
+        expect(DICTS[locale], `${locale} ${key} should exist`).toHaveProperty(key);
+      }
+    }
+    // One rhythm for the whole page, like the dashboard: the blocks no longer
+    // carry their own mt/mb margins.
+    expect(page).toContain('className="space-y-3"');
+    expect(page).not.toContain("mb-4");
+    expect(page).not.toContain("mt-4 sm:mt-6");
+  });
+
   it("the dashboard's usage card is one strip too", () => {
     const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
     expect(dashboard).toContain('flex flex-wrap items-center gap-x-6 gap-y-3');

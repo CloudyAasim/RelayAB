@@ -129,7 +129,10 @@ export default async function UsersPage() {
                   {t("admin.users.allocation.maxActiveKeys")}
                 </TH>
                 <TH className="hidden lg:table-cell">{t("dashboard.table.time")}</TH>
-                <TH className="w-44">{t("common.actions")}</TH>
+                {/* Two 36px icon buttons and the 4px gap between them: `w-20`
+                    is the column they actually need, not the `w-44` the
+                    labelled config button used to demand. */}
+                <TH className="w-20">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
