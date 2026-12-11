@@ -364,159 +364,190 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
         {billing === "plan" ? t("admin.planUsage.desc") : null}
       </SectionPageLayout.Description>
       <SectionPageLayout.Content>
-        <UsageAccountSummary figures={figures} />
-
         {/*
-          One row when the window is wide enough, wrapping at the group
-          boundary when it is not. Each group keeps its own pill border, so the
-          controls read as three sets rather than one undifferentiated strip.
+          One rhythm, like the dashboard: three titled sections, each answering
+          one question — what the account holds, which slice of it the controls
+          narrow to, and what that slice did. The headings matter because the
+          figures above the filters never move when the pickers do; without a
+          rule between them, the summary read as though it answered to them too.
         */}
-        <Card className="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 sm:mb-6">
-          <UsageScopePicker
-            basePath={BASE_PATH}
-            params={{ range: range.key, ...rangeParams, metric, group }}
-            billing={billing}
-            scope={scope}
-            keyId={effectiveKeyId}
-            model={effectiveModel}
-            keys={ledgerKeys.map((key) => ({
-              value: key.id,
-              // The assistant's own credential carries a stored marker, and it
-              // is translated on the way to the screen.
-              label: `${userLabel(key.userId)} · ${assistantKeyLabel(key.label, t)}`,
-            }))}
-            models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
-            labels={{
-              scope: t("usage.scope.label"),
-              all: t("usage.scope.all"),
-              key: t("usage.scope.key"),
-              model: t("usage.scope.model"),
-              usage: t("usage.billing.usage"),
-              plan: t("usage.billing.plan"),
-              keyPlaceholder: t("usage.scope.keyPlaceholder"),
-              modelPlaceholder: t("usage.scope.modelPlaceholder"),
-              apply: t("usage.scope.apply"),
-            }}
-          />
-          <UsageRangePicker
-            basePath={BASE_PATH}
-            params={{ ...scopeParams, metric, group }}
-            active={range.key}
-            from={fromParam}
-            to={toParam}
-            labels={{
-              label: t("usage.range.label"),
-              today: t("usage.range.today"),
-              d7: t("usage.range.7d"),
-              d30: t("usage.range.30d"),
-              d90: t("usage.range.90d"),
-              all: t("usage.range.all"),
-              custom: t("usage.range.custom"),
-              from: t("usage.range.from"),
-              to: t("usage.range.to"),
-              apply: t("usage.range.apply"),
-            }}
-          />
-          <UsageViewTabs
-            basePath={BASE_PATH}
-            params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
-            param="metric"
-            active={metric}
-            label={t("usage.view.metric")}
-            options={
-              hideCredits
-                ? [
-                    { value: "tokens", label: labels.tokens },
-                    { value: "requests", label: labels.requests },
-                    { value: "images", label: labels.images },
-                  ]
-                : [
-                    { value: "credits", label: labels.credits },
-                    { value: "tokens", label: labels.tokens },
-                    { value: "requests", label: labels.requests },
-                    { value: "images", label: labels.images },
-                  ]
-            }
-          />
-          <UsageViewTabs
-            basePath={BASE_PATH}
-            params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
-            param="group"
-            active={group}
-            label={t("usage.group.label")}
-            options={groupOptions}
-          />
-          <Link
-            href={`${BASE_PATH}?reset=1`}
-            className="text-xs text-muted-foreground hover:text-foreground hover:underline"
-          >
-            {t("usage.viewReset")}
-          </Link>
-        </Card>
+        <div className="space-y-3">
+          <section>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              {t("usage.section.overview")}
+            </h2>
+            <div className="mt-3">
+              <UsageAccountSummary figures={figures} />
+            </div>
+          </section>
 
-        {showEmptyLedger ? (
-          <EmptyState
-            icon={<Package className="h-5 w-5" />}
-            title={t("admin.planUsage.empty")}
-            description={t("admin.planUsage.emptyDesc")}
-          />
-        ) : (
-          <>
-            <Card className="mt-4 sm:mt-6">
-              <CardHeader title={t("usage.chart.title")} description={rangeLabel} />
-              <UsageBarChart
-                points={report?.series ?? []}
-                grain={range.grain}
-                metric={metric}
-                metricLabel={metricLabel}
-                summary={report?.summary}
-                labels={labels}
-                paceLabel={t("usage.chart.average", {
-                  unit: t(range.grain === "hour" ? "usage.chart.grainHour" : "usage.chart.grainDay"),
-                  value: formatUsageMetric(pace?.average ?? 0, metric, locale),
-                  peak: formatUsageMetric(pace?.peak ?? 0, metric, locale),
-                })}
-                emptyLabel={emptyLabel}
-                hideCredits={hideCredits}
-              />
-            </Card>
-
-            {/* Web search is billed by the relay, so it belongs to that
-                ledger only; a plan key never produces these rows. */}
-            {billing === "usage" && (
-              <div className="mt-4 sm:mt-6">
-                <UsageWebSearchCard
-                  summary={report?.webSearch.summary ?? EMPTY_USAGE_SUMMARY}
-                  totalCredits={report?.summary.creditsUsed ?? 0}
-                  locale={locale}
+          <section>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              {t("usage.section.filters")}
+            </h2>
+            {/*
+              One row when the window is wide enough, wrapping at the group
+              boundary when it is not. Each group keeps its own pill border, so
+              the controls read as three sets rather than one undifferentiated
+              strip.
+            */}
+            <Card padded={false} className="mt-3 p-3 sm:p-4">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+                <UsageScopePicker
+                  basePath={BASE_PATH}
+                  params={{ range: range.key, ...rangeParams, metric, group }}
+                  billing={billing}
+                  scope={scope}
+                  keyId={effectiveKeyId}
+                  model={effectiveModel}
+                  keys={ledgerKeys.map((key) => ({
+                    value: key.id,
+                    // The assistant's own credential carries a stored marker, and it
+                    // is translated on the way to the screen.
+                    label: `${userLabel(key.userId)} · ${assistantKeyLabel(key.label, t)}`,
+                  }))}
+                  models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
                   labels={{
-                    title: t("usage.webSearch.title"),
-                    description: t("usage.webSearch.description"),
-                    calls: t("usage.webSearch.calls"),
-                    credits: t("usage.webSearch.credits"),
-                    share: t("usage.webSearch.share"),
-                    empty: t("usage.webSearch.empty"),
-                    subsetHint: t("usage.webSearch.subsetHint"),
+                    scope: t("usage.scope.label"),
+                    all: t("usage.scope.all"),
+                    key: t("usage.scope.key"),
+                    model: t("usage.scope.model"),
+                    usage: t("usage.billing.usage"),
+                    plan: t("usage.billing.plan"),
+                    keyPlaceholder: t("usage.scope.keyPlaceholder"),
+                    modelPlaceholder: t("usage.scope.modelPlaceholder"),
+                    apply: t("usage.scope.apply"),
                   }}
                 />
+                <UsageRangePicker
+                  basePath={BASE_PATH}
+                  params={{ ...scopeParams, metric, group }}
+                  active={range.key}
+                  from={fromParam}
+                  to={toParam}
+                  labels={{
+                    label: t("usage.range.label"),
+                    today: t("usage.range.today"),
+                    d7: t("usage.range.7d"),
+                    d30: t("usage.range.30d"),
+                    d90: t("usage.range.90d"),
+                    all: t("usage.range.all"),
+                    custom: t("usage.range.custom"),
+                    from: t("usage.range.from"),
+                    to: t("usage.range.to"),
+                    apply: t("usage.range.apply"),
+                  }}
+                />
+                <UsageViewTabs
+                  basePath={BASE_PATH}
+                  params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
+                  param="metric"
+                  active={metric}
+                  label={t("usage.view.metric")}
+                  options={
+                    hideCredits
+                      ? [
+                          { value: "tokens", label: labels.tokens },
+                          { value: "requests", label: labels.requests },
+                          { value: "images", label: labels.images },
+                        ]
+                      : [
+                          { value: "credits", label: labels.credits },
+                          { value: "tokens", label: labels.tokens },
+                          { value: "requests", label: labels.requests },
+                          { value: "images", label: labels.images },
+                        ]
+                  }
+                />
+                <UsageViewTabs
+                  basePath={BASE_PATH}
+                  params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
+                  param="group"
+                  active={group}
+                  label={t("usage.group.label")}
+                  options={groupOptions}
+                />
+                <Link
+                  href={`${BASE_PATH}?reset=1`}
+                  className="text-xs text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  {t("usage.viewReset")}
+                </Link>
               </div>
-            )}
-
-            <Card className="mt-4 sm:mt-6">
-              <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
-              <UsageBreakdownTable
-                rows={rows}
-                locale={locale}
-                headers={headers}
-                emphasis={metric}
-                shareOf={metric}
-                totalLabel={t("usage.table.total")}
-                emptyLabel={emptyLabel}
-                hideCredits={hideCredits}
-              />
             </Card>
-          </>
-        )}
+          </section>
+
+          <section>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              {t("usage.section.results")}
+            </h2>
+            <div className="mt-3 space-y-3">
+              {showEmptyLedger ? (
+                <EmptyState
+                  icon={<Package className="h-5 w-5" />}
+                  title={t("admin.planUsage.empty")}
+                  description={t("admin.planUsage.emptyDesc")}
+                />
+              ) : (
+                <>
+                  <Card>
+                    <CardHeader title={t("usage.chart.title")} description={rangeLabel} />
+                    <UsageBarChart
+                      points={report?.series ?? []}
+                      grain={range.grain}
+                      metric={metric}
+                      metricLabel={metricLabel}
+                      summary={report?.summary}
+                      labels={labels}
+                      paceLabel={t("usage.chart.average", {
+                        unit: t(
+                          range.grain === "hour" ? "usage.chart.grainHour" : "usage.chart.grainDay",
+                        ),
+                        value: formatUsageMetric(pace?.average ?? 0, metric, locale),
+                        peak: formatUsageMetric(pace?.peak ?? 0, metric, locale),
+                      })}
+                      emptyLabel={emptyLabel}
+                      hideCredits={hideCredits}
+                    />
+                  </Card>
+
+                  {/* Web search is billed by the relay, so it belongs to that
+                      ledger only; a plan key never produces these rows. */}
+                  {billing === "usage" && (
+                    <UsageWebSearchCard
+                      summary={report?.webSearch.summary ?? EMPTY_USAGE_SUMMARY}
+                      totalCredits={report?.summary.creditsUsed ?? 0}
+                      locale={locale}
+                      labels={{
+                        title: t("usage.webSearch.title"),
+                        description: t("usage.webSearch.description"),
+                        calls: t("usage.webSearch.calls"),
+                        credits: t("usage.webSearch.credits"),
+                        share: t("usage.webSearch.share"),
+                        empty: t("usage.webSearch.empty"),
+                        subsetHint: t("usage.webSearch.subsetHint"),
+                      }}
+                    />
+                  )}
+
+                  <Card>
+                    <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
+                    <UsageBreakdownTable
+                      rows={rows}
+                      locale={locale}
+                      headers={headers}
+                      emphasis={metric}
+                      shareOf={metric}
+                      totalLabel={t("usage.table.total")}
+                      emptyLabel={emptyLabel}
+                      hideCredits={hideCredits}
+                    />
+                  </Card>
+                </>
+              )}
+            </div>
+          </section>
+        </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
   );

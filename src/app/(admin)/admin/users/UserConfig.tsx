@@ -115,9 +115,17 @@ export function UserConfigButton({
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
-        <Settings2 className="mr-1 h-3.5 w-3.5" />
-        {t("admin.users.config.open")}
+      {/* Icon-only, matching the rest of the action column: the row already
+          ends in an icon menu, and a labelled button made one cell twice as
+          wide as the others for no extra information. */}
+      <Button
+        size="icon"
+        variant="ghost"
+        aria-label={t("admin.users.config.open")}
+        title={t("admin.users.config.open")}
+        onClick={() => setOpen(true)}
+      >
+        <Settings2 className="h-4 w-4" />
       </Button>
       {open && (
         <UserConfigModal
