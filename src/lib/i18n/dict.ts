@@ -667,6 +667,9 @@ const zhCN: Dict = {
 
   // ===== Usage =====
   "usage.title": "用量统计",
+  "usage.section.overview": "总览",
+  "usage.section.filters": "筛选条件",
+  "usage.section.results": "统计结果",
   "usage.range.label": "时间范围",
   "usage.range.today": "今天",
   "usage.range.7d": "近 7 天",
@@ -2708,6 +2711,9 @@ const en: Dict = {
 
   // ===== Usage =====
   "usage.title": "Usage",
+  "usage.section.overview": "Overview",
+  "usage.section.filters": "Filters",
+  "usage.section.results": "Results",
   "usage.range.label": "Range",
   "usage.range.today": "Today",
   "usage.range.7d": "Last 7 days",
