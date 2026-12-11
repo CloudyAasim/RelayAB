@@ -26,11 +26,11 @@ export function AssistantKeyActions() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   return (
-    // Same wrapper as `UserKeyActions`, right-aligned for the same reason: the
-    // column stretches under `w-full`, so a bare inline button lands at the
-    // right edge while the user rows' buttons sat at the left — the ⋮ looked
-    // out of line with the rows beneath it.
-    <div className="flex items-center justify-end gap-2">
+    // Same wrapper as `UserKeyActions`, left-aligned for the same reason: the
+    // 「操作」 header is a word, so it sits on the column's left edge — pushing
+    // the cells to the right edge put that word above the ⋮ while the primary
+    // button sat at the far left of the same cell.
+    <div className="flex items-center gap-2">
       <Button
         size="icon"
         variant="ghost"

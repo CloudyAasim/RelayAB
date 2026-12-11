@@ -114,12 +114,11 @@ export function UserKeyActions({
   const isForceDisabled = apiKey.forceDisabled === true;
 
   return (
-    // justify-end: the action column is `text-right` in the header, and the
-    // table stretches every column to fill `w-full`, so the cell is wider than
-    // the button. Left where it fell, the ⋮ sat at the cell's left edge while
-    // the header hung over on the right; right-aligning keeps it under the
-    // header, and matches the assistant's row, which has the same control.
-    <div className="flex items-center justify-end gap-2">
+    // Left-aligned like the 「操作」 header above it: the column is an ordinary
+    // text column (see `components/ui/Table.tsx`), and the table stretches the
+    // cell to fill `w-full`, so both edges start where the header does. The
+    // assistant's row carries the same control at the same edge.
+    <div className="flex items-center gap-2">
       {/* Only the menu lives here. The status is drawn once, in the Status
           column — see `components/keys/KeyStatusBadge.tsx` — because a row
           that says "enabled" in two columns, in two different colours, is one

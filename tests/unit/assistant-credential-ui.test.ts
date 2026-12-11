@@ -105,20 +105,22 @@ describe("credential UI: one key field, owned by the panel", () => {
   });
 
   it("puts every row's ⋮ in the same place in the action column", () => {
-    // The header is `text-right` and `table w-full` stretches the column wider
-    // than the button, so where the button sits inside the cell is a decision,
-    // not an accident. Both rows have to make it the same way: the assistant's
-    // button was a bare child of the right-aligned cell (pinned to the right
-    // edge) while the user rows' sat in a left-aligned flex box (pinned to the
-    // left edge), and the two looked like different columns.
+    // `table w-full` stretches the column wider than the button, so where the
+    // button sits inside the cell is a decision. Both rows have to make it the
+    // same way, and it has to agree with the header: 「操作」 is a word, so it
+    // sits on the column's left edge — a right-aligned cell put the ⋮ under
+    // that word while the button that does the work sat at the far left.
     const assistant = read("app/(user)/dashboard/AssistantKeyActions.tsx");
     const user = read("app/(user)/dashboard/UserKeyActions.tsx");
     for (const [name, source] of [
       ["AssistantKeyActions", assistant],
       ["UserKeyActions", user],
     ] as const) {
-      expect(source, `${name} does not right-align its button`).toContain(
-        '<div className="flex items-center justify-end gap-2">',
+      expect(source, `${name} does not left-align its button`).toContain(
+        '<div className="flex items-center gap-2">',
+      );
+      expect(source, `${name} still pushes its button to the right edge`).not.toContain(
+        "items-center justify-end",
       );
     }
   });

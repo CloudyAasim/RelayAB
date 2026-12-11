@@ -21,13 +21,10 @@ import type { ApiKey, User } from "@/lib/db/types";
 const NOW = new Date("2026-09-21T10:00:00Z").getTime();
 
 function makeKey(overrides: Partial<ApiKey> = {}): ApiKey {
-  const plain = generateApiKey();
   return {
     id: "01JK0001",
     userId: "01JU0001",
     label: "test",
-    keyHash: sha256Hex(plain),
-    keyPrefix: plain.slice(0, 12) + "..." + plain.slice(-4),
     expiresAt: null,
     enabled: true,
     forceDisabled: false,
@@ -65,7 +62,15 @@ function makeUser(overrides: Partial<User> = {}): User {
   };
 }
 
-async function seedKey(key: ApiKey, user: User = makeUser()): Promise<string> {
+/**
+ * Insert a key row for `plain`.
+ *
+ * The plaintext is a parameter because `key_hash` and `key_prefix` are write-only
+ * columns: `ApiKey` does not carry them any more (it crosses the RSC boundary, so
+ * anything on it is published in the page), which leaves the plaintext as the only
+ * source an INSERT can derive them from.
+ */
+async function seedKey(key: ApiKey, plain: string, user: User = makeUser()): Promise<string> {
   await seedUser(user);
   run(
     `INSERT INTO api_keys
@@ -76,8 +81,8 @@ async function seedKey(key: ApiKey, user: User = makeUser()): Promise<string> {
       key.id,
       key.userId,
       key.label,
-      key.keyHash,
-      key.keyPrefix,
+      sha256Hex(plain),
+      plain.slice(0, 12) + "..." + plain.slice(-4),
       key.expiresAt ?? null,
       toDbBool(key.forceDisabled),
       toDbBool(key.enabled),
@@ -421,8 +426,8 @@ describe("authenticateBearer (end-to-end with the in-memory SQLite database)", (
 
   it("returns ok for a valid key", async () => {
     const plain = generateApiKey();
-    const key = makeKey({ keyHash: sha256Hex(plain) });
-    await seedKey(key);
+    const key = makeKey();
+    await seedKey(key, plain);
 
     const r = await authenticateBearer({ authHeader: `Bearer ${plain}` });
     expect(r.ok).toBe(true);
@@ -432,11 +437,8 @@ describe("authenticateBearer (end-to-end with the in-memory SQLite database)", (
 
   it("enforces model whitelist end-to-end", async () => {
     const plain = generateApiKey();
-    const key = makeKey({
-      keyHash: sha256Hex(plain),
-      allowedModels: ["gpt-4o-mini"],
-    });
-    await seedKey(key);
+    const key = makeKey({ allowedModels: ["gpt-4o-mini"] });
+    await seedKey(key, plain);
 
     const r = await authenticateBearer({
       authHeader: `Bearer ${plain}`,
@@ -447,8 +449,8 @@ describe("authenticateBearer (end-to-end with the in-memory SQLite database)", (
 
   it("enforces disabled key end-to-end", async () => {
     const plain = generateApiKey();
-    const key = makeKey({ keyHash: sha256Hex(plain), enabled: false });
-    await seedKey(key);
+    const key = makeKey({ enabled: false });
+    await seedKey(key, plain);
 
     const r = await authenticateBearer({ authHeader: `Bearer ${plain}` });
     expect(r.reason).toBe("key_disabled");
@@ -456,8 +458,8 @@ describe("authenticateBearer (end-to-end with the in-memory SQLite database)", (
 
   it("enforces the owner's exhausted quota end-to-end", async () => {
     const plain = generateApiKey();
-    const key = makeKey({ keyHash: sha256Hex(plain) });
-    await seedKey(key, makeUser({ quotaLimit: 100, quotaUsed: 100 }));
+    const key = makeKey();
+    await seedKey(key, plain, makeUser({ quotaLimit: 100, quotaUsed: 100 }));
 
     const r = await authenticateBearer({ authHeader: `Bearer ${plain}` });
     expect(r.reason).toBe("quota_exceeded_credits");
@@ -522,8 +524,8 @@ describe("skipQuotaCheck opens the read and nothing else", () => {
 
   it("end to end, the read authenticates where spending would not", async () => {
     const plain = generateApiKey();
-    const key = makeKey({ keyHash: sha256Hex(plain) });
-    await seedKey(key, spent());
+    const key = makeKey();
+    await seedKey(key, plain, spent());
 
     const spending = await authenticateBearer({ authHeader: `Bearer ${plain}` });
     expect(spending.reason).toBe("quota_exceeded_credits");

@@ -24,7 +24,6 @@ import { useEffect, useSyncExternalStore } from "react";
 export interface CredentialState {
   created: boolean;
   enabled: boolean;
-  keyPrefix: string | null;
   createdAt: string | null;
   usable: boolean;
 }
@@ -32,7 +31,6 @@ export interface CredentialState {
 export const EMPTY_CREDENTIAL: CredentialState = {
   created: false,
   enabled: false,
-  keyPrefix: null,
   createdAt: null,
   usable: false,
 };

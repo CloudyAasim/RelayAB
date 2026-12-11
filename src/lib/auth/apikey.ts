@@ -298,8 +298,6 @@ function parseApiKeyFromHash(raw: Record<string, string>): ApiKey | null {
       id: raw.id,
       userId: raw.userId,
       label: raw.label,
-      keyHash: raw.keyHash,
-      keyPrefix: raw.keyPrefix,
       expiresAt: raw.expiresAt && raw.expiresAt !== "" ? raw.expiresAt : null,
       forceDisabled: strVal(raw.forceDisabled) === "1",
       enabled: strVal(raw.enabled) === "1",

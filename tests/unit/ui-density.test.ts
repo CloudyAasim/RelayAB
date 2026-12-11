@@ -21,10 +21,16 @@
  *      the panel `fixed` and untransformed, straight over the content.
  *   4. **A table that is too wide for a phone drops its quiet columns.** Seven
  *      columns on a 375px screen is a row of crumbs and a sideways scroll.
+ *   5. **A column header starts where the column starts.** 「操作」 was
+ *      right-aligned, so the word hung over the trailing 「···」 while the
+ *      button that does the work sat at the far left of the same cell.
+ *   6. **A key's secret never leaves the server.** `ApiKey` crosses the RSC
+ *      boundary, so every field on it is serialised into the flight payload
+ *      inside the HTML — a masked prefix included.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 import { DICTS } from "@/lib/i18n/dict";
 
@@ -739,6 +745,64 @@ describe("the rendered screens do not repeat their own primary action", () => {
     expect(keys).not.toContain("keyPrefix");
     expect(keys).not.toContain("maskApiKey");
     expect(keys).toContain("assistantKeyLabel");
+  });
+
+  it("no page reads a key's prefix or hash out of the row", () => {
+    // The masked prefix left the cell, but the whole row still crossed the RSC
+    // boundary, so `"keyPrefix":"sk-relay-…"` sat in the flight payload inside
+    // the HTML. The fix belongs in the row's type, not in the rendering: a
+    // field the browser should never see must not exist on what the server
+    // returns. These three screens are the ones that show a key list to a
+    // person; if they read neither field, neither can reach the payload.
+    const screens = [
+      ["src", "app", "(user)", "dashboard", "page.tsx"],
+      ["src", "app", "(user)", "dashboard", "plans", "PlanCard.tsx"],
+      ["src", "app", "(admin)", "admin", "keys", "page.tsx"],
+    ] as const;
+    for (const parts of screens) {
+      const where = parts.join("/");
+      const source = read(...parts);
+      expect(source, `${where} should not touch keyPrefix`).not.toContain("keyPrefix");
+      expect(source, `${where} should not touch keyHash`).not.toContain("keyHash");
+      expect(source, `${where} should not print a key's plaintext shape`).not.toContain(
+        "sk-relay-",
+      );
+    }
+  });
+
+  it("the 操作 header starts where the column starts", () => {
+    // 「操作」 hung over the trailing 「···」 because the header was `text-right`
+    // and the cells `justify-end`, while the button that does the work sat at
+    // the far left of the same cell. A header is a word, not a figure: it goes
+    // on the column's left edge, above the first button.
+    const headersOnTheRight: string[] = [];
+    const cellsPushedToTheRight: string[] = [];
+
+    for (const file of APP_FILES) {
+      const where = relative(ROOT, file);
+      readFileSync(file, "utf-8")
+        .split("\n")
+        .forEach((line, i) => {
+          const at = `${where}:${i + 1}`;
+          if (line.includes('t("common.actions")') && line.includes("text-right")) {
+            headersOnTheRight.push(at);
+          }
+          // `justify-end` mid-row is only right in a figure column, which says
+          // so with `text-right` on the cell. The action row is not one.
+          if (line.includes("items-center justify-end")) {
+            cellsPushedToTheRight.push(at);
+          }
+        });
+    }
+
+    expect(headersOnTheRight).toEqual([]);
+    expect(cellsPushedToTheRight).toEqual([]);
+
+    // The figures at the end of the plans table are the positive control: they
+    // are read from their right edge, so they keep `text-right`.
+    const plans = read("src", "app", "(admin)", "admin", "plans", "page.tsx");
+    expect(plans).toMatch(/text-right[^>]*>\{t\("admin\.plans\.keys"\)\}/);
+    expect(plans).toMatch(/text-right[^>]*>\{t\("admin\.plans\.owners"\)\}/);
   });
 
   it("the table has no per-row tone and no first-column gutter", () => {

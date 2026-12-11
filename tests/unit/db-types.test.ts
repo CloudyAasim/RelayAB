@@ -46,23 +46,27 @@ describe("db types - schemas", () => {
     expect(() => UserSchema.parse(u)).toThrow();
   });
 
-  it("ApiKeySchema rejects short keyHash", () => {
+  it("ApiKeySchema drops the write-only key_hash / key_prefix columns", () => {
+    // Both columns still exist in SQLite, but they are not part of the row the
+    // app passes around: these rows are handed to `"use client"` components and
+    // serialised into the flight payload embedded in the HTML. Parsing must
+    // strip the secret material rather than validate and keep it.
     const k = {
       id: "01J",
       userId: "01J",
       label: "l",
-      keyHash: "short",
+      keyHash: "a".repeat(64),
       keyPrefix: "sk-relay-X3K...m2pQ",
-      quotaType: "credits" as const,
-      quotaLimit: 100,
-      quotaUsed: 0,
       expiresAt: null,
       enabled: true,
       allowedModels: [],
       createdAt: "2026-09-21T08:00:00.000Z",
       lastUsedAt: null,
     };
-    expect(() => ApiKeySchema.parse(k)).toThrow();
+    const parsed = ApiKeySchema.parse(k);
+    expect(parsed.label).toBe("l");
+    expect(parsed).not.toHaveProperty("keyHash");
+    expect(parsed).not.toHaveProperty("keyPrefix");
   });
 
   it("ProviderSchema accepts valid provider", () => {

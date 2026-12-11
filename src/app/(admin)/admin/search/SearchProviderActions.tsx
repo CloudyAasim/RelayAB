@@ -91,7 +91,7 @@ export function SearchProviderActions({
   }
 
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex items-center gap-1">
       <Button
         size="icon"
         variant="ghost"

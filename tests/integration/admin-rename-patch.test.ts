@@ -323,8 +323,6 @@ describe("PATCH /api/admin/keys/[id]", () => {
 
     const before = await getApiKeyById(key.id);
     const snapshot = {
-      keyHash: before!.keyHash,
-      keyPrefix: before!.keyPrefix,
       userId: before!.userId,
       enabled: before!.enabled,
       forceDisabled: before!.forceDisabled,
@@ -346,8 +344,10 @@ describe("PATCH /api/admin/keys/[id]", () => {
 
     const after = await getApiKeyById(key.id);
     expect(after!.label).toBe("CompletelyNewLabelName");
-    expect(after!.keyHash).toBe(snapshot.keyHash);
-    expect(after!.keyPrefix).toBe(snapshot.keyPrefix);
+    // The secret-bearing columns are write-only: they are not part of `ApiKey`
+    // at all, so a row read back cannot carry them.
+    expect(after).not.toHaveProperty("keyHash");
+    expect(after).not.toHaveProperty("keyPrefix");
     expect(after!.userId).toBe(snapshot.userId);
     expect(after!.enabled).toBe(snapshot.enabled);
     expect(after!.forceDisabled).toBe(snapshot.forceDisabled);

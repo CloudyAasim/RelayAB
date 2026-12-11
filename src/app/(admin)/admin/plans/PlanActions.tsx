@@ -86,10 +86,10 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
 
   return (
     <>
-      {/* `justify-end`: the cell is `text-right` and `text-align` does not
-          move flex children. */}
+      {/* Left-aligned with the header: the action column is an ordinary text
+          column (see `components/ui/Table.tsx`). */}
       <div
-        className={`flex flex-row items-center justify-end gap-1 ${isPending ? "opacity-60" : ""}`}
+        className={`flex flex-row items-center gap-1 ${isPending ? "opacity-60" : ""}`}
       >
         <Button
           size="icon"

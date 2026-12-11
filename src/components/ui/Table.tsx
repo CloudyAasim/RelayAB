@@ -15,10 +15,14 @@
  * Alignment is a property of the column, not of a cell. The root sets
  * `text-left`, so a header and the cells under it share an edge without either
  * one opting in — which is what keeps a column readable when the header and
- * the values change independently. Only two kinds of column override it:
- * figures and the action column, both `text-right`, because digits and buttons
- * are read from their right edge. Nothing is centred: a centred word in a
- * left-aligned table reads as a different kind of value than the one beside it.
+ * the values change independently. Only one kind of column overrides it:
+ * figures, `text-right`, because digits are read from their right edge. The
+ * action column keeps the default left edge like every other text column: its
+ * header is a word (「操作」), and right-aligning the cells hung that word over
+ * the trailing 「···」 while the primary button sat at the far left of the same
+ * cell — a header pointing at the least prominent control in the row. Nothing
+ * is centred: a centred word in a left-aligned table reads as a different kind
+ * of value than the one beside it.
  *
  * `tabular-nums` on the table root: every numeric column in the app (credits,
  * tokens, counts, dates) then holds its columns still when the digits change
