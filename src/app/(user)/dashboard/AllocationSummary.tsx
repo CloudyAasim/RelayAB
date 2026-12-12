@@ -11,7 +11,8 @@ interface Props {
   quotaType: "credits" | "tokens";
   quotaLimit: number;
   quotaUsed: number;
-  allowedModels: string[];
+  /** `null` = every model; `[]` = none. */
+  allowedModels: string[] | null;
   /** The catalogue's kinds, so the whitelist can be shown grouped by kind. */
   modelGroups: ModelGroup[];
   maxActiveKeys: number;

@@ -7,7 +7,9 @@
  *     quota, its usage counter or the key cap,
  *   - deleting a group ungroups its members but leaves their scope alone,
  *   - the default group is applied only when creation does not name one,
- *   - pruning an unknown model never empties a whitelist (`[]` means "all").
+ *   - pruning an unknown model may empty a list: `[]` is now "nothing", so the
+ *     pruned-empty state is safe to persist (only key lists keep their
+ *     emptiness guard, because empty on a key still means "no narrowing").
  */
 import { describe, it, expect, beforeEach } from "vitest";
 
@@ -44,8 +46,11 @@ describe("group CRUD", () => {
 
     expect(group.name).toBe("Starter");
     expect(group.description).toBeNull();
-    expect(group.allowedModels).toEqual([]);
-    expect(group.allowedSearchProviders).toEqual([]);
+    // A fresh group's model and search scopes are unrestricted (null) — `[]`
+    // would deny its members everything before the admin picks anything.
+    // Plans stay `[]`: that list has no "unrestricted" spelling.
+    expect(group.allowedModels).toBeNull();
+    expect(group.allowedSearchProviders).toBeNull();
     expect(group.allowedPlans).toEqual([]);
     // Quota and the key cap are account resources and have no group column.
     expect(group).not.toHaveProperty("quotaLimit");
@@ -126,7 +131,9 @@ describe("default group", () => {
 
     const user = await createUser({ username: "bob", password: "pw", groupId: null, quotaLimit: 7 });
     expect(user.groupId).toBeNull();
-    expect(user.allowedModels).toEqual([]);
+    // No group won, and the caller named no scope, so the deployment default
+    // applies — unrestricted, spelt null.
+    expect(user.allowedModels).toBeNull();
     expect(user.quotaLimit).toBe(7);
   });
 
@@ -297,9 +304,11 @@ describe("pruneUnknownModels", () => {
     expect((await getApiKeyById(key.id))!.allowedModels).toEqual(["keep-image"]);
   });
 
-  it("keeps the grant when pruning would empty the list", async () => {
-    // No provider knows this id, so `[]` would mean "every model" — the exact
-    // opposite of the restriction the admin asked for.
+  it("prunes to an empty list, which still means nothing", async () => {
+    // No provider knows this id. Under the old "[] means every model" rule the
+    // prune had to keep such grants alive; now `[]` is "nothing at all", so the
+    // honest rewrite is an empty list, and the account stays as closed as the
+    // admin intended.
     const user = await createUser({
       username: "ivy",
       password: "pw",
@@ -307,8 +316,8 @@ describe("pruneUnknownModels", () => {
       allowedModels: ["gone"],
     });
 
-    expect(pruneUnknownModels(getDb())).toBe(0);
-    expect((await getUserById(user.id))!.allowedModels).toEqual(["gone"]);
+    expect(pruneUnknownModels(getDb())).toBe(1);
+    expect((await getUserById(user.id))!.allowedModels).toEqual([]);
   });
 
   it("is a fixed point", async () => {

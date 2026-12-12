@@ -27,7 +27,7 @@ async function seed(timeoutMs?: number): Promise<{ plain: string }> {
     password: "x",
     quotaType: "credits",
     quotaLimit: 100_000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const created = await createApiKey({ userId: user.id, label: "l" });
   await createProvider({

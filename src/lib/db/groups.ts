@@ -49,16 +49,22 @@ export class GroupNotFoundError extends Error {
 export interface CreateGroupInput {
   name: string;
   description?: string | null;
-  allowedModels?: string[];
-  allowedSearchProviders?: string[];
+  /** `null` = unrestricted; `[]` = nothing. Absent = unrestricted (default). */
+  allowedModels?: string[] | null;
+  allowedSearchProviders?: string[] | null;
   allowedPlans?: string[];
 }
 
 export interface UpdateGroupInput {
   name?: string;
   description?: string | null;
-  allowedModels?: string[];
-  allowedSearchProviders?: string[];
+  /**
+   * `undefined` keeps the current value; `null` and `[]` are both deliberate
+   * answers and must survive the merge (see `pickScope` in users.ts for why
+   * `??` is the wrong tool here).
+   */
+  allowedModels?: string[] | null;
+  allowedSearchProviders?: string[] | null;
   allowedPlans?: string[];
 }
 
@@ -81,8 +87,8 @@ export async function createGroup(input: CreateGroupInput): Promise<UserGroup> {
     id: generateId(),
     name: input.name.trim(),
     description: input.description ?? null,
-    allowedModels: input.allowedModels ?? [],
-    allowedSearchProviders: input.allowedSearchProviders ?? [],
+    allowedModels: input.allowedModels ?? null,
+    allowedSearchProviders: input.allowedSearchProviders ?? null,
     allowedPlans: input.allowedPlans ?? [],
     createdAt: now,
     updatedAt: now,
@@ -173,9 +179,14 @@ export async function updateGroup(
       ...existing,
       name: patch.name !== undefined ? patch.name.trim() : existing.name,
       description: patch.description !== undefined ? patch.description : existing.description,
-      allowedModels: patch.allowedModels ?? existing.allowedModels,
-      allowedSearchProviders: patch.allowedSearchProviders ?? existing.allowedSearchProviders,
-      allowedPlans: patch.allowedPlans ?? existing.allowedPlans,
+      // `!== undefined`, not `??`: a deliberate `null` ("unrestricted") must
+      // overwrite a narrowed list, not fall through to it.
+      allowedModels: patch.allowedModels !== undefined ? patch.allowedModels : existing.allowedModels,
+      allowedSearchProviders:
+        patch.allowedSearchProviders !== undefined
+          ? patch.allowedSearchProviders
+          : existing.allowedSearchProviders,
+      allowedPlans: patch.allowedPlans !== undefined ? patch.allowedPlans : existing.allowedPlans,
       updatedAt: now,
     });
 

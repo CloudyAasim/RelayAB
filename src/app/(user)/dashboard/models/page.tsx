@@ -44,8 +44,9 @@ export default async function ModelsPage() {
 
   // One catalogue feeds both the docs page and this tester, so the two can
   // never list different models.
-  const allowed = fullUser?.allowedModels ?? [];
-  const visible = (id: string) => allowed.length === 0 || allowed.includes(id);
+  // `null` is every model; an empty list is now the opposite — nothing at all.
+  const allowed = fullUser?.allowedModels ?? null;
+  const visible = (id: string) => allowed === null || allowed.includes(id);
 
   const catalogChatModels = catalog.models
     .filter((m) => m.kind === "chat" && visible(m.id))

@@ -2338,7 +2338,7 @@ async function getMyUsage(ctx: ToolContext): Promise<ToolResult> {
     quotaLimit: full?.quotaLimit ?? 0,
     quotaUsed: full?.quotaUsed ?? 0,
     remaining: full ? Math.max(0, full.quotaLimit - full.quotaUsed) : 0,
-    allowedModels: full?.allowedModels ?? [],
+    allowedModels: full?.allowedModels ?? null,
     maxActiveKeys: full?.maxActiveKeys ?? 0,
     activeKeys: enabled.length,
     totalKeys: keys.length,

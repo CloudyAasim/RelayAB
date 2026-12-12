@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS users (
   quota_limit    INTEGER NOT NULL,
   quota_used     INTEGER NOT NULL DEFAULT 0,
   max_active_keys INTEGER NOT NULL,
-  allowed_models TEXT NOT NULL DEFAULT '[]'
+  allowed_models TEXT NOT NULL DEFAULT 'null'
 );
 
 -- Assignment templates for access scope only. Quota and key caps belong to the
@@ -105,8 +105,8 @@ CREATE TABLE IF NOT EXISTS user_groups (
   id                       TEXT PRIMARY KEY,
   name                     TEXT NOT NULL UNIQUE,
   description              TEXT,
-  allowed_models           TEXT NOT NULL DEFAULT '[]',
-  allowed_search_providers TEXT NOT NULL DEFAULT '[]',
+  allowed_models           TEXT NOT NULL DEFAULT 'null',
+  allowed_search_providers TEXT NOT NULL DEFAULT 'null',
   allowed_plans            TEXT NOT NULL DEFAULT '[]',
   created_at               TEXT NOT NULL,
   updated_at               TEXT NOT NULL
@@ -889,6 +889,41 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
       dropColumnIfPresent(conn, "user_groups", "max_active_keys");
     },
   },
+  {
+    /**
+     * v10 — unrestricted scope stops being spelled "[]".
+     *
+     * `allowed_models` and `allowed_search_providers` used to read an empty
+     * array as "no additional restriction". That made "allow nothing"
+     * unstatable: an operator who unchecked every item on purpose granted
+     * everything instead. The two meanings are split apart — the JSON text
+     * `null` is "no restriction was set", `[]` is "nothing is allowed" — and
+     * enforcement follows suit.
+     *
+     * **What this writes is exactly what each row was already being read as**:
+     * every `[]` the old code could produce meant unrestricted — the column
+     * defaults, the group save, the all-toggles — so each becomes `null` and
+     * not one account changes access. A deliberate allow-nothing could not
+     * exist under the old reading, so nothing that meant it is lost. Plans are
+     * untouched: `[]` there has always meant "no plan may be keyed".
+     *
+     * Re-running is harmless: `null` rows are not `[]` anymore, and the
+     * version row keeps this from running at all after the first time.
+     */
+    version: 10,
+    apply: (conn) => {
+      conn.exec(`
+        UPDATE users SET allowed_models = 'null' WHERE allowed_models = '[]';
+        UPDATE users
+           SET allowed_search_providers = 'null'
+         WHERE allowed_search_providers = '[]';
+        UPDATE user_groups SET allowed_models = 'null' WHERE allowed_models = '[]';
+        UPDATE user_groups
+           SET allowed_search_providers = 'null'
+         WHERE allowed_search_providers = '[]';
+      `);
+    },
+  },
 ];
 
 function applyDataMigrations(conn: Database): void {
@@ -1024,15 +1059,14 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // cannot be named yet.
   { table: "search_providers", column: "service_id", type: "TEXT NOT NULL DEFAULT ''" },
   // Which of the deployment's search services this account may use, by their
-  // client-visible names. Empty means "no additional restriction" — the same
-  // statement `allowed_models` makes — so every existing row keeps the access it
-  // already had and an upgrade cannot quietly take search away from anybody.
-  { table: "users", column: "allowed_search_providers", type: "TEXT NOT NULL DEFAULT '[]'" },
+  // client-visible names. The JSON text `null` is the column default, which
+  // reads as "no additional restriction" — the same statement `allowed_models`
+  // makes — so every existing row keeps the access it already had and an
+  // upgrade cannot quietly take search away from anybody.
+  { table: "users", column: "allowed_search_providers", type: "TEXT NOT NULL DEFAULT 'null'" },
   // Which subscription plans this account may reach, by plan id. Empty means
-  // "no additional restriction", like `allowed_models` and
-  // `allowed_search_providers` above: every row that existed before plans were
-  // grantable keeps reaching all of them, so an upgrade cannot take a plan away
-  // from a client that is already talking to one.
+  // "no plan may be keyed" — the fail-closed answer, the same one the
+  // enforcement (`includes`) always gave, so an upgrade changes nobody's reach.
   { table: "users", column: "allowed_plans", type: "TEXT NOT NULL DEFAULT '[]'" },
   // The plan a key belongs to. NULL for an ordinary relay key; set for a key
   // minted on the plans page, which is a *second kind of credential* rather
@@ -1196,6 +1230,31 @@ function parseJson<T>(raw: string, fallback: T): T {
 }
 
 /**
+ * Read a scope column that distinguishes "unrestricted" from "nothing".
+ *
+ * The column is `TEXT NOT NULL`, so "unrestricted" is stored as the JSON text
+ * `null` (what `JSON.stringify(null)` writes) rather than as SQL NULL. This
+ * helper is the only place that knows that: it returns `null` for that text,
+ * the array for a JSON array, and `[]` for anything unreadable.
+ *
+ * A corrupt column falls back to `[]` on purpose. It used to fall back to `[]`
+ * while `[]` meant "everything", which turned one bad byte into a full grant;
+ * with `[]` meaning "nothing", the same fallback fails closed.
+ */
+function parseNullableStringArray(raw: string): string[] | null {
+  if (!raw) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (value === null) return null;
+  if (!Array.isArray(value)) return [];
+  return value.filter((entry): entry is string => typeof entry === "string");
+}
+
+/**
  * Drop granted model names that the catalogue no longer serves.
  *
  * A grant is only meaningful against a catalogue: it says "this account may
@@ -1208,11 +1267,12 @@ function parseJson<T>(raw: string, fallback: T): T {
  * and the v8 data migration (to clean up rows that predate the repository
  * guard). It is a fixed point: a second run rewrites nothing.
  *
- * A grant that would be pruned to **empty** is left alone. `[]` means *every*
- * model in this codebase, not "none", so emptying a non-empty grant would
- * widen it to the whole catalogue — the exact opposite of removing a model.
- * Keeping the stale name is inert: no provider routes it, and the user page
- * can now show and remove it.
+ * A **key's** grant that would be pruned to empty is left alone. On api_keys
+ * `[]` means "no extra restriction on top of the owner's scope", so emptying
+ * a non-empty grant would widen the key to the whole catalogue — the exact
+ * opposite of removing a model. Keeping the stale name is inert: no provider
+ * routes it, and the user page can now show and remove it. On users and
+ * user_groups `[]` means "nothing", so pruning may empty those grants safely.
  *
  * Returns the number of rows rewritten, for tests.
  */
@@ -1241,6 +1301,19 @@ export function pruneUnknownModels(conn: Database): number {
       .prepare(`SELECT id, allowed_models FROM ${table}`)
       .all() as Array<{ id: string; allowed_models?: string }>;
     for (const row of rows) {
+      // On api_keys `[]` still means "no extra restriction", so rewriting it
+      // would widen the key; only users and user_groups store "nothing" there.
+      if (table !== "api_keys") {
+        const parsed = parseNullableStringArray(String(row.allowed_models ?? "null"));
+        if (parsed === null) continue;
+        const next = parsed.filter((model) => known.has(model));
+        if (next.length === parsed.length) continue;
+        conn
+          .prepare(`UPDATE ${table} SET allowed_models = ? WHERE id = ?`)
+          .run(JSON.stringify(next), row.id);
+        rewritten += 1;
+        continue;
+      }
       const current = parseJson<string[]>(String(row.allowed_models ?? "[]"), []);
       const next = current.filter((model) => known.has(model));
       if (next.length === current.length || next.length === 0) continue;
@@ -1268,11 +1341,12 @@ export function rowToUser(row: Record<string, unknown>): User {
     quotaLimit: row.quota_limit,
     quotaUsed: row.quota_used,
     maxActiveKeys: row.max_active_keys,
-    allowedModels: parseJson<string[]>(String(row.allowed_models ?? "[]"), []),
-    allowedSearchProviders: parseJson<string[]>(
-      String(row.allowed_search_providers ?? "[]"),
-      [],
+    allowedModels: parseNullableStringArray(String(row.allowed_models ?? "null")),
+    allowedSearchProviders: parseNullableStringArray(
+      String(row.allowed_search_providers ?? "null"),
     ),
+    // Plans are the one scope with no "unrestricted": `[]` already means
+    // "no plan may be keyed", and the column never stores the JSON `null`.
     allowedPlans: parseJson<string[]>(String(row.allowed_plans ?? "[]"), []),
     groupId: row.group_id ? String(row.group_id) : null,
   });
@@ -1283,10 +1357,9 @@ export function rowToUserGroup(row: Record<string, unknown>): UserGroup {
     id: row.id,
     name: row.name,
     description: row.description ?? null,
-    allowedModels: parseJson<string[]>(String(row.allowed_models ?? "[]"), []),
-    allowedSearchProviders: parseJson<string[]>(
-      String(row.allowed_search_providers ?? "[]"),
-      [],
+    allowedModels: parseNullableStringArray(String(row.allowed_models ?? "null")),
+    allowedSearchProviders: parseNullableStringArray(
+      String(row.allowed_search_providers ?? "null"),
     ),
     allowedPlans: parseJson<string[]>(String(row.allowed_plans ?? "[]"), []),
     createdAt: row.created_at,

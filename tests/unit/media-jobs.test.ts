@@ -46,7 +46,7 @@ async function seed(): Promise<{ plain: string; keyId: string }> {
     password: "x",
     quotaType: "credits",
     quotaLimit: 10_000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const key = await createApiKey({ userId: user.id, label: "jobs" });
   await createMediaProvider({
@@ -66,7 +66,7 @@ async function seedAsync(): Promise<{ plain: string; keyId: string; providerId: 
     password: "x",
     quotaType: "credits",
     quotaLimit: 10_000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const key = await createApiKey({ userId: user.id, label: "jobs" });
   const provider = await createMediaProvider({
@@ -227,7 +227,7 @@ describe("async media jobs", () => {
       password: "x",
       quotaType: "credits",
       quotaLimit: 1000,
-      allowedModels: [],
+      allowedModels: null,
     });
     const job = await createMediaJob({
       userId: user!.id,
@@ -294,7 +294,7 @@ describe("async media jobs", () => {
       password: "x",
       quotaType: "credits",
       quotaLimit: 1000,
-      allowedModels: [],
+      allowedModels: null,
     });
     // A real key on that user: the job bills through it when it settles.
     const jobKey = await createApiKey({ userId: user!.id, label: "resume" });
@@ -325,7 +325,7 @@ describe("async media jobs", () => {
       password: "x",
       quotaType: "credits",
       quotaLimit: 1000,
-      allowedModels: [],
+      allowedModels: null,
     });
     // Seed the queue with the real rows, then submit with a key of that user.
     const key = await createApiKey({ userId: user!.id, label: "l" });

@@ -131,7 +131,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   // account on "every model" has no list to group, so it skips the query
   // entirely rather than paying for two provider reads it will not render.
   let modelGroups: ModelGroup[] = [];
-  if (fullUser && fullUser.allowedModels.length > 0) {
+  if (fullUser && fullUser.allowedModels !== null && fullUser.allowedModels.length > 0) {
     const [providers, mediaProviders] = await Promise.all([
       listProviders({ enabledOnly: true }),
       listMediaProviders({ enabledOnly: true }),

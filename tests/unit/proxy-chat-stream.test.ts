@@ -19,7 +19,7 @@ async function setup(): Promise<{ key: Awaited<ReturnType<typeof createApiKey>>[
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const r = await createApiKey({ userId: u.id, label: "l" });
   await createProvider({

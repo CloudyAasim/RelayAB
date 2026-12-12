@@ -12,8 +12,14 @@
  *
  * The permission is the intersection of two whitelists: the account owner's
  * and the key's own. The owner's is the outer bound — a key can narrow it but
- * never widen it — and an empty list at either level means "no additional
- * restriction here".
+ * never widen it.
+ *
+ * The two levels spell "unrestricted" differently, and the difference is
+ * deliberate. On the owner, `null` means nothing was restricted and `[]` means
+ * the admin selected nothing — really nothing, not everything. On the key, an
+ * empty list means "no additional restriction", because a key's list is only
+ * ever a narrowing on top of the owner's: reading it as "nothing" would turn
+ * every key that never opted into a whitelist into a dead one.
  *
  * They used to be two rules, and the catalogue had the looser one. A user
  * whose account was restricted to one model was still shown the whole
@@ -40,7 +46,7 @@ export function modelAllowedFor(
   owner?: User | null,
 ): boolean {
   const ownerAllows =
-    !owner || owner.allowedModels.length === 0 || owner.allowedModels.includes(model);
+    !owner || owner.allowedModels == null || owner.allowedModels.includes(model);
   const keyAllows = key.allowedModels.length === 0 || key.allowedModels.includes(model);
   return ownerAllows && keyAllows;
 }
@@ -51,13 +57,13 @@ export function modelAllowedFor(
  *
  * No key is not "no restriction": a listing built for a signed-in user has no
  * key to intersect with, and the account's own list is the most that caller
- * could ever invoke. An empty list still means "no additional restriction".
+ * could ever invoke. The owner's rule is unchanged — `null` is unrestricted,
+ * `[]` is nothing.
  */
 export function modelVisibility(
   key: ApiKey | null,
   owner: User | null,
 ): (model: string) => boolean {
   if (key) return (model) => modelAllowedFor(model, key, owner);
-  return (model) =>
-    !owner || owner.allowedModels.length === 0 || owner.allowedModels.includes(model);
+  return (model) => !owner || owner.allowedModels == null || owner.allowedModels.includes(model);
 }

@@ -59,7 +59,7 @@ async function seed(kind: "openai" | "anthropic"): Promise<void> {
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const created = await createApiKey({ userId: user.id, label: "l" });
   apiKeyPlain = created.plainKey;

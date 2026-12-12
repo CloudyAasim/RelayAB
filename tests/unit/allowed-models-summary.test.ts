@@ -55,9 +55,11 @@ describe("the allowed-models summary", () => {
     expect(SUMMARY).toContain("groupLabel(t, group.kind)");
   });
 
-  it("says so when every model is allowed", () => {
-    // "Every model" is stored as an empty list, so the summary has to say it.
+  it("says so when every model is allowed — and when none is", () => {
+    // "Every model" is stored as null and "not a single one" as an empty list,
+    // so the summary has to tell the two apart in what it prints.
     expect(SUMMARY).toContain('t("models.summary.allModels")');
+    expect(SUMMARY).toContain('t("models.summary.none")');
   });
 
   it("is the component both surfaces render", () => {
@@ -75,11 +77,11 @@ describe("the dashboard's grouping", () => {
     expect(DASHBOARD_PAGE).toContain("modelGroups={modelGroups}");
   });
 
-  it("is not computed for an account with no whitelist", () => {
-    // An account on "every model" has nothing to group, and the two provider
-    // reads are not free.
+  it("is not computed for an unrestricted account", () => {
+    // An account on "every model" (null) has nothing to group, and the two
+    // provider reads are not free.
     expect(DASHBOARD_PAGE).toMatch(
-      /if \(fullUser && fullUser\.allowedModels\.length > 0\)/,
+      /if \(fullUser && fullUser\.allowedModels !== null && fullUser\.allowedModels\.length > 0\)/,
     );
   });
 });

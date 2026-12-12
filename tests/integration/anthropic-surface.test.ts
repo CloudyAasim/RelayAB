@@ -52,7 +52,7 @@ async function seed(): Promise<void> {
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   openKey = (await createApiKey({ userId: open.id, label: "open" })).plainKey;
 
@@ -61,7 +61,7 @@ async function seed(): Promise<void> {
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   narrowKey = (
     await createApiKey({ userId: narrow.id, label: "narrow", allowedModels: ["client-m"] })

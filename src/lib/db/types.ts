@@ -115,23 +115,34 @@ export type OpenAIFaceFormat = UpstreamFormat;
  *                     rejected until an admin allocates something.
  *  - `quotaUsed`      consumed so far, same unit as `quotaLimit`.
  *  - `maxActiveKeys`  cap on simultaneously enabled keys. `0` = no cap.
- *  - `allowedModels`  models this user may call. `[]` = every model exposed
- *                     by the configured providers.
+ *  - `allowedModels`  models this user may call. `null` = every model exposed
+ *                     by the configured providers; `[]` = none of them.
  *  - `allowedSearchProviders`  the deployment's search services this user may
- *                     use, by their client-visible `serviceId`. `[]` = every
- *                     enabled one. A service's price is its own, so this is
- *                     also the list of vendors the account can be charged by.
+ *                     use, by their client-visible `serviceId`. `null` = every
+ *                     enabled one; `[]` = none. A service's price is its own,
+ *                     so this is also the list of vendors the account can be
+ *                     charged by.
  *  - `allowedPlans`   the subscription plans this user may reach through
  *                     a plan key, by plan id. `[]` = no plan may be keyed.
- *                     one. A plan is a vendor account somebody else already
+ *                     A plan is a vendor account somebody else already
  *                     pays for, so this list is a permission, not a price.
+ *
+ * ## `null` and `[]` are different answers
+ *
+ * Every scope field distinguishes "unrestricted" from "nothing": `null` is
+ * "no restriction was set", and `[]` is a restriction that happens to allow
+ * nothing. Reading `[]` as "all" — which this codebase used to do — makes an
+ * empty selection silently grant everything, so a group created with no
+ * boxes ticked reached the whole catalogue. The "everything" choice is now
+ * carried by `null` explicitly, which only a deliberate toggle produces.
  */
 export const DEFAULT_USER_ALLOCATION = Object.freeze({
   quotaType: "credits" as QuotaType,
   quotaLimit: 0,     // nothing granted yet — admin must allocate
   maxActiveKeys: 0,  // 0 = no cap
-  allowedModels: [] as string[],
-  allowedSearchProviders: [] as string[],
+  // Unrestricted by default; see the `null` vs `[]` note above.
+  allowedModels: null as string[] | null,
+  allowedSearchProviders: null as string[] | null,
   allowedPlans: [] as string[],
 });
 
@@ -161,8 +172,10 @@ export const UserGroupSchema = z.object({
   name: z.string().min(1).max(64),
   description: z.string().nullable().default(null),
   // ----- Access scope, same shape as a user's (see above) -----
-  allowedModels: z.array(z.string()).default([]),
-  allowedSearchProviders: z.array(z.string()).default([]),
+  // `.default(null)` fires only for a missing field, never for an explicit
+  // `null` — so "unrestricted" round-trips instead of collapsing to `[]`.
+  allowedModels: z.array(z.string()).nullable().default(null),
+  allowedSearchProviders: z.array(z.string()).nullable().default(null),
   allowedPlans: z.array(z.string()).default([]),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -201,10 +214,12 @@ export const UserSchema = z.object({
     .default(DEFAULT_USER_ALLOCATION.maxActiveKeys),
   allowedModels: z
     .array(z.string())
-    .default([]),
+    .nullable()
+    .default(null),
   allowedSearchProviders: z
     .array(z.string())
-    .default([]),
+    .nullable()
+    .default(null),
   allowedPlans: z
     .array(z.string())
     .default([]),

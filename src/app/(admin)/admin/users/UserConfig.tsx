@@ -174,17 +174,16 @@ function UserConfigModal({
   );
   const [resetUsage, setResetUsage] = useState(false);
   const [selectedModels, setSelectedModels] = useState<Set<string>>(
-    new Set(user.allowedModels),
+    new Set(user.allowedModels ?? []),
   );
-  // "Every model" is stored as an empty array, which is distinct from an
-  // empty selection (which would lock the account out of everything).
-  const [allModels, setAllModels] = useState(user.allowedModels.length === 0);
-  // Same semantics as the model list: an empty array means "no restriction",
-  // so a stored `[]` is shown as "every service", not as "none selected".
+  // "Every model" is stored as `null`; `[]` is the opposite — none at all —
+  // so an empty selection stays a deliberate empty selection on screen.
+  const [allModels, setAllModels] = useState(user.allowedModels === null);
+  // Same semantics as the model list: `null` = every service, `[]` = none.
   const [selectedSearch, setSelectedSearch] = useState<Set<string>>(
-    new Set(user.allowedSearchProviders),
+    new Set(user.allowedSearchProviders ?? []),
   );
-  const [allSearch, setAllSearch] = useState(user.allowedSearchProviders.length === 0);
+  const [allSearch, setAllSearch] = useState(user.allowedSearchProviders === null);
   // Plans do not follow the models' shape: an empty array means "no plans at
   // all", because a plan is a paid upstream account that is handed out one at a
   // time. There is therefore no "every plan" shortcut — the empty array is the
@@ -207,8 +206,6 @@ function UserConfigModal({
       ? formatNumber(user.quotaUsed, locale)
       : formatCredits(user.quotaUsed, locale);
   const selectionEmpty = !allModels && selectedModels.size === 0;
-  // An empty search grant is not "none" but "all": submitting it unticked would
-  // silently open every service to the account, the opposite of narrowing.
   const searchSelectionEmpty = !allSearch && selectedSearch.size === 0;
 
   function toggleModel(model: string) {
@@ -264,10 +261,10 @@ function UserConfigModal({
     setGroupValue(nextId);
     const group = groups.find((row) => row.id === nextId);
     if (!group) return;
-    setSelectedModels(new Set(group.allowedModels));
-    setAllModels(group.allowedModels.length === 0);
-    setSelectedSearch(new Set(group.allowedSearchProviders));
-    setAllSearch(group.allowedSearchProviders.length === 0);
+    setSelectedModels(new Set(group.allowedModels ?? []));
+    setAllModels(group.allowedModels === null);
+    setSelectedSearch(new Set(group.allowedSearchProviders ?? []));
+    setAllSearch(group.allowedSearchProviders === null);
     setSelectedPlans(new Set(group.allowedPlans));
   }
 
@@ -297,8 +294,9 @@ function UserConfigModal({
             ? Math.round(Number(quotaLimit) * CREDIT_SCALE)
             : Number(quotaLimit),
           ...(resetUsage ? { quotaUsed: 0 } : {}),
-          allowedModels: allModels ? [] : Array.from(selectedModels),
-          allowedSearchProviders: allSearch ? [] : Array.from(selectedSearch),
+          // "All" travels as null — an empty array would mean "none".
+          allowedModels: allModels ? null : Array.from(selectedModels),
+          allowedSearchProviders: allSearch ? null : Array.from(selectedSearch),
           allowedPlans: Array.from(selectedPlans),
           maxActiveKeys: Number(maxActiveKeys),
         }),
@@ -468,7 +466,7 @@ function UserConfigModal({
               same read-only summary the users table renders instead. */}
           {grouped ? (
             <AllowedModelsSummary
-              allowedModels={allModels ? [] : Array.from(selectedModels)}
+              allowedModels={allModels ? null : Array.from(selectedModels)}
               groups={modelGroups}
             />
           ) : (
