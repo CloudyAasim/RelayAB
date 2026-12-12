@@ -31,7 +31,7 @@ async function seedUser() {
     password: "x",
     quotaType: "credits",
     quotaLimit: 10_000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const key = await createApiKey({ userId: user!.id, label: "excl" });
   return { user: user!, key };

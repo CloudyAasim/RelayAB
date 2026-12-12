@@ -104,7 +104,7 @@ async function seed(dialect: "chat" | "anthropic" | "gemini"): Promise<{
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const created = await createApiKey({ userId: user.id, label: "l" });
   await createProvider({

@@ -67,9 +67,10 @@ export interface CreateUserInput {
   quotaType?: "credits" | "tokens";
   quotaLimit?: number;
   maxActiveKeys?: number;
-  allowedModels?: string[];
+  /** `null` = unrestricted; `[]` = no model may be called. */
+  allowedModels?: string[] | null;
   /** The deployment's search services this account may use (see UserSchema). */
-  allowedSearchProviders?: string[];
+  allowedSearchProviders?: string[] | null;
   /** The subscription plans this account may reach (see UserSchema). */
   allowedPlans?: string[];
 }
@@ -90,8 +91,9 @@ export interface UpdateUserInput {
   // Access scope only: while the account is in a group these three are
   // ignored, because the group is the only place they are edited then. Quota
   // and the key cap above stay editable per account even when grouped.
-  allowedModels?: string[];
-  allowedSearchProviders?: string[];
+  // `null` means unrestricted for the two fields that support it.
+  allowedModels?: string[] | null;
+  allowedSearchProviders?: string[] | null;
   allowedPlans?: string[];
 }
 
@@ -112,6 +114,21 @@ async function resolveGroupForCreate(
   const group = await getGroupById(groupId);
   if (!group) throw new GroupNotFoundError(groupId);
   return group;
+}
+
+/**
+ * Merge an access-scope field, keeping `null` distinguishable from "absent".
+ *
+ * `??` is the wrong tool for these fields now that they are nullable: it would
+ * skip a deliberate `null` ("unrestricted") and fall through to the next
+ * value, silently widening a scope the admin narrowed on purpose. Only a
+ * missing field (`undefined`) falls through, and the group — when there is
+ * one — is not a fallback but the winner.
+ */
+function pickScope<T>(groupValue: T | undefined, inputValue: T | undefined, fallback: T): T {
+  if (groupValue !== undefined) return groupValue;
+  if (inputValue !== undefined) return inputValue;
+  return fallback;
 }
 
 // ---------------------------------------------------------------------------
@@ -152,13 +169,24 @@ export async function createUser(input: CreateUserInput): Promise<User> {
       quotaLimit: input.quotaLimit ?? DEFAULT_USER_ALLOCATION.quotaLimit,
       quotaUsed: 0,
       maxActiveKeys: input.maxActiveKeys ?? DEFAULT_USER_ALLOCATION.maxActiveKeys,
-      allowedModels: group?.allowedModels ?? input.allowedModels ?? [],
-      allowedSearchProviders:
-        group?.allowedSearchProviders ??
-        input.allowedSearchProviders ??
+      // A group that resolves wins outright, `null` included: its template is
+      // the account's scope, and falling through to the input on a null group
+      // value would hand the account a wider scope than the group describes.
+      allowedModels: pickScope(
+        group ? group.allowedModels : undefined,
+        input.allowedModels,
+        DEFAULT_USER_ALLOCATION.allowedModels,
+      ),
+      allowedSearchProviders: pickScope(
+        group ? group.allowedSearchProviders : undefined,
+        input.allowedSearchProviders,
         DEFAULT_USER_ALLOCATION.allowedSearchProviders,
-      allowedPlans:
-        group?.allowedPlans ?? input.allowedPlans ?? DEFAULT_USER_ALLOCATION.allowedPlans,
+      ),
+      allowedPlans: pickScope(
+        group ? group.allowedPlans : undefined,
+        input.allowedPlans,
+        DEFAULT_USER_ALLOCATION.allowedPlans,
+      ),
     });
 
     // ATOMIC CONFLICT CHECK + INSERT.
@@ -313,11 +341,21 @@ export async function updateUser(
       quotaLimit: patch.quotaLimit ?? existing.quotaLimit,
       quotaUsed: patch.quotaUsed ?? existing.quotaUsed,
       maxActiveKeys: patch.maxActiveKeys ?? existing.maxActiveKeys,
-      allowedModels: group ? group.allowedModels : (patch.allowedModels ?? existing.allowedModels),
+      allowedModels: group
+        ? group.allowedModels
+        : patch.allowedModels !== undefined
+          ? patch.allowedModels
+          : existing.allowedModels,
       allowedSearchProviders: group
         ? group.allowedSearchProviders
-        : (patch.allowedSearchProviders ?? existing.allowedSearchProviders),
-      allowedPlans: group ? group.allowedPlans : (patch.allowedPlans ?? existing.allowedPlans),
+        : patch.allowedSearchProviders !== undefined
+          ? patch.allowedSearchProviders
+          : existing.allowedSearchProviders,
+      allowedPlans: group
+        ? group.allowedPlans
+        : patch.allowedPlans !== undefined
+          ? patch.allowedPlans
+          : existing.allowedPlans,
       updatedAt: now,
     };
     // Re-validate.

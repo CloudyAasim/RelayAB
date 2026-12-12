@@ -43,7 +43,7 @@ async function seed(
     password: "x",
     quotaType: "credits",
     quotaLimit: 10_000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const key = await createApiKey({ userId: user.id, label: "raw" });
   const provider = await createMediaProvider({

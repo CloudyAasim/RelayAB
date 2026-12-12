@@ -37,7 +37,7 @@ async function setupUserAndKey() {
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const result = await createApiKey({ userId: u.id, label: "l" });
   return { key: result.key, user: (await getUserById(u.id))! };

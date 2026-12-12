@@ -12,7 +12,8 @@ import { KeyRound, Plus } from "lucide-react";
 export interface UserAllocation {
   maxActiveKeys: number;
   activeKeyCount: number;
-  allowedModels: string[];
+  /** `null` = every model; `[]` = none. */
+  allowedModels: string[] | null;
 }
 
 interface Props {
@@ -158,8 +159,10 @@ export function CreateKeyButton({
               <div className="flex justify-between">
                 <span className="text-muted-foreground">{t("dashboard.createKey.inheritsModels")}</span>
                 <span className="font-medium text-foreground">
-                  {allocation && allocation.allowedModels.length > 0
-                    ? allocation.allowedModels.join(", ")
+                  {allocation && allocation.allowedModels !== null
+                    ? allocation.allowedModels.length > 0
+                      ? allocation.allowedModels.join(", ")
+                      : t("models.summary.none")
                     : t("dashboard.createKey.allModels")}
                 </span>
               </div>

@@ -20,14 +20,14 @@ import type { ApiKey } from "@/lib/db/types";
  */
 async function setupUserAndKey(
   over: Partial<ApiKey> = {},
-  userOver: { quotaType?: "credits" | "tokens"; quotaLimit?: number; allowedModels?: string[] } = {},
+  userOver: { quotaType?: "credits" | "tokens"; quotaLimit?: number; allowedModels?: string[] | null } = {},
 ): Promise<{ key: ApiKey; user: Awaited<ReturnType<typeof getUserById>> }> {
   const u = await createUser({
     username: "alice-" + Math.random().toString(36).slice(2, 6),
     password: "x",
     quotaType: userOver.quotaType ?? "credits",
     quotaLimit: userOver.quotaLimit ?? 1000,
-    allowedModels: userOver.allowedModels ?? [],
+    allowedModels: userOver.allowedModels ?? null,
   });
   const result = await createApiKey({ userId: u.id, label: "l", ...over });
   return { key: result.key, user: await getUserById(u.id) };

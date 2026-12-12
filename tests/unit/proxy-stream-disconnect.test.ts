@@ -34,7 +34,7 @@ async function setup(): Promise<{
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const created = await createApiKey({ userId: u.id, label: "l" });
   await createProvider({

@@ -58,16 +58,20 @@ export function AllowedModelsSummary({
   groups,
   align = "end",
 }: {
-  allowedModels: string[];
+  allowedModels: string[] | null;
   groups: ModelGroup[];
   align?: "start" | "center" | "end";
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
 
-  // "Every model" is stored as an empty array, so the summary has to say so.
-  if (allowedModels.length === 0) {
+  // `null` is "every model"; an empty array is now the opposite — nothing at
+  // all — so the two can no longer share a rendering.
+  if (allowedModels === null) {
     return <span className="font-normal">{t("models.summary.allModels")}</span>;
+  }
+  if (allowedModels.length === 0) {
+    return <span className="font-normal text-muted-foreground">{t("models.summary.none")}</span>;
   }
 
   // The kinds this account actually has, and the models the catalogue no

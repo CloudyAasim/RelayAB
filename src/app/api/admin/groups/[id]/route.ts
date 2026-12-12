@@ -36,8 +36,9 @@ async function requireAdmin(): Promise<NextResponse | null> {
 const PatchSchema = z.object({
   name: z.string().trim().min(1).max(64).optional(),
   description: z.string().max(500).nullable().optional(),
-  allowedModels: z.array(z.string()).optional(),
-  allowedSearchProviders: z.array(z.string()).optional(),
+  // `null` = unrestricted; `[]` = nothing. Absent fields keep their value.
+  allowedModels: z.array(z.string()).nullable().optional(),
+  allowedSearchProviders: z.array(z.string()).nullable().optional(),
   allowedPlans: z.array(z.string()).optional(),
 });
 

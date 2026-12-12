@@ -80,10 +80,12 @@ export default async function AssistantPage() {
    * answers, and that fallback belongs to the deployment rather than to any
    * granted service, so it is refused whenever the grant is not empty.
    */
-  const allowedSearch = owner?.allowedSearchProviders ?? [];
+  const allowedSearch = owner?.allowedSearchProviders ?? null;
   const allowedServices = searchServices(searchRows, allowedSearch);
   const deploymentSearchAllowed =
-    searchRows.length === 0 ? allowedSearch.length === 0 : allowedServices.length > 0;
+    searchRows.length === 0
+      ? allowedSearch === null || allowedSearch.length === 0
+      : allowedServices.length > 0;
   const webSearchAvailable =
     searchConfig.enabled &&
     (ownSearch ||

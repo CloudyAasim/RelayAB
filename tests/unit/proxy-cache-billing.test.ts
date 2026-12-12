@@ -28,7 +28,7 @@ async function setup(opts: { cachedInputCost?: number; cacheWriteCost?: number }
     password: "x",
     quotaType: "credits",
     quotaLimit: 1_000_000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const created = await createApiKey({ userId: u.id, label: "l" });
 

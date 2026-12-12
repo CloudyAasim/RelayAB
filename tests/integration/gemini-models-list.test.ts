@@ -17,7 +17,7 @@ import { createProvider } from "@/lib/db/providers";
 import { GET as modelsGET } from "@/app/api/v1beta/models/route";
 
 async function seed(
-  allowedModels: string[] = [],
+  allowedModels: string[] | null = null,
 ): Promise<{ plain: string; keyPlain: string }> {
   const user = await createUser({
     username: "gm-" + Math.random().toString(36).slice(2, 6),

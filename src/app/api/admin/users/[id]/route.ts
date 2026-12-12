@@ -24,8 +24,10 @@ const PatchSchema = z.object({
   quotaLimit: z.number().int().nonnegative().optional(),
   quotaUsed: z.number().int().nonnegative().optional(),
   maxActiveKeys: z.number().int().nonnegative().optional(),
-  allowedModels: z.array(z.string()).optional(),
-  allowedSearchProviders: z.array(z.string()).optional(),
+  // `null` = unrestricted; `[]` = nothing. Absent = keep the current value —
+  // only `!== undefined` merges below can tell the three apart.
+  allowedModels: z.array(z.string()).nullable().optional(),
+  allowedSearchProviders: z.array(z.string()).nullable().optional(),
   allowedPlans: z.array(z.string()).optional(),
 });
 

@@ -233,16 +233,16 @@ export function backendForRows(
 /**
  * Whether an account may use a service it names.
  *
- * An empty list means **no restriction**, the same rule `allowedModels` follows:
- * every account that predates this policy carries `[]`, and reading that as
- * "nothing is allowed" would switch search off for all of them at once.
+ * `null` (or absent) means **no restriction**; `[]` means **none** — the same
+ * rule `allowedModels` follows. Reading `[]` as "all" would make an admin's
+ * deliberate "nothing" silently grant every vendor the deployment pays for.
  */
 export function searchServiceAllowed(
   allowed: readonly string[] | null | undefined,
   serviceId: string,
 ): boolean {
-  const list = allowed ?? [];
-  return list.length === 0 || list.includes(serviceId);
+  if (allowed == null) return true;
+  return allowed.includes(serviceId);
 }
 
 /**
@@ -377,8 +377,8 @@ export async function resolveActiveSearchBackendWithReason(
   const rows = await listSearchProviders();
   if (rows.length === 0) {
     // The environment fallback is not one of the deployment's services, so an
-    // account restricted to a named list has no claim on it.
-    if (opts.allowed && opts.allowed.length > 0) {
+    // account with any explicit grant — even an empty one — has no claim on it.
+    if (opts.allowed != null) {
       return {
         backend: null,
         row: null,
@@ -400,7 +400,7 @@ export async function resolveActiveSearchBackendWithReason(
   const settings = await getSettings();
   return backendForRows(rows, {
     defaultServiceId: settings.searchDefaultServiceId ?? null,
-    ...(opts.allowed ? { allowed: opts.allowed } : {}),
+    ...(opts.allowed !== undefined ? { allowed: opts.allowed } : {}),
   });
 }
 
@@ -466,9 +466,11 @@ export async function resolveSearchBackendForUser(
   const own = await userSearchBackend(userId);
   if (own) return own;
 
-  // The administrator's grant for this account; `[]` means no restriction.
+  // The administrator's grant for this account. `null` = unrestricted, `[]` =
+  // none of them — an unresolvable account reads as unrestricted, the same
+  // answer `modelAllowedFor` gives when it has no owner to consult.
   const owner = await getUserById(userId);
-  const allowed = owner?.allowedSearchProviders ?? [];
+  const allowed = owner?.allowedSearchProviders ?? null;
 
   const wanted = opts.serviceId?.trim();
   if (wanted) {

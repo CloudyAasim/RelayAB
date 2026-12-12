@@ -157,11 +157,13 @@ export function GroupsList({
                     />
                   </TD>
                   <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
-                    {group.allowedSearchProviders.length === 0
+                    {group.allowedSearchProviders === null
                       ? t("admin.users.allocation.allSearchServicesToggle")
-                      : t("admin.groups.countSelected", {
-                          count: group.allowedSearchProviders.length,
-                        })}
+                      : group.allowedSearchProviders.length === 0
+                        ? t("models.summary.none")
+                        : t("admin.groups.countSelected", {
+                            count: group.allowedSearchProviders.length,
+                          })}
                   </TD>
                   <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
                     {group.allowedPlans.length === 0

@@ -34,7 +34,7 @@ async function seed(): Promise<{ key: string; restrictedKey: string }> {
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const openKey = await createApiKey({ userId: open.id, label: "open" });
 

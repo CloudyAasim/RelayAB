@@ -38,7 +38,7 @@ async function setupChat(): Promise<{ key: Awaited<ReturnType<typeof createApiKe
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const r = await createApiKey({ userId: u.id, label: "l" });
   await createProvider({
@@ -58,7 +58,7 @@ async function setupAnthropic(): Promise<{ key: Awaited<ReturnType<typeof create
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: [],
+    allowedModels: null,
   });
   const r = await createApiKey({ userId: u.id, label: "l" });
   await createProvider({

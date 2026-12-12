@@ -61,14 +61,12 @@ export function GroupForm({
   const [selectedModels, setSelectedModels] = useState<Set<string>>(
     new Set(group?.allowedModels ?? []),
   );
-  // Empty array = every model, exactly as it reads on an account.
-  const [allModels, setAllModels] = useState((group?.allowedModels.length ?? 0) === 0);
+  // `null` = every model (and the default for a new group); `[]` = none.
+  const [allModels, setAllModels] = useState(group?.allowedModels == null);
   const [selectedSearch, setSelectedSearch] = useState<Set<string>>(
     new Set(group?.allowedSearchProviders ?? []),
   );
-  const [allSearch, setAllSearch] = useState(
-    (group?.allowedSearchProviders.length ?? 0) === 0,
-  );
+  const [allSearch, setAllSearch] = useState(group?.allowedSearchProviders == null);
   const [selectedPlans, setSelectedPlans] = useState<Set<string>>(
     new Set(group?.allowedPlans ?? []),
   );
@@ -135,8 +133,9 @@ export function GroupForm({
           body: JSON.stringify({
             name: trimmedName,
             description: description.trim() || null,
-            allowedModels: allModels ? [] : Array.from(selectedModels),
-            allowedSearchProviders: allSearch ? [] : Array.from(selectedSearch),
+            // "All" travels as null — an empty array would mean "none".
+            allowedModels: allModels ? null : Array.from(selectedModels),
+            allowedSearchProviders: allSearch ? null : Array.from(selectedSearch),
             allowedPlans: Array.from(selectedPlans),
           }),
         },

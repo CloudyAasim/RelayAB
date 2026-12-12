@@ -36,7 +36,11 @@ describe("credit pool defaults", () => {
     expect(DEFAULT_USER_ALLOCATION.quotaType).toBe("credits");
     expect(DEFAULT_USER_ALLOCATION.quotaLimit).toBe(0);
     expect(DEFAULT_USER_ALLOCATION.maxActiveKeys).toBe(0);
-    expect(DEFAULT_USER_ALLOCATION.allowedModels).toEqual([]);
+    // `null`, not `[]`: an account with no credits and no keys cannot call
+    // anything anyway, so its model scope stays unrestricted until an admin
+    // names one. `[]` would mean "not even one model", and a brand-new account
+    // that merely lacks an allocation would then also lack a working key.
+    expect(DEFAULT_USER_ALLOCATION.allowedModels).toBeNull();
   });
 
   it("createUser starts the account with an empty, unspent pool", async () => {
@@ -224,9 +228,28 @@ describe("model access is owned by the account", () => {
     expect(r.reason).toBe("model_not_allowed");
   });
 
-  it("an account-wide whitelist still allows every model when empty", async () => {
+  it("an unrestricted account (null) still allows every model", async () => {
     const u = await createUser({
       username: "kate",
+      password: "longenoughpw",
+      quotaLimit: 1000,
+      allowedModels: null,
+    });
+    const { key } = await createApiKey({ userId: u.id, label: "any" });
+    const owner = (await getUserById(u.id))!;
+
+    const r = checkKeyStatus({
+      key,
+      user: owner,
+      requestedModel: "whatever-model",
+      now: NOW,
+    });
+    expect(r.ok).toBe(true);
+  });
+
+  it("an account restricted to nothing ([]) allows no model at all", async () => {
+    const u = await createUser({
+      username: "liam",
       password: "longenoughpw",
       quotaLimit: 1000,
       allowedModels: [],
@@ -240,6 +263,6 @@ describe("model access is owned by the account", () => {
       requestedModel: "whatever-model",
       now: NOW,
     });
-    expect(r.ok).toBe(true);
+    expect(r.reason).toBe("model_not_allowed");
   });
 });
