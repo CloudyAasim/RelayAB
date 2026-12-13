@@ -909,7 +909,7 @@ const zhCN: Dict = {
 
   // ===== Subscription plans (verbatim passthrough) =====
   "admin.plans.title": "套餐",
-  "admin.plans.new": "添加服务商",
+  "admin.plans.new": "添加套餐",
   "admin.plans.edit": "编辑套餐",
   "admin.plans.empty": "还没有套餐。",
   "admin.plans.empty.description":
@@ -2911,7 +2911,7 @@ const en: Dict = {
   "admin.keys.title": "API keys",
   // ===== Media providers (declarative adapter protocol) =====
   "admin.mediaProviders.title": "Media providers",
-  "admin.mediaProviders.new": "New provider",
+  "admin.mediaProviders.new": "Add provider",
   "admin.mediaProviders.edit": "Edit",
   "admin.mediaProviders.empty": "No media providers yet.",
   "admin.mediaProviders.name": "Name",
@@ -2941,7 +2941,7 @@ const en: Dict = {
 
   // ===== Subscription plans (verbatim passthrough) =====
   "admin.plans.title": "Plans",
-  "admin.plans.new": "New plan",
+  "admin.plans.new": "Add plan",
   "admin.plans.edit": "Edit plan",
   "admin.plans.empty": "No plans yet.",
   "admin.plans.empty.description":
@@ -3085,7 +3085,7 @@ const en: Dict = {
   "announcements.detail.description": "The full notice.",
 
   // ===== Admin Providers =====
-  "admin.providers.create": "Add Upstream Provider",
+  "admin.providers.create": "Add provider",
   "admin.providers.create.desc": "The API key is encrypted with AES-256-GCM before being stored.",
   "admin.providers.create.name": "Name",
   "admin.providers.create.baseUrl": "Base URL",
@@ -3135,7 +3135,7 @@ const en: Dict = {
     "No protocol declared yet — this provider would answer nothing.",
 
   "admin.providers.syncHint": "Fetches with the saved configuration; save first if you changed the URL or key",
-  "admin.providers.edit": "Edit Provider",
+  "admin.providers.edit": "Edit provider",
   "admin.providers.edit.leaveBlank": "Leave blank to keep unchanged",
   // Admin settings
   "admin.settings.title": "Settings",
@@ -3152,7 +3152,7 @@ const en: Dict = {
   "searchTemplates.openai-compatible.description":
     "Any endpoint with the OpenAI-compatible search shape: POST to the address you give, Bearer auth, {query, limit} in, {results:[{title,url,snippet}]} out",
   "admin.searchProviders.title": "Search providers",
-  "admin.searchProviders.new": "Add search provider",
+  "admin.searchProviders.new": "Add provider",
   "admin.searchProviders.empty": "No search providers yet",
   "admin.searchProviders.emptyHint": "The web-search backend shared by the assistant and /v1/search.",
   "admin.searchProviders.name": "Name",
