@@ -256,7 +256,9 @@ export function CreateProviderButton({ onCreated }: Props) {
       >
         {t("admin.providers.create")}
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={t("admin.providers.create")}>
+      {/* Same form as the edit dialog, so it gets the same width: the four
+          "add service provider" dialogs are all `wide` now. */}
+      <Modal open={open} onClose={() => setOpen(false)} title={t("admin.providers.create")} wide>
         <form onSubmit={onSubmit} className="space-y-4">
           <ProviderForm
             form={form}
