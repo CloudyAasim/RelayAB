@@ -143,4 +143,8 @@ jobs:
           # code instead — and fail, because the Dokku app's own history is on
           # master and the push is rejected as non-fast-forward.
           branch: server
+          # History rewrites (e.g. stripping a trailer from old commits) make
+          # the Dokku remote's copy non-fast-forward; force-push keeps deploys
+          # working through them. On a normal push --force is a no-op.
+          git_push_flags: --force
 
