@@ -1,6 +1,6 @@
 # 模型适配协议（媒体能力 · specVersion 1）
 
-> 新增或调整 **图片 / 视频 / 语音 / 音乐** 供应商时，只改后台里的 JSON，**不改代码、不重新部署**。
+> 新增或调整 **图片 / 视频 / 语音 / 音乐** 服务商时，只改后台里的 JSON，**不改代码、不重新部署**。
 >
 > 后台路径：`/admin/media-providers`　协议全文：本文　示例模板：后台的「导入模板」按钮
 
@@ -242,7 +242,7 @@
 
 #### 0.3.11 引擎明确不做的事
 
-- **不重试、不换供应商、不降级**（媒体按件计费，重试可能重复扣费）
+- **不重试、不换服务商、不降级**（媒体按件计费，重试可能重复扣费）
 - **不做任何编解码**，除非 item 声明了 `encoding`
 - **不缓存、不存储、不管理产物过期**（上游 URL 有效期由厂商定，MiniMax 是 24 小时）
 - **不做多步兑换**（`$fetch` 只有一步）
@@ -299,7 +299,7 @@
 | `capability` | 枚举 | ✅ | `image.generate` `image.edit` `video.generate` `audio.tts` `audio.stt` `music.generate` |
 | `displayName` | string | — | 后台显示名 |
 | `models` | string[] | 条件必填 | 本 spec 服务的**客户端模型名**。**同一 capability 出现多份时每份都必须写**（§3.4） |
-| `baseUrl` | http(s) URL | — | 覆盖供应商 `baseUrl`（换区域/域名） |
+| `baseUrl` | http(s) URL | — | 覆盖服务商 `baseUrl`（换区域/域名） |
 | `transport` | object | ✅ | 见 0.3.2 |
 | `auth` | object | ✅ | 见 0.3.2 |
 | `request` | 映射树 | — | 上游请求体 |
@@ -511,7 +511,7 @@ binary/stream/sse 回传、空结果检测、按 `successCount` 计费。
 
 **不会做**（别写 spec 假设它会）：
 
-- **不重试、不故障转移、不换供应商**——媒体按件计费，自动重试可能重复扣费。
+- **不重试、不故障转移、不换服务商**——媒体按件计费，自动重试可能重复扣费。
 - **不做任何编解码，除非你声明了 `encoding`**。
 - **不缓存、不存储产物**、不过期管理——上游给的 URL 有效期由厂商决定（MiniMax 24 小时）。
 - **不做多步兑换**：`$fetch` 只有一步（id → url）。
@@ -669,7 +669,7 @@ pnpm spec-check my-specs.json
 - [ ] 输出是两个独立 JSON 块，`specs` 是一个平铺数组？
 - [ ] 每份 spec 的 `specVersion` 是 `1`？
 - [ ] 同一 capability 的多份 spec 都写了 `models`，且无模型被重复声明？
-- [ ] **整个供应商里最多一份 spec 不写 `models`**（目录只能取第一份，两份未限定就会把模型标错能力，§3.4）？
+- [ ] **整个服务商里最多一份 spec 不写 `models`**（目录只能取第一份，两份未限定就会把模型标错能力，§3.4）？
 - [ ] 用了 `$file` 就一定写了 `transport.contentType: "multipart/form-data"`（不写等于 JSON，保存报错，§6.2）？
 - [ ] `metadata.sizes` 里每个尺寸在请求里都有映射？（没有的话客户端选了会静默回落到默认比例）？
 - [ ] 厂商 `required:` 逐条对过，没有对应入参的字段用了 `$firstPresent` 兜默认？**（贴原文）**
@@ -723,7 +723,7 @@ pnpm spec-check my-specs.json
 
 ## 1. 五分钟看懂
 
-一个**媒体供应商** = 一个 `baseUrl` + 一把密钥 + 一组模型（客户端模型名 → 上游模型名 + 单价）
+一个**媒体服务商** = 一个 `baseUrl` + 一把密钥 + 一组模型（客户端模型名 → 上游模型名 + 单价）
 + 若干份 **spec**。一份 spec 描述「某一类能力怎么翻译」：
 
 ```
@@ -756,7 +756,7 @@ pnpm spec-check my-specs.json
 
 ## 3. 数据模型
 
-### 3.1 媒体供应商（与聊天 Provider 是两套实体）
+### 3.1 媒体服务商（与聊天 Provider 是两套实体）
 
 ```
 MediaProvider {
@@ -784,7 +784,7 @@ MediaProvider {
   "capability": "image.generate",      // 必填，见 §3.3
   "displayName": "MiniMax Image",      // 选填，后台显示用
   "models": ["minimax-image-01"],       // 选填，见 §3.4
-  "baseUrl": "https://api.minimax.io", // 选填，覆盖供应商 baseUrl（换区域/域名）
+  "baseUrl": "https://api.minimax.io", // 选填，覆盖服务商 baseUrl（换区域/域名）
   "transport": { ... },                 // 必填，见 §5
   "auth": { ... },                      // 必填，见 §5
   "request":  { ... },                  // 映射树，见 §6
@@ -811,13 +811,13 @@ MediaProvider {
 | `audio.stt` | `/v1/audio/transcriptions` | `text` |
 | `music.generate` | `/v1/audio/music` | 同视频 |
 
-### 3.4 一个供应商里可以有多份同能力 spec
+### 3.4 一个服务商里可以有多份同能力 spec
 
 厂商常同时提供两套接口（MiniMax 视频有 V1 和 V2），**必须能共存**。做法是给每份 spec
 一个 `models` 列表，声明它服务哪些**客户端模型名**：
 
 ```jsonc
-// 同一个供应商里的两份 video.generate
+// 同一个服务商里的两份 video.generate
 { "capability": "video.generate", "models": ["minimax-hailuo-02","minimax-t2v-01"], "transport": {"path": "/v1/video_generation"} , … }
 { "capability": "video.generate", "models": ["minimax-h3"],                  "transport": {"path": "/v2/video_generation"} , … }
 ```
@@ -825,7 +825,7 @@ MediaProvider {
 选路规则：先找 `models` 里含该模型的 spec；找不到再找**没写 `models`** 的 spec
 （视作「这个能力我全都接」）；都没有才算不支持。
 
-> **所以一个供应商里最多只能有一份不写 `models` 的 spec**——不管能力是否相同。
+> **所以一个服务商里最多只能有一份不写 `models` 的 spec**——不管能力是否相同。
 > 两份未限定时，每个模型都会同时命中它们，目录只能取第一份，于是
 > `asr-1.0` 会被标成 `audio.tts`（能力、modes、async 全错），而**调用本身照常成功**，
 > 不报任何错。
@@ -1341,7 +1341,7 @@ upstream returned 2xx but the spec's response mapping produced no items — chec
 
 ---
 
-## 9. 异步供应商
+## 9. 异步服务商
 
 ```jsonc
 "async": {
@@ -1452,7 +1452,7 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
 - **不执行任何代码**：只有声明式原语，没有 `eval`，没有插件上传。
   这是刻意的取舍——代价是遇到表达不了的厂商只能**扩展引擎原语**（改代码），
   而不是给单个厂商写适配器。
-- spec 只能请求**自己供应商的 origin**：`baseUrl`、`spec.baseUrl`、`transport.path` 都是
+- spec 只能请求**自己服务商的 origin**：`baseUrl`、`spec.baseUrl`、`transport.path` 都是
   运营者配置，引擎会重新校验 origin，防止把网关变成开放代理。
 - `$fetch` 复用同一套 origin 校验和鉴权。
 - 每次调用跟随上游的 `retry`？**不跟随**：媒体调用计费按件，重试可能重复扣费。
@@ -1466,7 +1466,7 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
 | 现象 | 多半是 |
 | --- | --- |
 | 404 `model_not_found` | 该客户端模型名没配，或 `enabled: false` |
-| 400 `capability_not_supported` | 这个供应商没有该能力的 spec（或 `models` 没覆盖该模型） |
+| 400 `capability_not_supported` | 这个服务商没有该能力的 spec（或 `models` 没覆盖该模型） |
 | 400 `n_too_large` | 超过 `limits.maxN` |
 | 502 `upstream_unreachable` | baseUrl/路径错、DNS、厂商挂了 |
 | 502 `upstream_contract_mismatch` | **响应映射路径写错**，或模型真的没产出 |
@@ -1483,7 +1483,7 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
 | 限制 | 说明 |
 | --- | --- |
 | 异步上限由 spec 决定 | 轮询在请求内完成；等待期间向客户端发心跳，代理的空闲超时不会掐断它，**`limits.timeoutMs` 是会被兑现的期限**。它**不是**由我们的某个上限决定的（3500000 只是笔误提示，不拒绝保存），也不再有任何 serverless/宿主的 300 秒说法 |
-| 不跨 spec 组合 | 一个供应商内可以按模型选 spec，但不能把两份 spec 的请求**拼**在一起 |
+| 不跨 spec 组合 | 一个服务商内可以按模型选 spec，但不能把两份 spec 的请求**拼**在一起 |
 | `$fetch` 只支持一步 | id → url 可以；「A 换 B 再换 C」不行 |
 | 不拼接流式音频 | `responseMode: "sse"` 只汇总 **url 类** items；跨事件拼接音频字节流不支持 |
 | 无对象存储 | 上传图片要转成 URL 得自己先传好，再用常量或 `$firstPresent` 引用（§17.6） |
@@ -1637,7 +1637,7 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
 
 ### 16.3 V2 视频：不同端点、不同请求形状、不同错误体系
 
-和 16.2 **并存于同一个供应商**，靠 `models` 分流。
+和 16.2 **并存于同一个服务商**，靠 `models` 分流。
 
 ```jsonc
 {
@@ -1923,7 +1923,7 @@ src/lib/media/spec.ts                    协议类型 + parseMediaSpec + validat
 src/lib/media/engine.ts                  引擎：作用域、原语、上游调用、编码归一、错误、异步
 src/lib/media/handler.ts                 鉴权 → 解析 → 额度 → 执行 → 计费
 src/lib/media/seeds.ts                   内置模板（MiniMax 图/视频V1+V2/语音、OpenAI 音频、通用异步视频）
-src/lib/db/media-providers.ts            媒体供应商仓储 + 按模型选 spec
+src/lib/db/media-providers.ts            媒体服务商仓储 + 按模型选 spec
 src/app/api/v1/{images,videos,audio}/…   六个对外端点
 src/app/api/admin/media-providers/…      管理端点
 src/app/(admin)/admin/media-providers/   后台页面（spec 编辑器 + 模板按钮）

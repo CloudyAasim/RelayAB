@@ -259,7 +259,7 @@ function validate(input: {
     }
     const auth = spec.auth;
     if (auth && auth.type !== "none" && auth.required !== false && !input.apiKey.trim()) {
-      issues.push(`${spec.displayName ?? spec.vendor ?? "该提供商"} requires an API key`);
+      issues.push(`${spec.displayName ?? spec.vendor ?? "该服务商"} requires an API key`);
     }
   } else {
     const template = searchTemplateByKind(input.kind);

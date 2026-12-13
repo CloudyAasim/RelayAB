@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input, Textarea } from "@/components/ui/Input";
+import { InfoHint } from "@/components/ui/InfoHint";
 import { Select } from "@/components/ui/Select";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
@@ -222,6 +223,7 @@ export function PlanForm({ plan, onSaved }: Props) {
         <Select
           id="plan-kind"
           label={t("admin.plans.kind")}
+          labelHint={t("admin.plans.kind.hint")}
           value={kind}
           onChange={(e) => setKind(e.target.value as PlanKind)}
         >
@@ -233,13 +235,20 @@ export function PlanForm({ plan, onSaved }: Props) {
         </Select>
       </div>
 
-      {/* Under the pair rather than under the select: the note is about the
-          kind, but half a column would wrap it into a paragraph nobody reads. */}
-      <p className="text-xs text-muted-foreground">{t("admin.plans.kind.hint")}</p>
-
-      <div className="space-y-1">
-        <p className="text-sm font-medium text-foreground">{t("admin.plans.upstreams")}</p>
-        <p className="text-xs text-muted-foreground">{t("admin.plans.upstreams.hint")}</p>
+      <div>
+        <p className="flex items-center gap-1 text-sm font-medium text-foreground">
+          {t("admin.plans.upstreams")}
+          <InfoHint
+            text={
+              <>
+                {t("admin.plans.upstreams.hint")}
+                <br />
+                {t("admin.plans.baseUrl.hint")}
+              </>
+            }
+            label={t("admin.plans.upstreams")}
+          />
+        </p>
       </div>
 
       <div className="space-y-3">
@@ -252,7 +261,7 @@ export function PlanForm({ plan, onSaved }: Props) {
                 <div className="grid flex-1 grid-cols-2 gap-3">
                   <Input
                     label={t("admin.plans.upstream.host")}
-                    hint={t("admin.plans.upstream.host.hint")}
+                    labelHint={t("admin.plans.upstream.host.hint")}
                     value={row.host}
                     onChange={(e) => updateRow(row.key, { host: e.target.value })}
                     placeholder="agent.example.com"
@@ -291,7 +300,7 @@ export function PlanForm({ plan, onSaved }: Props) {
               <div className="space-y-2">
                 <Textarea
                   label={t("admin.plans.probePath")}
-                  hint={t("admin.plans.probePath.hint")}
+                  labelHint={t("admin.plans.probePath.hint")}
                   value={row.probePath}
                   onChange={(e) => updateRow(row.key, { probePath: e.target.value })}
                   rows={1}
@@ -326,8 +335,6 @@ export function PlanForm({ plan, onSaved }: Props) {
         {t("admin.plans.upstream.add")}
       </Button>
 
-      <p className="text-xs text-muted-foreground">{t("admin.plans.baseUrl.hint")}</p>
-
       <Input
         label={
           editing
@@ -343,7 +350,7 @@ export function PlanForm({ plan, onSaved }: Props) {
       <div className="grid grid-cols-2 gap-4">
         <Input
           label={t("admin.plans.priority")}
-          hint={t("admin.plans.priority.hint")}
+          labelHint={t("admin.plans.priority.hint")}
           type="number"
           value={priority}
           onChange={(e) => setPriority(e.target.value)}

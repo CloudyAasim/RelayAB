@@ -1144,7 +1144,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_media_provider_update.mode": {
     "zh-CN":
-      "接入模式，不传则不改：spec（适配协议，客户端按 OpenAI 形状调用，由 spec 翻译给供应商）、" +
+      "接入模式，不传则不改：spec（适配协议，客户端按 OpenAI 形状调用，由 spec 翻译给服务商）、" +
       "passthrough（原样透传，不翻译，走 /v1/raw/…）。",
     en:
       "The access mode; omitted means no change: spec (the client speaks the OpenAI shape and the " +
@@ -1287,7 +1287,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_media_provider_create.mode": {
     "zh-CN":
-      "接入模式：spec（适配协议，客户端按 OpenAI 形状调用，由 spec 翻译给供应商）、" +
+      "接入模式：spec（适配协议，客户端按 OpenAI 形状调用，由 spec 翻译给服务商）、" +
       "passthrough（原样透传，不翻译，走 /v1/raw/…）；不传按 spec。",
     en:
       "The access mode: spec (the client speaks the OpenAI shape and the spec translates it to the " +
@@ -1330,7 +1330,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "list_search_providers": {
     "zh-CN":
-      "列出所有搜索提供商（网页搜索的后端），包括它们当前实际请求的地址、用的协议（spec）、" +
+      "列出所有搜索服务商（网页搜索的后端），包括它们当前实际请求的地址、用的协议（spec）、" +
       "以及与内置模板的差异。\n" +
       "**地址那一行是最终生效的地址** —— 旧记录的地址按旧规则解释，新记录按协议解释，别自己推断。\n" +
       "改某一份 spec 前用 full=true 取回完整 JSON。",
@@ -1379,7 +1379,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_search_provider_create": {
     "zh-CN":
-      "提出一次「新建搜索提供商」的变更，管理员在界面上确认并补填 API 密钥后才会真正创建。\n" +
+      "提出一次「新建搜索服务商」的变更，管理员在界面上确认并补填 API 密钥后才会真正创建。\n" +
       "这个工具不接收密钥，也不该向用户索取 —— 密钥由管理员在确认时自己填。\n" +
       "**优先用内置模板**：kind 填 searxng / tavily / brave，工具会带上对应的默认协议；" +
       "只有在接一个没有模板的厂商时才自己写 spec。",
@@ -1438,7 +1438,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_search_provider_update": {
     "zh-CN":
-      "提出一次搜索提供商配置变更，同样需要管理员确认才执行。只能改已存在的搜索提供商，不能新建。\n" +
+      "提出一次搜索服务商配置变更，同样需要管理员确认才执行。只能改已存在的搜索服务商，不能新建。\n" +
       "只写要改的字段，其余原样保留。spec 是整份替换 —— " +
       "要改就先用 list_search_providers(full=true) 取回现状再改。",
     en:
@@ -1577,7 +1577,7 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
     en: "No media provider with the id {providerId}.",
   },
   searchProviderNotFound: {
-    "zh-CN": "找不到搜索提供商 {providerId}。",
+    "zh-CN": "找不到搜索服务商 {providerId}。",
     en: "No search provider with the id {providerId}.",
   },
   noProviders: {
@@ -1875,7 +1875,7 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
     "zh-CN":
       "这个部署没有配置任何搜索后端。" +
       "请告诉用户：请在「AI 助手 → 设置」里配置他自己的" +
-      "OpenAI 兼容搜索服务，或请管理员在「管理台 → 搜索」里添加一个提供商。" +
+      "OpenAI 兼容搜索服务，或请管理员在「管理台 → 搜索」里添加一个服务商。" +
       "不要凭记忆补搜索结果。",
     en:
       "This deployment has no search backend configured. " +
@@ -1890,7 +1890,7 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
   searchBackendMissing: {
     "zh-CN":
       "没有可用的搜索后端。请在「AI 助手 → 设置」里配置你自己的搜索服务" +
-      "（OpenAI 兼容的搜索接口），或请管理员在「管理台 → 搜索」里添加一个提供商" +
+      "（OpenAI 兼容的搜索接口），或请管理员在「管理台 → 搜索」里添加一个服务商" +
       "——网页搜索也可以由管理员用 TAVILY_API_KEY / BRAVE_SEARCH_API_KEY / SEARXNG_URL 配置。" +
       "没配置之前不要声称自己「搜索过」。",
     en:

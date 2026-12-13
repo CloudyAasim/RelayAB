@@ -4716,7 +4716,7 @@ async function proposeSearchProviderCreate(
     actionId: action.id,
     status: "pending",
     message:
-      "新建请求已生成。还需要管理员在界面上补填 API 密钥并确认，才会产生搜索提供商。请把下面这份内容告诉用户。",
+      "新建请求已生成。还需要管理员在界面上补填 API 密钥并确认，才会产生搜索服务商。请把下面这份内容告诉用户。",
     diff,
   });
 }
@@ -4775,7 +4775,7 @@ async function proposeSearchProviderUpdate(
  * The before/after a search-provider create shows: nothing, then everything.
  */
 function renderSearchCreateDiff(spec: Record<string, unknown>, summary: string): string {
-  const lines = [`新增搜索提供商：${summary}`, ""];
+  const lines = [`新增搜索服务商：${summary}`, ""];
   for (const [key, value] of Object.entries(spec)) {
     if (key === "spec") {
       lines.push("  spec：");

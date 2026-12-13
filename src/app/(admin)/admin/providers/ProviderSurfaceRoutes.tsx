@@ -21,6 +21,7 @@
  * The three options are the whole decision, and the row says it in one place.
  */
 import { useT } from "@/components/i18n/I18nProvider";
+import { InfoHint } from "@/components/ui/InfoHint";
 import { Input } from "@/components/ui/Input";
 import { SURFACES } from "@/lib/protocol/text-specs";
 import {
@@ -135,13 +136,11 @@ export function ProviderSurfaceRoutes({
                 <div className="mt-2 pl-1">
                   <Input
                     label={t("admin.providers.routes.anthropicBaseUrl")}
+                    labelHint={t("admin.providers.routes.anthropicBaseUrlHint")}
                     value={anthropicBaseUrl ?? ""}
                     onChange={(e) => onAnthropicBaseUrlChange(e.target.value)}
                     placeholder="https://api.agnes-ai.cn"
                   />
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("admin.providers.routes.anthropicBaseUrlHint")}
-                  </p>
                 </div>
               )}
             </div>
@@ -185,9 +184,12 @@ export function ProviderUpstreamDialects({
 
   return (
     <div className={className}>
-      <p className="mb-1 text-sm font-medium">{t("admin.providers.routes.upstream.title")}</p>
-      <p className="mb-3 text-xs text-muted-foreground">
-        {t("admin.providers.routes.upstream.hint")}
+      <p className="mb-3 flex items-center gap-1 text-sm font-medium">
+        {t("admin.providers.routes.upstream.title")}
+        <InfoHint
+          text={t("admin.providers.routes.upstream.hint")}
+          label={t("admin.providers.routes.upstream.title")}
+        />
       </p>
       <div className="flex flex-wrap gap-2">
         {DIALECTS.map((dialect) => {

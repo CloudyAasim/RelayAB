@@ -102,9 +102,9 @@ const SCENES = [
   ["dashboard-key-menu", "/dashboard", "user", clickButton(/^操作：UI 审计密钥$/)],
   ["admin-create-user", "/admin/users", "admin", clickButton(/新建用户/)],
   ["admin-user-menu", "/admin/users", "admin", clickButton(/^操作：uiuser$/)],
-  ["admin-create-provider", "/admin/providers", "admin", clickButton(/添加上游提供商/)],
-  ["admin-create-media", "/admin/media-providers", "admin", clickButton(/新增供应商/)],
-  ["admin-create-search", "/admin/search", "admin", clickButton(/新增搜索提供商/)],
+  ["admin-create-provider", "/admin/providers", "admin", clickButton(/添加上游服务商/)],
+  ["admin-create-media", "/admin/media-providers", "admin", clickButton(/新增服务商/)],
+  ["admin-create-search", "/admin/search", "admin", clickButton(/新增搜索服务商/)],
   ["admin-create-key", "/admin/keys", "admin", clickButton(/新建接口密钥/)],
   ["admin-create-announcement", "/admin/announcements", "admin", clickButton(/发布公告/)],
   ["admin-announcement-menu", "/admin/announcements", "admin", clickTitle("编辑")],
@@ -262,7 +262,7 @@ async function seed(contexts, problems) {
   /**
    * Idempotent by name.
    *
-   * Every run used to POST another "UI 审计提供商", so the model-notes page grew
+   * Every run used to POST another "UI 审计服务商", so the model-notes page grew
    * one duplicate row group per screenshot pass and the shots stopped looking
    * like a deployment. Existing rows are reused instead.
    */
@@ -283,9 +283,9 @@ async function seed(contexts, problems) {
     }
   };
 
-  if (!(await exists(contexts.admin.request, "/api/admin/providers", "UI 审计提供商"))) {
+  if (!(await exists(contexts.admin.request, "/api/admin/providers", "UI 审计服务商"))) {
     await post(contexts.admin.request, "/api/admin/providers", {
-      name: "UI 审计提供商",
+      name: "UI 审计服务商",
       kind: "openai",
       baseUrl: "https://api.example.com/v1",
       apiKey: "sk-ui-audit",

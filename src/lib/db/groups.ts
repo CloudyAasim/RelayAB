@@ -49,7 +49,10 @@ export class GroupNotFoundError extends Error {
 export interface CreateGroupInput {
   name: string;
   description?: string | null;
-  /** `null` = unrestricted; `[]` = nothing. Absent = unrestricted (default). */
+  /**
+   * `null` = unrestricted; `[]` = nothing. Absent = nothing: a create request
+   * that omits the field must not produce a group that reaches everything.
+   */
   allowedModels?: string[] | null;
   allowedSearchProviders?: string[] | null;
   allowedPlans?: string[];
@@ -87,9 +90,14 @@ export async function createGroup(input: CreateGroupInput): Promise<UserGroup> {
     id: generateId(),
     name: input.name.trim(),
     description: input.description ?? null,
-    allowedModels: input.allowedModels ?? null,
-    allowedSearchProviders: input.allowedSearchProviders ?? null,
-    allowedPlans: input.allowedPlans ?? [],
+    // Absent means "nothing granted", not "everything": a create request that
+    // never mentions these fields must not reach the whole catalogue. `null`
+    // (unrestricted) is only ever written when the caller says so, so the test
+    // is `!== undefined` — `?? []` would also swallow a deliberate null.
+    allowedModels: input.allowedModels !== undefined ? input.allowedModels : [],
+    allowedSearchProviders:
+      input.allowedSearchProviders !== undefined ? input.allowedSearchProviders : [],
+    allowedPlans: input.allowedPlans !== undefined ? input.allowedPlans : [],
     createdAt: now,
     updatedAt: now,
   });

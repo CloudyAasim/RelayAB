@@ -223,7 +223,7 @@ describe("boundaries", () => {
 
 describe("the panel does not carry administrator bookkeeping", () => {
   it("shows neither the deployment's backend facts nor a management link", () => {
-    // 「当前后端：… / 来自搜索提供商列表 / 管理搜索提供商 →」 lived here and
+    // 「当前后端：… / 来自搜索服务商列表 / 管理搜索服务商 →」 lived here and
     // belonged to the operator's page, not to a user's assistant settings.
     expect(PANEL).not.toContain("/admin/search");
     expect(PANEL).not.toContain("webSearch.backendSource");

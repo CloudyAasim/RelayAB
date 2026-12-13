@@ -11,8 +11,8 @@
 管理后台包含以下模块：
 - **用户管理** (`/admin/users`) - 创建、编辑、删除用户
 - **密钥管理** (`/admin/keys`) - 查看、创建、启用/禁用、删除 API Key
-- **上游 Provider** (`/admin/providers`) - 管理 AI 上游提供商配置
-- **媒体 Provider** (`/admin/media-providers`) - 声明式媒体提供商规格
+- **上游 Provider** (`/admin/providers`) - 管理 AI 上游服务商配置
+- **媒体 Provider** (`/admin/media-providers`) - 声明式媒体服务商规格
 - **用量** (`/admin/usage`) - 用量统计
 - **设置** (`/admin/settings`) - 系统全局设置
 - **文档** (`/admin/docs`) - 从仓库渲染的媒体适配协议

@@ -277,7 +277,7 @@ Content-Type: application/json
 
 **用途**：返回该 API Key 可访问的模型列表。
 
-**列表内容** = 管理员启用的提供商所暴露的模型 **∩ 账号白名单 ∩ Key 白名单**（见
+**列表内容** = 管理员启用的服务商所暴露的模型 **∩ 账号白名单 ∩ Key 白名单**（见
 [architecture §6.3](architecture.md)）。也就是说：**列出来的模型一定能调**；没列出来的模型
 调了会被 `403 model_not_allowed` 拒绝。`GET /anthropic/v1/models` 是同一套规则，只是不列媒体模型。
 
@@ -656,7 +656,7 @@ Realtime 客户端调到**。**只服务文本**：音频事件（`input_audio_b
 | --- | --- | --- |
 | `POST /v1/images/generations` | JSON `{model,prompt,n,size,response_format,seed?}` | 文生图，返回 `{created,data:[{url}|{b64_json}]}` |
 | `POST /v1/images/edits` | multipart `image[,image…],prompt,model[,n,size]`（`image` 可重复，1–16 张；`image[]` 同义） | 图生图；每张上传图转成 data URL，作用域里 `$.image` 是第一张、`$.images` 是全部 |
-| `POST /v1/videos/generations` | JSON `{model,prompt[,n,size]}` | 异步供应商在引擎内提交+轮询，客户端只收一次响应 |
+| `POST /v1/videos/generations` | JSON `{model,prompt[,n,size]}` | 异步服务商在引擎内提交+轮询，客户端只收一次响应 |
 | `POST /v1/audio/music` | JSON `{model,prompt[,n]}` | 音乐生成 |
 | `POST /v1/audio/speech` | JSON `{model,input,voice?,speed?}` | TTS，**原样返回音频字节**（≤25MB 输入限制在 transcriptions） |
 | `POST /v1/audio/transcriptions` | multipart `file,model[,language,prompt]` | STT，返回 `{text,id?}` |
@@ -705,21 +705,21 @@ OpenAI 无关。
 | `models` | 这个音色可用的**客户端模型名**列表。`null` = **没有被收窄**，即该 spec 服务的每个模型都能用——这与「不知道」不同 |
 | `source` | `vendor`（厂商接口返回）或 `declared`（运营者在 spec 里写死的） |
 | `narrowedBy` | `models` 是谁给的：`vendor` / `declared` / `null`（没人给） |
-| `provider` | 该条来自哪个 spec：`供应商 id:客户端模型名`（没有则回落到 displayName）。同一供应商有多份 spec 时不会悄悄合并 |
+| `provider` | 该条来自哪个 spec：`服务商 id:客户端模型名`（没有则回落到 displayName）。同一服务商有多份 spec 时不会悄悄合并 |
 
 两种来源都是**一等来源**，不是主备：MiniMax 有 `POST /v1/get_voice`（返回 `system_voice` /
 `voice_cloning` / `voice_generation` 三个分桶，是账号真实音色库，克隆音色首次使用后才出现），
 OpenAI 则**没有**任何列表接口，只能在 spec 里声明。同一 id 两边都有时以厂商为准，
 `models` 也以厂商的收窄为准。
 
-`unavailable[]` 是**读不到**的供应商（名称 + 原因）。它存在的理由：读不到如果不报，客户端看到
+`unavailable[]` 是**读不到**的服务商（名称 + 原因）。它存在的理由：读不到如果不报，客户端看到
 的 `data: []` 会理解成「这个账号没有音色」，并缓存下来。失败不会被缓存，下次调用会重试，
 所以厂商恢复后立刻能读到。
 
 其余规则：
 
 - **不扣费。** 它不产生任何产物，因此不结算；响应里的 `x-ratelimit-*` 与其他 `/v1/*` 一致。
-  唯一的出网请求是各厂商自己的音色列表（读操作），且**每个供应商缓存 5 分钟**（进程内），
+  唯一的出网请求是各厂商自己的音色列表（读操作），且**每个服务商缓存 5 分钟**（进程内），
   过期按服务器时钟判断。
 - **不校验额度余额。** 与 `/v1/credits` 同理：读不花钱，空池不能成为拒绝的理由——而
   「我现在能用什么音色」恰恰是在余额快用完时才会被问的问题。
@@ -729,7 +729,7 @@ OpenAI 则**没有**任何列表接口，只能在 spec 里声明。同一 id �
 
 | 端点 | 说明 |
 | --- | --- |
-| `GET/POST /api/admin/media-providers` | 列出 / 新建媒体供应商（含 spec，保存时校验） |
+| `GET/POST /api/admin/media-providers` | 列出 / 新建媒体服务商（含 spec，保存时校验） |
 | `GET/PATCH/DELETE /api/admin/media-providers/[id]` | 查看 / 改（含替换 spec）/ 删除 |
 
 计费：`models[客户端模型名].pricePerItem × 成功件数`（`pricePerItem` 是**每件多少整数积分**，内部按 0.001 积分单位存储），
@@ -768,7 +768,7 @@ OpenAI 则**没有**任何列表接口，只能在 spec 里声明。同一 id �
 | `POST /v1/tools/search` | `/v1/search` 的另一个名字：同一个接口、同一个价格 |
 | `POST /v1/fetch` | 抓一个网页，返回 Markdown 正文（Bearer 鉴权，**不计费**）；`/v1/tools/fetch` 是同一个接口 |
 | `GET /v1/search/services` | 站点的搜索服务目录（和 `GET /v1/models` 一个道理），`id` 就是搜索请求里 `service` 字段能写的名字 |
-| `GET/PUT /api/admin/search` | 读取 / 保存网页搜索**环境回退价格**，以及**默认搜索服务**（总开关已并入各提供商行的 `enabled`） |
+| `GET/PUT /api/admin/search` | 读取 / 保存网页搜索**环境回退价格**，以及**默认搜索服务**（总开关已并入各服务商行的 `enabled`） |
 | `GET/POST /api/admin/search-providers` | 列出 / 新建搜索后端（SearXNG、Tavily、Brave），每条带自己的每次调用价格与**客户端可见名称** |
 | `GET/PATCH/DELETE /api/admin/search-providers/[id]` | 查看 / 修改 / 删除单个后端；`apiKey` 留空表示保留原密钥。**默认服务是在这里指定的**，面板上默认的那一行带「默认」标记 |
 | `POST /api/admin/search-providers/[id]/test` | 用该后端跑一次查询；**照常计费**（面板上的测试按钮也走同一套结算），停用状态下也能测 |

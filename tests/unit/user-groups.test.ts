@@ -46,11 +46,11 @@ describe("group CRUD", () => {
 
     expect(group.name).toBe("Starter");
     expect(group.description).toBeNull();
-    // A fresh group's model and search scopes are unrestricted (null) — `[]`
-    // would deny its members everything before the admin picks anything.
-    // Plans stay `[]`: that list has no "unrestricted" spelling.
-    expect(group.allowedModels).toBeNull();
-    expect(group.allowedSearchProviders).toBeNull();
+    // A create request that names no scope grants none. "Everything" is `null`
+    // and has to be asked for explicitly (see the test below); the old default
+    // of null meant an admin who ticked nothing silently created an open group.
+    expect(group.allowedModels).toEqual([]);
+    expect(group.allowedSearchProviders).toEqual([]);
     expect(group.allowedPlans).toEqual([]);
     // Quota and the key cap are account resources and have no group column.
     expect(group).not.toHaveProperty("quotaLimit");
@@ -59,6 +59,23 @@ describe("group CRUD", () => {
 
     expect((await getGroupById(group.id))?.id).toBe(group.id);
     expect((await listGroups()).map((row) => row.name)).toEqual(["Starter"]);
+  });
+
+  it("keeps an explicit null as 'everything', distinct from an omitted scope", async () => {
+    // The whole point of the null/[] split: the admin UI sends null when the
+    // "all models" toggle is on, and that must survive the create path.
+    const group = await createGroup({
+      name: "Everything",
+      allowedModels: null,
+      allowedSearchProviders: null,
+    });
+
+    expect(group.allowedModels).toBeNull();
+    expect(group.allowedSearchProviders).toBeNull();
+    expect(await getGroupById(group.id)).toMatchObject({
+      allowedModels: null,
+      allowedSearchProviders: null,
+    });
   });
 
   it("rejects a duplicate name, including a rename onto an existing one", async () => {

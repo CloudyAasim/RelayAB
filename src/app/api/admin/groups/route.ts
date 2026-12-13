@@ -35,6 +35,8 @@ async function requireAdmin(): Promise<NextResponse | null> {
 // Access scope only. Quota and the key cap are account resources, never group fields.
 // On the two nullable fields, `null` = unrestricted and `[]` = nothing — the
 // admin UI sends null to mean "no restriction", and the schema must not eat it.
+// Omitting them is not a third meaning: `createGroup` turns an absent field
+// into `[]`, so a request that names no scope grants none.
 const ScopeFields = {
   allowedModels: z.array(z.string()).nullable().optional(),
   allowedSearchProviders: z.array(z.string()).nullable().optional(),

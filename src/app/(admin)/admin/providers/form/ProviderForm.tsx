@@ -20,6 +20,7 @@
  */
 import type { ReactNode } from "react";
 import { Input } from "@/components/ui/Input";
+import { InfoHint } from "@/components/ui/InfoHint";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { ProviderModeSwitch } from "@/app/(admin)/admin/providers/ProviderModeSwitch";
@@ -37,6 +38,7 @@ export function ProviderForm({
   aboveFields,
   modelsActions,
   modelsHint,
+  modelsLabelHint,
   newRowDefaults,
   apiKeyPlaceholder,
   baseUrlRequired = true,
@@ -46,7 +48,10 @@ export function ProviderForm({
   /** Inserted before the provider's own fields (the template picker). */
   aboveFields?: ReactNode;
   modelsActions?: ReactNode;
+  /** Dynamic feedback under the model editor (fetch status); static
+   *  explanations belong in `modelsLabelHint`, not printed on screen. */
   modelsHint?: ReactNode;
+  modelsLabelHint?: ReactNode;
   newRowDefaults?: { contextLength: number; maxOutputTokens: number };
   apiKeyPlaceholder?: string;
   /** Edit never demands them: a stored key stays valid when the field is blank. */
@@ -76,13 +81,16 @@ export function ProviderForm({
       />
 
       {/*
-        Three configurations, three different halves of the same provider.
+        Two configurations, two different halves of the same provider.
 
         Simple: the route table — which surface answers, and how. Advanced: the
         upstream declared on its own, plus the per-interface parameter rules.
-        Passthrough: nothing is translated at all.
 
-        They are alternatives, so none of them can contradict another on screen.
+        Passthrough is not a third block here: it is a mode on the same switch
+        that shows neither half, because it translates nothing at all.
+
+        The halves are alternatives, so neither can contradict the other on
+        screen.
       */}
       {protocolMode === "simple" && (
         <ProviderSurfaceRoutes
@@ -101,11 +109,6 @@ export function ProviderForm({
           />
           <ProviderInterfacesList textSpecs={values.textSpecs} onTextSpecsChange={setTextSpecs} />
         </>
-      )}
-      {protocolMode === "passthrough" && (
-        <p className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-          {t("admin.providers.routes.passthroughNote")}
-        </p>
       )}
 
       {aboveFields}
@@ -183,8 +186,12 @@ export function ProviderForm({
         and did not send the key. Both forms now carry it.
       */}
       <div>
-        <label className="block text-sm font-medium mb-1.5">
+        <label className="flex items-center gap-1 text-sm font-medium mb-1.5">
           {t("admin.providers.create.headers")}
+          <InfoHint
+            text={t("admin.providers.create.headersHint")}
+            label={t("admin.providers.create.headers")}
+          />
         </label>
         <textarea
           value={values.headers}
@@ -193,7 +200,6 @@ export function ProviderForm({
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-mono"
           placeholder="api-version: 2024-08-01-preview"
         />
-        <p className="mt-1 text-xs text-muted-foreground">{t("admin.providers.create.headersHint")}</p>
       </div>
 
       <ProviderModelsEditor
@@ -201,7 +207,8 @@ export function ProviderForm({
         onChange={setModelRows}
         newRowDefaults={newRowDefaults}
         actions={modelsActions}
-        hint={modelsHint ?? t("admin.providers.syncHint")}
+        hint={modelsHint}
+        labelHint={modelsLabelHint ?? t("admin.providers.syncHint")}
       />
 
       {!specVerdict.ok && protocolMode !== "advanced" && (

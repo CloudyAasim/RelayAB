@@ -139,8 +139,13 @@ describe("the two modes are exclusive, and say so", () => {
     expect(FORM).toContain("ProviderModeSwitch");
     expect(FORM).toContain("ProviderSurfaceRoutes");
     expect(FORM).toContain("ProviderInterfacesList");
-    // And the third configuration: everything passed through untouched.
-    expect(FORM).toContain("protocolMode === \"passthrough\"");
+    // The third configuration — everything passed through untouched — is a
+    // mode of the switch rather than a branch in the form: its explanation is
+    // reference text on the select, so the form never renders it.
+    expect(MODE).toContain("admin.providers.routes.mode.passthroughBody");
+    expect(MODE).toContain("admin.providers.routes.passthroughNote");
+    expect(MODE).toMatch(/labelHint=\{bodies\[mode\]\}/);
+    expect(FORM).not.toContain("admin.providers.routes.passthroughNote");
   });
 
   it("is a native select with the selected mode's sentence under it", () => {

@@ -9,9 +9,11 @@
  * three cards for a while; the cards were clearer than the pill before them,
  * but they were also a second visual language for a choice the rest of the
  * admin uses a dropdown for — and three cards take the top of the dialog away
- * from the fields. The selected mode's own sentence sits under the select, so
- * the explanation did not go with the cards.
+ * from the fields. Each mode's explanation is reference text, not feedback on
+ * what was just picked, so it sits behind the label's (i) instead of taking a
+ * line under the select.
  */
+import type { ReactNode } from "react";
 import { Select } from "@/components/ui/Select";
 import { useT } from "@/components/i18n/I18nProvider";
 
@@ -29,10 +31,16 @@ export function ProviderModeSwitch({
 }) {
   const t = useT();
 
-  const bodies: Record<Mode, string> = {
+  const bodies: Record<Mode, ReactNode> = {
     simple: t("admin.textSpec.mode.simpleBody"),
     advanced: t("admin.textSpec.mode.advancedBody"),
-    passthrough: t("admin.providers.routes.mode.passthroughBody"),
+    passthrough: (
+      <>
+        {t("admin.providers.routes.mode.passthroughBody")}
+        <br />
+        {t("admin.providers.routes.passthroughNote")}
+      </>
+    ),
   };
 
   return (
@@ -40,7 +48,7 @@ export function ProviderModeSwitch({
       label={t("admin.providers.modeLabel")}
       value={mode}
       onChange={(e) => onChange(e.target.value as Mode)}
-      hint={bodies[mode]}
+      labelHint={bodies[mode]}
     >
       <option value="simple">{t("admin.textSpec.mode.simple")}</option>
       <option value="advanced">

@@ -9,7 +9,7 @@
  *   [all_zero] agnes-2.5-flash：输入和输出都是 0，这个模型会完全不计费。
  *   如果它确实免费请确认；否则这是价格没填。
  *
- * The model *was* free — that was the request ("只添加该提供商的免费模型") and the
+ * The model *was* free — that was the request ("只添加该服务商的免费模型") and the
  * zeros were already in the row from an earlier proposal. The check reads the
  * merged state after the write, so a proposal containing nothing but
  * `contextLength` merged the same two zeros back in and tripped the same

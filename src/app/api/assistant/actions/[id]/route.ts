@@ -384,7 +384,7 @@ export async function POST(
     }
 
     if (claimed.kind === "search_provider.update") {
-      if (!claimed.targetId) throw new Error("变更缺少目标搜索提供商 id");
+      if (!claimed.targetId) throw new Error("变更缺少目标搜索服务商 id");
       const patch = payload as z.infer<typeof SearchProviderArgsSchema>;
       const updated = await updateSearchProvider(claimed.targetId, {
         ...(patch.kind !== undefined ? { kind: patch.kind } : {}),
@@ -396,12 +396,12 @@ export async function POST(
         // else is a spec, already checked by `checkProposal` above.
         ...(patch.spec !== undefined ? { spec: patch.spec as never } : {}),
       });
-      if (!updated) throw new Error("找不到该搜索提供商，可能已被删除");
+      if (!updated) throw new Error("找不到该搜索服务商，可能已被删除");
       await setAssistantActionStatus(
         me.id,
         id,
         "applied",
-        `已更新搜索提供商 ${updated.name}（${Object.keys(patch).join(", ") || "无字段"}）`,
+        `已更新搜索服务商 ${updated.name}（${Object.keys(patch).join(", ") || "无字段"}）`,
         "applied",
       );
       return NextResponse.json({ ok: true, data: { status: "applied", providerId: updated.id } });
@@ -423,7 +423,7 @@ export async function POST(
         me.id,
         id,
         "applied",
-        `已新建搜索提供商 ${created.name}`,
+        `已新建搜索服务商 ${created.name}`,
         "applied",
       );
       return NextResponse.json({ ok: true, data: { status: "applied", providerId: created.id } });

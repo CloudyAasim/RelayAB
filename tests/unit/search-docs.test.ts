@@ -128,10 +128,10 @@ describe("neither document still promises an 'active' provider", () => {
     // several, and which one answers is a choice somebody made.
     for (const locale of ["zh-CN", "en"] as const) {
       expect(adminDoc(locale), `${locale}: still talks about the serving provider`).not.toMatch(
-        /当前生效的提供商|the provider that is currently serving/i,
+        /当前生效的服务商|the provider that is currently serving/i,
       );
       expect(userDoc(locale), `${locale}: still talks about the serving provider`).not.toMatch(
-        /当前生效的搜索提供商|the provider that serves it/i,
+        /当前生效的搜索服务商|the provider that serves it/i,
       );
     }
   });

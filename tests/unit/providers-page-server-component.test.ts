@@ -32,10 +32,6 @@ describe("the providers page stays a server component", () => {
     // The cell is defined in this file, so anything it renders with a hook is
     // a hook in a server component.
     expect(PAGE).toMatch(/function InterfaceCell\(/);
-    // The parked-count label is a function, not a template: the count is only
-    // knowable inside the cell, and the server's `t` is the one thing that knows
-    // how to substitute `{n}`. The window spans the doc comment deliberately.
-    //
     // `translated` is the third answer the OpenAI badge can give — a row whose
     // OpenAI side is served by the gateway's translation has no upstream
     // dialect to name — so the label set grew with the fact it reports. It
@@ -46,7 +42,6 @@ describe("the providers page stays a server component", () => {
     for (const field of [
       "none: string;",
       "hasRule: string;",
-      "parkedRules: (n: number) => string;",
       "chat: string;",
       "responses: string;",
       "anthropic: string;",
@@ -85,8 +80,7 @@ describe("the interface column says what is served, not what was typed", () => {
 
   it("and each branch stays out of the other's vocabulary", () => {
     // Simple has no per-interface rule marker — a rule is not in effect there,
-    // and marking one would claim a rule that does not run. Advanced has no
-    // parked-count line, because in advanced the rules are the point.
+    // and marking one would claim a rule that does not run.
     //
     // Scoped to the cell on purpose. Splitting the whole file would put the call
     // site in one half, and the call site names every label there is — which
@@ -94,12 +88,11 @@ describe("the interface column says what is served, not what was typed", () => {
     // renders.
     const cell = PAGE.slice(
       PAGE.indexOf("function InterfaceCell("),
-      PAGE.indexOf("import { SectionPageLayout"),
+      PAGE.indexOf("import { ProvidersShell"),
     );
     const [simple, advanced] = cell.split("const ruleMark = (protocol: string) =>");
     expect(advanced.length, "there is no advanced branch to check").toBeGreaterThan(100);
     expect(simple, "simple mode marks an interface with a rule").not.toMatch(/labels\.hasRule/);
-    expect(advanced, "advanced mode announces parked rules").not.toMatch(/labels\.parkedRules/);
     expect(advanced, "advanced mode lost its own list").toMatch(/ruleMark\(surface\.id\)/);
     // And the simple branch really is behind the mode, not merely written first.
     expect(simple).toMatch(/if \(!advanced\) \{/);
@@ -111,18 +104,6 @@ describe("the interface column says what is served, not what was typed", () => {
     // are in effect, so a rule is worth marking.
     expect(PAGE).toMatch(/ruleMark\(surface\.id\)/);
     expect(PAGE).toMatch(/served\.map\(\(\{ surface, route \}\) =>/);
-  });
-
-  it("a parked rule is one line, and only in simple mode", () => {
-    // A provider whose rules were switched off and one that never had any are
-    // otherwise identical, and "did I lose it" is the first question that
-    // follows choosing simple — so it is worth one line. It is not worth three.
-    expect(PAGE).toMatch(/const parked = advanced\s*\n\s*\? 0\s*\n\s*: SURFACES\.filter\(\(s\) => hasRule\(s\.id\)\)\.length;/);
-    expect(PAGE).toMatch(/\{parked > 0 && \(/);
-    expect(PAGE).toMatch(/labels\.parkedRules\(parked\)/);
-    // Counted by protocol, not by array length: `textSpecs` holds raw JSON, so
-    // its length counts a duplicate and an unparseable draft like a real rule.
-    expect(PAGE).not.toMatch(/parked = .*textSpecs\.length/);
   });
 
   it("and says a provider with both sides off is unreachable", () => {

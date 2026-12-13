@@ -206,7 +206,7 @@ curl -s https://你的域名/healthz | jq
 
 ### 6.3 Provider
 - [ ] 在 `/admin/providers` 添加一个真实上游 Provider
-- [ ] 保存后在 `/admin/media-providers` 确认媒体供应商配置（若用到图片/音视频）
+- [ ] 保存后在 `/admin/media-providers` 确认媒体服务商配置（若用到图片/音视频）
 
 ### 6.4 代理调用
 - [ ] 非流式调用：

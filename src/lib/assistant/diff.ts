@@ -379,7 +379,7 @@ export function renderSearchProviderDiff(
   summary?: string,
 ): string {
   const out: string[] = [
-    `搜索提供商：${provider.name}  (${provider.id})`,
+    `搜索服务商：${provider.name}  (${provider.id})`,
     `变更摘要：${summary ?? "(未填写)"}`,
     "",
   ];

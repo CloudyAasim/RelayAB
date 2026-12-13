@@ -478,7 +478,7 @@ export async function executeSearchWithReport(
   const fetchImpl = args.fetchImpl ?? fetch;
   const timeoutMs = spec.limits?.timeoutMs ?? SEARCH_TIMEOUT_MS;
   const signal = AbortSignal.timeout(timeoutMs);
-  const hint = args.credentialHint ?? "该提供商的 API 密钥";
+  const hint = args.credentialHint ?? "该服务商的 API 密钥";
 
   /**
    * The address has to be a public one, when the address is a user's.

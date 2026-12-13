@@ -54,14 +54,12 @@ interface ModalContentProps
   extends React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> {
   /** Wider modal — for forms with many fields (e.g. provider editor). */
   wide?: boolean;
-  /** Extra wide modal — for complex forms with tables. */
-  extraWide?: boolean;
 }
 
 const ModalContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   ModalContentProps
->(({ className, children, wide, extraWide, ...props }, ref) => (
+>(({ className, children, wide, ...props }, ref) => (
   <ModalPortal>
     <ModalOverlay />
     <DialogPrimitive.Content
@@ -79,9 +77,8 @@ const ModalContent = React.forwardRef<
         // mobile, where collapsing browser chrome can push the footer off-screen.
         "supports-[height:100dvh]:max-h-[90dvh]",
         "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
-        extraWide && "max-w-5xl",
         wide && "max-w-2xl",
-        !wide && !extraWide && "max-w-lg",
+        !wide && "max-w-lg",
         className,
       )}
       {...props}
@@ -215,7 +212,6 @@ interface LegacyModalProps {
   children: React.ReactNode;
   footer?: React.ReactNode;
   wide?: boolean;
-  extraWide?: boolean;
 }
 
 /**
@@ -230,11 +226,10 @@ function LegacyModal({
   children,
   footer,
   wide,
-  extraWide,
 }: LegacyModalProps) {
   return (
     <Modal open={open} onOpenChange={(o) => !o && onClose()}>
-      <ModalContent wide={wide} extraWide={extraWide}>
+      <ModalContent wide={wide}>
         <ModalHeader>
           <ModalTitle>{title}</ModalTitle>
           {description && <ModalDescription>{description}</ModalDescription>}

@@ -151,7 +151,7 @@ export function backendForSearchProvider(row: SearchProviderRecord): SearchBacke
     source: "db",
     describe: row.name,
     creditsPerCall: row.creditsPerCall,
-    credentialHint: "该提供商的 API 密钥",
+    credentialHint: "该服务商的 API 密钥",
   });
 }
 

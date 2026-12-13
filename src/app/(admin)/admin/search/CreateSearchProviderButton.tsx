@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus } from "lucide-react";
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { Button } from "@/components/ui/Button";
@@ -17,14 +16,12 @@ export function CreateSearchProviderButton({ templates }: { templates?: SearchTe
   return (
     <>
       <Button onClick={() => setOpen(true)}>
-        <Plus className="h-4 w-4" />
         {t("admin.searchProviders.new")}
       </Button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
         title={t("admin.searchProviders.new")}
-        description={t("admin.searchProviders.formDesc")}
         wide
       >
         <SearchProviderForm

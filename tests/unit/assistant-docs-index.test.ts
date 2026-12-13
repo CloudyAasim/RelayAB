@@ -106,7 +106,7 @@ describe("the index is usable", () => {
   it("and the catalogue's furniture is covered without being read as prose", () => {
     // The chapter above kept its sentences by *merging* the catalogue's keys,
     // which put 50 lines of column headers and copy buttons into the middle of a
-    // chapter about image generation — "共 {n} 个模型", "按模型名、供应商、能力或
+    // chapter about image generation — "共 {n} 个模型", "按模型名、服务商、能力或
     // 说明搜索", "复制失败", "没有这一章". So covered and readable are two
     // different claims, and the model is only told the second one.
     for (const s of WEB_DOC_SECTIONS) {
@@ -123,7 +123,7 @@ describe("the index is usable", () => {
     if (!read.ok) return;
     for (const noise of [
       "共 {n} 个模型",
-      "按模型名、供应商、能力或说明搜索",
+      "按模型名、服务商、能力或说明搜索",
       "复制失败",
       "已复制",
       "没有这一章",

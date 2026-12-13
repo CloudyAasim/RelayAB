@@ -148,7 +148,7 @@ const AFTER = {
  * catalogue's keys used to be written into this section's `keys` as well. It
  * first used `set` and that threw the chapter's own keys away — every sentence
  * it renders became unreachable while `read_docs` handed over the catalogue's
- * interface strings instead ("共 {n} 个模型", "按模型名、供应商、能力或说明搜索").
+ * interface strings instead ("共 {n} 个模型", "按模型名、服务商、能力或说明搜索").
  * That was fixed by merging, which put the chapter back and left the other half
  * of the problem in place: the catalogue's strings are a live table's
  * *interface* — column headers, a search box, copy buttons — and reading them

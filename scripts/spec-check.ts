@@ -1328,7 +1328,7 @@ export async function checkSpecDocument(input: unknown): Promise<CheckResult> {
       }
     }
   } else {
-    lines.push(line("warn", "没有 models 块", "运营者还需要一份 models 才能建供应商"));
+    lines.push(line("warn", "没有 models 块", "运营者还需要一份 models 才能建服务商"));
   }
   if (fixtures) {
     const used = new Set<string>();

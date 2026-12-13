@@ -394,7 +394,7 @@ describe("the layout says it, so the page does not", () => {
   });
 
   it("and a page says its description once", () => {
-    // The media providers page rendered 「新增或调整供应商只需改这里…」 twice:
+    // The media providers page rendered 「新增或调整服务商只需改这里…」 twice:
     // once as the page's description and once as a paragraph under it, the
     // same sentence a line apart.
     const pages = filesIn(join(ROOT, "src", "app")).filter((f) => f.endsWith("page.tsx"));
@@ -821,11 +821,14 @@ describe("the rendered screens do not repeat their own primary action", () => {
     expect(headersOnTheRight).toEqual([]);
     expect(cellsPushedToTheRight).toEqual([]);
 
-    // The figures at the end of the plans table are the positive control: they
-    // are read from their right edge, so they keep `text-right`.
+    // The plans table used to end in two figures — keys and owners — and they
+    // were the positive control here. Both columns were removed from the
+    // provider configuration table, so the control becomes a regression guard:
+    // neither the columns nor their right-aligned header may come back.
     const plans = read("src", "app", "(admin)", "admin", "plans", "page.tsx");
-    expect(plans).toMatch(/text-right[^>]*>\{t\("admin\.plans\.keys"\)\}/);
-    expect(plans).toMatch(/text-right[^>]*>\{t\("admin\.plans\.owners"\)\}/);
+    expect(plans).not.toContain('t("admin.plans.keys")');
+    expect(plans).not.toContain('t("admin.plans.owners")');
+    expect(plans).not.toContain("text-right");
   });
 
   it("the table has no per-row tone and no first-column gutter", () => {
@@ -904,7 +907,8 @@ describe("the dialogs and drawers follow the same rule", () => {
     expect(mediaForm).toContain("editing");
     expect(searchForm).toContain("editing");
     // …and the search dialog's description no longer lists the fields below it.
-    expect(DICTS["zh-CN"]["admin.searchProviders.formDesc"]).not.toContain("填写后端类型");
+    expect(DICTS["zh-CN"]).not.toHaveProperty("admin.searchProviders.formDesc");
+      expect(searchForm).not.toContain("admin.searchProviders.formDesc");
   });
 
   it("the rename dialog does not use its own name as the field label", () => {

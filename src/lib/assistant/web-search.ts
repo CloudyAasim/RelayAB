@@ -351,7 +351,7 @@ export async function searchWeb(
   const backend = opts.backend ?? resolveSearchBackend(opts.env);
   if (!backend) {
     throw new WebSearchError(
-      "没有可用的搜索后端。请到「管理 → 网页搜索」添加一个提供商，" +
+      "没有可用的搜索后端。请到「管理 → 网页搜索」添加一个服务商，" +
         "或在环境变量里设置 TAVILY_API_KEY / BRAVE_SEARCH_API_KEY / SEARXNG_URL" +
         "（SearXNG 需要开启 JSON 输出）。没配置之前不要声称自己「搜索过」。",
       "not_configured",

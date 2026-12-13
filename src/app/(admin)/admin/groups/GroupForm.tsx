@@ -61,20 +61,21 @@ export function GroupForm({
   const [selectedModels, setSelectedModels] = useState<Set<string>>(
     new Set(group?.allowedModels ?? []),
   );
-  // `null` = every model (and the default for a new group); `[]` = none.
-  const [allModels, setAllModels] = useState(group?.allowedModels == null);
+  // `null` = every model; `[]` = none. A new group starts at "none" so that an
+  // unticked form cannot create a group that reaches the whole catalogue —
+  // "everything" has to be asked for explicitly.
+  const [allModels, setAllModels] = useState(group ? group.allowedModels == null : false);
   const [selectedSearch, setSelectedSearch] = useState<Set<string>>(
     new Set(group?.allowedSearchProviders ?? []),
   );
-  const [allSearch, setAllSearch] = useState(group?.allowedSearchProviders == null);
+  const [allSearch, setAllSearch] = useState(
+    group ? group.allowedSearchProviders == null : false,
+  );
   const [selectedPlans, setSelectedPlans] = useState<Set<string>>(
     new Set(group?.allowedPlans ?? []),
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const selectionEmpty = !allModels && selectedModels.size === 0;
-  const searchSelectionEmpty = !allSearch && selectedSearch.size === 0;
 
   function toggleModel(model: string) {
     setSelectedModels((prev) => {
@@ -133,7 +134,8 @@ export function GroupForm({
           body: JSON.stringify({
             name: trimmedName,
             description: description.trim() || null,
-            // "All" travels as null — an empty array would mean "none".
+            // "All" travels as null and must be ticked on purpose; an empty
+            // array is a real answer too — it means "none".
             allowedModels: allModels ? null : Array.from(selectedModels),
             allowedSearchProviders: allSearch ? null : Array.from(selectedSearch),
             allowedPlans: Array.from(selectedPlans),
@@ -213,11 +215,6 @@ export function GroupForm({
           onToggleModel={toggleModel}
           onToggleGroup={toggleModelGroup}
         />
-        {selectionEmpty && (
-          <p className="text-xs text-muted-foreground">
-            {t("admin.users.allocation.modelSelectionEmpty")}
-          </p>
-        )}
       </section>
 
       {/* ---- Search ---- */}
@@ -252,11 +249,6 @@ export function GroupForm({
             onToggle={toggleSearch}
           />
         )}
-        {searchSelectionEmpty && (
-          <p className="text-xs text-muted-foreground">
-            {t("admin.users.allocation.searchSelectionEmpty")}
-          </p>
-        )}
       </section>
 
       {/* ---- Plans ---- */}
@@ -276,9 +268,6 @@ export function GroupForm({
             onToggle={togglePlan}
           />
         )}
-        <p className="text-xs text-muted-foreground">
-          {t("admin.groups.plansHint")}
-        </p>
       </section>
 
       {error && (

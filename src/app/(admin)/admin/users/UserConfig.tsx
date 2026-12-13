@@ -205,8 +205,6 @@ function UserConfigModal({
     user.quotaType === "tokens"
       ? formatNumber(user.quotaUsed, locale)
       : formatCredits(user.quotaUsed, locale);
-  const selectionEmpty = !allModels && selectedModels.size === 0;
-  const searchSelectionEmpty = !allSearch && selectedSearch.size === 0;
 
   function toggleModel(model: string) {
     setSelectedModels((prev) => {
@@ -470,20 +468,13 @@ function UserConfigModal({
               groups={modelGroups}
             />
           ) : (
-            <>
-              <ModelAccessField
-                modelGroups={modelGroups}
-                selected={selectedModels}
-                allModels={allModels}
-                onToggleModel={toggleModel}
-                onToggleGroup={toggleModelGroup}
-              />
-              {selectionEmpty && (
-                <p className="text-xs text-muted-foreground">
-                  {t("admin.users.allocation.modelSelectionEmpty")}
-                </p>
-              )}
-            </>
+            <ModelAccessField
+              modelGroups={modelGroups}
+              selected={selectedModels}
+              allModels={allModels}
+              onToggleModel={toggleModel}
+              onToggleGroup={toggleModelGroup}
+            />
           )}
         </section>
 
@@ -527,12 +518,6 @@ function UserConfigModal({
               onToggle={toggleSearch}
             />
           )}
-
-          {searchSelectionEmpty && (
-            <p className="text-xs text-muted-foreground">
-              {t("admin.users.allocation.searchSelectionEmpty")}
-            </p>
-          )}
         </section>
 
         {/* ---- Plan access ---- */}
@@ -560,13 +545,6 @@ function UserConfigModal({
               onToggle={togglePlan}
             />
           )}
-
-          {/* Stated for the whole section, not as a validation: ticked plans are
-              granted, nothing else is. Unlike models, an empty list here is
-              "none", so the absence of a warning is the point. */}
-          <p className="text-xs text-muted-foreground">
-            {t("admin.users.allocation.plansHint")}
-          </p>
         </section>
         <Input
           label={t("admin.users.allocation.maxActiveKeysLabel")}

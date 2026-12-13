@@ -160,7 +160,7 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
           label={t("admin.mediaProviders.mode")}
           value={mode}
           onChange={(e) => setMode(e.target.value as MediaProviderUiMode)}
-          hint={t(
+          labelHint={t(
             mode === "spec"
               ? "admin.mediaProviders.mode.specBody"
               : "admin.mediaProviders.mode.passthroughBody",
@@ -216,7 +216,7 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
       {mode === "passthrough" && (
         <Textarea
           label={t("admin.mediaProviders.passthroughPaths")}
-          hint={t("admin.mediaProviders.passthroughPaths.hint")}
+          labelHint={t("admin.mediaProviders.passthroughPaths.hint")}
           value={passthroughPaths}
           onChange={(e) => setPassthroughPaths(e.target.value)}
           rows={3}

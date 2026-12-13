@@ -206,7 +206,7 @@ describe("the update tool", () => {
       { user: admin } as never,
     );
     expect(result.ok).toBe(false);
-    expect(result.content).toMatch(/找不到搜索提供商/);
+    expect(result.content).toMatch(/找不到搜索服务商/);
   });
 
   it("proposes a change to a real provider", async () => {

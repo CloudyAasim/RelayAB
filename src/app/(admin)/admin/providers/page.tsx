@@ -50,11 +50,7 @@ import type { Provider } from "@/lib/db/types";
  *
  * The branch follows `activeModeOf`, not `textSpecs`, because a provider
  * switched to simple still holds every rule it was given, and the column would
- * then be describing the database rather than the traffic. Whether anything is
- * parked gets one quiet line underneath simple's badges, because a provider
- * whose rules were switched off and one that never had any are otherwise
- * identical, and "did I lose it" is the first question that follows choosing
- * simple.
+ * then be describing the database rather than the traffic.
  *
  * The labels arrive as props. This file is a server component — it reads the
  * session and the providers — so it cannot reach for a client-side translation
@@ -81,13 +77,6 @@ function InterfaceCell({
     /** How an interface is answered. */
     passthrough: string;
     routedTo: (dialect: string) => string;
-    /**
-     * Pre-bound rather than a template: the count is only knowable inside this
-     * cell, and doing the `{n}` substitution here would mean re-implementing the
-     * interpreter the server's `t` already has. The call site binds it, so
-     * translation still happens in one place.
-     */
-    parkedRules: (n: number) => string;
   };
 }) {
   /** The short name of each client interface, in the order the editor lists them. */
@@ -116,16 +105,6 @@ function InterfaceCell({
     });
 
   const advanced = mode === "advanced";
-
-  /**
-   * How many interfaces have a rule stored, counted the way the row is read:
-   * by protocol, not by array length. `textSpecs` holds raw JSON strings, so its
-   * length counts an unparseable draft and a duplicate just as readily as a rule
-   * the proxy would actually apply.
-   */
-  const parked = advanced
-    ? 0
-    : SURFACES.filter((s) => hasRule(s.id)).length;
 
   /**
    * How one interface is answered, in the words the route table uses.
@@ -163,17 +142,6 @@ function InterfaceCell({
             </Badge>
           ))}
         </div>
-        {/*
-          One line, and only when something is actually parked. Without it a
-          provider whose rules were switched off looks exactly like one that
-          never had any — and the whole reason the rules are kept is that
-          somebody is going to want them back.
-        */}
-        {parked > 0 && (
-          <div className="mt-1 text-xs text-muted-foreground">
-            {labels.parkedRules(parked)}
-          </div>
-        )}
       </div>
     );
   }
@@ -271,7 +239,6 @@ export default async function ProvidersPage() {
                       labels={{
                         none: t("admin.providers.table.noInterface"),
                         hasRule: t("admin.providers.table.hasRule"),
-                        parkedRules: (n: number) => t("admin.providers.table.parkedRules", { n }),
                         chat: t("admin.providers.format.short.chat"),
                         responses: t("admin.providers.format.short.responses"),
                         anthropic: t("admin.providers.format.short.anthropic"),

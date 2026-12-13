@@ -31,6 +31,7 @@
  */
 import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { InfoHint } from "@/components/ui/InfoHint";
 import { useT } from "@/components/i18n/I18nProvider";
 import {
   duplicateClientIds,
@@ -43,6 +44,7 @@ export function ProviderModelsEditor({
   onChange,
   actions,
   hint,
+  labelHint,
   newRowDefaults,
   className,
 }: {
@@ -50,7 +52,9 @@ export function ProviderModelsEditor({
   onChange: (rows: ProviderModelRow[]) => void;
   /** Extra controls for the header row (e.g. the create form's auto-fetch). */
   actions?: React.ReactNode;
+  /** Dynamic feedback only (fetch status); static explanations go in `labelHint`. */
   hint?: React.ReactNode;
+  labelHint?: React.ReactNode;
   /** Defaults for rows added via the "+" button (e.g. template context size). */
   newRowDefaults?: Partial<Omit<ProviderModelRow, "id">>;
   className?: string;
@@ -118,8 +122,9 @@ export function ProviderModelsEditor({
   return (
     <div className={className}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <label className="block text-sm font-medium">
+        <label className="flex items-center gap-1 text-sm font-medium">
           {t("admin.providers.create.models")}
+          {labelHint ? <InfoHint text={labelHint} label={t("admin.providers.create.models")} /> : null}
         </label>
         <div className="flex gap-2">
           {actions}

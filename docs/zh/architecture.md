@@ -113,7 +113,7 @@
 | `users` | 用户档案 + 角色 + 密码散列 + **积分池** (`quota_type`/`quota_limit`/`quota_used`) + 模型白名单。`username` 带 UNIQUE | `id` |
 | `api_keys` | 客户 Key 凭证（散列 / 启用 / 过期 / 模型收窄）。**不含额度字段**。`key_hash` 带 UNIQUE，外键指向 `users(id)` | `id` |
 | `providers` | 上游 Provider 配置 + 加密的 API Key | `id` |
-| `media_providers` | 媒体供应商配置 + 声明式 spec 数组 | `id` |
+| `media_providers` | 媒体服务商配置 + 声明式 spec 数组 | `id` |
 | `usage_logs` | 单次请求日志（只增） | `id` (ULID) |
 | `usage_totals` | 每把 Key 的滚动累计值，代理路径每次调用都读 | `api_key_id` |
 | `settings` | 键值袋（当前只有 `publicUrl`） | `key` |
@@ -169,7 +169,7 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 | `/api/admin/providers/[id]` | GET / PATCH / DELETE | Provider 管理 |
 | `/api/admin/usage` | GET | 全站用量统计（`range` / `userId` / `byUser`·`byKey`·`byModel` 明细） |
 | `/api/user/usage` | GET | 当前账号用量统计（`range` / `byKey`·`byModel` 明细） |
-| `/api/admin/media-providers` | GET / POST | 媒体供应商与声明式适配 spec 的增删改查 |
+| `/api/admin/media-providers` | GET / POST | 媒体服务商与声明式适配 spec 的增删改查 |
 | `/v1/images/*`、`/v1/videos/*`、`/v1/audio/*` | POST | 媒体生成（图片/图生图/视频/语音/音乐），由适配协议驱动 |
 
 ---
@@ -179,18 +179,18 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 媒体能力不走文本接口路由，而是**声明式 spec + 通用引擎**：
 
 ```
-供应商行（`media_providers` 表）= baseUrl + 密钥 + models + specs[]
+服务商行（`media_providers` 表）= baseUrl + 密钥 + models + specs[]
 引擎（src/lib/media/engine.ts）解释 spec：构造上游请求 → 解析响应 → 错误映射 → 异步轮询
 ```
 
 厂商差异（端点、字段名、鉴权、尺寸表达、同步/异步、错误码、结果编码）全部落在 spec 里，
-所以**新增或调整供应商是改后台 JSON，而不是改代码**。协议与原语见
+所以**新增或调整服务商是改后台 JSON，而不是改代码**。协议与原语见
 [模型适配协议/README.md](../模型适配协议/README.md)。
 
 > **注：** 媒体适配协议只有中文版 ——
 > [`docs/模型适配协议/README.md`](../模型适配协议/README.md)。
 
-协议只有**一个版本**（`specVersion: 1`），没有分支版本。一个供应商里可以放多份
+协议只有**一个版本**（`specVersion: 1`），没有分支版本。一个服务商里可以放多份
 `capability` 相同的 spec（厂商同时提供 v1 / v2 两套接口时），靠 spec 的 `models`
 字段按模型分流；两份都不写 `models` 会在保存时报错，不允许「第一份永远生效、
 其余变死代码」这种静默情况。

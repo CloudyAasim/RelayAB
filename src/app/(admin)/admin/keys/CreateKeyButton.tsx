@@ -104,7 +104,7 @@ export function CreateKeyButton({ users }: { users: UserOpt[] }) {
               label={t("admin.keys.create.allowedModels")}
               value={allowedModels}
               onChange={(e) => setAllowedModels(e.target.value)}
-              hint={t("admin.keys.create.allowedModelsHint")}
+              labelHint={t("admin.keys.create.allowedModelsHint")}
             />
             {error && <p className="text-sm text-red-600">{error}</p>}
             <div className="flex justify-end gap-2 pt-2">

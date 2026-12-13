@@ -296,9 +296,9 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 > 误导，除非客户端硬编码了模型名且无法覆盖。
 > 端点与 `base_url` 的配对规则见 [architecture.md §7.3](architecture.md#73-端点--上游路径)。
 
-### 3.2 媒体供应商（MediaProvider）
+### 3.2 媒体服务商（MediaProvider）
 
-**表**：`media_providers` —— 图片 / 视频 / 语音 / 音乐供应商。与 `providers` 平行但独立：
+**表**：`media_providers` —— 图片 / 视频 / 语音 / 音乐服务商。与 `providers` 平行但独立：
 它没有文本接口路由，取而代之的是一份声明式 spec 数组。
 
 | 实体字段 | 列 | 存储类型 | 说明 |

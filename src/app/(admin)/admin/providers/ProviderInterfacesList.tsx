@@ -20,6 +20,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
+import { InfoHint } from "@/components/ui/InfoHint";
 import { isTextProtocol, parseTextSpec, type TextProtocol } from "@/lib/protocol/text-spec";
 import { SURFACES, validateTextSpecs } from "@/lib/protocol/text-specs";
 import { TEXT_PROTOCOL_LABELS, protocolPreset } from "@/lib/protocol/text-protocols";
@@ -108,8 +109,19 @@ export function ProviderInterfacesList({
 
   return (
     <div>
-      <p className="mb-1 text-sm font-medium">{t("admin.textSpec.title")}</p>
-      <p className="mb-3 text-xs text-muted-foreground">{t("admin.textSpec.desc")}</p>
+      <p className="mb-3 flex items-center gap-1 text-sm font-medium">
+        {t("admin.textSpec.title")}
+        <InfoHint
+          text={
+            <>
+              {t("admin.textSpec.desc")}
+              <br />
+              {t("admin.textSpec.defaultNote")}
+            </>
+          }
+          label={t("admin.textSpec.title")}
+        />
+      </p>
 
       {written === 0 && (
         <p className="mb-3 rounded-md bg-muted/50 p-3 text-xs text-muted-foreground">
@@ -211,9 +223,6 @@ function InterfaceRow({
             {t("admin.textSpec.add")}
           </Button>
         </div>
-        <p className="mt-1 pl-4 text-xs text-muted-foreground">
-          {t("admin.textSpec.defaultNote")}
-        </p>
         {open && raw !== undefined && (
           <RuleBody raw={raw} label={label} entry={entry} onPut={onPut} />
         )}

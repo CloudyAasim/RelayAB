@@ -28,6 +28,7 @@ import {
   newModelRow,
 } from "./model-rows";
 import { ProviderForm } from "./form/ProviderForm";
+import { InfoHint } from "@/components/ui/InfoHint";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { ModelPickerModal, type PickedEntry } from "./ModelPickerModal";
 import { toPickedEntries } from "./model-entries";
@@ -255,15 +256,25 @@ export function CreateProviderButton({ onCreated }: Props) {
       >
         {t("admin.providers.create")}
       </Button>
-      <Modal open={open} onClose={() => setOpen(false)} title={t("admin.providers.create")} extraWide>
+      <Modal open={open} onClose={() => setOpen(false)} title={t("admin.providers.create")}>
         <form onSubmit={onSubmit} className="space-y-4">
           <ProviderForm
             form={form}
             newRowDefaults={activeTemplateModelDefaults}
             aboveFields={
               <div>
-                <label className="block text-sm font-medium mb-1.5">
+                {/*
+                  The template's description follows the selection, so it is
+                  feedback rather than a fixed sentence — it sits behind the
+                  label's (i) and changes with the picker instead of taking a
+                  line of the dialog for the same text every time.
+                */}
+                <label className="flex items-center gap-1 text-sm font-medium mb-1.5">
                   {t("admin.providers.create.template")}
+                  <InfoHint
+                    text={tOr(t, `providerTemplates.${templateId}.description`, activeTemplate?.description ?? "")}
+                    label={t("admin.providers.create.template")}
+                  />
                 </label>
                 <select
                   value={templateId}
@@ -276,9 +287,6 @@ export function CreateProviderButton({ onCreated }: Props) {
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  {activeTemplate && tOr(t, `providerTemplates.${activeTemplate.id}.description`, activeTemplate.description)}
-                </p>
               </div>
             }
             modelsActions={
@@ -293,9 +301,9 @@ export function CreateProviderButton({ onCreated }: Props) {
                 ↻ {t("admin.providers.create.autoFetch")}
               </Button>
             }
+            modelsLabelHint={t("admin.providers.models.costHint")}
             modelsHint={
               <>
-                {t("admin.providers.models.costHint")}
                 {fetchingModels && <span className="ml-2">{t("admin.providers.create.fetching")}</span>}
                 {fetchResult && (
                   <span className={fetchResult.error ? "ml-2 text-destructive" : "ml-2 text-success"}>
