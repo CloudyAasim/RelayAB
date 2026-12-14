@@ -293,11 +293,13 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "generate_speech": {
     "zh-CN":
       "用语音合成模型把文字读成音频，返回实际生成的字节数与 content-type。" +
-      "走 /v1/audio/speech，消耗用户自己的配额。",
+      "走 /v1/audio/speech，消耗用户自己的配额。语速用 speed 调（0.5–2，默认 1），" +
+      "用户说「0.95 的语速」「读慢一点」时直接传，不要说自己不能调。",
     en:
       "Read text out loud with a speech synthesis model and return the number of bytes actually " +
       "produced plus the content-type. It goes through /v1/audio/speech and spends the user's own " +
-      "quota.",
+      "quota. Set the rate with speed (0.5–2, default 1); when the user asks for \"0.95 speed\" or " +
+      "\"slower\", pass it instead of saying you cannot.",
   },
   "generate_speech.model": {
     "zh-CN": "语音模型名",
@@ -314,6 +316,13 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     en:
       "The voice id. Leave it empty to use a verified default — MiniMax's t2a_v2 rejects a request " +
       "without voice_id, so this is not really optional.",
+  },
+  "generate_speech.speed": {
+    "zh-CN":
+      "语速倍率，默认 1。MiniMax speech-2.8-hd 支持 0.5–2；不传就用上游默认值。",
+    en:
+      "Speech rate multiplier, default 1. MiniMax speech-2.8-hd accepts 0.5–2; omit it to use the " +
+      "vendor's default.",
   },
   "transcribe_audio": {
     "zh-CN":
@@ -1818,6 +1827,14 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
   tooManyReferenceImages: {
     "zh-CN": "你给了 {count} 张参考图，上限是 {limit} 张。",
     en: "You sent {count} reference pictures; the limit is {limit}.",
+  },
+  speedOutOfRange: {
+    "zh-CN":
+      "speed 必须是一个 0.25 到 4 之间的数字（MiniMax speech-2.8-hd 支持 0.5–2，默认 1）。" +
+      "不要把它写成字符串；不调语速就不要传这个参数。",
+    en:
+      "speed must be a number between 0.25 and 4 (MiniMax speech-2.8-hd accepts 0.5–2, default 1). " +
+      "Do not send it as a string, and omit it entirely when the rate should stay default.",
   },
   referenceImageOutOfRange: {
     "zh-CN":

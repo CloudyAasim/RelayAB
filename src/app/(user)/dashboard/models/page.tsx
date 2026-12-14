@@ -240,6 +240,8 @@ export default async function ModelsPage() {
             voiceListHint: t("dashboard.models.media.voiceListHint"),
             voiceUnavailable: t("dashboard.models.media.voiceUnavailable", { names: "{names}" }),
             voiceFailed: t("dashboard.models.media.voiceFailed", { reason: "{reason}" }),
+            speed: t("dashboard.models.media.speed"),
+            speedHint: t("dashboard.models.media.speedHint"),
             duration: t("dashboard.models.media.duration"),
             durationHint: t("dashboard.models.media.durationHint"),
             ratio: t("dashboard.models.media.ratio"),

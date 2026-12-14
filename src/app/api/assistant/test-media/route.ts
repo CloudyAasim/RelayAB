@@ -56,6 +56,11 @@ const BodySchema = z.object({
   duration: z.number().positive().max(60).optional(),
   ratio: z.string().max(32).optional(),
   voice: z.string().max(200).optional(),
+  // The rate multiplier the vendor applies. Bounded by the widest range among
+  // the shipped TTS specs (OpenAI 0.25–4); MiniMax narrows to 0.5–2 itself.
+  // A string here would be silently dropped by the spec's `$.speed` lookup, so
+  // it is refused up front rather than synthesised at the wrong rate.
+  speed: z.number().min(0.25).max(4).optional(),
 });
 
 /** The fields a multipart transcription carries, read the way the public route reads them. */
@@ -278,6 +283,7 @@ async function runJsonMedia(
     // with the same spec and disagreeing about the name of the field holding
     // the sentence.
     ...(capability === "audio.tts" ? { input: prompt } : {}),
+    ...(capability === "audio.tts" && data.speed !== undefined ? { speed: data.speed } : {}),
     ...(data.size ? { size: data.size } : {}),
     // The vendor-mandated extras are carried through as the routes do, so the
     // same spec decides what they mean rather than this route guessing.

@@ -85,6 +85,9 @@ interface Labels {
   voiceListHint: string;
   voiceUnavailable: string;
   voiceFailed: string;
+  /** Speech rate multiplier. */
+  speed: string;
+  speedHint: string;
   language: string;
   audioFile: string;
   run: string;
@@ -214,6 +217,7 @@ export function MediaTester({
   const [prompt, setPrompt] = useState("");
   const [size, setSize] = useState("1024x1024");
   const [voice, setVoice] = useState(DEFAULT_TTS_VOICE);
+  const [speed, setSpeed] = useState("");
   const [duration, setDuration] = useState(String(DEFAULT_VIDEO_DURATION));
   const [ratio, setRatio] = useState<string>(DEFAULT_VIDEO_RATIO);
   const [language, setLanguage] = useState("");
@@ -375,6 +379,12 @@ export function MediaTester({
     setBusy(true);
     setOutcome(null);
     const started = Date.now();
+    // A number input still hands back a string, and `Number("")` is 0. Keep the
+    // rate out of the request unless it is a real number, so a half-typed field
+    // asks the vendor for its default instead of for speed 0. `JSON.stringify`
+    // would turn NaN into null and the route would refuse the whole request.
+    const parsedSpeed = speed.trim() ? Number(speed) : undefined;
+    const speedValue = parsedSpeed !== undefined && Number.isFinite(parsedSpeed) ? parsedSpeed : undefined;
 
     try {
       let res: Response;
@@ -405,6 +415,7 @@ export function MediaTester({
                   }
                 : {}),
               ...(voice ? { voice } : {}),
+              ...(capability === "audio.tts" && speedValue !== undefined ? { speed: speedValue } : {}),
             }),
           });
         }
@@ -434,7 +445,13 @@ export function MediaTester({
         res = await fetch(`${base}/v1/audio/speech`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${relayKey.trim()}` },
-          body: JSON.stringify({ model, input: prompt, response_format: "mp3", ...(voice ? { voice } : {}) }),
+          body: JSON.stringify({
+            model,
+            input: prompt,
+            response_format: "mp3",
+            ...(voice ? { voice } : {}),
+            ...(speedValue !== undefined ? { speed: speedValue } : {}),
+          }),
         });
       } else {
         const form = new FormData();
@@ -631,6 +648,30 @@ export function MediaTester({
                 ))}
               </select>
             </div>
+          )}
+          {capability === "audio.tts" && (
+            /*
+              The rate control.
+
+              `speed` is a real vendor parameter (MiniMax: `voice_setting.speed`,
+              OpenAI: `speed`) and the one thing people ask for most after the
+              voice: "read it at 0.95". It used to be reachable only through the
+              public API, so the tester could produce a clip and still not answer
+              "what does 0.95 sound like". Empty means "vendor default" — the
+              spec maps it with `$ifPresent`, so nothing is sent.
+            */
+            <Input
+              label={labels.speed}
+              hint={labels.speedHint}
+              type="number"
+              inputMode="decimal"
+              min={0.25}
+              max={4}
+              step={0.05}
+              placeholder="1"
+              value={speed}
+              onChange={(e) => setSpeed(e.target.value)}
+            />
           )}
           {capability === "audio.tts" && (
             /*

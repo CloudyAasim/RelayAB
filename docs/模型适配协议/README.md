@@ -705,7 +705,7 @@ pnpm spec-check my-specs.json
 | `$.promptOptimizer` = `true` | `prompt_optimizer` | 直传 |
 | `$.input`（TTS 文本） | `text`（MiniMax）/ `input`（OpenAI） | 直传 |
 | `$.voice` | `voice_setting.voice_id` | `$ifPresent` 包起来 |
-| `$.speed` | `voice_setting.speed` | 直传 |
+| `$.speed` | `voice_setting.speed` | `$ifPresent` 包起来（不传就不发） |
 | `$.image`（data URL） | `image`（URL）/ `subject_reference[].image_file` / `content[].image_url.url` | `$dataUrl` 或直接给 URL |
 | `$.image`（STT 音频） | `file`（multipart 文件） | `$file` |
 | `$.language` | 表单字段 / HTTP 头（MiniMax 是**头**） | `transport.headers` |
@@ -1700,7 +1700,7 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
     "text": "$.input",
     "stream": false,
     "voice_setting": { "voice_id": { "$ifPresent": { "$.voice": "$.voice" } },
-                       "speed": "$.speed", "vol": 1, "pitch": 0 },
+                       "speed": { "$ifPresent": { "$.speed": "$.speed" } }, "vol": 1, "pitch": 0 },
     "audio_setting": { "sample_rate": 32000, "bitrate": 128000, "channel": 1,
       "format": { "$enum": { "path": "$.responseFormat",
         "map": { "mp3": "mp3", "wav": "wav", "pcm": "pcm" }, "default": "mp3" } } },
@@ -1718,10 +1718,17 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
     { "when": { "$eq": ["$.base_resp.status_code", 1026] }, "status": 400, "code": "content_filter" }
   ],
   "limits": { "timeoutMs": 120000 },
-  "metadata": { "modes": ["text-to-speech"] }
+  "metadata": { "modes": ["text-to-speech"], "speedRange": [0.5, 2] }
 }
 ```
 
+> **语速走 `$.speed`，用 `$ifPresent` 包起来。** 客户端在 `/v1/audio/speech`
+> 请求体里传 `speed`（默认 1，`speech-2.8-hd` 接受 0.5–2），spec 把它映到
+> `voice_setting.speed`。不用 `$ifPresent` 而写裸 `"$.speed"` 虽然也能工作（引擎会丢掉
+> `undefined` 键），但调用方没传语速时会多一个空的映射结果，显式包起来语义更干净。
+> `metadata.speedRange` 只是给目录和界面用的提示，引擎不校验——不同厂商的范围不同
+> （MiniMax 0.5–2，OpenAI 0.25–4），范围值写进 `metadata` 原样透出到 `/v1/models`。
+>
 > **`audio.tts` 只能映射成 base64 或字节流。** `/v1/audio/speech` 要回字节，
 > `audioDelivery` 只认 `binary` 响应体和 `kind: "base64"` 条目 —— 声明成
 > `kind: "url"` 会在合成成功之后被引擎丢弃，客户端拿到 502 `no_audio`。

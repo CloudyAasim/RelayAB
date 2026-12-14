@@ -534,6 +534,10 @@ function userTools(t: (key: string) => string): AssistantToolDef[] {
             type: "string",
             description: t("generate_speech.voice"),
           },
+          speed: {
+            type: "number",
+            description: t("generate_speech.speed"),
+          },
         },
         required: ["model", "input"],
         additionalProperties: false,
@@ -2118,6 +2122,16 @@ async function mediaGenerate(
   // "missing required parameter" it cannot make sense of. Default it here
   // rather than letting the failure reach the conversation.
   const voice = typeof args.voice === "string" && args.voice.trim() ? args.voice.trim() : DEFAULT_TTS_VOICE;
+  // Speed is optional — absent means "whatever the vendor defaults to" — but a
+  // value that is present has to be a real rate. Sending `speed: "0.95"` or a
+  // negative number upstream turns a speech request into a vendor 400 about a
+  // field the user never saw; the range here is the union of what the shipped
+  // TTS specs accept (0.25 for OpenAI, 0.5–2 for MiniMax).
+  const speedCheck = z.number().min(0.25).max(4).safeParse(args.speed);
+  if (args.speed !== undefined && args.speed !== null && !speedCheck.success) {
+    return fail(ctx, "speedOutOfRange");
+  }
+  const speed = speedCheck.success ? speedCheck.data : undefined;
   // Same trap one level up: both video specs require a duration, and H3 also
   // requires an explicit, non-adaptive ratio.
   const duration = typeof args.duration === "number" && args.duration > 0 ? args.duration : DEFAULT_VIDEO_DURATION;
@@ -2156,7 +2170,16 @@ async function mediaGenerate(
 
   const payload: Record<string, unknown> =
     kind === "speech"
-      ? { model: model.data, input: prompt, response_format: "mp3", voice }
+      ? {
+          model: model.data,
+          input: prompt,
+          response_format: "mp3",
+          voice,
+          // Omitted entirely when the caller did not ask for a rate: the spec
+          // maps `$.speed` with `$ifPresent`, and a `speed: undefined` here
+          // would only be dropped one layer later anyway.
+          ...(speed !== undefined ? { speed } : {}),
+        }
       : kind === "image"
         ? {
             model: model.data,
@@ -2188,6 +2211,7 @@ async function mediaGenerate(
         input: {
           model: model.data,
           prompt,
+          ...(kind === "speech" && speed !== undefined ? { speed } : {}),
           ...(typeof args.size === "string" && args.size.trim() ? { size: args.size.trim() } : {}),
           extra: payload,
         },

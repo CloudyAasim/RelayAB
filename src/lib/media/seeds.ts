@@ -271,7 +271,12 @@ export const MINIMAX_TTS_SPEC: MediaSpec = {
     stream: false,
     voice_setting: {
       voice_id: { $ifPresent: { "$.voice": "$.voice" } },
-      speed: "$.speed",
+      // `$ifPresent`, not a bare `$.speed`: a caller that did not ask for a
+      // rate should send no `voice_setting.speed` at all and let the vendor
+      // apply its documented default, rather than relying on a dropped
+      // `undefined` key. The value itself is passed through untouched —
+      // `speech-2.8-hd` accepts 0.5–2 and defaults to 1.
+      speed: { $ifPresent: { "$.speed": "$.speed" } },
       vol: 1,
       pitch: 0,
     },
@@ -303,7 +308,11 @@ export const MINIMAX_TTS_SPEC: MediaSpec = {
     { when: { $eq: ["$.base_resp.status_code", 1004] }, status: 502, code: "upstream_auth_failed" },
   ],
   limits: { timeoutMs: 120_000 },
-  metadata: { modes: ["text-to-speech"] },
+  // `speedRange` is metadata, not a rule the engine enforces: ranges differ per
+  // vendor and per model, and rejecting a value here would refuse calls the
+  // spec's own vendor would accept. It rides through to `/v1/models` so a
+  // client can render a rate control without hard-coding MiniMax's numbers.
+  metadata: { modes: ["text-to-speech"], speedRange: [0.5, 2] },
   /**
    * The account's real voice library: `POST /v1/get_voice`, bearer auth, body
    * `{"voice_type":"all"}` (that is the documented way to ask for every
@@ -429,7 +438,9 @@ export const OPENAI_TTS_SPEC: MediaSpec = {
     model: "$.model",
     input: "$.input",
     voice: "$.voice",
-    speed: "$.speed",
+    // Same rule as the MiniMax template: omit the field when the caller did
+    // not set a rate, so the vendor's own default applies.
+    speed: { $ifPresent: { "$.speed": "$.speed" } },
     response_format: "$.responseFormat",
   },
   limits: { timeoutMs: 120_000 },
