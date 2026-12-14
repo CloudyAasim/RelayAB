@@ -119,7 +119,7 @@
 3. 填写配置：
    - **名称** - 管理员可见的标识名
    - **类型** - `openai` / `anthropic` / `custom-openai` / `azure`
-   - **Base URL** - 上游 API 根地址
+   - **接入地址** - 上游 API 根地址
    - **API Key** - 上游 API Key（加密存储）
    - **优先级** - 数字越小越优先
    - **配置模式** - `simple`（简易模式，路由表说了算）/ `advanced`（高级模式，按上游会说什么方言决定）/ `passthrough`（透传模式，每个面都用自己的词汇原样发）
