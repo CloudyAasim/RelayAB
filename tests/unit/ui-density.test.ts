@@ -679,21 +679,25 @@ describe("the rendered screens do not repeat their own primary action", () => {
     }
   });
 
-  it("the usage controls are one wrapping strip, not stacked bands", () => {
-    // Each control group keeps its own pill border, but they sit in one row:
-    // three stacked bands with rules between them read as three screens.
+  it("the usage controls are four labelled rows, not stacked bands", () => {
+    // One decision per row — scope, range, metric, breakdown — so every strip
+    // starts on the same left edge and no row can wrap into ragged widths of
+    // its own. Three unlabelled bands with rules between them read as screens.
     const page = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
-    expect(page).toContain('flex flex-wrap items-center gap-x-6 gap-y-3');
+    expect(page).toContain('className="flex min-w-0 flex-1 flex-col gap-3"');
+    for (const component of [
+      "UsageScopePicker",
+      "UsageRangePicker",
+      "UsageViewTabs",
+    ] as const) {
+      expect(page, `${component} should be one of the rows`).toContain(`<${component}`);
+    }
+    // Two tabs rows: which quantity, and how it is broken down.
+    expect(page.split("<UsageViewTabs").length - 1, "two tabs rows").toBe(2);
+    expect(page).toContain("<UsageFilterReset");
+    // No leftovers of the old single strip.
     expect(page).not.toContain("border-t border-border pt-2.5");
-
-    const scope = read("src", "components", "usage", "UsageScopePicker.tsx");
-    // The two ledgers are readings of one picker, so they sit side by side.
-    expect(scope).toContain("inline-flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5");
-    expect(scope).not.toContain("w-14");
-
-    const range = read("src", "components", "usage", "UsageRangePicker.tsx");
-    expect(range).toContain('className="flex flex-wrap items-center gap-2"');
-    expect(range).not.toContain("flex flex-col gap-2");
+    expect(page).not.toContain("gap-x-6");
   });
 
   it("the usage page is three named blocks: overview, filters, results", () => {
@@ -719,11 +723,15 @@ describe("the rendered screens do not repeat their own primary action", () => {
     expect(page).not.toContain("mt-4 sm:mt-6");
   });
 
-  it("the dashboard's usage card is one strip too", () => {
+  it("the dashboard's usage card uses the same four rows", () => {
     const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
-    expect(dashboard).toContain('flex flex-wrap items-center gap-x-6 gap-y-3');
+    expect(dashboard).toContain('className="flex min-w-0 flex-1 flex-col gap-3"');
+    expect(dashboard).toContain("<UsageFilterReset");
+    expect(dashboard).toContain("<UsageRangePicker");
+    expect(dashboard.split("<UsageViewTabs").length - 1, "two tabs rows").toBe(2);
+    expect(dashboard).not.toContain("gap-x-6");
     // The chart is a sibling of the controls inside the same card, so the card
-    // keeps `space-y-2.5` and the strip is a wrapper — not the card itself.
+    // keeps `space-y-2.5` and the rows are a wrapper — not the card itself.
     expect(dashboard).toContain('className="space-y-2.5 p-3 sm:p-4"');
   });
 
@@ -1028,61 +1036,75 @@ describe("explanations are behind a badge, not printed under the field", () => {
 });
 
 /**
- * One row of controls, one height.
+ * One row of controls, one set of numbers.
  *
- * The usage filter card put a 46px custom-range block on the same line as
- * 32px selects and buttons, because the block padded its contents 12px where
- * the preset tabs beside it padded 2. Controls that each pick their own height
- * read as a mistake in the page, not as a hierarchy.
+ * The usage filter card used to let each group pick its own metrics: three
+ * different gaps between controls, pills 24px tall floating in a 28px box
+ * (`p-0.5`), and a 46px custom-range block beside 32px selects because that
+ * block padded its contents 12px where the preset tabs beside it padded 2.
+ * Controls that each pick their own height read as a mistake in the page, not
+ * as a hierarchy.
  *
- * The 32px is not written on the boxes: a 1px border, 2px of padding and a
- * 24px row is 30, so `min-h-8` does the lifting — and leaves the box free to
- * grow when the row wraps on a phone, which a fixed height would not.
+ * The redesign writes the numbers once, in `UsageFilterControls.tsx`, and every
+ * consumer imports them: a box of `1px + 3px + 24px + 3px + 1px = 32px`, a
+ * 24px chip inside it, and a 32px control beside it. The rendered side of that
+ * contract lives in `usage-filter-controls.test.ts`; what follows is the guard
+ * against a component going back to hand-writing its own geometry.
  */
-describe("the filter card is one row of 32px controls", () => {
+describe("the filter card's geometry lives in one place", () => {
+  const CONTROLS = read("src", "components", "usage", "UsageFilterControls.tsx");
   const RANGE = read("src", "components", "usage", "UsageRangePicker.tsx");
   const VIEW = read("src", "components", "usage", "UsageViewTabs.tsx");
   const SCOPE = read("src", "components", "usage", "UsageScopePicker.tsx");
 
-  /** The `className` lines that draw a segmented box, comments excluded. */
-  const boxes = (source: string) =>
-    source
-      .split("\n")
-      .filter((line) => line.includes("p-0.5") && line.includes("border"));
+  /** Every class-like token in the source, so `py-1` never reads as `py-1.5`. */
+  const tokens = (source: string) => new Set(source.match(/[A-Za-z0-9_:.\/\[\]-]+/g) ?? []);
 
-  it("every segmented box is lifted to the card's 32px", () => {
-    // Each `p-0.5` box carries its `min-h-8`. A new box without one falls back
-    // to 30 and the row is crooked again next to a 32px select.
+  it("declares the 32px box and its 24px chip as constants", () => {
+    // 1px border + 3px inset + 24px chip + 3px inset + 1px border = 32px. The
+    // inset is 3px rather than `p-0.5`'s 2px for exactly that reason.
+    expect(CONTROLS).toContain(
+      "inline-flex min-h-8 flex-wrap items-center gap-0.5 rounded-md border border-border p-[3px]",
+    );
+    expect(CONTROLS).toMatch(
+      /inline-flex h-6 items-center justify-center whitespace-nowrap rounded px-2\.5 text-xs/,
+    );
+    // Standalone controls sit at the box height, not at chip height.
+    expect(CONTROLS).toMatch(/const filterSelect =\s*"h-8 /);
+    expect(CONTROLS).toMatch(/const filterButton =\s*"h-8 rounded-md bg-secondary/);
+  });
+
+  it("has every consumer import those constants instead of its own", () => {
     for (const [name, source] of [
       ["range", RANGE],
       ["view", VIEW],
       ["scope", SCOPE],
     ] as const) {
-      const found = boxes(source);
-      expect(found.length, `${name} has segmented boxes`).toBeGreaterThan(0);
-      for (const line of found) {
-        expect(line, `${name}: ${line.trim()}`).toContain("min-h-8");
-      }
+      expect(source, `${name} imports the shared controls`).toContain(
+        'from "@/components/usage/UsageFilterControls"',
+      );
+      expect(source, `${name} uses the labelled row`).toContain("UsageFilterField");
+      // The old metrics: a box padded by `p-0.5`, a chip padded by `py-1`, and
+      // a gap scale of its own. Any of these creeping back re-opens the bug.
+      const found = tokens(source);
+      expect(found.has("p-0.5"), `${name} has no p-0.5`).toBe(false);
+      expect(found.has("py-1"), `${name} has no py-1`).toBe(false);
+      expect(found.has("gap-x-6"), `${name} has no gap-x-6`).toBe(false);
+      expect(found.has("dateInputClass"), `${name} has no local date class`).toBe(false);
     }
   });
 
-  it("the custom range is built like the presets it sits beside", () => {
-    // 12px of padding around 32px inputs made a block half again as tall as
-    // the preset box on its left. (`\b` keeps this off `gap-1.5`.)
-    expect(RANGE).not.toMatch(/\bp-1\.5\b/);
-    expect(RANGE).toContain(
-      "flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border p-0.5",
-    );
+  it("builds the custom range from the same box and chip constants", () => {
+    // The date inputs and the submit button are 24px chips inside the box, so
+    // the box no longer grows a band of its own when the range is custom.
+    expect(RANGE).toContain("filterDateInput");
+    expect(RANGE).toContain("filterBoxButton");
+    expect(RANGE).toMatch(/<input[^>]*type="date"[^>]*className=\{filterDateInput\}/);
+    expect(RANGE).toContain("p-[3px]");
   });
 
-  it("and what it holds is 24px, so the box is 30 before the lift", () => {
-    expect(RANGE).toMatch(/const dateInputClass =\s*"h-6 /);
-    expect(RANGE).toMatch(/<button[\s\S]{0,200}className="h-6 rounded-md bg-secondary/);
-  });
-
-  it("the controls outside the boxes were already 32px", () => {
-    // These are what the row is measured against, so they stay put.
-    expect(SCOPE).toMatch(/<select[\s\S]{0,200}className="h-8 /);
-    expect(SCOPE).toMatch(/<button[\s\S]{0,200}className="h-8 rounded-md bg-secondary/);
+  it("keeps the entity select and its submit at the 32px control height", () => {
+    expect(SCOPE).toContain("filterSelect");
+    expect(SCOPE).toContain("filterButton");
   });
 });

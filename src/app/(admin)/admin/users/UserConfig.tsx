@@ -361,9 +361,6 @@ function UserConfigModal({
               </option>
             ))}
           </select>
-          <p className="text-xs text-muted-foreground">
-            {t("admin.users.config.groupHint")}
-          </p>
           {grouped && activeGroup && (
             <p className="text-xs text-muted-foreground">
               {t("admin.users.config.groupProvided", { name: activeGroup.name })}
@@ -400,7 +397,6 @@ function UserConfigModal({
               required
               value={quotaLimit}
               onChange={(e) => setQuotaLimit(e.target.value)}
-              hint={t("admin.users.allocation.poolHint")}
             />
           </div>
 
@@ -553,7 +549,7 @@ function UserConfigModal({
           required
           value={maxActiveKeys}
           onChange={(e) => setMaxActiveKeys(e.target.value)}
-          hint={t("admin.users.allocation.maxActiveKeysHint")}
+          labelHint={t("admin.users.allocation.maxActiveKeysCapHint")}
         />
 
         {error && (

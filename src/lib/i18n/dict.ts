@@ -799,7 +799,6 @@ const zhCN: Dict = {
   "admin.users.config.identity": "账户信息",
   "admin.users.config.group": "用户分组",
   "admin.users.config.groupNone": "不分组（单独配置）",
-  "admin.users.config.groupHint": "选择分组后，可用模型、搜索服务与套餐由分组提供；修改分组会同步到组内所有用户。配额与密钥上限属于账号自身，不在分组里配置。",
   "admin.users.config.groupProvided": "可用范围当前由分组「{name}」提供，请到「用户分组」页面修改。",
   "admin.users.allocation.quota": "账号积分池",
   "admin.users.allocation.pool": "积分池总量",
@@ -808,7 +807,6 @@ const zhCN: Dict = {
   "admin.users.allocation.poolUsedValue": "{used} / {total}（剩 {remaining}）",
   "admin.users.allocation.poolUsage": "已用 {used} · 剩 {remaining}",
   "admin.users.allocation.noPool": "未分配",
-  "admin.users.allocation.poolHint": "该用户可消耗的总积分。其所有密钥共用这一份，用完即全部停止。",
   "admin.users.allocation.quickTopUp": "快速增加：",
   "admin.users.allocation.consumedSoFar": "已消耗 {used}",
   "admin.users.allocation.resetUsage": "同时把已消耗清零",
@@ -847,7 +845,7 @@ const zhCN: Dict = {
   "admin.groups.form.name": "分组名称",
   "admin.groups.form.description": "描述",
   "admin.groups.form.nameRequired": "请输入分组名称。",
-  "admin.groups.form.propagate": "保存后会把新的可用范围同步到组内 {count} 个成员，配额与密钥上限不受影响。",
+  "admin.groups.form.propagate": "保存后会把新的可用范围同步到组内 {count} 个成员。",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   // Neutral namespace: both surfaces render the same component, so the keys
@@ -873,7 +871,7 @@ const zhCN: Dict = {
   "admin.users.allocation.quotaLimitHint": "用户自建密钥时将自动使用此额度。",
   "admin.users.allocation.allowedModels": "允许访问的模型",
   "admin.users.allocation.maxActiveKeysLabel": "活跃密钥数上限",
-  "admin.users.allocation.maxActiveKeysHint": "0 表示无上限。用户的已启用密钥超过此值时不能再创建新密钥。",
+  "admin.users.allocation.maxActiveKeysCapHint": "0 表示无上限。",
 
   // ===== Admin Keys =====
   "admin.keys.title": "接口密钥",
@@ -2835,7 +2833,6 @@ const en: Dict = {
   "admin.users.config.identity": "Account",
   "admin.users.config.group": "User group",
   "admin.users.config.groupNone": "No group (configure individually)",
-  "admin.users.config.groupHint": "While a group is selected, its models, search services and plans apply to this account. Editing the group updates every member. Quota and the key cap stay with the account and are not configured in a group.",
   "admin.users.config.groupProvided": "Access scope provided by the group “{name}” — edit it on the User groups page.",
   "admin.users.allocation.quota": "Account credit pool",
   "admin.users.allocation.pool": "Credit pool",
@@ -2844,7 +2841,6 @@ const en: Dict = {
   "admin.users.allocation.poolUsedValue": "{used} / {total} ({remaining} left)",
   "admin.users.allocation.poolUsage": "{used} used · {remaining} left",
   "admin.users.allocation.noPool": "Not granted",
-  "admin.users.allocation.poolHint": "Total credits this account may spend. All of their keys share it, and when it runs out they all stop.",
   "admin.users.allocation.quickTopUp": "Quick add:",
   "admin.users.allocation.consumedSoFar": "{used} consumed",
   "admin.users.allocation.resetUsage": "Also reset consumption to zero",
@@ -2883,7 +2879,7 @@ const en: Dict = {
   "admin.groups.form.name": "Group name",
   "admin.groups.form.description": "Description",
   "admin.groups.form.nameRequired": "Enter a group name.",
-  "admin.groups.form.propagate": "Saving pushes the new access scope onto {count} members; quota and the key cap are unaffected.",
+  "admin.groups.form.propagate": "Saving pushes the new access scope onto {count} members.",
 
   // ===== Shared: allowed-model summary (admin users table + user dashboard) =====
   "models.summary.group.chat": "Text & chat models",
@@ -2907,7 +2903,7 @@ const en: Dict = {
   "admin.users.allocation.quotaLimitHint": "Inherited automatically when this user creates a key.",
   "admin.users.allocation.allowedModels": "Allowed models",
   "admin.users.allocation.maxActiveKeysLabel": "Active-key cap",
-  "admin.users.allocation.maxActiveKeysHint": "0 = no cap. The user cannot create a new key once their enabled keys reach this limit.",
+  "admin.users.allocation.maxActiveKeysCapHint": "0 = no cap.",
 
   // ===== Admin Keys =====
   "admin.keys.title": "API keys",

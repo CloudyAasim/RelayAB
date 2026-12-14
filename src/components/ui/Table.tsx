@@ -38,6 +38,17 @@
  * a four-column table has to fit a 375px screen, and twenty pixels of padding
  * per column is twenty pixels of nothing to read.
  *
+ * The table carries no minimum width of its own. Under `table-layout: auto` a
+ * column never narrows past its longest unbreakable run, so the browser's own
+ * min-content width *is* the floor, and the scroller above appears exactly
+ * when the content cannot fit — never otherwise. A hand-written floor
+ * (`min-w-[560px]`) broke that guarantee: the overview's two half-width panes
+ * hand each table 435–534px between 1280 and 1477 viewports, more than the
+ * 403/431px their columns ask for, and yet the floor forced a scrollbar onto
+ * both. Nothing is gained by it either: a table narrower than its min-content
+ * scrolls with or without the floor, and a table wider than it only converts
+ * the extra room into column width, not into fewer wrapped lines.
+ *
  * `bare` drops the table's own frame — rounding, shadow and surface. A table
  * that lives **inside** a card is that card's content, not a second surface:
  * framed, it reads as a box inside a box, with two borders and two shadows
@@ -65,7 +76,7 @@ export function Table({
       )}
     >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] text-left text-sm tabular-nums">{children}</table>
+        <table className="w-full text-left text-sm tabular-nums">{children}</table>
       </div>
     </div>
   );

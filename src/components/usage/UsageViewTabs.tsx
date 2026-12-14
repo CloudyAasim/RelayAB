@@ -1,5 +1,8 @@
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+import {
+  UsageFilterField,
+  UsageSegment,
+  UsageSegmentGroup,
+} from "@/components/usage/UsageFilterControls";
 
 interface Option {
   value: string;
@@ -39,26 +42,18 @@ export function UsageViewTabs({
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {/* One 32px row everywhere in the filter card; see UsageRangePicker. */}
-      <div className="inline-flex min-h-8 flex-wrap items-center rounded-md border border-border p-0.5">
+    <UsageFilterField label={label}>
+      <UsageSegmentGroup>
         {options.map((option) => (
-          <Link
+          <UsageSegment
             key={option.value}
             href={hrefFor(option.value)}
-            aria-current={active === option.value ? "true" : undefined}
-            className={cn(
-              "rounded px-2.5 py-1 text-xs transition-colors",
-              active === option.value
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
+            active={active === option.value}
           >
             {option.label}
-          </Link>
+          </UsageSegment>
         ))}
-      </div>
-    </div>
+      </UsageSegmentGroup>
+    </UsageFilterField>
   );
 }

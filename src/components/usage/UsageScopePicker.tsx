@@ -1,5 +1,10 @@
-import Link from "next/link";
-import { cn } from "@/lib/utils";
+import {
+  UsageFilterField,
+  UsageSegment,
+  UsageSegmentGroup,
+  filterButton,
+  filterSelect,
+} from "@/components/usage/UsageFilterControls";
 
 interface Option {
   value: string;
@@ -39,10 +44,14 @@ interface Props {
 }
 
 /**
- * "统计范围" control: one radio set of six choices — two ledgers (pay-as-you-go,
- * plans) times three scopes (everything, one key, one model). Tabs are plain
- * links; the entity picker is a GET form, so both work without client JS and
- * produce shareable URLs.
+ * "统计范围" control: two segmented groups on one line — which ledger to chart,
+ * then which slice of it. They used to share a single box with the ledger name
+ * spelled out as bare text between chip runs, which left seven pills without a
+ * hierarchy and printed "全部 / 指定密钥 / 指定模型" twice. Two boxes and two
+ * rows of chips make the two decisions read separately.
+ *
+ * Tabs are plain links; the entity picker is a GET form, so both work without
+ * client JS and produce shareable URLs.
  */
 export function UsageScopePicker({
   basePath,
@@ -64,6 +73,24 @@ export function UsageScopePicker({
     return qs ? `${basePath}?${qs}` : basePath;
   };
 
+  /**
+   * A link that changes one decision. An id only survives when both ends of the
+   * link are the same ledger, because a key or model from the other ledger does
+   * not exist there; the page then falls back to that ledger's first entity.
+   */
+  const hrefForState = (tier: Billing, next: Scope) => {
+    const sameLedger = tier === billing;
+    return hrefFor({
+      billing: tier === "plan" ? "plan" : undefined,
+      scope: next,
+      keyId: sameLedger && next === "key" ? keyId : undefined,
+      model: sameLedger && next === "model" ? model : undefined,
+      // Plan usage is not billed by this relay, so credits are always zero
+      // there; the page would fall back anyway, but the link should not lie.
+      metric: tier === "plan" && params.metric === "credits" ? "tokens" : params.metric,
+    });
+  };
+
   const scopeTabs: Array<{ value: Scope; label: string }> = [
     { value: "all", label: labels.all },
     { value: "key", label: labels.key },
@@ -78,90 +105,47 @@ export function UsageScopePicker({
         ]
       : [];
 
-  const hrefForTab = (tier: Billing, next: Scope) => {
-    // Switching ledgers starts from "everything" in the new ledger rather than
-    // carrying an id that belongs to the other one.
-    const base = {
-      billing: tier === "plan" ? "plan" : undefined,
-      scope: next,
-      keyId: undefined as string | undefined,
-      model: undefined as string | undefined,
-      // Plan usage is not billed by this relay, so credits are always zero
-      // there; the page would fall back anyway, but the link should not lie.
-      metric: tier === "plan" && params.metric === "credits" ? "tokens" : params.metric,
-    };
-    if (next === "key") {
-      base.keyId = tier === billing && keyId ? keyId : keys[0]?.value;
-    } else if (next === "model") {
-      base.model = tier === billing && model ? model : models[0]?.value;
-    }
-    return hrefFor(base);
-  };
-
-  const tierTabs = (tier: Billing) => (
-    <div className="flex flex-wrap">
-      {scopeTabs.map((tab) => {
-        const active = tier === billing && tab.value === scope;
-        return (
-          <Link
-            key={tab.value}
-            href={hrefForTab(tier, tab.value)}
-            aria-current={active ? "true" : undefined}
-            className={cn(
-              "rounded px-2.5 py-1 text-xs transition-colors",
-              active
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
-          >
-            {tab.label}
-          </Link>
-        );
-      })}
-    </div>
-  );
-
   const entityOptions = scope === "key" ? keys : models;
   const entityName = scope === "key" ? "keyId" : "model";
   const entityValue = scope === "key" ? keyId : model;
   const placeholder = scope === "key" ? labels.keyPlaceholder : labels.modelPlaceholder;
 
   return (
-    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
-      <span className="text-xs text-muted-foreground">{labels.scope}</span>
-      {tiers.length > 0 ? (
-        <div className="inline-flex min-h-8 flex-wrap items-center gap-x-2 gap-y-0.5 rounded-md border border-border p-0.5">
-          {/*
-            The two ledgers sit side by side, not stacked: they are two readings
-            of the same picker, and the label in front of each one already says
-            which is which. The label used to be a fixed 14-unit column, which
-            only earned its keep while the rows were stacked.
-          */}
+    <UsageFilterField label={labels.scope}>
+      {tiers.length > 0 && (
+        <UsageSegmentGroup>
           {tiers.map((tier) => (
-            <div key={tier.value} className="flex items-center gap-1">
-              <span className="shrink-0 pl-1.5 text-xs text-muted-foreground">{tier.label}</span>
-              {tierTabs(tier.value)}
-            </div>
+            <UsageSegment
+              key={tier.value}
+              href={hrefForState(tier.value, scope)}
+              active={tier.value === billing}
+            >
+              {tier.label}
+            </UsageSegment>
           ))}
-        </div>
-      ) : (
-        <div className="inline-flex min-h-8 flex-wrap items-center rounded-md border border-border p-0.5">
-          {tierTabs(billing)}
-        </div>
+        </UsageSegmentGroup>
       )}
 
+      <UsageSegmentGroup>
+        {scopeTabs.map((tab) => (
+          <UsageSegment
+            key={tab.value}
+            href={hrefForState(billing, tab.value)}
+            active={tab.value === scope}
+          >
+            {tab.label}
+          </UsageSegment>
+        ))}
+      </UsageSegmentGroup>
+
       {scope !== "all" && (
-        <form method="get" action={basePath} className="flex flex-wrap items-center gap-2">
+        <form method="get" action={basePath} className="flex min-w-0 flex-wrap items-center gap-2">
           {Object.entries(params).map(([key, value]) =>
             value ? <input key={key} type="hidden" name={key} value={value} /> : null,
           )}
           <input type="hidden" name="scope" value={scope} />
           {billing === "plan" && <input type="hidden" name="billing" value="plan" />}
-          <select
-            name={entityName}
-            defaultValue={entityValue ?? ""}
-            className="h-8 max-w-[16rem] rounded-md border border-input bg-background px-2 text-xs text-foreground"
-          >
+          <select name={entityName} defaultValue={entityValue ?? ""} className={filterSelect}>
             {!entityValue && <option value="">{placeholder}</option>}
             {entityOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -169,14 +153,11 @@ export function UsageScopePicker({
               </option>
             ))}
           </select>
-          <button
-            type="submit"
-            className="h-8 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
-          >
+          <button type="submit" className={filterButton}>
             {labels.apply}
           </button>
         </form>
       )}
-    </div>
+    </UsageFilterField>
   );
 }

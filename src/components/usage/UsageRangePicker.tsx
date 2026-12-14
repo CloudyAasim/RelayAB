@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { UsageRangeKey } from "@/lib/usage/report";
+import {
+  UsageFilterField,
+  UsageSegment,
+  UsageSegmentGroup,
+  filterBoxButton,
+  filterDateInput,
+} from "@/components/usage/UsageFilterControls";
 
 interface Props {
   basePath: string;
@@ -62,50 +69,31 @@ export function UsageRangePicker({
     return qs ? `${basePath}?${qs}` : basePath;
   };
 
-  // 24px, not 32: the box below adds two pixels of padding and a border, and
-  // 24 + 4 + 2 is the 30px row the tab links already occupy — lifted to the
-  // card's 32px by `min-h-8` below.
-  const dateInputClass =
-    "h-6 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
-
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">{labels.label}</span>
-        <div className="inline-flex min-h-8 flex-wrap items-center rounded-md border border-border p-0.5">
-          {PRESETS.map((preset) => (
-            <Link
-              key={preset.value}
-              href={hrefFor(preset.value)}
-              aria-current={active === preset.value ? "true" : undefined}
-              className={cn(
-                "rounded px-2.5 py-1 text-xs transition-colors",
-                active === preset.value
-                  ? "bg-primary text-primary-foreground"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-            >
-              {labels[preset.labelKey]}
-            </Link>
-          ))}
-        </div>
-      </div>
+    <UsageFilterField label={labels.label}>
+      <UsageSegmentGroup>
+        {PRESETS.map((preset) => (
+          <UsageSegment
+            key={preset.value}
+            href={hrefFor(preset.value)}
+            active={active === preset.value}
+          >
+            {labels[preset.labelKey]}
+          </UsageSegment>
+        ))}
+      </UsageSegmentGroup>
 
+      {/*
+       * The custom window is its own box, at the same 32px as the presets
+       * beside it: `1 + 3 + 24 + 3 + 1`. The "自定义" chip inside it carries the
+       * active state as a filled chip, the same way a preset does, instead of
+       * tinting the whole box — one filled chip means "this is the range in
+       * effect", whether it sits in the presets box or this one.
+       */}
       <form
         method="get"
         action={basePath}
-        /*
-         * Same box as the preset tabs beside it: one border, two pixels of
-         * padding, a 24px row. With `min-h-8` both reach the 32px the select
-         * and the apply buttons use, so the custom range stands on the same
-         * line instead of 16px taller than everything next to it.
-         */
-        className={cn(
-          "flex min-h-8 flex-wrap items-center gap-1.5 rounded-md border p-0.5",
-          active === "custom"
-            ? "border-primary/40 bg-primary/5"
-            : "border-border",
-        )}
+        className="inline-flex min-h-8 max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-md border border-border p-[3px]"
       >
         {Object.entries(params).map(([key, value]) =>
           value && key !== "from" && key !== "to" && key !== "range" ? (
@@ -113,34 +101,38 @@ export function UsageRangePicker({
           ) : null,
         )}
         <input type="hidden" name="range" value="custom" />
-        <span className="text-xs text-muted-foreground">{labels.custom}</span>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <span
+          className={cn(
+            "inline-flex h-6 items-center whitespace-nowrap rounded px-2.5 text-xs",
+            active === "custom" ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+          )}
+        >
+          {labels.custom}
+        </span>
+        <label className="flex items-center gap-1 text-xs text-muted-foreground">
           {labels.from}
           <input
             type="date"
             name="from"
             defaultValue={from ?? ""}
             max={to}
-            className={dateInputClass}
+            className={filterDateInput}
           />
         </label>
-        <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <label className="flex items-center gap-1 text-xs text-muted-foreground">
           {labels.to}
           <input
             type="date"
             name="to"
             defaultValue={to ?? ""}
             min={from}
-            className={dateInputClass}
+            className={filterDateInput}
           />
         </label>
-        <button
-          type="submit"
-          className="h-6 rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
-        >
+        <button type="submit" className={filterBoxButton}>
           {labels.apply}
         </button>
       </form>
-    </div>
+    </UsageFilterField>
   );
 }

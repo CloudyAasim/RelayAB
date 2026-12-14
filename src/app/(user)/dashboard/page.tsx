@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/session";
@@ -31,6 +30,7 @@ import { ASSISTANT_KEY_LABEL, assistantKeyLabel } from "@/lib/assistant-key-labe
 import { SectionPageLayout } from "@/components/layouts";
 import { UsageScopePicker } from "@/components/usage/UsageScopePicker";
 import { UsageRangePicker } from "@/components/usage/UsageRangePicker";
+import { UsageFilterReset } from "@/components/usage/UsageFilterControls";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
 import { UsageBarChart } from "@/components/usage/UsageBarChart";
@@ -162,7 +162,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     scope === "key"
       ? keys.find((key) => key.id === requestedKeyId)?.id ?? keys[0]?.id
       : undefined;
-  const effectiveModel = scope === "model" ? requestedModel : undefined;
+  // Resolved below, once the report's own model list is known: a model carried
+  // in from a stale bookmark has no rows here.
+  let effectiveModel = scope === "model" ? requestedModel : undefined;
 
   let report: UsageReport;
   let modelOptionRows: UsageGroupRow[];
@@ -174,19 +176,29 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       range,
     });
     modelOptionRows = report.byModel;
-  } else if (scope === "model" && effectiveModel) {
+  } else if (scope === "model") {
+    // The picker still has to offer every model in the report, so the
+    // unfiltered report is loaded once alongside the narrowed one.
     const universeReport = await loadUsageReportCached({
       keyIds: universeIds,
       tzOffsetMinutes: tzOffsetMinutes,
       range,
     });
-    report = await loadUsageReportCached({
-      keyIds: universeIds,
-      tzOffsetMinutes: tzOffsetMinutes,
-      range,
-      model: effectiveModel,
-    });
     modelOptionRows = universeReport.byModel;
+    // A stale bookmark may point at a model with no rows in this window.
+    // Falling back to the first model keeps "by model" actually filtered
+    // instead of silently charting every model the account used.
+    effectiveModel = modelOptionRows.some((row) => row.id === effectiveModel)
+      ? effectiveModel
+      : modelOptionRows[0]?.id;
+    report = effectiveModel
+      ? await loadUsageReportCached({
+          keyIds: universeIds,
+          tzOffsetMinutes: tzOffsetMinutes,
+          range,
+          model: effectiveModel,
+        })
+      : universeReport;
   } else {
     report = await loadUsageReportCached({
       keyIds: universeIds,
@@ -432,81 +444,81 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             <div className="mt-3 space-y-3">
               <Card padded={false} className="space-y-2.5 p-3 sm:p-4">
                 {/*
-                  One row, like the admin usage screen: the controls are one
-                  strip that wraps at the group boundary, not three stacked
-                  bands with rules between them.
+                  Four labelled rows, one decision each — the same shape as the
+                  admin usage screen. A label column keeps every strip on the
+                  same left edge and on the same 32px baseline, so the controls
+                  stop wrapping into ragged bands of different widths. The reset
+                  link rides in the top-right corner and drops below the rows
+                  when there is no room for it.
                 */}
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                  <UsageScopePicker
-                    basePath={BASE_PATH}
-                    params={{ range: range.key, ...rangeParams, metric, group }}
-                    scope={scope}
-                    keyId={effectiveKeyId}
-                    model={effectiveModel}
-                    keys={keys.map((key) => ({
-                      value: key.id,
-                      label: key.label,
-                    }))}
-                    models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
-                    labels={{
-                      scope: t("usage.scope.label"),
-                      all: t("usage.scope.all"),
-                      key: t("usage.scope.key"),
-                      model: t("usage.scope.model"),
-                      keyPlaceholder: t("usage.scope.keyPlaceholder"),
-                      modelPlaceholder: t("usage.scope.modelPlaceholder"),
-                      apply: t("usage.scope.apply"),
-                    }}
-                  />
-                  <UsageRangePicker
-                    basePath={BASE_PATH}
-                    params={{ ...scopeParams, metric, group }}
-                    active={range.key}
-                    from={fromParam}
-                    to={toParam}
-                    labels={{
-                      label: t("usage.range.label"),
-                      today: t("usage.range.today"),
-                      d7: t("usage.range.7d"),
-                      d30: t("usage.range.30d"),
-                      d90: t("usage.range.90d"),
-                      all: t("usage.range.all"),
-                      custom: t("usage.range.custom"),
-                      from: t("usage.range.from"),
-                      to: t("usage.range.to"),
-                      apply: t("usage.range.apply"),
-                    }}
-                  />
-                  <UsageViewTabs
-                    basePath={BASE_PATH}
-                    params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
-                    param="metric"
-                    active={metric}
-                    label={t("usage.view.metric")}
-                    options={[
-                      { value: "credits", label: labels.credits },
-                      { value: "tokens", label: labels.tokens },
-                      { value: "requests", label: labels.requests },
-                      { value: "images", label: labels.images },
-                    ]}
-                  />
-                  <UsageViewTabs
-                    basePath={BASE_PATH}
-                    params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
-                    param="group"
-                    active={group}
-                    label={t("usage.group.label")}
-                    options={[
-                      { value: "key", label: t("usage.breakdown.byKey") },
-                      { value: "model", label: t("usage.breakdown.byModel") },
-                    ]}
-                  />
-                  <Link
-                    href={`${BASE_PATH}?reset=1`}
-                    className="text-xs text-muted-foreground hover:text-foreground hover:underline"
-                  >
-                    {t("usage.viewReset")}
-                  </Link>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-3">
+                    <UsageScopePicker
+                      basePath={BASE_PATH}
+                      params={{ range: range.key, ...rangeParams, metric, group }}
+                      scope={scope}
+                      keyId={effectiveKeyId}
+                      model={effectiveModel}
+                      keys={keys.map((key) => ({
+                        value: key.id,
+                        label: key.label,
+                      }))}
+                      models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
+                      labels={{
+                        scope: t("usage.scope.label"),
+                        all: t("usage.scope.all"),
+                        key: t("usage.scope.key"),
+                        model: t("usage.scope.model"),
+                        keyPlaceholder: t("usage.scope.keyPlaceholder"),
+                        modelPlaceholder: t("usage.scope.modelPlaceholder"),
+                        apply: t("usage.scope.apply"),
+                      }}
+                    />
+                    <UsageRangePicker
+                      basePath={BASE_PATH}
+                      params={{ ...scopeParams, metric, group }}
+                      active={range.key}
+                      from={fromParam}
+                      to={toParam}
+                      labels={{
+                        label: t("usage.range.label"),
+                        today: t("usage.range.today"),
+                        d7: t("usage.range.7d"),
+                        d30: t("usage.range.30d"),
+                        d90: t("usage.range.90d"),
+                        all: t("usage.range.all"),
+                        custom: t("usage.range.custom"),
+                        from: t("usage.range.from"),
+                        to: t("usage.range.to"),
+                        apply: t("usage.range.apply"),
+                      }}
+                    />
+                    <UsageViewTabs
+                      basePath={BASE_PATH}
+                      params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
+                      param="metric"
+                      active={metric}
+                      label={t("usage.view.metric")}
+                      options={[
+                        { value: "credits", label: labels.credits },
+                        { value: "tokens", label: labels.tokens },
+                        { value: "requests", label: labels.requests },
+                        { value: "images", label: labels.images },
+                      ]}
+                    />
+                    <UsageViewTabs
+                      basePath={BASE_PATH}
+                      params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
+                      param="group"
+                      active={group}
+                      label={t("usage.group.label")}
+                      options={[
+                        { value: "key", label: t("usage.breakdown.byKey") },
+                        { value: "model", label: t("usage.breakdown.byModel") },
+                      ]}
+                    />
+                  </div>
+                  <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
                 </div>
 
                 {/*

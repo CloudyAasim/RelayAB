@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/session";
@@ -12,6 +11,7 @@ import { SectionPageLayout } from "@/components/layouts";
 import { UsageScopePicker } from "@/components/usage/UsageScopePicker";
 import { UsageRangePicker } from "@/components/usage/UsageRangePicker";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
+import { UsageFilterReset } from "@/components/usage/UsageFilterControls";
 import {
   UsageAccountSummary,
   type AccountFigure,
@@ -142,7 +142,9 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
     scope === "key"
       ? ledgerKeys.find((key) => key.id === requestedKeyId)?.id ?? ledgerKeys[0]?.id
       : undefined;
-  const effectiveModel = scope === "model" ? requestedModel : undefined;
+  // Resolved below, once the ledger's own model list is known: a model carried
+  // in from the other ledger (or from a stale bookmark) has no rows here.
+  let effectiveModel = scope === "model" ? requestedModel : undefined;
 
   const userLabel = (id: string) => {
     const user = users.find((candidate) => candidate.id === id);
@@ -224,7 +226,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
         includeUsers: true,
       });
       modelOptionRows = report.byModel;
-    } else if (scope === "model" && effectiveModel) {
+    } else if (scope === "model") {
       // The picker still has to offer every model in the ledger, so the
       // unfiltered report is loaded once alongside the narrowed one.
       const universeReport = await loadUsageReportCached({
@@ -233,14 +235,22 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
         range,
         includeUsers: true,
       });
-      report = await loadUsageReportCached({
-        keyIds: ledgerKeyIds,
-        tzOffsetMinutes,
-        range,
-        model: effectiveModel,
-        includeUsers: true,
-      });
       modelOptionRows = universeReport.byModel;
+      // A model from the other ledger, or a stale bookmark, may have no rows
+      // here. Falling back to the ledger's first model keeps "by model" actually
+      // filtered instead of silently charting the whole ledger.
+      effectiveModel = modelOptionRows.some((row) => row.id === effectiveModel)
+        ? effectiveModel
+        : modelOptionRows[0]?.id;
+      report = effectiveModel
+        ? await loadUsageReportCached({
+            keyIds: ledgerKeyIds,
+            tzOffsetMinutes,
+            range,
+            model: effectiveModel,
+            includeUsers: true,
+          })
+        : universeReport;
     } else {
       report = await loadUsageReportCached({
         keyIds: ledgerKeyIds,
@@ -386,93 +396,90 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               {t("usage.section.filters")}
             </h2>
             {/*
-              One row when the window is wide enough, wrapping at the group
-              boundary when it is not. Each group keeps its own pill border, so
-              the controls read as three sets rather than one undifferentiated
-              strip.
+              Four labelled rows, one decision each, so the controls share a left
+              edge and a 32px baseline instead of wrapping into ragged strips of
+              different widths. The reset link rides in the top-right corner on
+              wide screens and drops below the rows when there is no room.
             */}
             <Card padded={false} className="mt-3 p-3 sm:p-4">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                <UsageScopePicker
-                  basePath={BASE_PATH}
-                  params={{ range: range.key, ...rangeParams, metric, group }}
-                  billing={billing}
-                  scope={scope}
-                  keyId={effectiveKeyId}
-                  model={effectiveModel}
-                  keys={ledgerKeys.map((key) => ({
-                    value: key.id,
-                    // The assistant's own credential carries a stored marker, and it
-                    // is translated on the way to the screen.
-                    label: `${userLabel(key.userId)} · ${assistantKeyLabel(key.label, t)}`,
-                  }))}
-                  models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
-                  labels={{
-                    scope: t("usage.scope.label"),
-                    all: t("usage.scope.all"),
-                    key: t("usage.scope.key"),
-                    model: t("usage.scope.model"),
-                    usage: t("usage.billing.usage"),
-                    plan: t("usage.billing.plan"),
-                    keyPlaceholder: t("usage.scope.keyPlaceholder"),
-                    modelPlaceholder: t("usage.scope.modelPlaceholder"),
-                    apply: t("usage.scope.apply"),
-                  }}
-                />
-                <UsageRangePicker
-                  basePath={BASE_PATH}
-                  params={{ ...scopeParams, metric, group }}
-                  active={range.key}
-                  from={fromParam}
-                  to={toParam}
-                  labels={{
-                    label: t("usage.range.label"),
-                    today: t("usage.range.today"),
-                    d7: t("usage.range.7d"),
-                    d30: t("usage.range.30d"),
-                    d90: t("usage.range.90d"),
-                    all: t("usage.range.all"),
-                    custom: t("usage.range.custom"),
-                    from: t("usage.range.from"),
-                    to: t("usage.range.to"),
-                    apply: t("usage.range.apply"),
-                  }}
-                />
-                <UsageViewTabs
-                  basePath={BASE_PATH}
-                  params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
-                  param="metric"
-                  active={metric}
-                  label={t("usage.view.metric")}
-                  options={
-                    hideCredits
-                      ? [
-                          { value: "tokens", label: labels.tokens },
-                          { value: "requests", label: labels.requests },
-                          { value: "images", label: labels.images },
-                        ]
-                      : [
-                          { value: "credits", label: labels.credits },
-                          { value: "tokens", label: labels.tokens },
-                          { value: "requests", label: labels.requests },
-                          { value: "images", label: labels.images },
-                        ]
-                  }
-                />
-                <UsageViewTabs
-                  basePath={BASE_PATH}
-                  params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
-                  param="group"
-                  active={group}
-                  label={t("usage.group.label")}
-                  options={groupOptions}
-                />
-                <Link
-                  href={`${BASE_PATH}?reset=1`}
-                  className="text-xs text-muted-foreground hover:text-foreground hover:underline"
-                >
-                  {t("usage.viewReset")}
-                </Link>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <UsageScopePicker
+                    basePath={BASE_PATH}
+                    params={{ range: range.key, ...rangeParams, metric, group }}
+                    billing={billing}
+                    scope={scope}
+                    keyId={effectiveKeyId}
+                    model={effectiveModel}
+                    keys={ledgerKeys.map((key) => ({
+                      value: key.id,
+                      // The assistant's own credential carries a stored marker, and it
+                      // is translated on the way to the screen.
+                      label: `${userLabel(key.userId)} · ${assistantKeyLabel(key.label, t)}`,
+                    }))}
+                    models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
+                    labels={{
+                      scope: t("usage.scope.label"),
+                      all: t("usage.scope.all"),
+                      key: t("usage.scope.key"),
+                      model: t("usage.scope.model"),
+                      usage: t("usage.billing.usage"),
+                      plan: t("usage.billing.plan"),
+                      keyPlaceholder: t("usage.scope.keyPlaceholder"),
+                      modelPlaceholder: t("usage.scope.modelPlaceholder"),
+                      apply: t("usage.scope.apply"),
+                    }}
+                  />
+                  <UsageRangePicker
+                    basePath={BASE_PATH}
+                    params={{ ...scopeParams, metric, group }}
+                    active={range.key}
+                    from={fromParam}
+                    to={toParam}
+                    labels={{
+                      label: t("usage.range.label"),
+                      today: t("usage.range.today"),
+                      d7: t("usage.range.7d"),
+                      d30: t("usage.range.30d"),
+                      d90: t("usage.range.90d"),
+                      all: t("usage.range.all"),
+                      custom: t("usage.range.custom"),
+                      from: t("usage.range.from"),
+                      to: t("usage.range.to"),
+                      apply: t("usage.range.apply"),
+                    }}
+                  />
+                  <UsageViewTabs
+                    basePath={BASE_PATH}
+                    params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
+                    param="metric"
+                    active={metric}
+                    label={t("usage.view.metric")}
+                    options={
+                      hideCredits
+                        ? [
+                            { value: "tokens", label: labels.tokens },
+                            { value: "requests", label: labels.requests },
+                            { value: "images", label: labels.images },
+                          ]
+                        : [
+                            { value: "credits", label: labels.credits },
+                            { value: "tokens", label: labels.tokens },
+                            { value: "requests", label: labels.requests },
+                            { value: "images", label: labels.images },
+                          ]
+                    }
+                  />
+                  <UsageViewTabs
+                    basePath={BASE_PATH}
+                    params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
+                    param="group"
+                    active={group}
+                    label={t("usage.group.label")}
+                    options={groupOptions}
+                  />
+                </div>
+                <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
               </div>
             </Card>
           </section>
