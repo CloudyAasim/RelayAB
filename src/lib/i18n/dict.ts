@@ -909,7 +909,9 @@ const zhCN: Dict = {
 
   // ===== Subscription plans (verbatim passthrough) =====
   "admin.plans.title": "套餐",
-  "admin.plans.new": "添加套餐",
+  // 四个服务商页右上角的按钮统一叫「添加服务商」；弹窗标题仍说明它建的是套餐。
+  "admin.plans.new": "添加服务商",
+  "admin.plans.new.title": "添加套餐",
   "admin.plans.edit": "编辑套餐",
   "admin.plans.empty": "还没有套餐。",
   "admin.plans.empty.description":
@@ -2941,7 +2943,10 @@ const en: Dict = {
 
   // ===== Subscription plans (verbatim passthrough) =====
   "admin.plans.title": "Plans",
-  "admin.plans.new": "Add plan",
+  // The four provider pages share one button label; the dialog title still says
+  // what the dialog creates.
+  "admin.plans.new": "Add provider",
+  "admin.plans.new.title": "Add plan",
   "admin.plans.edit": "Edit plan",
   "admin.plans.empty": "No plans yet.",
   "admin.plans.empty.description":

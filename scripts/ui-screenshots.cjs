@@ -102,9 +102,9 @@ const SCENES = [
   ["dashboard-key-menu", "/dashboard", "user", clickButton(/^操作：UI 审计密钥$/)],
   ["admin-create-user", "/admin/users", "admin", clickButton(/新建用户/)],
   ["admin-user-menu", "/admin/users", "admin", clickButton(/^操作：uiuser$/)],
-  ["admin-create-provider", "/admin/providers", "admin", clickButton(/添加上游服务商/)],
-  ["admin-create-media", "/admin/media-providers", "admin", clickButton(/新增服务商/)],
-  ["admin-create-search", "/admin/search", "admin", clickButton(/新增搜索服务商/)],
+  ["admin-create-provider", "/admin/providers", "admin", clickButton(/添加服务商/)],
+  ["admin-create-media", "/admin/media-providers", "admin", clickButton(/添加服务商/)],
+  ["admin-create-search", "/admin/search", "admin", clickButton(/添加服务商/)],
   ["admin-create-key", "/admin/keys", "admin", clickButton(/新建接口密钥/)],
   ["admin-create-announcement", "/admin/announcements", "admin", clickButton(/发布公告/)],
   ["admin-announcement-menu", "/admin/announcements", "admin", clickTitle("编辑")],
@@ -135,7 +135,7 @@ const SCENES = [
   ["user-key-edit", "/dashboard", "user", openMenuThen(/^操作：UI 审计密钥$/, /编辑/)],
   // Plans: a create form, a row editor and the quota probe on the admin side;
   // the account's own plan card, its create-key dialog and its row menu.
-  ["admin-create-plan", "/admin/plans", "admin", clickButton(/新增套餐/)],
+  ["admin-create-plan", "/admin/plans", "admin", clickButton(/添加服务商/)],
   ["admin-plan-edit", "/admin/plans", "admin", clickTitle("编辑")],
   ["admin-plan-probe", "/admin/plans", "admin", clickTitle("查询额度")],
   ["dashboard-plan-create-key", "/dashboard/plans", "user", clickButton(/^创建密钥$/)],

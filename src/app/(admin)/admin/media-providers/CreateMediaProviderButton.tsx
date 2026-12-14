@@ -7,7 +7,7 @@ import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { MediaProviderForm, type MediaTemplate } from "./MediaProviderForm";
 
-/** "新增媒体服务商" — opens the same editor used by the row actions. */
+/** "添加服务商" — opens the same editor used by the row actions. */
 export function CreateMediaProviderButton({ templates }: { templates: MediaTemplate[] }) {
   const t = useT();
   const router = useRouter();
