@@ -208,7 +208,7 @@ export function ProviderForm({
         newRowDefaults={newRowDefaults}
         actions={modelsActions}
         hint={modelsHint}
-        labelHint={modelsLabelHint ?? t("admin.providers.syncHint")}
+        labelHint={modelsLabelHint}
       />
 
       {!specVerdict.ok && protocolMode !== "advanced" && (

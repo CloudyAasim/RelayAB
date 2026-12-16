@@ -207,8 +207,7 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
    * Pull the upstream model list and merge it into the mapping being edited.
    *
    * Uses the *stored* provider credentials, so it picks up whatever was saved
-   * last — the hint under the button says so. The merge is additive: existing
-   * aliases are never overwritten.
+   * last. The merge is additive: existing aliases are never overwritten.
    */
   async function syncModels() {
     setSyncing(true);
@@ -294,7 +293,6 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
               variant="ghost"
               onClick={syncModels}
               loading={syncing}
-              title={t("admin.providers.syncHint")}
             >
               <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
               {t("admin.providers.fetchModels")}

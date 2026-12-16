@@ -159,7 +159,6 @@ export function AnnouncementForm({ announcement, onSaved }: Props) {
       <SwitchField
         id="announcement-enabled"
         label={t("admin.announcements.enabled")}
-        description={t("admin.announcements.description")}
         checked={enabled}
         onCheckedChange={setEnabled}
       />

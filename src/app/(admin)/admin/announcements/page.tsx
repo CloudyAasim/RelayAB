@@ -60,9 +60,6 @@ export default async function AnnouncementsPage() {
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("admin.announcements.title")}</SectionPageLayout.Title>
-      <SectionPageLayout.Description>
-        {t("admin.announcements.description")}
-      </SectionPageLayout.Description>
       <SectionPageLayout.Actions>
         <CreateAnnouncementButton />
       </SectionPageLayout.Actions>

@@ -303,7 +303,6 @@ export function CreateProviderButton({ onCreated }: Props) {
                 ↻ {t("admin.providers.create.autoFetch")}
               </Button>
             }
-            modelsLabelHint={t("admin.providers.models.costHint")}
             modelsHint={
               <>
                 {fetchingModels && <span className="ml-2">{t("admin.providers.create.fetching")}</span>}

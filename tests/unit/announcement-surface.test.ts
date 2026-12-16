@@ -424,6 +424,16 @@ describe("the retirement of settings.announcement is complete", () => {
     }
   });
 
+  it("drops the page subtitle that said where a notice appears", () => {
+    // The list page shows every row with its state badge, so the subtitle that
+    // explained which states are visible only here was restating the table.
+    for (const locale of LOCALES) {
+      expect("admin.announcements.description" in DICTS[locale], `${locale} still has it`).toBe(
+        false,
+      );
+    }
+  });
+
   it("leaves no per-level admin labels: the words are shared with readers", () => {
     // One vocabulary for the banner, the table, the form and the docs page —
     // a second set under `admin.announcements.level.*` is how the admin table
@@ -453,7 +463,6 @@ describe("the announcement words exist in both locales", () => {
     "announcements.detail.description",
     "nav.announcements",
     "admin.announcements.title",
-    "admin.announcements.description",
     "admin.announcements.new",
     "admin.announcements.edit",
     "admin.announcements.empty",

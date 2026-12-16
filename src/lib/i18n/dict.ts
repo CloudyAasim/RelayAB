@@ -1001,7 +1001,6 @@ const zhCN: Dict = {
 
   // ===== Announcements =====
   "admin.announcements.title": "公告",
-  "admin.announcements.description": "发布后，登录用户在页面顶部看到，公开文档页显示最新一条；停用、未开始、已结束的只在这里可见。",
   "admin.announcements.new": "发布公告",
   "admin.announcements.edit": "编辑公告",
   "admin.announcements.empty": "还没有公告。",
@@ -1083,7 +1082,7 @@ const zhCN: Dict = {
     "上游是 Google 原生 Gemini 接口。网关把请求转成 Gemini 的形状（contents / systemInstruction / generationConfig），上游答完再转回客户端要的那一套。流式回答会整段一次送到。",
 
   "admin.providers.routes.anthropicBaseUrl": "Anthropic 基址",
-  "admin.providers.routes.anthropicBaseUrlHint": "留空则从上面的 API 地址推导（去掉结尾的 /v1）。端点不同时必填，例如 MiniMax 用 https://api.minimaxi.com/anthropic，不是 …/v1。",
+  "admin.providers.routes.anthropicBaseUrlHint": "留空则从 API 地址推导（去掉 /v1，加上 /anthropic/v1/messages）。",
 
   "admin.providers.routes.title": "接口路由",
   "admin.providers.routes.unsupported": "不支持",
@@ -1099,7 +1098,6 @@ const zhCN: Dict = {
   "admin.providers.routes.upstream.none":
     "还没选任何协议 —— 这样这条 Provider 不会响应任何请求。",
 
-  "admin.providers.syncHint": "按已保存的配置拉取；如果改了地址或 密钥，请先保存再获取",
   "admin.providers.edit": "编辑服务商",
   "admin.providers.edit.leaveBlank": "留空以保持不变",
   // Admin settings
@@ -1373,7 +1371,7 @@ const zhCN: Dict = {
   "admin.providers.create.template": "模板",
   "admin.providers.create.apiKeyHint": "（一行一个 密钥；首个为主 密钥，其余用于轮换——目前只保存首个）",
   "admin.providers.create.headers": "自定义请求头",
-  "admin.providers.create.headersHint": "（每行一个 Key: Value，例如 Azure 的 api-version: ...）",
+  "admin.providers.create.headersHint": "每行一个 Key: Value",
   "admin.providers.create.models": "模型映射",
   "admin.providers.create.models.count": "{count} 条映射",
   "admin.providers.create.autoFetch": "自动获取",
@@ -1395,7 +1393,6 @@ const zhCN: Dict = {
   "admin.providers.create.upstreamModel": "上游模型",
   "admin.providers.create.enabled": "启用",
   "admin.providers.models.duplicate": "客户端模型名重复：{ids}。只会保存每组的最后一行。",
-  "admin.providers.models.costHint": "积分：每百万词元消耗的积分，逐个模型单独设置；0 = 免费。",
   "admin.providers.create.fetching": "获取中…",
   "admin.providers.create.noMappings": "暂无映射。点击“自动获取”或“添加一行”。",
   "admin.providers.create.needApiKey": "请填写接口密钥",
@@ -2058,7 +2055,6 @@ const zhCN: Dict = {
   // it matters — what changing something here actually does. A page whose
   // only label is its title makes the reader guess; these are the sentences
   // that answer "what am I looking at, and what happens if I touch it".
-  "admin.modelNotes.description": "助手与用户文档都会读它。",
   "admin.mediaProviders.empty.description":
     "图片、视频、语音、音乐的上游服务商。",
 };
@@ -3039,7 +3035,6 @@ const en: Dict = {
 
   // ===== Announcements =====
   "admin.announcements.title": "Announcements",
-  "admin.announcements.description": "Once published, signed-in users see it above the page and the public docs show the latest one. Disabled, not-yet-started and finished notices appear here only.",
   "admin.announcements.new": "Publish announcement",
   "admin.announcements.edit": "Edit announcement",
   "admin.announcements.empty": "No announcements yet.",
@@ -3121,7 +3116,7 @@ const en: Dict = {
     "The upstream is Google's own Gemini API. The gateway rewrites the request into Gemini's shape (contents / systemInstruction / generationConfig) and the answer back into the one the client asked for. A streamed answer arrives in one piece.",
 
   "admin.providers.routes.anthropicBaseUrl": "Anthropic base URL",
-  "admin.providers.routes.anthropicBaseUrlHint": "Empty derives it from the API URL above (one trailing /v1 is stripped). Required when the endpoint differs — MiniMax uses https://api.minimaxi.com/anthropic, not …/v1.",
+  "admin.providers.routes.anthropicBaseUrlHint": "Empty derives it from the API URL (strip /v1, append /anthropic/v1/messages).",
 
   "admin.providers.routes.title": "Interface routing",
   "admin.providers.routes.unsupported": "Not supported",
@@ -3137,7 +3132,6 @@ const en: Dict = {
   "admin.providers.routes.upstream.none":
     "No protocol declared yet — this provider would answer nothing.",
 
-  "admin.providers.syncHint": "Fetches with the saved configuration; save first if you changed the URL or key",
   "admin.providers.edit": "Edit provider",
   "admin.providers.edit.leaveBlank": "Leave blank to keep unchanged",
   // Admin settings
@@ -3410,7 +3404,7 @@ const en: Dict = {
   "admin.providers.create.template": "Template",
   "admin.providers.create.apiKeyHint": "(One key per line; the first is primary, the rest are rotation keys — only the first is saved today)",
   "admin.providers.create.headers": "Custom Headers",
-  "admin.providers.create.headersHint": "(One Key: Value per line, e.g. Azure's api-version: ...)",
+  "admin.providers.create.headersHint": "One Key: Value per line",
   "admin.providers.create.models": "Model Mapping",
   "admin.providers.create.models.count": "{count} mappings",
   "admin.providers.create.autoFetch": "Auto-fetch",
@@ -3432,7 +3426,6 @@ const en: Dict = {
   "admin.providers.create.upstreamModel": "Upstream model",
   "admin.providers.create.enabled": "Enabled",
   "admin.providers.models.duplicate": "Duplicate client model ids: {ids}. Only the last row of each group is saved.",
-  "admin.providers.models.costHint": "Credits: per million tokens, set per model; 0 = free.",
   "admin.providers.create.fetching": "Fetching…",
   "admin.providers.create.noMappings": "No mappings. Click Auto-fetch or Add Row.",
   "admin.providers.create.needApiKey": "API key required",
@@ -4100,7 +4093,6 @@ const en: Dict = {
   //
   // One sentence under each page's title: what the page is for, and — where
   // it matters — what changing something here actually does.
-  "admin.modelNotes.description": "The assistant and the user docs read them.",
   "admin.mediaProviders.empty.description":
     "The upstream vendors behind images, video, speech and music.",
 };

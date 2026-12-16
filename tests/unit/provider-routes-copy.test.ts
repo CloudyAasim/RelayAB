@@ -70,7 +70,7 @@ describe("interface-routing section copy", () => {
   it("keeps the base-URL advice in one place", () => {
     for (const locale of LOCALES) {
       const hint = text(locale, "admin.providers.routes.anthropicBaseUrlHint");
-      expect(hint, `${locale} base URL hint`).toContain("minimax");
+      expect(hint, `${locale} base URL hint`).toContain("/anthropic/v1/messages");
       // It used to appear here and again as a bullet in a tip below.
       expect(DICTS[locale], `${locale} dict`).not.toHaveProperty(
         "admin.providers.faces.anthropicTip.baseUrl",

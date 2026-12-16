@@ -17,9 +17,12 @@
  * grace period between the two, and a click pins it for touch screens (where
  * there is no hover and Radix's tooltip has no tap gesture of its own).
  *
- * A tooltip, not a popover: this component is used inside the settings sheet,
- * and a popover's portal sits outside the dialog's DOM. Radix Dialog treats a
- * pointerdown there as "outside" and would close the sheet under the reader.
+ * The tooltip is portalled to body, so it is never clipped by an ancestor's
+ * `overflow-hidden` or scroll container — the settings sheet, the provider
+ * modal, a scrolling model list. A portal is safe inside Radix Dialog: React
+ * portal events bubble along the component tree, so a pointerdown inside the
+ * tooltip still reaches the dialog's capture listener and is not mistaken for
+ * an outside click.
  */
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
@@ -141,7 +144,8 @@ export function InfoHint({
           side="top"
           align="start"
           sideOffset={6}
-          className="max-w-[18rem] whitespace-normal text-xs leading-relaxed"
+          collisionPadding={8}
+          className="max-w-[min(18rem,var(--radix-tooltip-content-available-width))] whitespace-normal break-words text-xs leading-relaxed"
           onPointerEnter={enter}
           onPointerLeave={leave}
         >
