@@ -22,6 +22,7 @@ import { listProviders, getModelCreditCost } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
 import { providerFaces } from "@/lib/db/types";
 import { getSettings, type ModelNote } from "@/lib/db/settings";
+import { siteNameFromSettings } from "@/lib/site";
 import { isSpecMode, type MediaProvider } from "@/lib/media/spec";
 
 export interface CatalogModel {
@@ -372,7 +373,7 @@ export async function buildModelCatalog(
       ),
     ].filter((row): row is ModelCatalog["providers"][number] => row !== null),
     site: {
-      name: settings.siteName?.trim() || "RelayAB",
+      name: siteNameFromSettings(settings),
       description: settings.siteDescription?.trim() || "",
       supportContact: settings.supportContact?.trim() || "",
     },

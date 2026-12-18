@@ -172,6 +172,9 @@ interface AuthenticatedLayoutProps {
    * and passes the answer down.
    */
   announcements?: PublicAnnouncement[];
+  /** 系统设置 → 站点信息: the brand shown in the shell. */
+  siteName?: string;
+  appIconUrl?: string | null;
   children: ReactNode;
 }
 
@@ -180,6 +183,8 @@ export function AuthenticatedLayout({
   username,
   displayName,
   announcements = [],
+  siteName = "RelayAB",
+  appIconUrl = null,
   children,
 }: AuthenticatedLayoutProps) {
   return (
@@ -190,6 +195,8 @@ export function AuthenticatedLayout({
         username={username}
         displayName={displayName}
         announcements={announcements}
+        siteName={siteName}
+        appIconUrl={appIconUrl}
       >
         {children}
       </SidebarShell>
@@ -203,6 +210,8 @@ function SidebarShell({
   username,
   displayName,
   announcements = [],
+  siteName = "RelayAB",
+  appIconUrl = null,
   children,
 }: AuthenticatedLayoutProps) {
   const t = useT();
@@ -226,9 +235,17 @@ function SidebarShell({
           <Link href="/" className="flex min-w-0 items-center gap-2">
             {/* 32×32 in both states: the brand mark never changes size or
                 position when the panel opens or shuts. */}
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <Server className="h-4 w-4" />
-            </span>
+            {appIconUrl ? (
+              <img
+                src={appIconUrl}
+                alt=""
+                className="h-8 w-8 shrink-0 rounded-lg object-contain"
+              />
+            ) : (
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                <Server className="h-4 w-4" />
+              </span>
+            )}
             {/* Kept mounted and clipped instead of unmounting, so the wordmark
                 fades away with the rail rather than blinking out first. */}
             <span
@@ -238,7 +255,7 @@ function SidebarShell({
                 collapsed ? "max-w-0 opacity-0" : "max-w-[120px] opacity-100 delay-150",
               )}
             >
-              RelayAB
+              {siteName}
             </span>
           </Link>
           {/*
@@ -309,7 +326,13 @@ function SidebarShell({
       </Sidebar>
 
       <SidebarInset>
-        <AppHeader username={username} displayName={displayName} role={role} />
+        <AppHeader
+          username={username}
+          displayName={displayName}
+          role={role}
+          siteName={siteName}
+          appIconUrl={appIconUrl}
+        />
         {/*
           The notice, above the page and below the header.
 

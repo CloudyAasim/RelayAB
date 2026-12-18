@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/Table";
 import type { Metadata } from "next";
 import { getT } from "@/lib/i18n/server";
+import { getSiteBrand } from "@/lib/site";
 import { resolvePublicUrl } from "@/lib/public-url";
 import {
   ArrowLeft,
@@ -154,7 +155,7 @@ function DepRows({ rows }: { rows: Dep[] }) {
 }
 
 export default async function LicensePage() {
-  const { t } = await getT();
+  const [{ t }, brand] = await Promise.all([getT(), getSiteBrand()]);
   const year = new Date().getFullYear();
   const repoUrl = process.env.NEXT_PUBLIC_REPOSITORY_URL?.trim();
 
@@ -468,7 +469,7 @@ export default async function LicensePage() {
         </Card>
 
         <p className="mt-8 text-center text-xs text-muted-foreground">
-          © {year} CloudyAasim · RelayAB
+          © {year} CloudyAasim · {brand.name}
         </p>
       </div>
     </div>

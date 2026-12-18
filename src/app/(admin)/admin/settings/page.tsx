@@ -7,6 +7,7 @@ import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
 import { SettingsForm } from "./SettingsForm";
 import { DocsSiteForm, type SiteDocsValues } from "./DocsSiteForm";
+import type { SiteIcon } from "@/lib/db/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ export default async function SettingsPage() {
   // empty one, and a required key that is always undefined is a different type
   // than the one the form takes.
   let site: SiteDocsValues = {};
+  let icons: SiteIcon[] = [];
 
   try {
     const settings = await cachedGetSettings();
@@ -52,6 +54,7 @@ export default async function SettingsPage() {
       ...(settings.supportContact !== undefined && { supportContact: settings.supportContact }),
       ...(settings.publicCatalog !== undefined && { publicCatalog: settings.publicCatalog }),
     };
+    icons = settings.siteIcons ?? [];
   } catch (e) {
     console.error("Failed to load settings:", e);
   }
@@ -80,7 +83,7 @@ export default async function SettingsPage() {
             meta={currentUrl || t("admin.settings.notSet")}
             keepMounted
           >
-            <SettingsForm currentUrl={currentUrl} envConfigured={!!envPublicUrl} />
+            <SettingsForm currentUrl={currentUrl} />
           </CollapsibleCard>
 
           <CollapsibleCard
@@ -91,14 +94,13 @@ export default async function SettingsPage() {
           >
             <SettingsForm
               currentUrl={currentConsoleUrl}
-              envConfigured={!!envConsoleUrl}
               field="consoleUrl"
               placeholder="https://platform.example.com"
             />
           </CollapsibleCard>
 
           <div className="lg:col-span-2">
-            <DocsSiteForm initial={site} defaultOpen={false} />
+            <DocsSiteForm initial={site} icons={icons} defaultOpen={false} />
           </div>
         </div>
       </SectionPageLayout.Content>

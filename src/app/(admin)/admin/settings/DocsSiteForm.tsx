@@ -21,6 +21,8 @@ import { Input } from "@/components/ui/Input";
 import { SwitchField } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { useSettingsSave } from "@/components/admin/useSettingsSave";
+import type { SiteIcon } from "@/lib/db/settings";
+import { SiteIconsForm } from "./SiteIconsForm";
 
 export interface SiteDocsValues {
   siteName?: string;
@@ -41,9 +43,12 @@ export function docsSitePayload(v: SiteDocsValues): Record<string, unknown> {
 
 export function DocsSiteForm({
   initial,
+  icons = [],
   defaultOpen = false,
 }: {
   initial: SiteDocsValues;
+  /** Uploaded app/favicon icons; edited and saved separately from the text fields. */
+  icons?: SiteIcon[];
   /** The settings page folds this card; elsewhere it may be the main content. */
   defaultOpen?: boolean;
 }) {
@@ -122,6 +127,8 @@ export function DocsSiteForm({
           </span>
         )}
       </div>
+
+      <SiteIconsForm initial={icons} />
     </CollapsibleCard>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
-import { Check, ChevronLeft, ChevronRight, Copy } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Copy, ListTree, X } from "lucide-react";
 import { DocsContent } from "@/app/(user)/dashboard/docs/DocsContent";
 import { Input } from "@/components/ui/Input";
 import { DocsParameters } from "@/app/(user)/dashboard/docs/DocsParameters";
@@ -12,23 +12,15 @@ import { PARAMETERS_SECTION } from "@/lib/docs/custom";
 import type { DocGuide } from "@/lib/docs/custom";
 
 /**
- * The reader-facing documentation: two guides, and a switch between them.
+ * The reader-facing documentation: two guides, switched from one floating panel.
  *
- * **Why two and not one list.** It used to be ten tabs in a row, with the
- * chapter that explains how to call this sitting shoulder to shoulder with the
- * chapter holding a 327-row voice table. The two are read for different reasons
- * at different moments — the first once, while wiring something up; the second
- * repeatedly, while choosing a value — and a reader arriving for either had to
- * pick from a list where almost nothing was relevant. A switch at the top says
- * which question they are asking, and each side can then be shaped for it: the
- * integration guide is a short set of chapters, the parameters guide pages
- * because it is long.
- *
- * **Why still one page.** Every chapter used to be its own route, so moving
- * between them was a navigation: a server round trip, a loading boundary, and
- * whatever the router had already fetched. The whole document is loaded once
- * and switching is local state, so there is no request to be stale, nothing to
- * prefetch and nothing to wait for.
+ * **Why a right-side panel.** The chapters used to be a horizontal row of
+ * tabs across the top, which read like a browser's tab strip inside the page
+ * and pushed the prose down by a row of chrome on every screen. The outline is
+ * now a single floating card on the right — sticky on wide screens, a drawer
+ * toggled from a floating button on narrow ones — carrying the guide switch,
+ * the chapter/page list and the filter in one place. Switching never navigates:
+ * the whole document is loaded once and the panel changes local state.
  *
  * The url tracks both levels, with `replaceState`, so a link to a chapter — or
  * to one page of the parameters guide — is still a link. It just no longer
@@ -55,6 +47,7 @@ export function UserDocsApp({
   copyFailedLabel,
   searchLabel,
   searchPlaceholder,
+  supportContact,
 }: {
   guides: DocGuide[];
   /** From the route, so a deep link opens the right guide and chapter. */
@@ -95,6 +88,8 @@ export function UserDocsApp({
   /** Optional: filter the chapter list. */
   searchLabel?: string;
   searchPlaceholder?: string;
+  /** 站点信息 → 问题反馈方式, shown at the bottom of the outline panel. */
+  supportContact?: string;
 }) {
   const integration = guides.find((g) => g.id === INTEGRATION_GUIDE) ?? guides[0];
 
@@ -127,12 +122,13 @@ export function UserDocsApp({
   const [pageId, setPageId] = useState<string | null>(initialPage);
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
+  const [navOpen, setNavOpen] = useState(false);
   const visibleChapters = query.trim()
     ? chapters.filter((c) => c.label.toLowerCase().includes(query.trim().toLowerCase()))
     : chapters;
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
-  // Back/forward moves between chapters and pages; the tabs have to follow.
+  // Back/forward moves between chapters and pages; the panel has to follow.
   useEffect(() => {
     const sync = () => {
       const parts = window.location.pathname.split("/").filter(Boolean);
@@ -154,6 +150,7 @@ export function UserDocsApp({
     // Shareable, but not a navigation. `pushState` would put every chapter in
     // the history and make the back button walk the document.
     window.history.replaceState(null, "", `${basePath}/${id}`);
+    setNavOpen(false);
     bodyRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
@@ -163,6 +160,7 @@ export function UserDocsApp({
     // The page travels in the query because the route is one segment deep;
     // `?p=` is what makes a particular page a link rather than a position.
     window.history.replaceState(null, "", `${basePath}/${PARAMETERS_SECTION}?p=${encodeURIComponent(id)}`);
+    setNavOpen(false);
     bodyRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
@@ -186,14 +184,11 @@ export function UserDocsApp({
   /**
    * Where this chapter sits in the guide, and what it is for.
    *
-   * The tabs answer "which chapter"; they do not answer "why is this the one I
-   * want", and a reader who lands in the wrong chapter has no way to tell from
-   * the title alone. The line is the chapter's own question, so recognising the
-   * wrong page takes one sentence rather than scrolling to the bottom to find
-   * out you are somewhere else.
-   *
-   * Resolved through the dictionary rather than a table here, so the key is
-   * visible where the chapter list is and `i18n-usage` can see it used.
+   * The outline answers "which chapter"; it does not answer "why is this the
+   * one I want", and a reader who lands in the wrong chapter has no way to tell
+   * from the title alone. The line is the chapter's own question, so
+   * recognising the wrong page takes one sentence rather than scrolling to the
+   * bottom to find out you are somewhere else.
    */
   const at = chapters.findIndex((s) => s.id === chapter);
   const prevChapter = at > 0 ? chapters[at - 1] : null;
@@ -201,182 +196,214 @@ export function UserDocsApp({
   const answer = chapterAnswers[chapter] ?? null;
 
   return (
-    <div className="space-y-5">
-      {/*
-        The switch, then the contents of whichever side is open.
-
-        Unconditional. It used to be hidden when there was only one guide, on
-        the reasoning that one option is not a switch — which hid the structure
-        from every reader whose parameters guide was still empty. The split is
-        the point; a reader cannot see a split they are never shown, and "these
-        are not separated" is what a one-document page looks like from outside.
-      */}
-      {guides.length > 1 && (
-      <div role="tablist" aria-label={outlineLabel} className="flex gap-2">
-        {guides.map((g) => {
-          const on = g.id === guide;
-          return (
-            <button
-              key={g.id}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              onClick={() =>
-                g.id === INTEGRATION_GUIDE
-                  ? toIntegration(chapter)
-                  : toParameters(g.pages[0]?.id ?? "")
-              }
-              className={cn(
-                "flex-1 rounded-lg border-2 px-4 py-2.5 text-left transition-colors",
-                on
-                  ? "border-primary bg-primary/5"
-                  : "border-border hover:border-muted-foreground/40",
-              )}
-            >
-              <span
-                className={cn(
-                  "block text-sm font-medium",
-                  on ? "text-primary" : "text-foreground",
-                )}
-              >
-                {g.label}
-              </span>
-              {/*
-                What is inside, so the two are not just two words. A reader
-                deciding which half to open is deciding what kind of question
-                they have, and "0 pages" is the honest answer rather than
-                nothing at all.
-              */}
-              <span className="mt-0.5 block text-xs text-muted-foreground">
-                {g.id === INTEGRATION_GUIDE ? guideCountLabel : guidePagesLabel}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-      )}
-
-      {searchLabel && chapters.length > 4 && (
-        <Input
-          label={searchLabel}
-          placeholder={searchPlaceholder}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      )}
-
-      {/*
-        The integration guide's own chapters, only while it is open. The
-        parameters guide brings its page list with it, so it is not repeated
-        here.
-      */}
-      {!onParameters && (
-        <div role="tablist" aria-label={outlineLabel} className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1">
-          {visibleChapters.map((s) => {
-            const on = s.id === chapter;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => toIntegration(s.id)}
-                className={cn(
-                  "shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm transition-colors",
-                  on
-                    ? "bg-primary/10 font-medium text-primary"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                )}
-              >
-                {s.label}
-              </button>
-            );
-          })}
+    <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:items-start">
+      <div className="min-w-0 space-y-5">
+        <div className="flex justify-end">
+          <Button type="button" size="sm" variant="secondary" onClick={copyPage}>
+            {copied ? (
+              <>
+                <Check className="mr-1 h-3.5 w-3.5" />
+                {copiedLabel}
+              </>
+            ) : (
+              <>
+                <Copy className="mr-1 h-3.5 w-3.5" />
+                {copyPageLabel}
+              </>
+            )}
+          </Button>
         </div>
-      )}
 
-      <div className="flex justify-end">
-        <Button type="button" size="sm" variant="secondary" onClick={copyPage}>
-          {copied ? (
-            <>
-              <Check className="mr-1 h-3.5 w-3.5" />
-              {copiedLabel}
-            </>
-          ) : (
-            <>
-              <Copy className="mr-1 h-3.5 w-3.5" />
-              {copyPageLabel}
-            </>
-          )}
-        </Button>
-      </div>
-
-      {/*
-        The chapter's own question, above the prose — a tab title says which
-        chapter, not why this is the one you want, and a reader who lands in
-        the wrong chapter cannot tell from the title alone.
-      */}
-      {!onParameters && answer && (
-        <p className="-mt-2 text-xs text-muted-foreground">{answer}</p>
-      )}
-
-      <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 space-y-5">
         {/*
-          The catalogue is a chapter, so it is rendered only when its tab is
-          open. Passing it as a node rather than reading it here keeps this
-          component free of the provider tables, and keeps the catalogue out of
-          the copy-this-page text for every other chapter.
+          The chapter's own question, above the prose — a title says which
+          chapter, not why this is the one you want, and a reader who lands in
+          the wrong chapter cannot tell from the title alone.
         */}
-        {onParameters ? (
-          <DocsParameters
-            pages={pages}
-            activeId={activePage?.id ?? null}
-            onSelect={toParameters}
-          />
-        ) : chapters.find((c) => c.id === chapter)?.content ? (
-          chapters.find((c) => c.id === chapter)!.content
-        ) : chapter === "catalog" ? (
-          catalogue ?? null
-        ) : (
-          <DocsContent
-            section={chapter as ProseUserDocId}
-            baseUrl={base}
-            openaiBase={openaiBase}
-            anthropicBase={anthropicBase}
-          />
+        {!onParameters && answer && (
+          <p className="-mt-2 text-xs text-muted-foreground">{answer}</p>
+        )}
+
+        <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 space-y-5">
+          {/*
+            The catalogue is a chapter, so it is rendered only when its entry is
+            open. Passing it as a node rather than reading it here keeps this
+            component free of the provider tables, and keeps the catalogue out
+            of the copy-this-page text for every other chapter.
+          */}
+          {onParameters ? (
+            <DocsParameters
+              pages={pages}
+              activeId={activePage?.id ?? null}
+              onSelect={toParameters}
+            />
+          ) : chapters.find((c) => c.id === chapter)?.content ? (
+            chapters.find((c) => c.id === chapter)!.content
+          ) : chapter === "catalog" ? (
+            catalogue ?? null
+          ) : (
+            <DocsContent
+              section={chapter as ProseUserDocId}
+              baseUrl={base}
+              openaiBase={openaiBase}
+              anthropicBase={anthropicBase}
+            />
+          )}
+        </div>
+
+        {/*
+          The way on, *below* the prose.
+          A reader finishing a chapter is at the bottom of it.
+        */}
+        {!onParameters && (prevChapter || nextChapter) && (
+          <div className="flex items-center justify-between gap-3 border-t pt-3">
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={!prevChapter}
+              onClick={() => prevChapter && toIntegration(prevChapter.id)}
+            >
+              <ChevronLeft className="mr-1 h-3.5 w-3.5" />
+              {prevChapter ? prevChapter.label : prevChapterLabel}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={!nextChapter}
+              onClick={() => nextChapter && toIntegration(nextChapter.id)}
+            >
+              {nextChapter ? nextChapter.label : nextChapterLabel}
+              <ChevronRight className="ml-1 h-3.5 w-3.5" />
+            </Button>
+          </div>
         )}
       </div>
 
       {/*
-        The way on, *below* the prose.
-        It used to sit between the chapter's question and its body, where the
-        two buttons pressed against the top of the text and read as a control
-        belonging to it. A reader finishing a chapter is at the bottom of it.
+        The outline: one floating card on the right on wide screens, a drawer
+        toggled from the floating button on narrow ones. Everything that
+        switches — guide, chapter, page, filter — lives in this one place.
       */}
-      {!onParameters && (prevChapter || nextChapter) && (
-        <div className="flex items-center justify-between gap-3 border-t pt-3">
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={!prevChapter}
-            onClick={() => prevChapter && toIntegration(prevChapter.id)}
-          >
-            <ChevronLeft className="mr-1 h-3.5 w-3.5" />
-            {prevChapter ? prevChapter.label : prevChapterLabel}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={!nextChapter}
-            onClick={() => nextChapter && toIntegration(nextChapter.id)}
-          >
-            {nextChapter ? nextChapter.label : nextChapterLabel}
-            <ChevronRight className="ml-1 h-3.5 w-3.5" />
-          </Button>
-        </div>
-      )}
+      <button
+        type="button"
+        onClick={() => setNavOpen((open) => !open)}
+        aria-label={outlineLabel}
+        aria-expanded={navOpen}
+        className="fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-lg lg:hidden"
+      >
+        {navOpen ? <X className="h-5 w-5" /> : <ListTree className="h-5 w-5" />}
+      </button>
+
+      <aside
+        aria-label={outlineLabel}
+        className={cn(
+          "rounded-xl border border-border bg-card p-3 shadow-sm",
+          "lg:sticky lg:top-20 lg:z-auto lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto",
+          navOpen
+            ? "fixed right-4 top-20 bottom-20 z-50 block w-72 max-w-[calc(100vw-2rem)] overflow-y-auto"
+            : "hidden lg:block",
+        )}
+      >
+        <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          {outlineLabel}
+        </p>
+
+        {guides.length > 1 && (
+          <div role="tablist" aria-label={outlineLabel} className="mb-3 grid grid-cols-2 gap-2">
+            {guides.map((g) => {
+              const on = g.id === guide;
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() =>
+                    g.id === INTEGRATION_GUIDE
+                      ? toIntegration(chapter)
+                      : toParameters(g.pages[0]?.id ?? "")
+                  }
+                  className={cn(
+                    "rounded-lg border px-2 py-1.5 text-left transition-colors",
+                    on
+                      ? "border-primary bg-primary/5 text-primary"
+                      : "border-border text-foreground hover:border-muted-foreground/40",
+                  )}
+                >
+                  <span className="block truncate text-xs font-medium">{g.label}</span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    {g.id === INTEGRATION_GUIDE ? guideCountLabel : guidePagesLabel}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {searchLabel && chapters.length > 4 && !onParameters && (
+          <Input
+            label={searchLabel}
+            placeholder={searchPlaceholder}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
+
+        {onParameters ? (
+          <nav className="mt-3 space-y-1">
+            {pages.map((p, i) => {
+              const on = p.id === activePage?.id;
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => toParameters(p.id)}
+                  aria-current={on ? "page" : undefined}
+                  className={cn(
+                    "block w-full truncate rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+                    on
+                      ? "bg-primary/10 font-medium text-primary"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  )}
+                  title={p.title}
+                >
+                  {i + 1}. {p.title}
+                </button>
+              );
+            })}
+          </nav>
+        ) : (
+          <nav className="space-y-1">
+            {visibleChapters.map((s) => {
+              const on = s.id === chapter;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => toIntegration(s.id)}
+                  className={cn(
+                    "block w-full truncate rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+                    on
+                      ? "bg-primary/10 font-medium text-primary"
+                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  )}
+                >
+                  {s.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {supportContact && (
+          <p className="mt-3 border-t border-border pt-2 text-xs leading-relaxed text-muted-foreground">
+            {supportContact}
+          </p>
+        )}
+      </aside>
     </div>
   );
 }

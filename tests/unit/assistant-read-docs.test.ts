@@ -66,19 +66,19 @@ describe("reading", () => {
   });
 
   it("with a topic, returns that page's text", async () => {
-    const result = await executeTool("read_docs", JSON.stringify({ topic: "endpoints" }), asUser());
+    const result = await executeTool("read_docs", JSON.stringify({ topic: "start" }), asUser());
     expect(result.ok).toBe(true);
     const data = payload(result);
-    expect(data.topic).toBe("user:endpoints");
+    expect(data.topic).toBe("user:start");
     expect(data.text.length).toBeGreaterThan(30);
     expect(/[一-鿿]/.test(data.text)).toBe(true);
   });
 
   it("follows the reader's language", async () => {
-    const zh = await executeTool("read_docs", JSON.stringify({ topic: "openai" }), asUser());
+    const zh = await executeTool("read_docs", JSON.stringify({ topic: "protocols" }), asUser());
     const en = await executeTool(
       "read_docs",
-      JSON.stringify({ topic: "openai" }),
+      JSON.stringify({ topic: "protocols" }),
       asUser({ locale: "en" }),
     );
     expect(payload(zh).text).not.toBe(payload(en).text);

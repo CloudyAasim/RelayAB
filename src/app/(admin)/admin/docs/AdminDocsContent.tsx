@@ -22,6 +22,7 @@ import {
   Image as ImageIcon,
   FileCode,
   Search,
+  Settings,
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
@@ -47,6 +48,51 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
           />
         </Card>
       </>
+    );
+  }
+
+  if (section === "settings") {
+    return (
+      <div className="space-y-4 sm:space-y-6">
+        <Card>
+          <CardHeader
+            title={
+              <CardTitle icon={<Settings className="h-4 w-4" />}>
+                {t("admin.docs.settings.title")}
+              </CardTitle>
+            }
+            description={t("admin.docs.settings.desc")}
+          />
+          <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+            <li>
+              <span className="font-medium text-foreground">
+                {t("admin.settings.publicUrl")}
+              </span>
+              ：{t("admin.settings.publicUrlHint")}
+            </li>
+            <li>
+              <span className="font-medium text-foreground">
+                {t("admin.settings.consoleUrl")}
+              </span>
+              ：{t("admin.settings.consoleUrlHint")}
+            </li>
+            <li>
+              <span className="font-medium text-foreground">
+                {t("admin.docsSettings.siteTitle")}
+              </span>
+              ：{t("admin.docsSettings.siteDesc")}
+            </li>
+          </ul>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+            {t("admin.docs.settings.siteFields")}
+          </p>
+          <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <Link href="/admin/settings" className="underline underline-offset-2">
+              {t("admin.docs.nav.settings")}
+            </Link>
+          </p>
+        </Card>
+      </div>
     );
   }
 

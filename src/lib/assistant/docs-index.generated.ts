@@ -36,29 +36,9 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   {
     surface: "user",
     id: "start",
-    summary: "快速开始：这是什么、需要什么环境变量、第一个请求怎么发",
-    keys: ["docs.title","docs.basics.title","docs.basics.desc","docs.basics.line1","docs.basics.line2","docs.basics.line3","docs.basics.line4","docs.basics.warning"],
+    summary: "快速开始：这是什么、对外地址（/v1 与 /anthropic）、第一个请求和 Python / Node 示例",
+    keys: ["docs.title","docs.basics.title","docs.basics.desc","docs.basics.line1","docs.basics.line2","docs.basics.line3","docs.basics.line4","docs.basics.warning","docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase","docs.python.title","docs.python.desc","docs.python.openai","docs.node.title","docs.node.desc","docs.node.openai"],
     chrome: ["docs.unknown.title","docs.unknown.desc","docs.copy.failed","docs.copy.copied","common.copy"],
-  },
-  {
-    surface: "user",
-    id: "endpoints",
-    summary: "本部署的对外地址：/v1 与 /anthropic 的 base URL 怎么填",
-    keys: ["docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase"],
-  },
-  {
-    surface: "user",
-    id: "endpoints",
-    summary: "本部署的对外地址：/v1 与 /anthropic 的 base URL 怎么填",
-    keys: ["docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase"],
-  },
-  {
-    surface: "user",
-    id: "media",
-    summary: "媒体能力总览与模型目录：图片、视频、语音、音乐",
-    keys: ["docs.media.title","docs.media.desc","docs.media.line1","docs.media.image","docs.media.edit","docs.media.jobs","docs.media.video","docs.media.tts","docs.media.stt","docs.media.translate","docs.media.music","docs.media.voices","docs.media.voicesNote","docs.media.voicePicker","docs.media.billing","docs.help.contactAdmin"],
-    chrome: ["docs.catalog.reasoningSwitchOnly","docs.catalog.reasoningAlwaysOn","docs.catalog.reasoningEffortOnly","docs.catalog.reasoningNone","announcements.pinnedBadge","announcements.until","docs.catalog.baseUrl","docs.catalog.chatModels","docs.catalog.mediaModels","docs.catalog.support","docs.catalog.search","docs.catalog.searchPlaceholder","docs.catalog.filter","docs.catalog.all","docs.catalog.chat","docs.catalog.media","docs.catalog.count","docs.catalog.groupChat","docs.catalog.groupMedia","docs.catalog.groupChatDesc","docs.catalog.groupMediaDesc","docs.catalog.model","docs.catalog.providerOf","docs.catalog.context","docs.catalog.maxOutput","docs.catalog.kind","docs.catalog.endpoint","docs.catalog.rateIn","docs.catalog.perMillion","docs.catalog.rateOut","docs.catalog.rateCachedRead","docs.catalog.rateCachedWrite","docs.catalog.pricePerItem","docs.catalog.perItem","docs.catalog.empty","docs.catalog.priority","docs.catalog.pricePerItemValue","docs.catalog.detail","docs.catalog.base","docs.catalog.format","docs.catalog.upstream","docs.catalog.reasoningLevels","docs.catalog.thinkingSwitch","docs.catalog.thinkingSwitchYes","docs.catalog.thinkingSwitchNo","docs.catalog.modes","docs.catalog.maxReference","docs.catalog.sizes","docs.catalog.detailEmpty","docs.catalog.providerGroup","docs.catalog.enabled","docs.catalog.disabled","docs.catalog.modelCount"],
-    after: "实时模型目录用 list_gateway_models 取，那才是当前这张表的真实内容；这一页里内嵌的目录组件是按页面渲染的界面，不是文档正文。",
   },
   {
     surface: "user",
@@ -68,27 +48,9 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   },
   {
     surface: "user",
-    id: "openai",
-    summary: "OpenAI 兼容用法：chat/completions、鉴权、示例",
-    keys: ["docs.openai.title","docs.openai.desc","docs.openai.line1","docs.openai.sharesBase","docs.openai.baseUrl","docs.openai.header","docs.openai.example","docs.openai.modelListHint","docs.openai.anyVendor","docs.openai.errors.title","docs.openai.errors.body","docs.openai.errors.shapeLabel","docs.openai.errors.typeHint","docs.openai.errors.quotaTip","docs.openai.errors.balanceHint"],
-  },
-  {
-    surface: "user",
-    id: "anthropic",
-    summary: "Anthropic 兼容用法：/anthropic/v1/messages",
-    keys: ["docs.anthropic.title","docs.anthropic.desc","docs.anthropic.line1","docs.anthropic.anyVendor","docs.anthropic.baseUrl.official","docs.anthropic.baseUrl.aiSdk","docs.anthropic.baseUrl","docs.anthropic.header","docs.anthropic.baseUrl.tip","docs.anthropic.example","docs.anthropic.sdkHint","docs.anthropic.sdk","docs.anthropic.modelsTitle","docs.anthropic.modelsDesc","docs.anthropic.modelsExample","docs.anthropic.modelsResponse"],
-  },
-  {
-    surface: "user",
-    id: "gemini",
-    summary: "Gemini 兼容用法：/v1beta/models/{model}:generateContent",
-    keys: ["docs.gemini.title","docs.gemini.desc","docs.gemini.line1","docs.gemini.endpoint","docs.gemini.key","docs.gemini.keyValue","docs.gemini.example","docs.gemini.streaming","docs.gemini.limits","docs.gemini.anyVendor","docs.gemini.modelsTitle","docs.gemini.modelsDesc","docs.gemini.modelsExample","docs.gemini.modelsResponse"],
-  },
-  {
-    surface: "user",
-    id: "responses",
-    summary: "Responses 接口：什么时候用，和 chat/completions 的区别",
-    keys: ["docs.responses.title","docs.responses.desc","docs.responses.line1","docs.responses.sameAsOpenai","docs.responses.example","docs.responses.alias"],
+    id: "protocols",
+    summary: "四种对话协议合一页：OpenAI Chat Completions、Anthropic Messages、Gemini、Responses API 的地址、鉴权与示例",
+    keys: ["docs.openai.title","docs.openai.desc","docs.openai.line1","docs.openai.sharesBase","docs.openai.baseUrl","docs.openai.header","docs.openai.example","docs.openai.modelListHint","docs.openai.anyVendor","docs.openai.errors.title","docs.openai.errors.body","docs.openai.errors.shapeLabel","docs.openai.errors.typeHint","docs.openai.errors.quotaTip","docs.openai.errors.balanceHint","docs.anthropic.title","docs.anthropic.desc","docs.anthropic.line1","docs.anthropic.anyVendor","docs.anthropic.baseUrl.official","docs.anthropic.baseUrl.aiSdk","docs.anthropic.baseUrl","docs.anthropic.header","docs.anthropic.baseUrl.tip","docs.anthropic.example","docs.anthropic.sdkHint","docs.anthropic.sdk","docs.anthropic.modelsTitle","docs.anthropic.modelsDesc","docs.anthropic.modelsExample","docs.anthropic.modelsResponse","docs.gemini.title","docs.gemini.desc","docs.gemini.line1","docs.gemini.endpoint","docs.gemini.key","docs.gemini.keyValue","docs.gemini.example","docs.gemini.streaming","docs.gemini.limits","docs.gemini.anyVendor","docs.gemini.modelsTitle","docs.gemini.modelsDesc","docs.gemini.modelsExample","docs.gemini.modelsResponse","docs.responses.title","docs.responses.desc","docs.responses.line1","docs.responses.sameAsOpenai","docs.responses.example","docs.responses.alias"],
   },
   {
     surface: "user",
@@ -110,12 +72,6 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   },
   {
     surface: "user",
-    id: "sdks",
-    summary: "官方 SDK 接法：Python / Node / CLI",
-    keys: ["docs.python.title","docs.python.desc","docs.python.openai","docs.node.title","docs.node.desc","docs.node.openai"],
-  },
-  {
-    surface: "user",
     id: "media",
     summary: "媒体能力总览与模型目录：图片、视频、语音、音乐",
     keys: ["docs.media.title","docs.media.desc","docs.media.line1","docs.media.image","docs.media.edit","docs.media.jobs","docs.media.video","docs.media.tts","docs.media.stt","docs.media.translate","docs.media.music","docs.media.voices","docs.media.voicesNote","docs.media.voicePicker","docs.media.billing","docs.help.contactAdmin"],
@@ -127,20 +83,6 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     id: "plans",
     summary: "订阅套餐透传：站点根地址下的 /v1 把整个上游订阅账号原样转发（对话、语音等全部照厂商文档调），由套餐密钥决定走哪个套餐",
     keys: ["docs.plans.title","docs.plans.desc","docs.plans.line1","docs.plans.endpoint","docs.plans.baseUrl","docs.plans.pathNote","docs.plans.example","docs.plans.auth","docs.plans.billing","docs.plans.client","docs.help.contactAdmin"],
-  },
-  {
-    surface: "user",
-    id: "media",
-    summary: "媒体能力总览与模型目录：图片、视频、语音、音乐",
-    keys: ["docs.media.title","docs.media.desc","docs.media.line1","docs.media.image","docs.media.edit","docs.media.jobs","docs.media.video","docs.media.tts","docs.media.stt","docs.media.translate","docs.media.music","docs.media.voices","docs.media.voicesNote","docs.media.voicePicker","docs.media.billing","docs.help.contactAdmin"],
-    chrome: ["docs.catalog.reasoningSwitchOnly","docs.catalog.reasoningAlwaysOn","docs.catalog.reasoningEffortOnly","docs.catalog.reasoningNone","announcements.pinnedBadge","announcements.until","docs.catalog.baseUrl","docs.catalog.chatModels","docs.catalog.mediaModels","docs.catalog.support","docs.catalog.search","docs.catalog.searchPlaceholder","docs.catalog.filter","docs.catalog.all","docs.catalog.chat","docs.catalog.media","docs.catalog.count","docs.catalog.groupChat","docs.catalog.groupMedia","docs.catalog.groupChatDesc","docs.catalog.groupMediaDesc","docs.catalog.model","docs.catalog.providerOf","docs.catalog.context","docs.catalog.maxOutput","docs.catalog.kind","docs.catalog.endpoint","docs.catalog.rateIn","docs.catalog.perMillion","docs.catalog.rateOut","docs.catalog.rateCachedRead","docs.catalog.rateCachedWrite","docs.catalog.pricePerItem","docs.catalog.perItem","docs.catalog.empty","docs.catalog.priority","docs.catalog.pricePerItemValue","docs.catalog.detail","docs.catalog.base","docs.catalog.format","docs.catalog.upstream","docs.catalog.reasoningLevels","docs.catalog.thinkingSwitch","docs.catalog.thinkingSwitchYes","docs.catalog.thinkingSwitchNo","docs.catalog.modes","docs.catalog.maxReference","docs.catalog.sizes","docs.catalog.detailEmpty","docs.catalog.providerGroup","docs.catalog.enabled","docs.catalog.disabled","docs.catalog.modelCount"],
-    after: "实时模型目录用 list_gateway_models 取，那才是当前这张表的真实内容；这一页里内嵌的目录组件是按页面渲染的界面，不是文档正文。",
-  },
-  {
-    surface: "user",
-    id: "endpoints",
-    summary: "本部署的对外地址：/v1 与 /anthropic 的 base URL 怎么填",
-    keys: ["docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase"],
   },
   {
     surface: "user",
@@ -168,6 +110,12 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     id: "overview",
     summary: "管理员文档总览",
     keys: ["admin.docs.subtitle","admin.docs.overview.hint"],
+  },
+  {
+    surface: "admin",
+    id: "settings",
+    summary: "系统设置页面：标准 API 域名、控制面板域名、站点信息三个选项的说明与入口（站点名称、简介、反馈方式、图标等）",
+    keys: ["admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.docs.nav.settings"],
   },
   {
     surface: "admin",

@@ -50,9 +50,9 @@ describe("the index is not stale", () => {
 
   it("every section id in the outline is in the index", () => {
     const idsOf = (name: string) =>
-      [...((SECTIONS.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\]`)) ?? [])[1] ?? "").matchAll(
-        /"([a-z0-9-]+)"/g,
-      )].map((m) => m[1]);
+      [...((SECTIONS.match(new RegExp(`const ${name} = \\[([\\s\\S]*?)\\]`)) ?? [])[1] ?? "")
+        .replace(/\/\/.*$/gm, "")
+        .matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
 
     for (const id of idsOf("USER_SECTION_IDS")) {
       expect(WEB_DOC_SECTIONS.some((s) => s.surface === "user" && s.id === id), id).toBe(true);
@@ -86,7 +86,7 @@ describe("the index is usable", () => {
 
   it("lists both surfaces", () => {
     const topics = reader().index.map((e) => e.topic);
-    expect(topics).toContain("user:openai");
+    expect(topics).toContain("user:protocols");
     expect(topics).toContain("admin:providers");
   });
 
@@ -266,13 +266,13 @@ describe("the parameters guide, which is written at runtime", () => {
 
 describe("reading a page", () => {
   it("returns real prose, in the reader's language", () => {
-    const zh = reader().read("openai", "zh-CN", "user");
+    const zh = reader().read("protocols", "zh-CN", "user");
     expect(zh.ok).toBe(true);
     if (!zh.ok) return;
     expect(zh.text.length).toBeGreaterThan(40);
     expect(/[一-鿿]/.test(zh.text), "Chinese reader got English").toBe(true);
 
-    const en = reader().read("openai", "en", "user");
+    const en = reader().read("protocols", "en", "user");
     expect(en.ok).toBe(true);
     if (!en.ok) return;
     expect(en.text).not.toBe(zh.text);
@@ -303,7 +303,7 @@ describe("reading a page", () => {
     const result = reader().read("nope", "zh-CN", "user");
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.reason).toMatch(/user:openai|可用|没有这一页/);
+    expect(result.reason).toMatch(/user:protocols|可用|没有这一页/);
     expect(result.available?.length).toBeGreaterThan(0);
   });
 
@@ -324,7 +324,7 @@ describe("reading a page", () => {
   });
 
   it("shows a missing translation rather than a blank line", () => {
-    const zh = reader().read("openai", "zh-CN", "user");
+    const zh = reader().read("protocols", "zh-CN", "user");
     expect(zh.ok).toBe(true);
     if (!zh.ok) return;
     // A key that resolves to itself is the fallback identity; seeing it in the

@@ -22,6 +22,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createSearchBackend } from "@/lib/assistant/web-search";
 import { executeSearchWithReport } from "@/lib/search/engine";
 import { OPENAI_COMPATIBLE_TEMPLATE } from "@/lib/search/templates";
+import { getSiteBrand } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -103,8 +104,9 @@ export async function POST(req: Request): Promise<Response> {
      * a vendor that found nothing. So the probe says which one it was, and
      * says what it actually got.
      */
+    const brand = await getSiteBrand();
     const report = await executeSearchWithReport(OPENAI_COMPATIBLE_TEMPLATE.spec, parsed.data.baseUrl, {
-      query: parsed.data.query ?? "RelayAB 搜索连通性测试",
+      query: parsed.data.query ?? `${brand.name} 搜索连通性测试`,
       limit: 3,
       displayName: "自己的搜索服务",
       ...(parsed.data.apiKey?.trim() ? { apiKey: parsed.data.apiKey.trim() } : {}),

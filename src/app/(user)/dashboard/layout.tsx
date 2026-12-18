@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { AuthenticatedLayout } from "@/components/layouts";
 import { cachedListActiveAnnouncements } from "@/lib/db/data-cache";
 import { toPublicAnnouncement } from "@/lib/db/announcements";
+import { getSiteBrand } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,10 @@ export default async function DashboardLayout({
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  const announcements = (await cachedListActiveAnnouncements()).map(toPublicAnnouncement);
+  const [announcements, brand] = await Promise.all([
+    cachedListActiveAnnouncements().then((rows) => rows.map(toPublicAnnouncement)),
+    getSiteBrand(),
+  ]);
 
   return (
     <AuthenticatedLayout
@@ -38,6 +42,8 @@ export default async function DashboardLayout({
       username={user.username}
       displayName={user.displayName}
       announcements={announcements}
+      siteName={brand.name}
+      appIconUrl={brand.appIconUrl}
     >
       {children}
     </AuthenticatedLayout>

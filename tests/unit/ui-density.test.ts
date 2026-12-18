@@ -626,12 +626,16 @@ describe("secondary labels and descriptions that the layout already says", () =>
     expect(editor).not.toContain("allModelsHint");
   });
 
-  it("the settings page states the public-URL precedence once, where it has the value", () => {
-    // It said 「环境变量优先」 in the paragraph and 「数据库设置会覆盖环境变量」
-    // in the badge underneath — opposite rules on one screen.
+  it("the settings page no longer prints the environment-variable precedence badge", () => {
+    // The badge was removed on request; the URL field still falls back to the
+    // environment variable when the database has no value.
     expect(settingsPage).not.toContain("环境变量优先");
     const zh = DICTS["zh-CN"];
-    expect(zh["admin.settings.envOverride"]).toContain("数据库");
+    expect(zh["admin.settings.envOverride"]).toBeUndefined();
+    expect(zh["admin.settings.envConfigured"]).toBeUndefined();
+    const form = read("src", "app", "(admin)", "admin", "settings", "SettingsForm.tsx");
+    expect(form).not.toContain("envConfigured");
+    expect(form).not.toContain("envOverride");
   });
 });
 

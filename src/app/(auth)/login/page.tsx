@@ -1,56 +1,21 @@
-"use client";
-
-import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Input } from "@/components/ui/Input";
-import { Button } from "@/components/ui/Button";
-import { Card, CardHeader } from "@/components/ui/Card";
-import { useT } from "@/components/i18n/I18nProvider";
-import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
-import { Server, Lock, User as UserIcon, ArrowRight, Home } from "lucide-react";
+import { getT } from "@/lib/i18n/server";
+import { getSiteBrand } from "@/lib/site";
+import { supportContactHref } from "@/lib/site-brand";
+import { Server, Home } from "lucide-react";
+import { LoginForm } from "./LoginForm";
 
-export default function LoginPage() {
-  const router = useRouter();
-  const t = useT();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+export const dynamic = "force-dynamic";
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | {
-            ok: boolean;
-            data?: { user?: { role?: string } };
-            error?: { code?: string; message?: string };
-          }
-        | null;
-      if (!data?.ok) {
-        setError(
-          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("login.failed")),
-        );
-        return;
-      }
-      if (data.data?.user?.role === "admin") router.push("/admin");
-      else router.push("/dashboard");
-      router.refresh();
-    } catch {
-      setError(t("login.networkError"));
-    } finally {
-      setLoading(false);
-    }
-  }
+export async function generateMetadata() {
+  const { t } = await getT();
+  return { title: t("login.pageTitle") };
+}
+
+export default async function LoginPage() {
+  const [{ t }, brand] = await Promise.all([getT(), getSiteBrand()]);
+  const supportHref = brand.supportContact ? supportContactHref(brand.supportContact) : null;
 
   return (
     /*
@@ -82,95 +47,44 @@ export default function LoginPage() {
         <div className="w-full max-w-sm sm:max-w-md">
           {/* Brand */}
           <div className="mb-6 text-center sm:mb-8">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-12 sm:w-12">
-              <Server className="h-5 w-5 sm:h-6 sm:w-6" />
-            </div>
-            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">RelayAB</h1>
+            {brand.appIconUrl ? (
+              <img
+                src={brand.appIconUrl}
+                alt={brand.name}
+                className="mx-auto mb-3 h-11 w-11 rounded-lg object-contain sm:h-12 sm:w-12"
+              />
+            ) : (
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-12 sm:w-12">
+                <Server className="h-5 w-5 sm:h-6 sm:w-6" />
+              </div>
+            )}
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              {brand.name}
+            </h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {t("login.pageTitle")}
+              {brand.description || t("login.pageTitle")}
             </p>
           </div>
 
-          {/* Form card */}
-          <Card>
-            {/* No description: the form below is labelled 用户名 and 密码, and
-                the button says 登录. */}
-            <CardHeader title={t("login.signIn")} />
-            {/*
-              `method="post"` is a security requirement, not decoration: the
-              default for a form is GET, so before hydration (or with JS off)
-              the browser would navigate to `/login?username=…&password=…`,
-              spilling the password into history, proxy logs and the Referer
-              header. The React handler still owns the real submit path.
-            */}
-            <form onSubmit={onSubmit} method="post" className="space-y-4">
-              <div className="space-y-1">
-                <label htmlFor="username" className="block text-sm font-medium text-foreground">
-                  {t("login.username")}
-                </label>
-                <div className="relative">
-                  <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="username"
-                    name="username"
-                    autoComplete="username"
-                    required
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
-              <div className="space-y-1">
-                <label htmlFor="password" className="block text-sm font-medium text-foreground">
-                  {t("login.password")}
-                </label>
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    id="password"
-                    name="password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="pl-9"
-                  />
-                </div>
-              </div>
+          <LoginForm />
 
-              {error && (
-                <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {error}
-                </div>
+          {brand.supportContact && (
+            <p className="mt-4 text-center text-xs text-muted-foreground">
+              {t("footer.support")}:{" "}
+              {supportHref ? (
+                <a
+                  href={supportHref}
+                  target={supportHref.startsWith("http") ? "_blank" : undefined}
+                  rel={supportHref.startsWith("http") ? "noreferrer noopener" : undefined}
+                  className="font-medium text-foreground underline-offset-2 hover:underline"
+                >
+                  {brand.supportContact}
+                </a>
+              ) : (
+                <span className="text-foreground">{brand.supportContact}</span>
               )}
-
-              <Button type="submit" loading={loading} className="w-full rounded-lg bg-primary text-primary-foreground">
-                {loading ? null : (
-                  <>
-                    {t("login.submit")}
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </>
-                )}
-              </Button>
-            </form>
-
-            {/*
-              The two questions a person actually has on this page, answered
-              before they ask them.
-
-              "I do not have an account" and "I forgot my password" both end
-              in "ask an administrator" — and until this line existed, the only
-              way to find that out was to submit the form and get an error.
-              Two quiet lines, no extra chrome, and the dead end is not a dead
-              end any more.
-            */}
-            <div className="space-y-1.5 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
-              <p>{t("login.noAccount")}</p>
-              <p>{t("login.forgotPassword")}</p>
-            </div>
-          </Card>
+            </p>
+          )}
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             {t("login.footnote")}

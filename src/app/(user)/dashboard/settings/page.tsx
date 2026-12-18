@@ -8,6 +8,8 @@ import { DisplayNameForm } from "./DisplayNameForm";
 import { TimezoneForm } from "./TimezoneForm";
 import { cachedGetUserById } from "@/lib/db/data-cache";
 import { DEFAULT_TIMEZONE } from "@/lib/db/types";
+import { getSiteBrand } from "@/lib/site";
+import { supportContactHref } from "@/lib/site-brand";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
@@ -17,6 +19,8 @@ export default async function SettingsPage() {
   // Use cached function to avoid redundant Redis calls
   const fresh = await cachedGetUserById(user.id);
   const displayName = fresh?.displayName ?? user.displayName ?? user.username;
+  const brand = await getSiteBrand();
+  const supportHref = brand.supportContact ? supportContactHref(brand.supportContact) : null;
 
   return (
     <SectionPageLayout>
@@ -49,6 +53,49 @@ export default async function SettingsPage() {
                 新密码、确认新密码, which is the whole sentence. */}
             <CardHeader title={t("settings.password.title")} />
             <ChangePasswordForm />
+          </Card>
+          <Card>
+            <CardHeader
+              title={t("settings.site.title")}
+              description={t("settings.site.desc")}
+            />
+            <dl className="space-y-3 text-sm">
+              <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
+                <dt className="w-28 shrink-0 text-muted-foreground">
+                  {t("admin.docsSettings.siteName")}
+                </dt>
+                <dd className="font-medium text-foreground">{brand.name}</dd>
+              </div>
+              {brand.description && (
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
+                  <dt className="w-28 shrink-0 text-muted-foreground">
+                    {t("admin.docsSettings.siteDescription")}
+                  </dt>
+                  <dd className="text-foreground">{brand.description}</dd>
+                </div>
+              )}
+              {brand.supportContact && (
+                <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
+                  <dt className="w-28 shrink-0 text-muted-foreground">
+                    {t("admin.docsSettings.supportContact")}
+                  </dt>
+                  <dd className="text-foreground">
+                    {supportHref ? (
+                      <a
+                        href={supportHref}
+                        target={supportHref.startsWith("http") ? "_blank" : undefined}
+                        rel={supportHref.startsWith("http") ? "noreferrer noopener" : undefined}
+                        className="text-primary underline-offset-2 hover:underline"
+                      >
+                        {brand.supportContact}
+                      </a>
+                    ) : (
+                      brand.supportContact
+                    )}
+                  </dd>
+                </div>
+              )}
+            </dl>
           </Card>
         </div>
       </SectionPageLayout.Content>

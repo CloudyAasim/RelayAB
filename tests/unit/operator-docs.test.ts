@@ -236,24 +236,39 @@ describe("the integration guide renders what it says it renders", () => {
     // and the next chapter added without a branch would land there silently.
     for (const id of [
       "start",
-      "endpoints",
       "search",
-      "openai",
-      "anthropic",
-      "gemini",
-      "responses",
+      // The four protocol chapters were merged into one page; the old slugs
+      // resolve to it in `sections.ts`.
+      "protocols",
       // The realtime surface: a WebSocket with an event protocol on it. It has
       // a branch of its own because a chapter that falls through to the last
       // `if` renders the media page under someone else's heading.
       "realtime",
       "models",
-      "sdks",
+      "credits",
       "media",
+      "plans",
+      "vectors",
     ]) {
       expect(CONTENT, `no branch renders the "${id}" chapter`).toMatch(
         new RegExp(`if \\(section === "${id}"\\) \\{`),
       );
     }
+    // The merged pages still render every protocol's prose, inside the one branch.
+    const protocols = CONTENT.slice(
+      CONTENT.indexOf('if (section === "protocols") {'),
+      CONTENT.indexOf('if (section === "credits") {'),
+    );
+    for (const key of ["docs.openai.title", "docs.anthropic.title", "docs.gemini.title", "docs.responses.title"]) {
+      expect(protocols, `protocols page lost ${key}`).toContain(key);
+    }
+    // start absorbed the endpoint table and the SDK samples.
+    const start = CONTENT.slice(
+      CONTENT.indexOf('if (section === "start") {'),
+      CONTENT.indexOf('if (section === "search") {'),
+    );
+    expect(start).toContain("docs.url.title");
+    expect(start).toContain("docs.python.title");
     // And the fallthrough says so, rather than rendering something plausible.
     expect(CONTENT).not.toMatch(/^\s*\/\/ media\s*$/m);
     expect(CONTENT).toMatch(/docs\.unknown\.title/);
@@ -282,15 +297,14 @@ describe("the integration guide renders what it says it renders", () => {
     const answers = userChapterAnswers(t);
     for (const id of [
       "start",
-      "endpoints",
       "search",
-      "openai",
-      "anthropic",
-      "responses",
+      "protocols",
       "realtime",
       "models",
-      "sdks",
+      "credits",
       "media",
+      "plans",
+      "vectors",
     ]) {
       expect(answers[id], `the "${id}" chapter has no question`).toBeTruthy();
     }
@@ -340,7 +354,7 @@ describe("the web-search chapter", () => {
     // chapter carries the same parts they do.
     const branch = CONTENT.slice(
       CONTENT.indexOf('if (section === "search") {'),
-      CONTENT.indexOf('if (section === "openai") {'),
+      CONTENT.indexOf('if (section === "protocols") {'),
     );
     expect(branch, "the search chapter disappeared").toContain('if (section === "search") {');
     // A runnable example, both ways in.
@@ -435,7 +449,7 @@ describe("the outline", () => {
     // …and on adjacency, which no comment can fake: the guide list is the
     // switch's first child, so nothing can wrap it in a condition.
     expect(APP).toMatch(
-      /<div role="tablist" aria-label=\{outlineLabel\} className="flex gap-2">\s*\{guides\.map\(/,
+      /<div role="tablist" aria-label=\{outlineLabel\} className="mb-3 grid grid-cols-2 gap-2">\s*\{guides\.map\(/,
     );
     // Two words would be two labels; the count is what tells a reader which
     // question they are opening the other half to ask.
@@ -483,20 +497,15 @@ describe("the outline", () => {
     const ids = userDocOutline(t, pages).map((s) => s.id);
     expect(ids).toEqual([
       "start",
-      "endpoints",
       "search",
-      "openai",
-      "anthropic",
-      "gemini",
-      "responses",
-      // The realtime surface has its own chapter, right after the Responses
-      // one it rides the same conversion chain as. It is listed here rather
-      // than left out because the outline is the list of chapters a reader
-      // can reach — an endpoint that is not in it is an endpoint nobody finds.
+      "protocols",
+      // The realtime surface has its own chapter, right after the protocol
+      // page. It is listed here rather than left out because the outline is
+      // the list of chapters a reader can reach — an endpoint that is not in it
+      // is an endpoint nobody finds.
       "realtime",
       "models",
       "credits",
-      "sdks",
       "media",
       // A subscription plan is its own chapter: it forwards a whole upstream
       // account verbatim rather than shaping a model call, so it is documented
@@ -558,13 +567,15 @@ describe("the document is one page, not one route per chapter", () => {
    * no request to be stale, nothing to prefetch and nothing to wait for, which
    * removes the whole class rather than one instance of it.
    */
-  it("the tab bar contains no links at all, so switching cannot navigate", () => {
+  it("the floating outline contains no links at all, so switching cannot navigate", () => {
     // A `<Link>` or an `<a href>` here would be a route change wearing a tab's
     // clothes, and the whole guarantee would be gone.
-    const tablist = APP.slice(APP.indexOf('role="tablist"'), APP.indexOf('role="tabpanel"'));
-    expect(tablist, "no tab bar found").not.toMatch(/<Link\b/);
-    expect(tablist).not.toMatch(/<a\b/);
-    expect(tablist).toMatch(/<button\b/);
+    const panel = APP.slice(APP.indexOf("<aside"), APP.indexOf("</aside>"));
+    expect(panel, "no outline panel found").not.toMatch(/<Link\b/);
+    expect(panel).not.toMatch(/<a\b/);
+    expect(panel).toMatch(/<button\b/);
+    // And the panel sits beside the prose, not as a row of tabs above it.
+    expect(APP.indexOf("<aside")).toBeGreaterThan(APP.indexOf('role="tabpanel"'));
   });
 
   it("switching updates the url without entering it in the history", () => {
@@ -593,9 +604,8 @@ describe("the document is one page, not one route per chapter", () => {
     expect(APP).toMatch(/chapter === "catalog" \? \(/);
     expect(APP).toMatch(/catalogue \?\? null/);
     // Inside the tab panel, so it is not in the document at all until its own
-    // tab is opened — and absent from every other chapter.
+    // entry is opened — and absent from every other chapter.
     expect(APP.indexOf('chapter === "catalog"')).toBeGreaterThan(APP.indexOf('role="tabpanel"'));
-    expect(APP.indexOf('role="tablist"')).toBeLessThan(APP.indexOf('role="tabpanel"'));
   });
 
   it("and the tab only exists where there is a catalogue to open", () => {
@@ -665,9 +675,10 @@ describe("the body is prose, not markup", () => {
     // everything above it off the screen, and a reader looking for the Korean
     // voices had to scroll past the Portuguese ones to learn there were any.
     expect(NOTES).toMatch(/const page = pages\[at\];/);
-    // The page list is not a nicety: a 24-page guide navigated only by
-    // "previous" is a linear walk with no way to jump to a page you know.
-    expect(NOTES).toMatch(/\{pages\.map\(\(p, i\) =>/);
+    // The page list lives in the right-side floating outline now; a 24-page
+    // guide navigated only by "previous" would be a linear walk with no way to
+    // jump to a page you know.
+    expect(APP).toMatch(/\{pages\.map\(\(p, i\) =>/);
     expect(NOTES).toMatch(/docs\.notes\.prev/);
     expect(NOTES).toMatch(/docs\.notes\.next/);
     expect(NOTES).toMatch(/docs\.notes\.pageLabel/);

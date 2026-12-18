@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
+import { getSiteBrand } from "@/lib/site";
+import { supportContactHref } from "@/lib/site-brand";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
@@ -20,10 +22,14 @@ import { CopyEndpoint } from "./CopyEndpoint";
 // The canonical lives here rather than in the root layout: inherited from
 // there, every other page would claim to *be* the landing page. (Open Graph is
 // replaced wholesale rather than merged, so its fields stay in the layout.)
-export const metadata = {
-  title: { absolute: "RelayAB" },
-  alternates: { canonical: "/" },
-};
+// The title is the configured site name, not a constant.
+export async function generateMetadata() {
+  const brand = await getSiteBrand();
+  return {
+    title: { absolute: brand.name },
+    alternates: { canonical: "/" },
+  };
+}
 
 /**
  * The page personalises itself for a signed-in visitor ("signed in as ..."),
@@ -43,7 +49,7 @@ export const dynamic = "force-dynamic";
  * in for both signed-in and signed-out visitors.
  */
 export default async function WelcomePage() {
-  const { t } = await getT();
+  const [{ t }, brand] = await Promise.all([getT(), getSiteBrand()]);
 
   // A missing/invalid config must not take the landing page down — it is the
   // page people see when something is wrong.
@@ -54,6 +60,7 @@ export default async function WelcomePage() {
     origin = "";
   }
   const openaiBase = origin ? `${origin}/v1` : "";
+  const supportHref = brand.supportContact ? supportContactHref(brand.supportContact) : null;
 
   const user = await getCurrentUser().catch(() => null);
   const consoleHref = user?.role === "admin" ? "/admin" : "/dashboard";
@@ -79,11 +86,19 @@ export default async function WelcomePage() {
         <div className="flex flex-col items-center text-center">
           {/* Brand: icon + name */}
           <div className="mb-4 flex items-center gap-2 sm:mb-5 sm:gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-14 sm:w-14">
-              <Server className="h-6 w-6 sm:h-7 sm:w-7" />
-            </div>
+            {brand.appIconUrl ? (
+              <img
+                src={brand.appIconUrl}
+                alt={brand.name}
+                className="h-12 w-12 rounded-lg object-contain sm:h-14 sm:w-14"
+              />
+            ) : (
+              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-14 sm:w-14">
+                <Server className="h-6 w-6 sm:h-7 sm:w-7" />
+              </div>
+            )}
             <span className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl sm:font-semibold sm:tracking-tight">
-              RelayAB
+              {brand.name}
             </span>
           </div>
           {/*
@@ -95,8 +110,25 @@ export default async function WelcomePage() {
             {t("welcome.title")}
           </h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:mt-3 sm:text-base">
-            {t("welcome.subtitle")}
+            {brand.description || t("welcome.subtitle")}
           </p>
+          {brand.supportContact ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("footer.support")}:{" "}
+              {supportHref ? (
+                <a
+                  href={supportHref}
+                  target={supportHref.startsWith("http") ? "_blank" : undefined}
+                  rel={supportHref.startsWith("http") ? "noreferrer noopener" : undefined}
+                  className="font-medium text-foreground underline-offset-2 hover:underline"
+                >
+                  {brand.supportContact}
+                </a>
+              ) : (
+                <span className="text-foreground">{brand.supportContact}</span>
+              )}
+            </p>
+          ) : null}
 
           {/* Buttons - stacked on mobile, row on desktop */}
           <div className="mt-6 flex w-full flex-col items-center gap-2 sm:mt-7 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-3">

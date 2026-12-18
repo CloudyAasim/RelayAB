@@ -13,7 +13,9 @@
  *   - `endpoints`    The standard OpenAI / Anthropic / models URLs derived
  *                    from `publicUrl`. The docs page renders these as
  *                    copy-paste blocks.
- *   - `siteName`     Configurable site label (RELAY_SITE_NAME / default).
+ *   - `siteName` / `siteDescription` / `supportContact` / `appIconUrl` /
+ *                    `favicons` — the site's own identity, read from the
+ *                    settings the admin saved (falling back to defaults).
  *
  * The endpoint is reachable WITHOUT a session so the login page can also
  * display the public URL. But secrets (RELAY_AUTH, master key, upstream
@@ -21,14 +23,21 @@
  */
 import { NextResponse } from "next/server";
 import { resolvePublicUrl } from "@/lib/public-url";
+import { getSiteBrand } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
   const base = await resolvePublicUrl();
-  const siteName = process.env.RELAY_SITE_NAME?.trim() || "RelayAB";
+  const brand = await getSiteBrand();
   return NextResponse.json({
     ok: true,
     data: {
-      siteName,
+      siteName: brand.name,
+      siteDescription: brand.description,
+      supportContact: brand.supportContact,
+      appIconUrl: brand.appIconUrl,
+      favicons: brand.favicons,
       publicUrl: base,
       endpoints: {
         openai: {

@@ -218,7 +218,10 @@ const NOT_PROSE = {
 const sectionsSrc = fs.readFileSync(path.join(ROOT, "src/lib/docs/sections.ts"), "utf8");
 function idsOf(constName) {
   const block = (sectionsSrc.match(new RegExp(`const ${constName} = \\[([\\s\\S]*?)\\]`)) ?? [])[1] ?? "";
-  return [...block.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
+  // Comments inside the array mention other chapters in quotes; only the code
+  // list is the ids.
+  const code = block.replace(/\/\/.*$/gm, "");
+  return [...code.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
 }
 
 const sections = [
@@ -287,17 +290,13 @@ if (dropped.length > 0) {
 
 /** The one-line description a reader sees in the index. */
 const TITLES = {
-  "user:start": "快速开始：这是什么、需要什么环境变量、第一个请求怎么发",
-  "user:endpoints": "本部署的对外地址：/v1 与 /anthropic 的 base URL 怎么填",
-  "user:openai": "OpenAI 兼容用法：chat/completions、鉴权、示例",
-  "user:anthropic": "Anthropic 兼容用法：/anthropic/v1/messages",
-  "user:gemini": "Gemini 兼容用法：/v1beta/models/{model}:generateContent",
-  "user:responses": "Responses 接口：什么时候用，和 chat/completions 的区别",
+  "user:start": "快速开始：这是什么、对外地址（/v1 与 /anthropic）、第一个请求和 Python / Node 示例",
+  "user:protocols":
+    "四种对话协议合一页：OpenAI Chat Completions、Anthropic Messages、Gemini、Responses API 的地址、鉴权与示例",
   "user:realtime":
     "Realtime 实时接口 /v1/realtime：WebSocket 怎么连、发什么事件、只服务文本",
   "user:models": "有哪些模型可用：模型名、上下文长度、计价",
   "user:credits": "额度余额：GET /v1/credits 怎么查、is_available、响应头里的额度",
-  "user:sdks": "官方 SDK 接法：Python / Node / CLI",
   "user:media": "媒体能力总览与模型目录：图片、视频、语音、音乐",
   "user:plans":
     "订阅套餐透传：站点根地址下的 /v1 把整个上游订阅账号原样转发（对话、语音等全部照厂商文档调），由套餐密钥决定走哪个套餐",
@@ -306,6 +305,8 @@ const TITLES = {
   "user:catalog": "本部署的模型目录：实时读取服务商表，分对话与媒体两张表",
   "user:parameters": "管理员自己写的参数参考（如果管理员写了的话）",
   "admin:overview": "管理员文档总览",
+  "admin:settings":
+    "系统设置页面：标准 API 域名、控制面板域名、站点信息三个选项的说明与入口（站点名称、简介、反馈方式、图标等）",
   "admin:assistant":
     "怎么用 AI 助手：它能体检和批量改配置、能核对厂商文档，以及它做不到什么（改动都要你确认、撤不回已生效的提案、看不到密钥）",
   "admin:providers":

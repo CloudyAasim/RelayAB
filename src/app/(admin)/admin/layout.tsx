@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { AuthenticatedLayout } from "@/components/layouts";
 import { cachedListActiveAnnouncements } from "@/lib/db/data-cache";
 import { toPublicAnnouncement } from "@/lib/db/announcements";
+import { getSiteBrand } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -41,7 +42,10 @@ export default async function AdminLayout({
   // feature has to be trustworthy. The admin rows are filtered to the active
   // window here exactly as they are for a user, so "scheduled" and "off" stay
   // invisible until they mean something.
-  const announcements = (await cachedListActiveAnnouncements()).map(toPublicAnnouncement);
+  const [announcements, brand] = await Promise.all([
+    cachedListActiveAnnouncements().then((rows) => rows.map(toPublicAnnouncement)),
+    getSiteBrand(),
+  ]);
 
   return (
     <AuthenticatedLayout
@@ -49,6 +53,8 @@ export default async function AdminLayout({
       username={user.username}
       displayName={user.displayName}
       announcements={announcements}
+      siteName={brand.name}
+      appIconUrl={brand.appIconUrl}
     >
       {children}
     </AuthenticatedLayout>

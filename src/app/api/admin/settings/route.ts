@@ -62,6 +62,36 @@ const DocPageSchema = z
   })
   .strict();
 
+const SiteIconSchema = z
+  .object({
+    id: z.string().min(1).max(80).regex(/^[A-Za-z0-9_-]+$/, "图标标识只能包含字母、数字、下划线和短横线"),
+    kind: z.enum(["app", "favicon"]),
+    type: z.enum([
+      "image/svg+xml",
+      "image/png",
+      "image/x-icon",
+      "image/vnd.microsoft.icon",
+      "image/jpeg",
+      "image/webp",
+      "image/gif",
+    ]),
+    // A data URL, base64-encoded. The cap keeps one row from growing past a
+    // few hundred kilobytes; the regex is what makes serving it as an image
+    // safe rather than trusting an arbitrary string.
+    data: z
+      .string()
+      .min(1)
+      .max(400_000)
+      .regex(
+        /^data:image\/(?:svg\+xml|png|x-icon|vnd\.microsoft\.icon|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/,
+        "图标必须是 base64 编码的 SVG、PNG、ICO、JPEG、WebP 或 GIF",
+      ),
+    sizes: z.string().max(64).optional(),
+    label: z.string().max(120).optional(),
+    priority: z.number().int().min(0).max(10_000),
+  })
+  .strict();
+
 const UpdateSchema = z
   .object({
     publicUrl: z.string().url().optional(),
@@ -70,6 +100,7 @@ const UpdateSchema = z
     siteDescription: z.string().max(500).optional(),
     supportContact: z.string().max(500).optional(),
     publicCatalog: z.boolean().optional(),
+    siteIcons: z.array(SiteIconSchema).max(16).optional(),
     modelNotes: z.record(z.string().min(1).max(200), ModelNoteSchema).optional(),
     // Capped as a whole as well as per page: the list is rendered into the
     // reader's navigation, and a hundred entries there is a hundred entries
@@ -90,6 +121,17 @@ const UpdateSchema = z
         });
       }
       seen.add(page.id);
+    }
+    const iconIds = new Set<string>();
+    for (const [i, icon] of (value.siteIcons ?? []).entries()) {
+      if (iconIds.has(icon.id)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["siteIcons", i, "id"],
+          message: `图标标识「${icon.id}」重复了`,
+        });
+      }
+      iconIds.add(icon.id);
     }
   });
 
@@ -166,7 +208,7 @@ export async function PUT(req: Request): Promise<Response> {
     // which opts its links out of prefetching, because the 30-second client
     // router cache in `next.config.mjs` would otherwise hand back a payload
     // fetched before the operator ever pressed save.
-    for (const path of ["/docs", "/dashboard/docs", "/admin/docs"]) {
+    for (const path of ["/", "/docs", "/dashboard/docs", "/admin/docs"]) {
       revalidatePath(path, "layout");
     }
 

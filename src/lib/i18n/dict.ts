@@ -130,6 +130,7 @@ const zhCN: Dict = {
   "footer.viewLicense": "查看完整许可证",
   "footer.sourceCode": "源代码",
   "footer.language": "语言",
+  "footer.support": "问题反馈",
 
   // ===== User Dashboard =====
   "dashboard.title": "我的面板",
@@ -195,6 +196,8 @@ const zhCN: Dict = {
 
   // ===== Settings page (password change) =====
   "settings.title": "账号设置",
+  "settings.site.title": "站点信息",
+  "settings.site.desc": "本站的名称、简介与问题反馈方式，由管理员在系统设置里填写。",
   "settings.profile.title": "个人资料",
   "settings.profile.desc": "显示名会出现在右上角的用户菜单里。",
   "settings.displayName.label": "显示名",
@@ -272,6 +275,7 @@ const zhCN: Dict = {
   "docs.help.contactAdmin": "还有疑问？联系你的管理员。",
   // ===== 接入文档导航（多页）=====
   "docs.nav.start": "开始使用",
+  "docs.nav.protocols": "协议接入",
   "docs.nav.endpoints": "接口地址",
   "docs.nav.openai": "OpenAI 兼容",
   "docs.nav.anthropic": "Anthropic 兼容",
@@ -524,6 +528,7 @@ const zhCN: Dict = {
   "docs.chapter.prev": "上一章",
   "docs.chapter.next": "下一章",
   "docs.chapter.answers.start": "这一章回答：怎么拿到密钥，以及你的第一个请求长什么样。",
+  "docs.chapter.answers.protocols": "这一章回答：同一份服务有哪几种对话协议，各自的地址、鉴权与调用方式。",
   "docs.chapter.answers.endpoints": "这一章回答：一共有哪些接口，各自是干什么的。",
   "docs.chapter.answers.openai": "这一章回答：怎么用 OpenAI 的方式发一次对话。",
   "docs.chapter.answers.anthropic": "这一章回答：怎么用 Anthropic 的方式发一次对话。",
@@ -1230,8 +1235,6 @@ const zhCN: Dict = {
   "admin.search.recent.error": "失败",
   "admin.settings.publicUrl": "标准 API 域名",
   "admin.settings.publicUrlHint": "客户端填写的接口地址，AI 助手、模型测试等内部调用也默认使用它。只填协议与域名，不要带 /v1。",
-  "admin.settings.envConfigured": "环境变量已配置",
-  "admin.settings.envOverride": "数据库设置会覆盖环境变量配置。",
   "admin.settings.consoleUrl": "控制面板域名",
   "admin.settings.consoleUrlHint": "登录、文档、站点地图等绝对链接使用的地址；不填时与环境变量 RELAY_CONSOLE_URL 或标准 API 域名相同。会话 Cookie 绑定主机，改动后需要重新登录。",
   "admin.settings.notSet": "未配置",
@@ -1240,6 +1243,9 @@ const zhCN: Dict = {
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "管理员文档",
   "admin.docs.subtitle": "本页只对管理员开放，是日常运维的速查。",
+  "admin.docs.settings.title": "系统设置页面",
+  "admin.docs.settings.desc": "「系统设置」页面分三块：标准 API 域名、控制面板域名、站点信息。三个选项的副标题如下。",
+  "admin.docs.settings.siteFields": "站点信息里的站点名称会同步到浏览器标题、左上角品牌名、首页与登录页；一句话简介和问题反馈方式会显示在页脚、首页、登录页、用户文档与账号设置页；站点图标支持 SVG 等矢量格式，可分别上传常规图标（界面品牌图标）和多个网页标签页图标，并按列表顺序排列优先级以适配不同浏览器。",
   "admin.docs.provider.title": "上游 Provider 配置",
   "admin.docs.provider.desc": "字段职责不同，不要互相替代。新建和编辑用的是同一份表单，改哪边都一样。",
   "admin.docs.provider.kind": "协议家族（kind）：anthropic 表示这条 Provider 说 Anthropic Messages 协议。",
@@ -1324,6 +1330,7 @@ const zhCN: Dict = {
   "admin.docs.ops.desc": "在项目根目录执行。",
   // ===== 管理员文档导航（多页）=====
   "admin.docs.nav.overview": "概览",
+  "admin.docs.nav.settings": "系统设置",
   "admin.docs.overview.hint": "用左侧目录按主题查阅：接入服务商、订阅套餐、接口路由、路由与地址、模型映射、额度计费、媒体服务商、用量统计与排查。",
   "admin.docs.nav.providers": "接入服务商",
   "admin.docs.nav.plans": "订阅套餐",
@@ -2064,6 +2071,19 @@ const zhCN: Dict = {
   "admin.docsSettings.supportContactHint": "邮箱、群链接等，会显示给用户",
   "admin.docsSettings.publicCatalog": "在公开文档页展示模型目录",
   "admin.docsSettings.publicCatalogHint": "未登录的人也能看到有哪些模型、上下文和价格。只包含模型名和服务商名称，不含上游地址与密钥。自建私有中转建议保持关闭。",
+  "admin.docsSettings.icons.title": "站点图标",
+  "admin.docsSettings.icons.desc": "上传 SVG（矢量）或 PNG / ICO / JPEG / WebP / GIF。常规图标用于界面品牌位置，标签页图标用于浏览器标签与收藏夹；多个图标按列表顺序排列优先级。",
+  "admin.docsSettings.icons.appKind": "常规图标",
+  "admin.docsSettings.icons.appHint": "显示在侧栏、首页、登录页与文档顶部；取列表中的第一个。",
+  "admin.docsSettings.icons.faviconKind": "网页标签页图标",
+  "admin.docsSettings.icons.faviconHint": "按顺序输出为浏览器标签图标，浏览器会挑选自己支持的格式；列表越靠前优先级越高。",
+  "admin.docsSettings.icons.upload": "上传图标",
+  "admin.docsSettings.icons.empty": "还没有上传图标。",
+  "admin.docsSettings.icons.up": "上移（提高优先级）",
+  "admin.docsSettings.icons.down": "下移（降低优先级）",
+  "admin.docsSettings.icons.remove": "删除这个图标",
+  "admin.docsSettings.icons.tooLarge": "{name} 超过 300 KB，未添加。",
+  "admin.docsSettings.icons.badType": "{name} 不是支持的图标格式（SVG / PNG / ICO / JPEG / WebP / GIF）。",
 
   "admin.docsSettings.modelsTitle": "模型说明",
   "admin.docsSettings.modelsDesc": "只能写说明文字。上下文窗口、价格、可用性一律实时从服务商配置读取，你改不了也无需改——这样文档不可能和网关对不上。",
@@ -2185,6 +2205,7 @@ const en: Dict = {
   "footer.viewLicense": "View full license",
   "footer.sourceCode": "Source code",
   "footer.language": "Language",
+  "footer.support": "Feedback",
 
   // ===== User Dashboard =====
   "dashboard.title": "My Dashboard",
@@ -2250,6 +2271,8 @@ const en: Dict = {
 
   // ===== Settings page (password change) =====
   "settings.title": "Account Settings",
+  "settings.site.title": "Site information",
+  "settings.site.desc": "This site's name, introduction and feedback contact, set by the administrator in system settings.",
   "settings.profile.title": "Profile",
   "settings.profile.desc": "Your display name shows in the top-right user menu.",
   "settings.displayName.label": "Display name",
@@ -2330,6 +2353,7 @@ const en: Dict = {
   "docs.help.contactAdmin": "Questions? Contact your admin.",
   // ===== Integration docs navigation (multi-page) =====
   "docs.nav.start": "Getting started",
+  "docs.nav.protocols": "Protocols",
   "docs.nav.endpoints": "Endpoint URLs",
   "docs.nav.openai": "OpenAI compatible",
   "docs.nav.anthropic": "Anthropic compatible",
@@ -2582,6 +2606,7 @@ const en: Dict = {
   "docs.chapter.prev": "Previous chapter",
   "docs.chapter.next": "Next chapter",
   "docs.chapter.answers.start": "This chapter answers: where the key comes from, and what a first request looks like.",
+  "docs.chapter.answers.protocols": "This chapter answers: which chat protocols the gateway speaks, and how each one is addressed, authenticated and called.",
   "docs.chapter.answers.endpoints": "This chapter answers: which endpoints exist and what each one is for.",
   "docs.chapter.answers.openai": "This chapter answers: how to send a conversation the OpenAI way.",
   "docs.chapter.answers.anthropic": "This chapter answers: how to send a conversation the Anthropic way.",
@@ -3292,8 +3317,6 @@ const en: Dict = {
   "admin.search.recent.error": "Failed",
   "admin.settings.publicUrl": "Standard API domain",
   "admin.settings.publicUrlHint": "The endpoint clients use; the AI assistant, model testers and other internal callers default to it too. Scheme and host only, without /v1.",
-  "admin.settings.envConfigured": "Environment variable configured",
-  "admin.settings.envOverride": "Database settings will override environment variable.",
   "admin.settings.consoleUrl": "Console domain",
   "admin.settings.consoleUrlHint": "Used for absolute links (sign-in, docs, sitemap). Falls back to RELAY_CONSOLE_URL, then to the standard API domain. Session cookies are host-scoped, so changing it signs users out.",
   "admin.settings.notSet": "Not set",
@@ -3302,6 +3325,9 @@ const en: Dict = {
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "Admin Docs",
   "admin.docs.subtitle": "Visible to admins only. A working reference for day-to-day operations.",
+  "admin.docs.settings.title": "The system settings page",
+  "admin.docs.settings.desc": "The System settings page has three sections: standard API domain, console domain and site information. Their subtitles are below.",
+  "admin.docs.settings.siteFields": "The site name in site information updates the browser title, the top-left brand, the landing page and the login page; the one-line introduction and feedback contact appear in the footer, landing page, login page, docs and account settings; site icons accept vector formats such as SVG, with app icons (interface brand mark) and several browser-tab icons ordered by priority to suit different browsers.",
   "admin.docs.provider.title": "Upstream provider setup",
   "admin.docs.provider.desc": "Fields with distinct jobs — they are not interchangeable. Create and edit use the same form, so a change lands either way.",
   "admin.docs.provider.kind": "Protocol family (kind): anthropic means this provider speaks the Anthropic Messages protocol.",
@@ -3386,6 +3412,7 @@ const en: Dict = {
   "admin.docs.ops.desc": "Run these from the project root.",
   // ===== Admin docs navigation (multi-page) =====
   "admin.docs.nav.overview": "Overview",
+  "admin.docs.nav.settings": "System settings",
   "admin.docs.overview.hint": "Use the outline on the left: adding a provider, subscription plans, the route table, routes & URLs, model mapping, quota & billing, media providers, usage stats and troubleshooting.",
   "admin.docs.nav.providers": "Add a provider",
   "admin.docs.nav.plans": "Subscription plans",
@@ -4133,6 +4160,19 @@ const en: Dict = {
   "admin.docsSettings.supportContactHint": "An address or a group link. Shown to users.",
   "admin.docsSettings.publicCatalog": "Show the model catalogue on the public docs page",
   "admin.docsSettings.publicCatalogHint": "Anyone can then see which models exist, with context and price. Model and provider names only, never an upstream URL or a key. Leave off for a private relay.",
+  "admin.docsSettings.icons.title": "Site icons",
+  "admin.docsSettings.icons.desc": "Upload SVG (vector) or PNG / ICO / JPEG / WebP / GIF. App icons brand the interface; tab icons are used for browser tabs and bookmarks. When several icons exist, list order is priority.",
+  "admin.docsSettings.icons.appKind": "App icon",
+  "admin.docsSettings.icons.appHint": "Shown in the sidebar, landing page, login page and docs header; the first entry is used.",
+  "admin.docsSettings.icons.faviconKind": "Browser tab icons",
+  "admin.docsSettings.icons.faviconHint": "Emitted in order as browser tab icons; browsers pick a format they support, so earlier entries take priority.",
+  "admin.docsSettings.icons.upload": "Upload icon",
+  "admin.docsSettings.icons.empty": "No icons uploaded yet.",
+  "admin.docsSettings.icons.up": "Move up (higher priority)",
+  "admin.docsSettings.icons.down": "Move down (lower priority)",
+  "admin.docsSettings.icons.remove": "Remove this icon",
+  "admin.docsSettings.icons.tooLarge": "{name} is larger than 300 KB and was not added.",
+  "admin.docsSettings.icons.badType": "{name} is not a supported icon format (SVG / PNG / ICO / JPEG / WebP / GIF).",
 
   "admin.docsSettings.modelsTitle": "Model notes",
   "admin.docsSettings.modelsDesc": "Prose only. Context window, price and availability are read live from the provider table, so you cannot set them and never need to — which is exactly why the docs can never contradict the gateway.",

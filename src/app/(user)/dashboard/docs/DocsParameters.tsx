@@ -30,7 +30,6 @@ import { Button } from "@/components/ui/Button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
 import { markdownToHtml } from "@/lib/markdown";
-import { cn } from "@/lib/utils";
 import type { DocPage } from "@/lib/docs/custom";
 
 const PROSE =
@@ -69,38 +68,6 @@ export function DocsParameters({
 
   return (
     <div className="space-y-4">
-      {/*
-        The page list, not just prev/next. A 24-page guide navigated only by
-        "previous" is a linear walk with no way to jump, and the whole reason
-        for splitting it out of the integration guide was that people come here
-        looking for one specific value.
-      */}
-      <nav
-        aria-label={t("docs.notes.title")}
-        className="-mx-1 flex flex-wrap gap-1 px-1 pb-1"
-      >
-        {pages.map((p, i) => {
-          const on = p.id === page.id;
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => onSelect(p.id)}
-              aria-current={on ? "page" : undefined}
-              className={cn(
-                "max-w-[14rem] truncate rounded-md px-2.5 py-1 text-xs transition-colors",
-                on
-                  ? "bg-primary/10 font-medium text-primary"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-              title={p.title}
-            >
-              {i + 1}. {p.title}
-            </button>
-          );
-        })}
-      </nav>
-
       <article id={page.id} className="scroll-mt-24 space-y-3">
         <h2 className="text-base font-semibold tracking-tight text-foreground">{page.title}</h2>
         <div

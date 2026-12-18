@@ -1,6 +1,7 @@
 import { getT } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getSettings } from "@/lib/db/settings";
+import { brandFromSettings } from "@/lib/site";
 import { ThemeToggle } from "@/components/layouts";
 import { IntegrationDocs } from "./IntegrationDocs";
 import { buildModelCatalog } from "@/lib/docs/catalog";
@@ -30,7 +31,9 @@ export async function PublicDocsFrame({
   const user = await getCurrentUser().catch(() => null);
   // Read here rather than at each call site: the operator's chapter has to be
   // known before the outline is built.
-  const { docPages, publicCatalog } = await getSettings();
+  const settings = await getSettings();
+  const { docPages, publicCatalog } = settings;
+  const brand = brandFromSettings(settings);
 
   // A relay that publishes its catalogue is normal and the public docs are
   // where someone evaluating it looks first, but a private self-hosted relay
@@ -45,22 +48,26 @@ export async function PublicDocsFrame({
     <div className="flex flex-1 flex-col bg-background">
       <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-background/80 px-4 backdrop-blur lg:px-6">
         <a href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-          <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <svg
-              className="h-4 w-4"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.75}
-                d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"
-              />
-            </svg>
-          </span>
-          RelayAB
+          {brand.appIconUrl ? (
+            <img src={brand.appIconUrl} alt="" className="h-7 w-7 rounded-md object-contain" />
+          ) : (
+            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary text-primary-foreground">
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.75}
+                  d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"
+                />
+              </svg>
+            </span>
+          )}
+          {brand.name}
         </a>
         <div className="flex items-center gap-2">
           {user ? (
@@ -85,6 +92,9 @@ export async function PublicDocsFrame({
       <main className="flex-1 px-4 py-8 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
           <h1 className="text-2xl font-semibold tracking-tight">{t("docs.title")}</h1>
+          {brand.description ? (
+            <p className="mt-1 text-sm text-muted-foreground">{brand.description}</p>
+          ) : null}
           <div className="mt-6">
             <IntegrationDocs
               basePath={basePath}

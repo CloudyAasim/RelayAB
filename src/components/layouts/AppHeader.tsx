@@ -17,6 +17,8 @@ interface AppHeaderProps {
   username: string;
   displayName?: string;
   role: "admin" | "user";
+  siteName?: string;
+  appIconUrl?: string | null;
 }
 
 /**
@@ -32,7 +34,13 @@ interface AppHeaderProps {
  * back to it — that is all this bar is: the drawer button, the name, and the
  * account menu.
  */
-export function AppHeader({ username, displayName, role }: AppHeaderProps) {
+export function AppHeader({
+  username,
+  displayName,
+  role,
+  siteName = "RelayAB",
+  appIconUrl = null,
+}: AppHeaderProps) {
   const t = useT();
   const { open, setOpen } = useSidebar();
 
@@ -57,8 +65,9 @@ export function AppHeader({ username, displayName, role }: AppHeaderProps) {
         <Menu className="h-5 w-5" />
       </Button>
 
-      <Link href="/" className="font-semibold tracking-tight text-foreground">
-        RelayAB
+      <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight text-foreground">
+        {appIconUrl ? <img src={appIconUrl} alt="" className="h-6 w-6 rounded-md object-contain" /> : null}
+        <span>{siteName}</span>
       </Link>
 
       <div className="ml-auto flex items-center gap-1">

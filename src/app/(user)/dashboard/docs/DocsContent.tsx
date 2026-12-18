@@ -83,12 +83,6 @@ export function DocsContent({
             </div>
           </div>
         </Card>
-      </div>
-    );
-  }
-
-  if (section === "endpoints") {
-    return (
       <Card>
         <CardHeader
           title={
@@ -105,6 +99,30 @@ export function DocsContent({
           <UrlRow label={t("docs.url.anthropicBase")} value={anthropicBase} />
         </div>
       </Card>
+
+      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader title={t("docs.python.title")} description={t("docs.python.desc")} />
+          <CodeBlock
+            label={t("docs.python.openai")}
+            value={`from openai import OpenAI
+client = OpenAI(api_key="sk-relay-xxxx...", base_url="${openaiBase}")
+resp = client.chat.completions.create(model="YOUR_MODEL_ID", messages=[{"role": "user", "content": "Hello!"}])
+print(resp.choices[0].message.content)`}
+          />
+        </Card>
+        <Card>
+          <CardHeader title={t("docs.node.title")} description={t("docs.node.desc")} />
+          <CodeBlock
+            label={t("docs.node.openai")}
+            value={`import OpenAI from "openai";
+const client = new OpenAI({ apiKey: process.env.RELAYAB_KEY, baseURL: "${openaiBase}" });
+const resp = await client.chat.completions.create({ model: "YOUR_MODEL_ID", messages: [{ role: "user", content: "Hello!" }] });
+console.log(resp.choices[0].message.content);`}
+          />
+        </Card>
+      </div>
+      </div>
     );
   }
 
@@ -347,8 +365,9 @@ x-ratelimit-unit: credits`}
     );
   }
 
-  if (section === "openai") {
+  if (section === "protocols") {
     return (
+      <div className="space-y-4 sm:space-y-6">
       <Card>
         <CardHeader
           title={
@@ -402,6 +421,168 @@ x-ratelimit-unit: credits`}
           <p className="text-xs text-muted-foreground">{t("docs.openai.errors.balanceHint")}</p>
         </div>
       </Card>
+
+      <Card>
+        <CardHeader
+          title={
+            <span className="flex items-center gap-2">
+              <Code2 className="h-4 w-4 text-muted-foreground" />
+              {t("docs.anthropic.title")}
+            </span>
+          }
+          description={t("docs.anthropic.desc")}
+        />
+        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
+          <p>{t("docs.anthropic.line1")}</p>
+          <p className="text-xs text-muted-foreground">{t("docs.anthropic.anyVendor")}</p>
+          <p className="text-xs text-muted-foreground">
+            {t("docs.anthropic.baseUrl.official")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("docs.anthropic.baseUrl.aiSdk")}
+          </p>
+          <CodeBlock label={t("docs.anthropic.baseUrl")} value={anthropicBase} />
+          <CodeBlock
+            label={t("docs.anthropic.header")}
+            value="x-api-key: sk-relay-xxxx..."
+          />
+          <p className="text-xs text-amber-600 dark:text-amber-400">
+            {t("docs.anthropic.baseUrl.tip")}
+          </p>
+          <CodeBlock
+            label={t("docs.anthropic.example")}
+            value={`curl ${anthropicBase}/v1/messages \\
+  -H "x-api-key: $RELAYAB_KEY" \\
+  -H "anthropic-version: 2023-06-01" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "YOUR_MODEL_ID","max_tokens": 1024,"messages": [{"role": "user", "content": "Hello!"}]}'`}
+          />
+          <p className="text-xs text-muted-foreground">{t("docs.anthropic.sdkHint")}</p>
+          <CodeBlock
+            label={t("docs.anthropic.sdk")}
+            value={`import Anthropic from "@anthropic-ai/sdk";
+const client = new Anthropic({ apiKey: process.env.RELAYAB_KEY, baseURL: "${anthropicBase}" });
+const msg = await client.messages.create({ model: "YOUR_MODEL_ID", max_tokens: 1024, messages: [{ role: "user", content: "Hello!" }] });
+console.log(msg.content);`}
+          />
+          {/*
+            The model list on the Anthropic surface. It is a real endpoint, and
+            it was missing from this chapter entirely — and a missing endpoint
+            in a document is not a missing feature: the route has always been
+            there. What the gap cost was diagnosability. A client that loads
+            its model list before it talks (ONLYOFFICE's built-in Anthropic
+            provider, the Anthropic SDK's `models.list()`) fails with "cannot
+            load models" while the chat endpoint works perfectly, and the one
+            place that says otherwise is the document.
+          */}
+          <h3 className="text-sm font-semibold">{t("docs.anthropic.modelsTitle")}</h3>
+          <p className="text-xs text-muted-foreground">{t("docs.anthropic.modelsDesc")}</p>
+          <CodeBlock
+            label={t("docs.anthropic.modelsExample")}
+            value={`curl ${anthropicBase}/v1/models \\
+  -H "x-api-key: $RELAYAB_KEY"`}
+          />
+          <CodeBlock
+            label={t("docs.anthropic.modelsResponse")}
+            value={`{ "data": [
+  { "type": "model", "id": "YOUR_MODEL_ID", "display_name": "YOUR_MODEL_ID", "created_at": "2026-01-01T00:00:00.000Z" }
+], "has_more": false, "first_id": "YOUR_MODEL_ID", "last_id": "YOUR_MODEL_ID" }`}
+          />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title={
+            <span className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-muted-foreground" />
+              {t("docs.gemini.title")}
+            </span>
+          }
+          description={t("docs.gemini.desc")}
+        />
+        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
+          <p>{t("docs.gemini.line1")}</p>
+          {/* The path template is code, not prose: `{model}` here is the URL
+              parameter, and it is written as a literal so the reader sees the
+              shape the endpoint really has. */}
+          <CodeBlock
+            label={t("docs.gemini.endpoint")}
+            value={`POST /v1beta/models/{model}:generateContent
+POST /v1beta/models/{model}:streamGenerateContent`}
+          />
+          <CodeBlock
+            label={t("docs.gemini.key")}
+            value={t("docs.gemini.keyValue")}
+          />
+          <CodeBlock
+            label={t("docs.gemini.example")}
+            value={`curl -X POST "${baseUrl}/v1beta/models/YOUR_MODEL_ID:generateContent" \\
+  -H "x-goog-api-key: $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"contents":[{"role":"user","parts":[{"text":"Hello!"}]}]}'`}
+          />
+          <p className="text-xs text-muted-foreground">{t("docs.gemini.streaming")}</p>
+          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
+            <MarkdownText text={t("docs.gemini.limits")} />
+          </p>
+          <p className="text-xs text-muted-foreground">{t("docs.gemini.anyVendor")}</p>
+          {/*
+            The model list. A Gemini client asks for it before it talks, and
+            without it the client stops at "cannot load models" while the chat
+            endpoint is working fine — the same hole the Anthropic surface had
+            until it got GET /anthropic/v1/models.
+          */}
+          <h3 className="text-sm font-semibold">{t("docs.gemini.modelsTitle")}</h3>
+          <p className="text-xs text-muted-foreground">{t("docs.gemini.modelsDesc")}</p>
+          <CodeBlock
+            label={t("docs.gemini.modelsExample")}
+            value={`curl ${baseUrl}/v1beta/models \\
+  -H "x-goog-api-key: $RELAYAB_KEY"`}
+          />
+          <CodeBlock
+            label={t("docs.gemini.modelsResponse")}
+            value={`{ "models": [
+  { "name": "models/YOUR_MODEL_ID", "displayName": "YOUR_MODEL_ID",
+    "inputTokenLimit": 200000, "outputTokenLimit": 64000,
+    "supportedGenerationMethods": ["generateContent", "streamGenerateContent"] }
+] }`}
+          />
+        </div>
+      </Card>
+
+      <Card>
+        <CardHeader
+          title={
+            <span className="flex items-center gap-2">
+              <Sparkles className="h-4 w-4 text-muted-foreground" />
+              {t("docs.responses.title")}
+            </span>
+          }
+          description={t("docs.responses.desc")}
+        />
+        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
+          <p>{t("docs.responses.line1")}</p>
+          {/*
+            The base and the header are not repeated here. They are the ones on
+            the OpenAI chapter, verbatim, and the reason is worth stating rather
+            than showing twice: both endpoints are served under one `/v1` and
+            authenticated the same way. Two identical code blocks in two
+            chapters reads as a copy-paste slip; one shared sentence reads as
+            what it is.
+          */}
+          <p className="text-xs text-muted-foreground">{t("docs.responses.sameAsOpenai")}</p>
+          <CodeBlock
+            label={t("docs.responses.example")}
+            value={`curl ${openaiBase}/responses \\
+  -H "Authorization: Bearer $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "YOUR_MODEL_ID","input": "Hello!"}'`}
+          />
+          <p className="text-xs text-muted-foreground">{t("docs.responses.alias")}</p>
+        </div>
+      </Card>
+      </div>
     );
   }
 
@@ -481,179 +662,6 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
           <p className="text-xs text-muted-foreground">
             <MarkdownText text={t("docs.credits.headersVsEndpoint")} />
           </p>
-        </div>
-      </Card>
-    );
-  }
-
-  if (section === "anthropic") {
-    return (
-      <Card>
-        <CardHeader
-          title={
-            <span className="flex items-center gap-2">
-              <Code2 className="h-4 w-4 text-muted-foreground" />
-              {t("docs.anthropic.title")}
-            </span>
-          }
-          description={t("docs.anthropic.desc")}
-        />
-        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
-          <p>{t("docs.anthropic.line1")}</p>
-          <p className="text-xs text-muted-foreground">{t("docs.anthropic.anyVendor")}</p>
-          <p className="text-xs text-muted-foreground">
-            {t("docs.anthropic.baseUrl.official")}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t("docs.anthropic.baseUrl.aiSdk")}
-          </p>
-          <CodeBlock label={t("docs.anthropic.baseUrl")} value={anthropicBase} />
-          <CodeBlock
-            label={t("docs.anthropic.header")}
-            value="x-api-key: sk-relay-xxxx..."
-          />
-          <p className="text-xs text-amber-600 dark:text-amber-400">
-            {t("docs.anthropic.baseUrl.tip")}
-          </p>
-          <CodeBlock
-            label={t("docs.anthropic.example")}
-            value={`curl ${anthropicBase}/v1/messages \\
-  -H "x-api-key: $RELAYAB_KEY" \\
-  -H "anthropic-version: 2023-06-01" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model": "YOUR_MODEL_ID","max_tokens": 1024,"messages": [{"role": "user", "content": "Hello!"}]}'`}
-          />
-          <p className="text-xs text-muted-foreground">{t("docs.anthropic.sdkHint")}</p>
-          <CodeBlock
-            label={t("docs.anthropic.sdk")}
-            value={`import Anthropic from "@anthropic-ai/sdk";
-const client = new Anthropic({ apiKey: process.env.RELAYAB_KEY, baseURL: "${anthropicBase}" });
-const msg = await client.messages.create({ model: "YOUR_MODEL_ID", max_tokens: 1024, messages: [{ role: "user", content: "Hello!" }] });
-console.log(msg.content);`}
-          />
-          {/*
-            The model list on the Anthropic surface. It is a real endpoint, and
-            it was missing from this chapter entirely — and a missing endpoint
-            in a document is not a missing feature: the route has always been
-            there. What the gap cost was diagnosability. A client that loads
-            its model list before it talks (ONLYOFFICE's built-in Anthropic
-            provider, the Anthropic SDK's `models.list()`) fails with "cannot
-            load models" while the chat endpoint works perfectly, and the one
-            place that says otherwise is the document.
-          */}
-          <h3 className="text-sm font-semibold">{t("docs.anthropic.modelsTitle")}</h3>
-          <p className="text-xs text-muted-foreground">{t("docs.anthropic.modelsDesc")}</p>
-          <CodeBlock
-            label={t("docs.anthropic.modelsExample")}
-            value={`curl ${anthropicBase}/v1/models \\
-  -H "x-api-key: $RELAYAB_KEY"`}
-          />
-          <CodeBlock
-            label={t("docs.anthropic.modelsResponse")}
-            value={`{ "data": [
-  { "type": "model", "id": "YOUR_MODEL_ID", "display_name": "YOUR_MODEL_ID", "created_at": "2026-01-01T00:00:00.000Z" }
-], "has_more": false, "first_id": "YOUR_MODEL_ID", "last_id": "YOUR_MODEL_ID" }`}
-          />
-        </div>
-      </Card>
-    );
-  }
-
-  if (section === "gemini") {
-    return (
-      <Card>
-        <CardHeader
-          title={
-            <span className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-muted-foreground" />
-              {t("docs.gemini.title")}
-            </span>
-          }
-          description={t("docs.gemini.desc")}
-        />
-        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
-          <p>{t("docs.gemini.line1")}</p>
-          {/* The path template is code, not prose: `{model}` here is the URL
-              parameter, and it is written as a literal so the reader sees the
-              shape the endpoint really has. */}
-          <CodeBlock
-            label={t("docs.gemini.endpoint")}
-            value={`POST /v1beta/models/{model}:generateContent
-POST /v1beta/models/{model}:streamGenerateContent`}
-          />
-          <CodeBlock
-            label={t("docs.gemini.key")}
-            value={t("docs.gemini.keyValue")}
-          />
-          <CodeBlock
-            label={t("docs.gemini.example")}
-            value={`curl -X POST "${baseUrl}/v1beta/models/YOUR_MODEL_ID:generateContent" \\
-  -H "x-goog-api-key: $RELAYAB_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"contents":[{"role":"user","parts":[{"text":"Hello!"}]}]}'`}
-          />
-          <p className="text-xs text-muted-foreground">{t("docs.gemini.streaming")}</p>
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            <MarkdownText text={t("docs.gemini.limits")} />
-          </p>
-          <p className="text-xs text-muted-foreground">{t("docs.gemini.anyVendor")}</p>
-          {/*
-            The model list. A Gemini client asks for it before it talks, and
-            without it the client stops at "cannot load models" while the chat
-            endpoint is working fine — the same hole the Anthropic surface had
-            until it got GET /anthropic/v1/models.
-          */}
-          <h3 className="text-sm font-semibold">{t("docs.gemini.modelsTitle")}</h3>
-          <p className="text-xs text-muted-foreground">{t("docs.gemini.modelsDesc")}</p>
-          <CodeBlock
-            label={t("docs.gemini.modelsExample")}
-            value={`curl ${baseUrl}/v1beta/models \\
-  -H "x-goog-api-key: $RELAYAB_KEY"`}
-          />
-          <CodeBlock
-            label={t("docs.gemini.modelsResponse")}
-            value={`{ "models": [
-  { "name": "models/YOUR_MODEL_ID", "displayName": "YOUR_MODEL_ID",
-    "inputTokenLimit": 200000, "outputTokenLimit": 64000,
-    "supportedGenerationMethods": ["generateContent", "streamGenerateContent"] }
-] }`}
-          />
-        </div>
-      </Card>
-    );
-  }
-
-  if (section === "responses") {
-    return (
-      <Card>
-        <CardHeader
-          title={
-            <span className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-muted-foreground" />
-              {t("docs.responses.title")}
-            </span>
-          }
-          description={t("docs.responses.desc")}
-        />
-        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
-          <p>{t("docs.responses.line1")}</p>
-          {/*
-            The base and the header are not repeated here. They are the ones on
-            the OpenAI chapter, verbatim, and the reason is worth stating rather
-            than showing twice: both endpoints are served under one `/v1` and
-            authenticated the same way. Two identical code blocks in two
-            chapters reads as a copy-paste slip; one shared sentence reads as
-            what it is.
-          */}
-          <p className="text-xs text-muted-foreground">{t("docs.responses.sameAsOpenai")}</p>
-          <CodeBlock
-            label={t("docs.responses.example")}
-            value={`curl ${openaiBase}/responses \\
-  -H "Authorization: Bearer $RELAYAB_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model": "YOUR_MODEL_ID","input": "Hello!"}'`}
-          />
-          <p className="text-xs text-muted-foreground">{t("docs.responses.alias")}</p>
         </div>
       </Card>
     );
@@ -741,33 +749,6 @@ POST /v1beta/models/{model}:streamGenerateContent`}
           <p className="text-xs text-muted-foreground">{t("docs.models.params")}</p>
         </div>
       </Card>
-    );
-  }
-
-  if (section === "sdks") {
-    return (
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader title={t("docs.python.title")} description={t("docs.python.desc")} />
-          <CodeBlock
-            label={t("docs.python.openai")}
-            value={`from openai import OpenAI
-client = OpenAI(api_key="sk-relay-xxxx...", base_url="${openaiBase}")
-resp = client.chat.completions.create(model="YOUR_MODEL_ID", messages=[{"role": "user", "content": "Hello!"}])
-print(resp.choices[0].message.content)`}
-          />
-        </Card>
-        <Card>
-          <CardHeader title={t("docs.node.title")} description={t("docs.node.desc")} />
-          <CodeBlock
-            label={t("docs.node.openai")}
-            value={`import OpenAI from "openai";
-const client = new OpenAI({ apiKey: process.env.RELAYAB_KEY, baseURL: "${openaiBase}" });
-const resp = await client.chat.completions.create({ model: "YOUR_MODEL_ID", messages: [{ role: "user", content: "Hello!" }] });
-console.log(resp.choices[0].message.content);`}
-          />
-        </Card>
-      </div>
     );
   }
 

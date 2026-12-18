@@ -9,7 +9,6 @@ import { Button } from "@/components/ui/Button";
 
 interface Props {
   currentUrl: string;
-  envConfigured: boolean;
   /** Which setting this form writes; both are operational URLs. */
   field?: "publicUrl" | "consoleUrl";
   placeholder?: string;
@@ -17,7 +16,6 @@ interface Props {
 
 export function SettingsForm({
   currentUrl,
-  envConfigured,
   field = "publicUrl",
   placeholder = "https://api.example.com",
 }: Props) {
@@ -70,27 +68,16 @@ export function SettingsForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
-      {envConfigured && (
-        <div className="bg-muted/50 rounded-md p-3 text-sm">
-          <p className="text-muted-foreground">
-            {t("admin.settings.envConfigured")}: <code className="bg-muted px-1 rounded">{currentUrl}</code>
-          </p>
-          <p className="text-muted-foreground mt-1">
-            {t("admin.settings.envOverride")}
-          </p>
-        </div>
-      )}
-      
       <Input
         type="url"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         placeholder={placeholder}
       />
-      
+
       {error && <p className="text-sm text-destructive">{error}</p>}
       {success && <p className="text-sm text-green-600">{t("common.success")}</p>}
-      
+
       <Button type="submit" loading={loading}>
         {t("common.save")}
       </Button>

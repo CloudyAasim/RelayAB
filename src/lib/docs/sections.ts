@@ -47,17 +47,15 @@ export type TFn = (key: string, vars?: Record<string, string | number>) => strin
 
 const USER_SECTION_IDS = [
   "start",
-  "endpoints",
   // Search is its own endpoint and its own billing unit. Filing it under
-  // "endpoints" would leave the price and the errors nowhere to live; filing
-  // it under "media" would be wrong in both directions.
+  // "start" would leave the price and the errors nowhere to live; filing it
+  // under "media" would be wrong in both directions.
   "search",
-  "openai",
-  "anthropic",
-  // The Gemini surface. Its own chapter: a client that speaks Gemini needs
-  // to find how to call it, and "OpenAI-compatible" is not where it looks.
-  "gemini",
-  "responses",
+  // The four chat protocols share one page: OpenAI Chat Completions,
+  // Anthropic Messages, Gemini and Responses are four ways to reach the same
+  // gateway, and as four separate chapters each was too short to stand alone
+  // while the outline became a wall of protocol tabs.
+  "protocols",
   // The realtime surface. Its own chapter because it is a different kind of
   // thing: a WebSocket with an event protocol on it, not a request that comes
   // back with an answer. A client that speaks it needs to find how to connect.
@@ -69,7 +67,6 @@ const USER_SECTION_IDS = [
   // different people. The first is read once while wiring something up; the
   // second is asked again every time something runs out.
   "credits",
-  "sdks",
   "media",
   // A subscription plan is a whole upstream account passed through verbatim,
   // not a model call the gateway shapes. It is documented beside media because
@@ -78,7 +75,7 @@ const USER_SECTION_IDS = [
   "plans",
   // Two model calls that are not conversations. Their own chapter because
   // neither of them is a conversation, and filing them under "media" would be
-  // wrong in the same way filing search under "endpoints" was.
+  // wrong in the same way filing search under "start" was.
   "vectors",
   // The live catalogue: what this deployment serves, read from the provider
   // tables on every request. It is a chapter rather than a wall above the
@@ -91,6 +88,23 @@ const USER_SECTION_IDS = [
   "parameters",
 ] as const;
 export type UserDocId = (typeof USER_SECTION_IDS)[number];
+
+/**
+ * Old chapter slugs that now live inside a merged chapter.
+ *
+ * Deep links and bookmarks to `/docs/openai`, `/docs/anthropic`,
+ * `/docs/endpoints` and the rest keep landing on the page that absorbed them
+ * instead of bouncing to the index. They are not in the outline and not in the
+ * generated index — only a resolver for incoming URLs.
+ */
+const LEGACY_USER_DOC_IDS: Readonly<Record<string, UserDocId>> = {
+  endpoints: "start",
+  sdks: "start",
+  openai: "protocols",
+  anthropic: "protocols",
+  gemini: "protocols",
+  responses: "protocols",
+};
 
 /**
  * The chapters `DocsContent` renders.
@@ -123,6 +137,8 @@ export const INTEGRATION_GUIDE = "integration" satisfies GuideId;
 /** Exported for tests: the exact slugs the admin docs outline accepts. */
 export const ADMIN_SECTION_IDS = [
   "overview",
+  // The system settings page: the three options on it and what each does.
+  "settings",
   "providers",
   // A subscription plan is an upstream account with its own quota, forwarded
   // verbatim rather than shaped by the gateway. It sits beside providers
@@ -161,6 +177,15 @@ export function isUserDocId(value: string): value is UserDocId {
   return (USER_SECTION_IDS as readonly string[]).includes(value);
 }
 
+/**
+ * The chapter a URL slug means: a current id, or the merged chapter that
+ * absorbed an old one. `null` for anything else.
+ */
+export function resolveUserDocId(value: string): UserDocId | null {
+  if (isUserDocId(value)) return value;
+  return LEGACY_USER_DOC_IDS[value] ?? null;
+}
+
 export function isAdminDocId(value: string): value is AdminDocId {
   return (ADMIN_SECTION_IDS as readonly string[]).includes(value);
 }
@@ -171,16 +196,11 @@ export const USER_SECTION_ID_LIST: readonly string[] = USER_SECTION_IDS;
 /** The i18n key each built-in chapter's label comes from, in outline order. */
 const USER_LABEL_KEYS = [
   "docs.nav.start",
-  "docs.nav.endpoints",
   "docs.nav.search",
-  "docs.nav.openai",
-  "docs.nav.anthropic",
-  "docs.nav.gemini",
-  "docs.nav.responses",
+  "docs.nav.protocols",
   "docs.nav.realtime",
   "docs.nav.models",
   "docs.nav.credits",
-  "docs.nav.sdks",
   "docs.nav.media",
   "docs.nav.plans",
   "docs.nav.vectors",
@@ -215,16 +235,11 @@ export function userDocSections(t: TFn): Omit<DocSection, "children">[] {
  */
 const CHAPTER_ANSWER_KEYS: Readonly<Record<string, string>> = {
   start: "docs.chapter.answers.start",
-  endpoints: "docs.chapter.answers.endpoints",
   search: "docs.chapter.answers.search",
-  openai: "docs.chapter.answers.openai",
-  anthropic: "docs.chapter.answers.anthropic",
-  gemini: "docs.chapter.answers.gemini",
-  responses: "docs.chapter.answers.responses",
+  protocols: "docs.chapter.answers.protocols",
   realtime: "docs.chapter.answers.realtime",
   models: "docs.chapter.answers.models",
   credits: "docs.chapter.answers.credits",
-  sdks: "docs.chapter.answers.sdks",
   media: "docs.chapter.answers.media",
   plans: "docs.chapter.answers.plans",
   vectors: "docs.chapter.answers.vectors",
@@ -238,6 +253,7 @@ export function userChapterAnswers(t: TFn): Record<string, string> {
 
 export function adminDocSections(t: TFn): DocSection[] {  return [
     { id: "overview", label: t("admin.docs.nav.overview") },
+    { id: "settings", label: t("admin.docs.nav.settings") },
     { id: "providers", label: t("admin.docs.nav.providers") },
     { id: "plans", label: t("admin.docs.nav.plans") },
     { id: "faces", label: t("admin.docs.nav.faces") },
@@ -266,5 +282,5 @@ export function isKnownDocsPath(pathname: string): boolean {
   const match = /^\/(?:admin\/docs|dashboard\/docs|docs)\/([^/]+)\/?$/.exec(pathname);
   if (!match) return true;
   const slug = match[1];
-  return isUserDocId(slug) || isAdminDocId(slug);
+  return resolveUserDocId(slug) !== null || isAdminDocId(slug);
 }

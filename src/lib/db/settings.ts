@@ -108,6 +108,38 @@ export interface AppSettings {
    * operator knows: their usage policy, their rate limits, which model to pick.
    */
   docPages?: DocPage[];
+  /**
+   * Operator-uploaded site icons, in two roles.
+   *
+   * `app` icons are the brand mark drawn in the UI (sidebar, landing page,
+   * login); `favicon` icons are the browser-tab icons. Both are stored as
+   * base64 data URLs so the settings row stays the one source of truth and a
+   * deployment needs no writable upload directory. SVG is accepted and kept as
+   * `image/svg+xml`, which is what makes a vector icon work without a
+   * rasterising step.
+   *
+   * Several favicons may exist at once: browsers differ in which format they
+   * pick, so the list is ordered by `priority` and rendered as consecutive
+   * `<link rel="icon">` entries.
+   */
+  siteIcons?: SiteIcon[];
+}
+
+export interface SiteIcon {
+  /** Stable id; also the URL segment of `/api/site-icons/<id>`. */
+  id: string;
+  /** Which role this icon fills. */
+  kind: "app" | "favicon";
+  /** MIME type the bytes are served with. */
+  type: string;
+  /** `data:<type>;base64,<bytes>`. */
+  data: string;
+  /** Optional `<link sizes>` hint, e.g. `any` or `32x32`. */
+  sizes?: string;
+  /** Original filename, shown in the admin list only. */
+  label?: string;
+  /** Ascending order; lower comes first. */
+  priority: number;
 }
 
 export interface DocPage {
@@ -149,6 +181,7 @@ const SEARCH_CREDITS_PER_CALL_KEY = "searchCreditsPerCall";
 const SEARCH_DEFAULT_SERVICE_ID_KEY = "searchDefaultServiceId";
 const MODEL_NOTES_KEY = "modelNotes";
 const DOC_PAGES_KEY = "docPages";
+const SITE_ICONS_KEY = "siteIcons";
 
 /** Every scalar key, so a read is one query rather than one per field. */
 const SCALAR_KEYS = [
@@ -195,6 +228,23 @@ export async function getSettings(): Promise<AppSettings> {
 
   const pages = parseJson<DocPage[] | undefined>(byKey.get(DOC_PAGES_KEY), undefined);
   if (pages && Array.isArray(pages) && pages.length > 0) out.docPages = pages;
+
+  const icons = parseJson<SiteIcon[] | undefined>(byKey.get(SITE_ICONS_KEY), undefined);
+  if (icons && Array.isArray(icons) && icons.length > 0) {
+    // Rows written by hand or by an older build are tolerated: anything
+    // without the fields the renderer needs is dropped rather than taking the
+    // whole layout down.
+    out.siteIcons = icons.filter(
+      (icon): icon is SiteIcon =>
+        Boolean(icon) &&
+        typeof icon.id === "string" &&
+        (icon.kind === "app" || icon.kind === "favicon") &&
+        typeof icon.type === "string" &&
+        typeof icon.data === "string" &&
+        typeof icon.priority === "number",
+    );
+    if (out.siteIcons.length === 0) delete out.siteIcons;
+  }
 
   // Stored as a string because the column is TEXT and everything else here is
   // a string; parsed into a boolean at the boundary so callers get a real one.
@@ -271,6 +321,14 @@ export async function updateSettings(settings: Partial<AppSettings>): Promise<Ap
         run("DELETE FROM settings WHERE key = ?", [DOC_PAGES_KEY]);
       } else {
         write(DOC_PAGES_KEY, JSON.stringify(pages));
+      }
+    }
+    if (settings.siteIcons !== undefined) {
+      const icons = settings.siteIcons ?? [];
+      if (icons.length === 0) {
+        run("DELETE FROM settings WHERE key = ?", [SITE_ICONS_KEY]);
+      } else {
+        write(SITE_ICONS_KEY, JSON.stringify(icons));
       }
     }
     return getSettings();

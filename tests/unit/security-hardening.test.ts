@@ -19,7 +19,9 @@ function read(relative: string): string {
 
 describe("security hardening: source invariants", () => {
   it("submits the login form as POST so credentials never hit the URL", () => {
-    const login = read("src/app/(auth)/login/page.tsx");
+    // The page is a server component now (it reads the site brand); the form
+    // itself lives in the client component beside it.
+    const login = read("src/app/(auth)/login/LoginForm.tsx");
     expect(login).toContain('method="post"');
     // The old default-GET form must not come back.
     expect(login).not.toContain('<form onSubmit={onSubmit} className=');
