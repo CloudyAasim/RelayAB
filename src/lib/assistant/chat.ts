@@ -213,6 +213,8 @@ async function summariseDropped(args: {
   /** The reader's language: the memo is read by the assistant that continues. */
   locale?: Locale;
   onText?: (delta: string) => void;
+  /** The turn's abort signal, so a stop during compaction does not wait it out. */
+  signal?: AbortSignal;
 }): Promise<string | null> {
   const transcript = args.dropped
     .map((m) => `${m.role}: ${m.content}`)
@@ -230,6 +232,7 @@ async function summariseDropped(args: {
       maxTokens: SUMMARY_MAX_TOKENS,
       // Without this the call has no deadline at all — see SUMMARY_TIMEOUT_MS.
       timeoutMs: SUMMARY_TIMEOUT_MS,
+      ...(args.signal ? { signal: args.signal } : {}),
       messages: [
         {
           role: "system",
@@ -701,6 +704,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
      * declared (2026-11-13: the same 240s that the routes had).
      */
     turnDeadlineAt: turnStartedAt + MAX_TURN_MS,
+    ...(signal ? { abortSignal: signal } : {}),
   };
 
   // The user's turn goes in first so it is persisted even if the upstream is
@@ -742,6 +746,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
           },
           dropped,
           ...(opts.locale ? { locale: opts.locale } : {}),
+          ...(signal ? { signal } : {}),
         })
       : null;
 

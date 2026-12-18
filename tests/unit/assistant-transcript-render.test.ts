@@ -113,7 +113,7 @@ describe("the reader does not drop the tail", () => {
     // A frame whose terminator never arrived, read off a stream that is now
     // closed. There is no other chunk coming, so skipping it loses the end of
     // the answer with nothing on screen to say so.
-    expect(CHAT).toMatch(/\n      handle\(buffer\.trim\(\)\);/);
+    expect(CHAT).toMatch(/\n\s+handle\(buffer\.trim\(\)\);/);
   });
 
   it("parses frames through one path, so the leftover is parsed the same way", () => {

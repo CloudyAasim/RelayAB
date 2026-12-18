@@ -1,79 +1,123 @@
 /**
  * tests/unit/assistant-resume-after-sleep.test.ts
  *
- * A locked screen left the assistant looking like it had stopped answering.
+ * The assistant used to stop working the moment the user looked away.
  *
- * The turn is one long-lived fetch. A phone that has been asleep, or a tab the
- * OS decided to freeze, can end that connection without the page ever seeing an
- * abort — the socket goes and no error event arrives. The server finishes the
- * turn and stores it; the screen keeps the partial answer it froze on, and the
- * send button stays disabled because this page still believes a turn is in
- * flight. Nothing else ever replaces either, so the conversation reads as
- * finished mid-sentence with no way to continue.
+ * Two things were wrong, and both had the same shape — a turn tied to the
+ * page that started it:
  *
- * The fix is to stop trusting the wire once it can no longer be trusted: on
- * returning to the foreground with a turn in flight, ask the server what the
- * transcript actually is.
+ *  1. Returning to the tab aborted the in-flight fetch and reloaded the
+ *     transcript. Alt-tabbing to another app, opening a fullscreen app, or
+ *     unlocking a phone all fired `visibilitychange`; the abort propagated
+ *     through `req.signal` and cancelled the upstream model call on the server.
+ *  2. Navigating to another page inside the console unmounted the component,
+ *     which stopped reading the stream and lost every delta; coming back loaded
+ *     the persisted transcript — half-written until the round ended — with an
+ *     enabled send button.
  *
- * The catch is that "returning to the foreground" has to mean it. The first
- * version of this recovery ran on every window `focus` event, which fires
- * whenever the user clicks back into the window — while `visibilityState` is
- * still "visible", so the guard let it through and it aborted a turn that was
- * streaming perfectly well. `fetch` then rejects with an AbortError, which the
- * turn's own handler swallows, so the answer froze mid-sentence with nothing
- * on screen explaining why. It looked exactly like the bug this was written to
- * fix, and it happened on every alt-tab. A browser throttles the timers in a
- * hidden tab, not its open connections; losing focus costs a visible page
- * nothing. So the recovery is gated on having actually been hidden.
+ * The fix is a server-owned turn (`active-turns.ts`) with reattachable SSE
+ * connections (`turn-stream.ts`) and a client that resumes instead of aborting.
+ * These assertions pin the properties that would silently regress: the route
+ * must not pass the request signal, the visibility handler must not abort a
+ * healthy stream, and coming back must reattach to a running turn.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = process.cwd();
-const CHAT = readFileSync(
-  join(ROOT, "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
-  "utf-8",
-);
+const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
+const CHAT = read("src/app/(user)/dashboard/assistant/AssistantChat.tsx");
+const ROUTE = read("src/app/api/assistant/chat/route.ts");
+const THREADS = read("src/app/api/assistant/threads/route.ts");
 
-describe("coming back from a locked screen", () => {
-  it("takes the transcript from the server, not from the frozen stream", () => {
-    expect(CHAT).toMatch(/visibilitychange/);
-    expect(CHAT).toMatch(/document\.visibilityState !== "visible"/);
-    // Both the event and the focus, because a desktop tab that is merely
-    // un-focused is how a frozen stream announces itself when the browser has
-    // no visibility transition to report. Neither is sufficient on its own —
-    // see the hidden-state gate below.
-    expect(CHAT).toMatch(/addEventListener\("focus"/);
+describe("a turn is not cancelled by the connection that started it", () => {
+  it("the route never wires the request signal into the turn loop", () => {
+    expect(ROUTE).not.toMatch(/signal:\s*req\.signal/);
+    expect(ROUTE).not.toMatch(/signal:\s*request\.signal/);
   });
 
-  it("and only after the page was actually in the background", () => {
-    // Recovering aborts a turn that may be perfectly healthy. `focus` alone
-    // fires on every click back into the window while the page is still
-    // visible, so without this gate the recovery eats live turns.
-    expect(CHAT).toMatch(/if \(!wasHiddenRef\.current\) return;/);
-    expect(CHAT).toMatch(/visibilityState === "hidden"\) wasHiddenRef\.current = true;/);
-    // And the gate has to be spent, or one hidden state would license every
-    // later focus event for the rest of the session.
-    expect(CHAT).toMatch(/wasHiddenRef\.current = false;/);
+  it("it passes the turn's own controller signal", () => {
+    expect(ROUTE).toMatch(/const active = beginActiveTurn\(\{ userId: me\.id, threadId: thread\.id \}\)/);
+    expect(ROUTE).toMatch(/signal: active\.signal/);
   });
 
-  it("and only when there is a turn to recover", () => {
-    // Reloading on every foreground would discard an answer the user is reading
-    // and fight the streaming render for no reason.
-    expect(CHAT).toMatch(/if \(!busy \|\| !threadId\) return;/);
+  it("the turn runs detached from the response stream", () => {
+    // The response is built from the registry before/whether or not anyone is
+    // reading it; closing that stream does not await or cancel `runChat`.
+    expect(ROUTE).toMatch(/const response = turnSseResponse\(thread\.id,/);
+    expect(ROUTE).toMatch(/finishActiveTurn\(thread\.id\)/);
+    expect(ROUTE).toMatch(/emitActiveTurn\(thread\.id/);
   });
 
-  it("it stops believing it is busy, or the button stays disabled forever", () => {
-    expect(CHAT).toMatch(/abortRef\.current\?\.abort\(\)/);
-    expect(CHAT).toMatch(/setBusy\(false\);[\s\S]{0,80}void loadThread\(threadId\)/);
+  it("a second concurrent turn for the same account is refused rather than interleaved", () => {
+    expect(ROUTE).toMatch(/findActiveThreadForUser\(me\.id\)/);
+    expect(ROUTE).toMatch(/code: "turn_in_progress"/);
+  });
+});
+
+describe("returning to the foreground does not abort a live turn", () => {
+  it("there is no abort in the visibility handler", () => {
+    const start = CHAT.indexOf("const onVisible = () => {");
+    expect(start).toBeGreaterThan(-1);
+    const body = CHAT.slice(start, start + 600);
+    // The regression this guards against: abort on every return from another
+    // app / lock screen. A healthy stream has nothing to abort here.
+    expect(body).not.toMatch(/abortRef/);
+    // The only acceptable abort is the stale-socket reconnect, gated on the
+    // stream having been silent past the server keep-alive interval.
+    expect(body).toMatch(/STALE_STREAM_MS/);
+    expect(body).toMatch(/reconnectRef\.current = true;\s*connectionRef\.current\.abort\(\);/);
   });
 
-  it("and it cleans the listener up", () => {
-    // The effect depends on `busy`, so it re-subscribes on every state change;
-    // without the cleanup that is a listener per turn.
-    expect(CHAT).toMatch(/removeEventListener\("visibilitychange", onHidden\)/);
+  it("the old destructive recovery is gone", () => {
+    expect(CHAT).not.toMatch(/wasHiddenRef/);
+    expect(CHAT).not.toMatch(/abortRef\.current\?\.abort\(\)/);
+    expect(CHAT).not.toMatch(/setBusy\(false\);\s*void loadThread\(threadId\);/);
+  });
+
+  it("and the listeners are cleaned up", () => {
     expect(CHAT).toMatch(/removeEventListener\("visibilitychange", onVisible\)/);
     expect(CHAT).toMatch(/removeEventListener\("focus", onVisible\)/);
+  });
+});
+
+describe("leaving and coming back picks the running turn up again", () => {
+  it("the threads read carries the active turn id", () => {
+    expect(THREADS).toMatch(/findActiveThreadForUser\(me\.id\)/);
+    expect(THREADS).toMatch(/activeThreadId/);
+    expect(CHAT).toMatch(/activeThreadId/);
+    expect(CHAT).toMatch(/if \(activeThread\) void attachRef\.current\(activeThread\)/);
+  });
+
+  it("the client resumes through the reattach endpoint with a snapshot first", () => {
+    expect(CHAT).toMatch(/\/api\/assistant\/threads\/\$\{turnThread\}\/stream/);
+    expect(CHAT).toMatch(/\/api\/assistant\/threads\/\$\{id\}\/stream/);
+    expect(CHAT).toMatch(/evt\.type === "snapshot" && evt\.snapshot/);
+    expect(CHAT).toContain("attachToActiveTurn");
+  });
+
+  it("a connection drop is retried before it is reported as interrupted", () => {
+    expect(CHAT).toMatch(/MAX_RESUME_ATTEMPTS/);
+    expect(CHAT).toMatch(/if \(next\.status === 204\) return "ended"/);
+    // A read error is not the end: the turn is still running server-side.
+    expect(CHAT).toMatch(/res = null;\s*continue;/);
+  });
+
+  it("unmount closes only the reader, never the turn", () => {
+    expect(CHAT).toMatch(/mountedRef\.current = false;\s*connectionRef\.current\?\.abort\(\);/);
+    // No cancel request in the unmount cleanup — only stopTurn sends one.
+    const cleanupAt = CHAT.indexOf("mountedRef.current = false;");
+    const cleanup = CHAT.slice(cleanupAt, cleanupAt + 200);
+    expect(cleanup).not.toContain("/cancel");
+  });
+
+  it("the stop button asks the server to cancel the turn explicitly", () => {
+    const start = CHAT.indexOf("function stopTurn");
+    expect(start).toBeGreaterThan(-1);
+    const body = CHAT.slice(start, start + 700);
+    expect(body).toContain("/cancel");
+    expect(body).toMatch(/cancelledRef\.current = true/);
+    expect(CHAT).toMatch(/onClick=\{stopTurn\}/);
   });
 });

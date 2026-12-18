@@ -26,6 +26,7 @@
  */
 import { useCallback, useState } from "react";
 import { Card } from "@/components/ui/Card";
+import { cn } from "@/lib/utils";
 import { ModelTester } from "./ModelTester";
 import { MediaTester } from "./MediaTester";
 import { SearchTester, type SearchTestLabels } from "./SearchTester";
@@ -122,7 +123,13 @@ export function ModelsWorkspace({
 
   return (
     <Card>
-      <div role="tablist" className="mb-4 flex gap-1 border-b border-border">
+      {/* A segmented control, the same switch the documentation panel uses:
+          an underline tab strip inside a card reads like a second page header
+          rather than one setting of this card. */}
+      <div
+        role="tablist"
+        className="mb-4 inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1"
+      >
         {tabs
           .filter((entry) => entry.visible)
           .map((entry) => (
@@ -132,11 +139,12 @@ export function ModelsWorkspace({
               role="tab"
               aria-selected={tab === entry.id}
               onClick={() => setTab(entry.id)}
-              className={
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm transition-colors",
                 tab === entry.id
-                  ? "-mb-px border-b-2 border-primary px-3 pb-2 pt-1 text-sm font-medium text-foreground"
-                  : "-mb-px border-b-2 border-transparent px-3 pb-2 pt-1 text-sm text-muted-foreground hover:text-foreground"
-              }
+                  ? "bg-card font-medium text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
               {entry.label}
             </button>

@@ -62,7 +62,7 @@ export default async function AnnouncementsPage() {
             />
           </Card>
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {announcements.map((announcement) => {
               const live = announcementState(announcement, now) === "live";
               return (

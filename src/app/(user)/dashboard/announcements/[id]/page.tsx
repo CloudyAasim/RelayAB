@@ -79,9 +79,8 @@ export default async function AnnouncementDetailPage({
         </Link>
       </SectionPageLayout.Breadcrumb>
       <SectionPageLayout.Title>{announcement.title}</SectionPageLayout.Title>
-      <SectionPageLayout.Description>
-        {t("announcements.detail.description")}
-      </SectionPageLayout.Description>
+      {/* No description: the body below is the notice, and 「公告全文」 above it
+          only repeated the title. */}
       <SectionPageLayout.Content>
         <Card
           // Same as the centre: the card *is* the notice, so the level's wash

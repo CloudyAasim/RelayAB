@@ -26,7 +26,7 @@ import {
   getAssistantThread,
   setAssistantThreadWebSearch,
 } from "@/lib/db/assistant";
-import { runChat, type ChatEvent } from "@/lib/assistant/chat";
+import { runChat } from "@/lib/assistant/chat";
 import { resolveAssistantConfig } from "@/lib/assistant/config";
 import { resolveToolCredential } from "@/lib/assistant/credentials";
 import { UpstreamError } from "@/lib/assistant/client";
@@ -35,6 +35,15 @@ import type { ChatCompletionRequest } from "@/lib/proxy/types";
 import { proxyResultToResponse } from "@/lib/proxy/respond";
 import { listClientModelIds } from "@/lib/proxy/model-catalog";
 import { consumeAssistantTurn } from "@/lib/assistant/rate-limit";
+import {
+  activeTurnState,
+  beginActiveTurn,
+  emitActiveTurn,
+  findActiveThreadForUser,
+  finishActiveTurn,
+  isTurnCancelled,
+} from "@/lib/assistant/active-turns";
+import { turnSseResponse } from "@/lib/assistant/turn-stream";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { getServerLocale } from "@/lib/i18n/server";
 import { translate, type Locale } from "@/lib/i18n/dict";
@@ -46,16 +55,6 @@ import { useOwnSearchService } from "@/lib/search/user";
 import { DEFAULT_WEB_SEARCH_LIMIT } from "@/lib/search/usage";
 
 export const dynamic = "force-dynamic";
-
-/**
- * How often a silent turn says something anyway.
- *
- * Sized against the *smallest* read timeout this app has to survive rather than
- * the largest: nginx defaults to 60s and this deployment is documented to raise
- * it to 600s. A value comfortably under both means the number does not have to
- * be re-tuned whenever the proxy is reconfigured.
- */
-const KEEPALIVE_MS = 25_000;
 
 /**
  * One assistant turn, run through this deployment's own proxy.
@@ -272,6 +271,28 @@ export async function POST(req: Request): Promise<Response> {
    * reads, so the two cannot disagree.
    */
   const locale = await getServerLocale();
+
+  /**
+   * One live turn per account, enforced before anything is created.
+   *
+   * A turn now outlives the connection that started it (`active-turns.ts`), so
+   * a second POST from another tab would otherwise run concurrently against
+   * the same conversation and interleave two writers into one transcript.
+   * Checked once here — cheaply, before parsing — and again atomically when
+   * the turn registers, for two requests that pass this check together.
+   */
+  if (findActiveThreadForUser(me.id)) {
+    return Response.json(
+      {
+        ok: false,
+        error: {
+          code: "turn_in_progress",
+          message: translate(locale, "assistant.error.turnInProgress"),
+        },
+      },
+      { status: 409, headers: { "Retry-After": "1" } },
+    );
+  }
 
   // Before anything is parsed, created or dialled. A turn costs this server an
   // open SSE connection and a SQLite write whatever the caller's own key pays
@@ -545,60 +566,58 @@ export async function POST(req: Request): Promise<Response> {
   // same row twice in one request.
   const docPages = appSettings.docPages ?? [];
 
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const send = (event: ChatEvent): void => {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
-      };
+  // Persisted before the turn registers so a client that disconnects right
+  // after the first response byte still finds its files; an unwritable blob
+  // should not cost the user the rest of what they attached.
+  const attachments: MessageAttachment[] = [];
+  for (const file of uploads.files) {
+    try {
+      const saved = await saveAssistantArtifact({
+        userId: me.id,
+        threadId: thread.id,
+        kind: file.kind,
+        bytes: file.bytes,
+        contentType: file.contentType,
+      });
+      attachments.push({ ...artifactRef(saved), name: file.name });
+    } catch {
+      // Drop this one, keep the rest.
+    }
+  }
 
-      /**
-       * A keep-alive, because something between here and the browser has its own
-       * read timeout and the turn is allowed to outlast it.
-       *
-       * `MAX_TURN_MS` is 30 minutes, and the proxy in front of this app is
-       * configured with a read timeout of its own — a fraction of that. nginx's
-       * `proxy_read_timeout` measures the gap *between* reads, so a turn that is
-       * streaming is never at risk, but a slow model call or a long tool call
-       * can go minutes without emitting a byte, and that gap is what gets the
-       * connection cut. The turn then stops with nothing on screen explaining
-       * why, and nothing in this process having decided to stop it.
-       *
-       * An SSE comment line is the cheapest way to hold the socket: the client
-       * parser drops anything that is not a `data:` frame, so this is invisible
-       * to the UI and costs a few bytes on the wire. 25s is well under nginx's
-       * 60s default as well as the 600s this deployment sets, so it does not
-       * depend on which one is in effect.
-       */
-      const keepAlive = setInterval(() => {
-        try {
-          controller.enqueue(encoder.encode(": keep-alive\n\n"));
-        } catch {
-          // The stream closed underneath us; `finally` clears the interval.
-        }
-      }, KEEPALIVE_MS);
+  /**
+   * The turn now has its own lifetime.
+   *
+   * `beginActiveTurn` puts it in the process-wide registry that the resume
+   * endpoint reads. The response below is only one subscriber to it: closing
+   * that connection — switching pages, backgrounding the tab, the phone
+   * freezing the socket — unsubscribes and no longer aborts the upstream call.
+   * Only the explicit stop button (`cancel`) aborts `active.signal`.
+   */
+  const active = beginActiveTurn({ userId: me.id, threadId: thread.id });
+  if (!active) {
+    return Response.json(
+      {
+        ok: false,
+        error: {
+          code: "turn_in_progress",
+          message: translate(locale, "assistant.error.turnInProgress"),
+        },
+      },
+      { status: 409, headers: { "Retry-After": "1" } },
+    );
+  }
 
+  // A first message creates the thread, and the client has no other way to
+  // learn its id before the stream ends.
+  const response = turnSseResponse(thread.id, {
+    snapshotFirst: false,
+    extraHeaders: { "X-Assistant-Thread": thread.id },
+  });
+
+  queueMicrotask(() => {
+    void (async () => {
       try {
-        // Stored here rather than in the route body so a write failure is a
-        // result the model can be told about, next to everything else that can
-        // go wrong mid-turn — not an exception that ends the stream.
-        const attachments: MessageAttachment[] = [];
-        for (const file of uploads.files) {
-          try {
-            const saved = await saveAssistantArtifact({
-              userId: me.id,
-              threadId: thread.id,
-              kind: file.kind,
-              bytes: file.bytes,
-              contentType: file.contentType,
-            });
-            attachments.push({ ...artifactRef(saved), name: file.name });
-          } catch {
-            // Drop this one, keep the rest: an unwritable blob should not cost
-            // the user the file they did manage to attach.
-          }
-        }
-
         await runChat({
           user: me,
           // Exactly one of the two is passed, so `runChat` cannot pick the wrong
@@ -628,28 +647,34 @@ export async function POST(req: Request): Promise<Response> {
           webSearchEnabled,
           ...(webSearchDisabledReason ? { webSearchDisabledReason } : {}),
           webSearchLimit,
-          signal: req.signal,
-          emit: send,
+          // The turn's own controller, not `req.signal`: a client disconnect
+          // must not cancel the model call. Only cancelActiveTurn aborts this.
+          signal: active.signal,
+          emit: (event) => {
+            // A user-cancelled turn's upstream abort surfaces as an error
+            // event; that is the cancellation working, not a failure to show.
+            if (event.type === "error" && isTurnCancelled(thread.id)) return;
+            emitActiveTurn(thread.id, event);
+          },
         });
       } catch (err) {
-        send({ type: "error", text: err instanceof Error ? err.message : String(err) });
+        if (!isTurnCancelled(thread.id)) {
+          emitActiveTurn(thread.id, {
+            type: "error",
+            text: err instanceof Error ? err.message : String(err),
+          });
+        }
       } finally {
-        clearInterval(keepAlive);
-        controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-        controller.close();
+        const state = activeTurnState(thread.id);
+        if (state?.snapshot.cancelled && !state.snapshot.done) {
+          // Tell connected clients the turn ended on purpose, so they clear
+          // the composer instead of reporting an interrupted stream.
+          emitActiveTurn(thread.id, { type: "done", data: { cancelled: true } });
+        }
+        finishActiveTurn(thread.id);
       }
-    },
+    })();
   });
 
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream; charset=utf-8",
-      "Cache-Control": "no-cache, no-transform",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-      // A first message creates the thread, and the client has no other way to
-      // learn its id before the stream ends.
-      "X-Assistant-Thread": thread.id,
-    },
-  });
+  return response;
 }

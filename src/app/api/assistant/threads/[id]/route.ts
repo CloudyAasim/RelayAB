@@ -15,6 +15,7 @@ import {
   renameAssistantThread,
   setAssistantThreadWebSearch,
 } from "@/lib/db/assistant";
+import { cancelActiveTurn } from "@/lib/assistant/active-turns";
 
 export const dynamic = "force-dynamic";
 
@@ -123,6 +124,9 @@ export async function DELETE(
     );
   }
   const { id } = await context.params;
+  // A turn that outlived the page must not keep writing into a thread being
+  // deleted; abort it before the row goes.
+  cancelActiveTurn(me.id, id);
   const deleted = await deleteAssistantThread(me.id, id);
   if (!deleted) {
     return NextResponse.json(

@@ -30,7 +30,10 @@ export default async function SettingsPage() {
           it now lives in the ⋮ of its own row in the dashboard's key list,
           beside the other credentials whose lifetime it shares. */}
       <SectionPageLayout.Content>
-        <div className="space-y-6">
+        {/* Two columns from `lg`, the same rhythm as the admin settings page:
+            four cards that each answer one question read as one grid instead
+            of four full-width bands with a screen of scrolling between them. */}
+        <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader
               title={t("settings.profile.title")}

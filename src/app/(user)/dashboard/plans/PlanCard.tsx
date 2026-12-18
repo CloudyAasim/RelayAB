@@ -145,14 +145,14 @@ export function PlanCard({
 
       <QuotaPanel quota={quota} labels={labels} />
 
-      <div className="space-y-4">
+      <div className="space-y-4 border-t border-border pt-4">
         {endpoints.map((endpoint) => (
           <EndpointBox key={endpoint.url} endpoint={endpoint} labels={labels} />
         ))}
       </div>
 
       {usageSlot && (
-        <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+        <div className="space-y-2 border-t border-border pt-4">
           <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
             {labels.usageTitle}
           </p>
@@ -160,7 +160,7 @@ export function PlanCard({
         </div>
       )}
 
-      <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+      <div className="space-y-2 border-t border-border pt-4">
         <div className="flex flex-wrap items-center gap-2">
           <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
           <span className="text-xs font-medium">{labels.keyTitle}</span>
@@ -181,10 +181,8 @@ export function PlanCard({
         {keys.length > 0 && (
           // Same responsive shape as the dashboard's own key table: the card
           // is narrow on a phone, so the two date columns drop out below `md`
-          // and `lg` instead of squeezing every label onto three lines. The
-          // negative margin lets the table scroll edge-to-edge inside the card
-          // padding when it still does not fit.
-          <div className="overflow-x-auto -mx-3 sm:mx-0">
+          // and `lg` instead of squeezing every label onto three lines.
+          <div className="overflow-x-auto">
             <Table bare>
               <THead>
                 <TR>
@@ -259,7 +257,7 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
     // vendor's body is shown only when the vendor *did* answer and the shape
     // was unrecognised: that JSON is the one thing that explains the gap.
     return (
-      <div className="rounded-md border border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+      <div className="space-y-1.5 border-t border-border pt-4 text-xs text-muted-foreground">
         <p>{labels.quotaUnavailable}</p>
         {quota.unparsed && quota.rawBody && (
           <>
@@ -274,7 +272,7 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
   }
 
   return (
-    <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+    <div className="space-y-3 border-t border-border pt-4">
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {labels.quotaTitle}
       </p>

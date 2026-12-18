@@ -267,7 +267,13 @@ export async function callAssistantModel(opts: CallModelOptions): Promise<Upstre
     return await readTurn(stream, opts.onText, opts.onReasoning);
   } catch (err) {
     if (err instanceof UpstreamError) throw err;
-    if (err instanceof DOMException && err.name === "AbortError") {
+    if (
+      (err instanceof DOMException && err.name === "AbortError") ||
+      controller.signal.aborted
+    ) {
+      // `controller.signal.aborted` covers runtimes that reject a stream read
+      // with a generic transport error instead of an AbortError; both mean the
+      // same thing to the caller.
       throw new UpstreamError("请求超时或已取消", 504);
     }
     throw new UpstreamError(err instanceof Error ? err.message : String(err), 502);
@@ -317,11 +323,24 @@ function undecidedTail(s: string): string {
  * otherwise share one half-open tag, and the second would print its answer into
  * the first one's reasoning.
  */
-export function makeThinkingSplitter(): (chunk: string) => { reasoning: string; text: string } {
+export interface ThinkingSplitter {
+  (chunk: string): { reasoning: string; text: string };
+  /**
+   * Whatever is still held back when the stream ends.
+   *
+   * The splitter holds a tail that could still become `<think>` or `</think>`
+   * (`<`, `</thi`, …). If the stream ends while such a prefix is pending, or
+   * inside an unclosed reasoning block, those characters are real output and
+   * dropping them truncates the answer's last character.
+   */
+  flush(): { reasoning: string; text: string };
+}
+
+export function makeThinkingSplitter(): ThinkingSplitter {
   let open = false;
   let held = "";
 
-  return (chunk: string): { reasoning: string; text: string } => {
+  const take = ((chunk: string): { reasoning: string; text: string } => {
     let rest = held ? held + chunk : chunk;
     let reasoning = "";
     let text = "";
@@ -354,7 +373,22 @@ export function makeThinkingSplitter(): (chunk: string) => { reasoning: string; 
       rest = rest.slice(at + THINK_OPEN.length);
       open = true;
     }
+  }) as ThinkingSplitter;
+
+  take.flush = (): { reasoning: string; text: string } => {
+    const pending = held;
+    held = "";
+    if (!pending) return { reasoning: "", text: "" };
+    // An unclosed reasoning block is still reasoning; a partial tag that never
+    // completed is ordinary text the model actually emitted.
+    if (open) {
+      open = false;
+      return { reasoning: pending, text: "" };
+    }
+    return { reasoning: "", text: pending };
   };
+
+  return take;
 }
 
 async function readTurn(
@@ -425,14 +459,25 @@ async function readTurn(
         content += split.text;
         onText?.(split.text);
       }
-      return;
+      // Deliberately no `return`: a chunk can carry both final text and a
+      // tool-call delta (some OpenAI-compatible gateways coalesce both into
+      // the last chunk). Returning here silently dropped the call.
     }
 
     for (const call of choice.delta?.tool_calls ?? []) {
       const idx = typeof call.index === "number" ? call.index : partialCalls.size;
       const existing = partialCalls.get(idx) ?? { id: "", name: "", args: "" };
       if (call.id) existing.id = call.id;
-      if (call.function?.name) existing.name += call.function.name;
+      if (call.function?.name) {
+        const piece = call.function.name;
+        // Vendors split a tool name across chunks, repeat the full name, or
+        // send it cumulatively depending on the gateway. Concatenating
+        // blindly turned the repeat into `get_weatherget_weather`, so the
+        // model's call failed with "unknown tool" on the very next round.
+        if (!existing.name) existing.name = piece;
+        else if (piece.startsWith(existing.name)) existing.name = piece;
+        else if (!existing.name.endsWith(piece)) existing.name += piece;
+      }
       if (call.function?.arguments) existing.args += call.function.arguments;
       partialCalls.set(idx, existing);
     }
@@ -453,9 +498,20 @@ async function readTurn(
   // A vendor that does not end its last event with a newline still counts.
   if (buffer.trim()) consume(buffer);
 
+  // Anything the <think> splitter was holding for a tag that never finished.
+  const tail = takeThinking.flush();
+  if (tail.reasoning) {
+    reasoning += tail.reasoning;
+    onReasoning?.(tail.reasoning);
+  }
+  if (tail.text) {
+    content += tail.text;
+    onText?.(tail.text);
+  }
+
   const toolCalls = [...partialCalls.entries()]
     .sort((a, b) => a[0] - b[0])
-    .map(([, c]) => {
+    .map(([idx, c]) => {
       /**
        * Whatever the model emitted, what goes back on the next round must parse.
        *
@@ -466,7 +522,10 @@ async function readTurn(
        */
       const args = normalizeToolArguments(c.args);
       return {
-        id: c.id,
+        // Some gateways omit `id` on streamed calls. A call with an empty id
+        // cannot be paired with its tool result on the next round, and some
+        // vendors reject the whole assistant message over it.
+        id: c.id || `call_${Date.now().toString(36)}_${idx}`,
         type: "function" as const,
         function: { name: c.name, arguments: args.arguments },
         ...(args.invalid ? { invalidArguments: true } : {}),

@@ -185,6 +185,14 @@ export interface ToolContext {
    * working over the public API. The turn's own cap is the only bound they add.
    */
   turnDeadlineAt?: number;
+  /**
+   * The turn's own abort signal.
+   *
+   * Set when the turn is registered in `active-turns.ts`, so the stop button's
+   * cancel reaches the long-running media calls too instead of leaving them
+   * dialling the vendor until the next model round notices.
+   */
+  abortSignal?: AbortSignal;
 }
 
 /** A media file the tool produced, for the caller to store and hand a URL back. *//**
@@ -199,7 +207,8 @@ export interface ToolContext {
  */
 function mediaCallSignal(ctx: ToolContext): AbortSignal {
   const deadline = ctx.turnDeadlineAt ?? Date.now() + DEFAULT_SPEC_TIMEOUT_MS;
-  return AbortSignal.timeout(Math.max(1_000, deadline - Date.now()));
+  const timeout = AbortSignal.timeout(Math.max(1_000, deadline - Date.now()));
+  return ctx.abortSignal ? AbortSignal.any([timeout, ctx.abortSignal]) : timeout;
 }
 
 export interface RawArtifact {
@@ -1439,12 +1448,16 @@ export async function executeTool(
 
     // ---- admin only ----------------------------------------------------
     case "audit_provider_config":
+      if (!isAdmin) return fail(ctx, "adminOnly");
       return auditProviderConfig(args, ctx);
     case "propose_model_configs_update":
+      if (!isAdmin) return fail(ctx, "adminOnly");
       return proposeModelConfigsUpdate(args, ctx);
     case "withdraw_proposal":
+      if (!isAdmin) return fail(ctx, "adminOnly");
       return withdrawProposal(args, ctx);
     case "list_my_proposals":
+      if (!isAdmin) return fail(ctx, "adminOnly");
       return listMyProposals(args, ctx);
     case "list_providers":
       if (!isAdmin) return fail(ctx, "adminOnly");
@@ -1481,6 +1494,7 @@ export async function executeTool(
     case "propose_model_config_update":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return proposeModelConfigUpdate(args, ctx);
+
     case "list_doc_pages":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return listDocPagesTool();

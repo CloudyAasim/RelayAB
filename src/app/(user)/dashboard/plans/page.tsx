@@ -26,7 +26,6 @@ import { formatUsageMetric, resolveRange, usagePace } from "@/lib/usage/report";
 import { loadUsageReportCached } from "@/lib/usage/load";
 import { UsageBarChart } from "@/components/usage/UsageBarChart";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
-import { Card } from "@/components/ui/Card";
 import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
 import { upstreamsOf, isLocalPlan } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
@@ -175,24 +174,27 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
       <SectionPageLayout.Description>
         {t("dashboard.plans.desc")}
       </SectionPageLayout.Description>
+      {visible.length > 0 && (
+        <SectionPageLayout.Actions>
+          {/* The range applies to the usage charts inside the plan cards, so it
+              rides in the page header instead of in a card of its own — one
+              32px control does not need a full-width bordered surface. */}
+          <UsageViewTabs
+            basePath="/dashboard/plans"
+            params={{}}
+            param="range"
+            active={range.key}
+            label={t("usage.range.label")}
+            options={[
+              { value: "today", label: t("usage.range.today") },
+              { value: "7d", label: t("usage.range.7d") },
+              { value: "30d", label: t("usage.range.30d") },
+              { value: "all", label: t("usage.range.all") },
+            ]}
+          />
+        </SectionPageLayout.Actions>
+      )}
       <SectionPageLayout.Content>
-        {visible.length > 0 && (
-          <Card className="mb-4 sm:mb-6">
-            <UsageViewTabs
-              basePath="/dashboard/plans"
-              params={{}}
-              param="range"
-              active={range.key}
-              label={t("usage.range.label")}
-              options={[
-                { value: "today", label: t("usage.range.today") },
-                { value: "7d", label: t("usage.range.7d") },
-                { value: "30d", label: t("usage.range.30d") },
-                { value: "all", label: t("usage.range.all") },
-              ]}
-            />
-          </Card>
-        )}
         {visible.length === 0 ? (
           <EmptyState
             icon={<Package className="h-5 w-5" />}

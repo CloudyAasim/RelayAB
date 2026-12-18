@@ -12,6 +12,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { createAssistantThread, listAssistantThreads } from "@/lib/db/assistant";
 import { getServerLocale } from "@/lib/i18n/server";
 import { translate } from "@/lib/i18n/dict";
+import { findActiveThreadForUser } from "@/lib/assistant/active-turns";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,15 @@ export async function GET(): Promise<Response> {
     );
   }
   const threads = await listAssistantThreads(me.id, 100);
-  return NextResponse.json({ ok: true, data: { threads } });
+  /**
+   * The turn still running for this account, if any.
+   *
+   * A turn outlives the page that started it, so returning to the assistant
+   * (or reloading it) has to find out what is in flight. The ID rides along on
+   * the history read the page already makes rather than adding another request.
+   */
+  const activeThreadId = findActiveThreadForUser(me.id);
+  return NextResponse.json({ ok: true, data: { threads, activeThreadId } });
 }
 
 export async function POST(): Promise<Response> {

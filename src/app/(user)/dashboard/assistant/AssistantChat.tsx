@@ -165,6 +165,36 @@ const MAX_UPLOADS = 6;
 const MAX_UPLOAD_LABEL = `${MAX_UPLOAD_BYTES / 1024 / 1024}MB`;
 
 /**
+ * Reattaching after a dropped connection.
+ *
+ * A tab the OS froze or a phone that slept can lose its SSE socket without
+ * seeing an abort. The turn keeps going server-side, so the client retries the
+ * resume endpoint a few times with a growing gap before admitting defeat.
+ */
+const MAX_RESUME_ATTEMPTS = 5;
+const RESUME_BACKOFF_MS = 600;
+
+/**
+ * How quiet a live stream may be before the browser treats it as dead.
+ *
+ * The server writes a keep-alive comment every 25 seconds, so 40s of silence
+ * on a visible, in-flight turn means the socket is gone even though no error
+ * arrived. Only then does returning to the tab force a reconnect.
+ */
+const STALE_STREAM_MS = 40_000;
+
+/** The server's running-turn snapshot, sent as the first frame of a resume. */
+interface TurnSnapshotPayload {
+  content?: string;
+  reasoning?: string;
+  question?: UserQuestion;
+  artifacts?: ArtifactRef[];
+  error?: string | null;
+  done?: boolean;
+  cancelled?: boolean;
+}
+
+/**
  * File → base64, without blowing the argument limit.
  *
  * `String.fromCharCode(...bytes)` throws on anything megabyte-sized, and a
@@ -189,6 +219,7 @@ function humanSize(bytes: number): string {
 }
 
 type EventPayload =
+  | { type: "snapshot"; snapshot?: TurnSnapshotPayload }
   | { type: "delta"; text?: string }
   | { type: "reasoning"; text?: string }
   | { type: "tool"; toolName?: string; text?: string }
@@ -405,7 +436,21 @@ export function AssistantChat({
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
 
-  const abortRef = useRef<AbortController | null>(null);
+  /**
+   * The controller for the *connection* to the current turn — not for the turn
+   * itself. Aborting this only closes the browser's SSE reader; the turn keeps
+   * running on the server and can be resumed. Only the stop button asks the
+   * server to cancel the turn.
+   */
+  const connectionRef = useRef<AbortController | null>(null);
+  /** True between mount and unmount; an unmounted reader must not write state. */
+  const mountedRef = useRef(false);
+  /** The user pressed stop; an aborted read is intentional, not an error. */
+  const cancelledRef = useRef(false);
+  /** A stale connection was deliberately closed so the consumer reconnects. */
+  const reconnectRef = useRef(false);
+  /** When the last byte arrived on the current connection. */
+  const lastByteAtRef = useRef(0);
   /**
    * The thread this turn created, when it started without one. `threadId` in a
    * closure is the value from the render that began the turn, which is still
@@ -457,16 +502,34 @@ export function AssistantChat({
     };
   }, []);
 
-  const loadThreads = useCallback(async () => {
+  /**
+   * Leaving the page closes the reader, never the turn.
+   *
+   * The server owns the turn now (`active-turns.ts`); navigating away or
+   * closing the tab must not abort it. Coming back reattaches through the
+   * thread list's `activeThreadId`, or reads the finished transcript.
+   */
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      connectionRef.current?.abort();
+    };
+  }, []);
+
+  const loadThreads = useCallback(async (): Promise<string | null> => {
     const res = await fetch("/api/assistant/threads", { cache: "no-store" });
-    const json = (await res.json().catch(() => null)) as { data?: { threads?: Thread[] } } | null;
+    const json = (await res.json().catch(() => null)) as
+      | { data?: { threads?: Thread[]; activeThreadId?: string | null } }
+      | null;
     // An empty list and a failed read are different states, and only one of
     // them is the truth. Rewriting to `[]` on a gateway error page or a dropped
     // connection tells the reader their history is empty — which is also what
     // they are told after a failed deploy, when nothing is actually wrong with
     // their history.
-    if (!res.ok || !json?.data) return;
+    if (!res.ok || !json?.data) return null;
     setThreads(json.data.threads ?? []);
+    return json.data.activeThreadId ?? null;
   }, []);
 
   /**
@@ -505,51 +568,40 @@ export function AssistantChat({
   }, [webSearchDefault]);
 
   /**
-   * Coming back from a locked screen.
+   * Coming back from another app or a locked screen.
    *
-   * The stream is a long-lived fetch, and a phone that has been asleep — or a
-   * tab the OS decided to freeze — can end it without the page ever seeing an
-   * abort. The turn still completes on the server, but the screen is left
-   * showing the partial answer it froze on, and the send button stays disabled
-   * because this page still believes it is busy. It reads as the assistant
-   * having stopped.
+   * This used to abort the in-flight turn and reload the transcript — which is
+   * exactly why alt-tabbing, opening a fullscreen app, or unlocking the phone
+   * stopped the assistant: the abort propagated to `req.signal`, the server
+   * cancelled the upstream call, and the screen came back to a half-written
+   * answer. A turn now belongs to the server, so there is nothing here to
+   * abort on a visibility change.
    *
-   * So on returning to the foreground, if a turn is in flight, take the
-   * transcript from the server rather than from the wire. The server's version
-   * is the truth; this page's is a guess that a sleep interrupted.
-   *
-   * `wasHiddenRef` is what keeps this from firing constantly. Recovering means
-   * aborting a turn that may be perfectly healthy, so it may only happen after
-   * the page has genuinely been in the background — a real hidden state that
-   * something could have frozen in. A bare `focus` event is not that: it fires
-   * every time the user clicks back into this window, and the stream behind it
-   * is usually still running. Browsers throttle timers in a hidden tab, not
-   * connections, so a visible tab that merely lost focus has lost nothing and
-   * has no reason to be thrown away.
+   * The one repair that is still needed is for a socket the OS froze silently.
+   * The server sends a keep-alive every 25 seconds; a busy reader that has
+   * heard nothing for STALE_STREAM_MS has therefore lost its connection
+   * without receiving an error. Closing that dead socket makes the consumer
+   * loop reconnect through the resume endpoint, which replays the snapshot and
+   * carries on with live deltas.
    */
-  const wasHiddenRef = useRef(false);
   useEffect(() => {
-    const onHidden = () => {
-      if (document.visibilityState === "hidden") wasHiddenRef.current = true;
-    };
     const onVisible = () => {
-      if (!wasHiddenRef.current) return;
       if (document.visibilityState !== "visible") return;
-      wasHiddenRef.current = false;
-      if (!busy || !threadId) return;
-      abortRef.current?.abort();
-      setBusy(false);
-      void loadThread(threadId);
+      if (!connectionRef.current) return;
+      // Zero means no response headers yet; there is no stream to judge until
+      // the first byte arrives.
+      if (!lastByteAtRef.current) return;
+      if (Date.now() - lastByteAtRef.current < STALE_STREAM_MS) return;
+      reconnectRef.current = true;
+      connectionRef.current.abort();
     };
-    document.addEventListener("visibilitychange", onHidden);
     document.addEventListener("visibilitychange", onVisible);
     window.addEventListener("focus", onVisible);
     return () => {
-      document.removeEventListener("visibilitychange", onHidden);
       document.removeEventListener("visibilitychange", onVisible);
       window.removeEventListener("focus", onVisible);
     };
-  }, [busy, threadId, loadThread]);
+  }, []);
 
   const loadPendingCount = useCallback(async () => {
     if (!pendingPanel) return;
@@ -559,6 +611,266 @@ export function AssistantChat({
       | null;
     setPendingCount(json?.data?.actions?.length ?? 0);
   }, [pendingPanel]);
+
+  /**
+   * Read one turn's SSE stream, following connection drops with a resume.
+   *
+   * Shared by the POST that starts a turn and the GET that reattaches to one,
+   * so both paths parse events, track `done`/`error` and reconnect the same
+   * way. Returns what happened rather than throwing: the caller decides
+   * whether an interrupted stream deserves an error banner.
+   */
+  const consumeTurnStream = useCallback(
+    async (
+      first: Response,
+      turnThread: string | null,
+    ): Promise<"done" | "error" | "ended" | "interrupted" | "aborted"> => {
+      let res: Response | null = first;
+      let attempts = 0;
+
+      for (;;) {
+        if (!res) {
+          if (!turnThread || attempts >= MAX_RESUME_ATTEMPTS) return "interrupted";
+          attempts += 1;
+          connectionRef.current = null;
+          lastByteAtRef.current = 0;
+          await new Promise((resolve) => setTimeout(resolve, RESUME_BACKOFF_MS * attempts));
+          if (cancelledRef.current || !mountedRef.current) return "aborted";
+          const controller = new AbortController();
+          connectionRef.current = controller;
+          try {
+            const next = await fetch(`/api/assistant/threads/${turnThread}/stream`, {
+              cache: "no-store",
+              signal: controller.signal,
+            });
+            if (next.status === 204) return "ended";
+            if (!next.ok || !next.body) return "interrupted";
+            lastByteAtRef.current = Date.now();
+            res = next;
+          } catch (err) {
+            if (err instanceof DOMException && err.name === "AbortError") {
+              if (cancelledRef.current || !mountedRef.current) return "aborted";
+              if (reconnectRef.current) {
+                reconnectRef.current = false;
+                continue;
+              }
+              return "aborted";
+            }
+            continue;
+          }
+        }
+
+        /**
+         * Whether the turn said it finished.
+         *
+         * The stream can end without it — a proxy in front of the app has its
+         * own read timeout, and a client that is disconnected mid-turn sees the
+         * body simply stop. Without this the conversation just stops, which is
+         * indistinguishable from the model deciding it was done.
+         */
+        let sawDone = false;
+        /**
+         * Whether the turn already said *why* it stopped, in its own words.
+         *
+         * The stream ends the same way whether the connection dropped or the
+         * turn failed, so the bottom of this loop cannot tell those apart — and
+         * the interruption message it falls back to was overwriting the real
+         * error every time, replacing "upstream returned 504" with "the
+         * connection dropped". The one message that names a cause was being
+         * erased by the one that admits there isn't one.
+         */
+        let sawError = false;
+
+        /** One `data:` frame, or nothing. */
+        const handle = (raw: string) => {
+          if (!raw.startsWith("data:")) return;
+          const data = raw.slice(5).trim();
+          if (!data || data === "[DONE]") return;
+
+          let evt: EventPayload;
+          try {
+            evt = JSON.parse(data) as EventPayload;
+          } catch {
+            return;
+          }
+
+          if (evt.type === "snapshot" && evt.snapshot) {
+            // First frame of a resume: everything produced while disconnected.
+            // It replaces the placeholder in place when one is already on
+            // screen, and appends one when this is a fresh page mount.
+            const snap = evt.snapshot;
+            setMessages((prev) => {
+              const next: ChatMessage = {
+                id: "streaming",
+                role: "assistant",
+                content: snap.content ?? "",
+                ...(snap.reasoning ? { reasoning: snap.reasoning } : {}),
+                ...(snap.question ? { question: snap.question } : {}),
+              };
+              const at = prev.findIndex((m) => m.id === "streaming");
+              if (at >= 0) return prev.map((m, i) => (i === at ? next : m));
+              return [...prev, next];
+            });
+            if (snap.artifacts?.length) setLiveArtifacts(snap.artifacts);
+            if (snap.error) {
+              sawError = true;
+              setError(snap.error);
+            }
+          } else if (evt.type === "delta" && evt.text) {
+            const chunk = evt.text;
+            setMessages((prev) =>
+              prev.map((m) => (m.id === "streaming" ? { ...m, content: m.content + chunk } : m)),
+            );
+          } else if (evt.type === "reasoning" && evt.text) {
+            // Collected into the streaming message rather than printed as it
+            // arrives: it arrives in fragments, and a paragraph that grows under
+            // the reader's eyes is harder to read than one that is simply there.
+            const chunk = evt.text;
+            setMessages((prev) =>
+              prev.map((m) => (m.id === "streaming" ? { ...m, reasoning: (m.reasoning ?? "") + chunk } : m)),
+            );
+          } else if (evt.type === "error" && evt.text) {
+            sawError = true;
+            setError(evt.text);
+          } else if (evt.type === "question" && evt.question) {
+            // Lands on the assistant message rather than a banner: it is part of
+            // what the assistant said, and it has to stay answerable after a
+            // reload — a question in a dismissible banner is a question that
+            // gets lost, which is the state this whole path replaced.
+            const question = evt.question;
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === "streaming")) {
+                return prev.map((m) => (m.id === "streaming" ? { ...m, question } : m));
+              }
+              return [...prev, { id: "streaming", role: "assistant", content: "", question }];
+            });
+          } else if (evt.type === "artifact" && evt.artifacts?.length) {
+            // Show it the moment the tool finishes, rather than waiting for the
+            // turn to end and the thread to reload.
+            setLiveArtifacts((prev) => [...prev, ...evt.artifacts!]);
+          } else if (evt.type === "done") {
+            sawDone = true;
+            if (evt.data?.pendingActions?.length) void loadPendingCount();
+            // The badge and the list are two components holding two copies of one
+            // number, and this one only ever refreshed its own. Without the second
+            // line the count says 3 while the panel under it says 0.
+            announcePendingChanged();
+          }
+        };
+
+        try {
+          const reader = res.body!.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            lastByteAtRef.current = Date.now();
+            buffer += decoder.decode(value, { stream: true });
+
+            let at = buffer.indexOf("\n\n");
+            while (at !== -1) {
+              const raw = buffer.slice(0, at).trim();
+              buffer = buffer.slice(at + 2);
+              at = buffer.indexOf("\n\n");
+              handle(raw);
+            }
+          }
+          // Whatever is left has no terminator of its own. Dropping it loses the
+          // tail of the answer with nothing on screen to say so — the reader is
+          // closed by then, so it is never coming in another chunk.
+          handle(buffer.trim());
+        } catch (err) {
+          if (err instanceof DOMException && err.name === "AbortError") {
+            if (cancelledRef.current || !mountedRef.current) return "aborted";
+            if (reconnectRef.current) {
+              reconnectRef.current = false;
+              res = null;
+              continue;
+            }
+            return "aborted";
+          }
+          // A read error is a dropped socket: the turn is still running on the
+          // server, so resume rather than reporting the network failure.
+          res = null;
+          continue;
+        }
+
+        if (sawDone) return "done";
+        if (sawError) return "error";
+        // Ended without a terminator: proxy timeout or frozen socket. Resume.
+        res = null;
+      }
+    },
+    [loadPendingCount],
+  );
+
+  /**
+   * Reattach to a turn the server is still running.
+   *
+   * Called when the page mounts and the thread list reports an active turn,
+   * which is what happens after navigating away and back, reloading, or
+   * returning from another app while a long turn was still working. The
+   * snapshot frame replaces the placeholder and live deltas continue on top.
+   */
+  const attachToActiveTurn = useCallback(
+    async (id: string) => {
+      cancelledRef.current = false;
+      reconnectRef.current = false;
+      createdThreadRef.current = id;
+      lastByteAtRef.current = 0;
+      setBusy(true);
+      setError(null);
+      setLiveArtifacts([]);
+      setThreadId(id);
+      await loadThread(id);
+      if (!mountedRef.current) return;
+
+      const controller = new AbortController();
+      connectionRef.current = controller;
+      try {
+        const res = await fetch(`/api/assistant/threads/${id}/stream`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (res.status === 204) {
+          if (mountedRef.current) {
+            setBusy(false);
+            void loadThread(id);
+          }
+          return;
+        }
+        if (!res.ok || !res.body) {
+          if (mountedRef.current) {
+            setError(t("assistant.loadFailed"));
+            setBusy(false);
+            void loadThread(id);
+          }
+          return;
+        }
+        lastByteAtRef.current = Date.now();
+        const outcome = await consumeTurnStream(res, id);
+        if (outcome === "interrupted") setError(t("assistant.streamInterrupted"));
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          setError(t("common.networkError"));
+        }
+      } finally {
+        connectionRef.current = null;
+        if (mountedRef.current) {
+          setBusy(false);
+          setMessages((prev) =>
+            prev.map((m, i) =>
+              m.id === "streaming" && i === prev.length - 1 ? { ...m, id: `a-${Date.now()}` } : m,
+            ),
+          );
+          void loadThread(id);
+          void loadThreads();
+        }
+      }
+    },
+    [consumeTurnStream, loadThread, loadThreads, t],
+  );
 
   useEffect(() => {
     // Read after mount, not during render: the server cannot see localStorage,
@@ -572,9 +884,22 @@ export function AssistantChat({
   // which, on a tab left open beside a long conversation, is a long time ago.
   useEffect(() => onPendingChanged(() => void loadPendingCount()), [loadPendingCount]);
 
+  const attachRef = useRef(attachToActiveTurn);
+  attachRef.current = attachToActiveTurn;
   useEffect(() => {
-    void loadThreads();
-    void loadPendingCount();
+    let alive = true;
+    void (async () => {
+      const activeThread = await loadThreads();
+      if (!alive) return;
+      // A turn that survived navigation away from this page is still filling
+      // the transcript; open it rather than showing a conversation that looks
+      // finished. Nothing here fires for a normal visit.
+      if (activeThread) void attachRef.current(activeThread);
+      void loadPendingCount();
+    })();
+    return () => {
+      alive = false;
+    };
   }, [loadThreads, loadPendingCount]);
 
   /**
@@ -661,6 +986,7 @@ export function AssistantChat({
    */
   function newThread() {
     if (busy) return;
+    createdThreadRef.current = null;
     // Retire every read still in flight before clearing the transcript. The
     // effect below reaches the `else setMessages([])` branch when there is no
     // threadId, and that branch claims no sequence number — so a `loadThread`
@@ -901,6 +1227,10 @@ export function AssistantChat({
    * model has to make about what the numbers mean.
    */
   function answerQuestion(questionId: string, answer: string): void {
+    // The composer can be closed (busy, or no model configured); marking the
+    // question answered without sending would make the card say "answered"
+    // until the next reload brings the same open question back.
+    if (busy || !canSend) return;
     setAnsweredQuestionIds((prev) => new Set(prev).add(questionId));
     const message = messages.find((m) => m.id === questionId);
     const asked = message?.question?.question?.trim();
@@ -950,8 +1280,14 @@ export function AssistantChat({
       { id: "streaming", role: "assistant", content: "" },
     ]);
 
+    cancelledRef.current = false;
+    reconnectRef.current = false;
+    // A new turn starts fresh; a created-thread id from a previous conversation
+    // must not be used to settle this one if its headers never arrive.
+    createdThreadRef.current = null;
     const controller = new AbortController();
-    abortRef.current = controller;
+    connectionRef.current = controller;
+    lastByteAtRef.current = 0;
 
     try {
       const attachments = await Promise.all(
@@ -993,133 +1329,18 @@ export function AssistantChat({
         return;
       }
 
+      lastByteAtRef.current = Date.now();
       const created = res.headers.get("x-assistant-thread");
       if (created) {
         createdThreadRef.current = created;
         setThreadId(created);
       }
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      /**
-       * Whether the turn said it finished.
-       *
-       * The stream can end without it — a proxy in front of the app has its own
-       * read timeout, and a client that is disconnected mid-turn sees the body
-       * simply stop. Without this the conversation just stops, which is
-       * indistinguishable from the model deciding it was done.
-       */
-      let sawDone = false;
-      /**
-       * Whether the turn already said *why* it stopped, in its own words.
-       *
-       * The stream ends the same way whether the connection dropped or the
-       * turn failed, so the bottom of this loop cannot tell those apart — and
-       * the interruption message it falls back to was overwriting the real
-       * error every time, replacing "upstream returned 504" with "the
-       * connection dropped". The one message that names a cause was being
-       * erased by the one that admits there isn't one.
-       */
-      let sawError = false;
-
-      /** One `data:` frame, or nothing. */
-      const handle = (raw: string) => {
-        if (!raw.startsWith("data:")) return;
-        const data = raw.slice(5).trim();
-        if (!data || data === "[DONE]") return;
-
-        let evt: EventPayload;
-        try {
-          evt = JSON.parse(data) as EventPayload;
-        } catch {
-          return;
-        }
-
-        if (evt.type === "delta" && evt.text) {
-          const chunk = evt.text;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === "streaming" ? { ...m, content: m.content + chunk } : m)),
-          );
-        } else if (evt.type === "reasoning" && evt.text) {
-          // Collected into the streaming message rather than printed as it
-          // arrives: it arrives in fragments, and a paragraph that grows under
-          // the reader's eyes is harder to read than one that is simply there.
-          const chunk = evt.text;
-          setMessages((prev) =>
-            prev.map((m) => (m.id === "streaming" ? { ...m, reasoning: (m.reasoning ?? "") + chunk } : m)),
-          );
-        } else if (evt.type === "error" && evt.text) {
-          sawError = true;
-          setError(evt.text);
-        } else if (evt.type === "question" && evt.question) {
-          // Lands on the assistant message rather than a banner: it is part of
-          // what the assistant said, and it has to stay answerable after a
-          // reload — a question in a dismissible banner is a question that
-          // gets lost, which is the state this whole path replaced.
-          setMessages((prev) => {
-            const rest = prev.filter((m) => m.id !== "streaming");
-            const last = rest[rest.length - 1];
-            if (last && last.role === "assistant") {
-              return [...rest.slice(0, -1), { ...last, question: evt.question! }];
-            }
-            return [...rest, { id: "streaming", role: "assistant", content: "", question: evt.question! }];
-          });
-        } else if (evt.type === "artifact" && evt.artifacts?.length) {
-          // Show it the moment the tool finishes, rather than waiting for the
-          // turn to end and the thread to reload.
-          setLiveArtifacts((prev) => [...prev, ...evt.artifacts!]);
-        } else if (evt.type === "done") {
-          sawDone = true;
-          if (evt.data?.pendingActions?.length) void loadPendingCount();
-          // The badge and the list are two components holding two copies of one
-          // number, and this one only ever refreshed its own. Without the second
-          // line the count says 3 while the panel under it says 0.
-          announcePendingChanged();
-          /**
-           * No `router.refresh()` here — the bus above is what replaced it, and
-           * the note in `pending-bus.ts` says why it never worked: it re-renders
-           * the server components and leaves client state where it was. It was
-           * left in anyway, so the only thing it did was re-render the server
-           * tree at the end of every turn that proposed something.
-           *
-           * That is the whole trigger for the settings bug, and it is why the
-           * drawer only misbehaved *after* a conversation: this line is the only
-           * thing that ran between one turn and the next click, and a Radix modal
-           * mounted over a tree that had just been re-rendered does not behave like
-           * one mounted over an untouched page.
-           */
-        }
-      };
-
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-
-        let at = buffer.indexOf("\n\n");
-        while (at !== -1) {
-          const raw = buffer.slice(0, at).trim();
-          buffer = buffer.slice(at + 2);
-          at = buffer.indexOf("\n\n");
-          handle(raw);
-        }
-      }
-      // Whatever is left has no terminator of its own. Dropping it loses the
-      // tail of the answer with nothing on screen to say so — the reader is
-      // closed by then, so it is never coming in another chunk.
-      handle(buffer.trim());
-
-      // The body ended and the turn never said it was finished. Something
-      // between the app and the browser closed the connection — most often a
-      // proxy read timeout during a long model or tool call. Saying so is the
-      // whole difference between "the assistant gave up" and "the connection
-      // dropped mid-answer", and the reader can act on the second one.
-      //
-      // Only when the turn did *not* report an error of its own first: a turn
-      // that ended by failing also ends without a terminator, and the reason it
-      // gave is worth more than a guess about the wire.
-      if (!sawDone && !sawError) {
+      // From here on the reader follows the turn across dropped sockets: a
+      // frozen tab or proxy timeout resumes from the server's snapshot instead
+      // of freezing the conversation on a half-written answer.
+      const outcome = await consumeTurnStream(res, created ?? threadId);
+      if (outcome === "interrupted") {
         setError(t("assistant.streamInterrupted"));
       }
     } catch (err) {
@@ -1131,26 +1352,48 @@ export function AssistantChat({
         setError(t("common.networkError"));
       }
     } finally {
-      abortRef.current = null;
-      setBusy(false);
-      setMessages((prev) =>
-        prev.map((m, i) =>
-          m.id === "streaming" && i === prev.length - 1 ? { ...m, id: `a-${Date.now()}` } : m,
-        ),
-      );
-      // `threadId` here is the value from the render that started this turn, so
-      // on the first message of a conversation it is still null even though the
-      // response headers named the thread the turn created. Reloading that one
-      // is what replaces the streamed transcript with what was actually
-      // persisted - including the tool results the stream never carried.
-      const settled = createdThreadRef.current ?? threadId;
-      if (settled) void loadThread(settled);
-      // The history *list* is a separate read from the transcript, and a
-      // conversation this turn just created is not in it. Refreshing only the
-      // transcript is why a brand new conversation could be opened and used
-      // and still not be in the history until the page was reloaded — the list
-      // was last read before the thread existed.
-      void loadThreads();
+      connectionRef.current = null;
+      if (mountedRef.current) {
+        setBusy(false);
+        setMessages((prev) =>
+          prev.map((m, i) =>
+            m.id === "streaming" && i === prev.length - 1 ? { ...m, id: `a-${Date.now()}` } : m,
+          ),
+        );
+        // `threadId` here is the value from the render that started this turn, so
+        // on the first message of a conversation it is still null even though the
+        // response headers named the thread the turn created. Reloading that one
+        // is what replaces the streamed transcript with what was actually
+        // persisted - including the tool results the stream never carried.
+        const settled = createdThreadRef.current ?? threadId;
+        if (settled) void loadThread(settled);
+        // The history *list* is a separate read from the transcript, and a
+        // conversation this turn just created is not in it. Refreshing only the
+        // transcript is why a brand new conversation could be opened and used
+        // and still not be in the history until the page was reloaded — the list
+        // was last read before the thread existed.
+        void loadThreads();
+      }
+    }
+  }
+
+  /**
+   * Stop means stop.
+   *
+   * Closing the reader no longer stops the turn (that is what lets navigation
+   * and backgrounding leave it alone), so the stop button has to say so
+   * explicitly: mark this as intentional, close the local socket, and tell the
+   * server to abort the turn's own controller.
+   */
+  function stopTurn(): void {
+    cancelledRef.current = true;
+    const id = createdThreadRef.current ?? threadId;
+    connectionRef.current?.abort();
+    if (id) {
+      void fetch(`/api/assistant/threads/${id}/cancel`, { method: "POST" }).catch(() => {
+        // Losing the cancel request costs nothing beyond a turn that finishes
+        // on its own; the local screen is already idle.
+      });
     }
   }
 
@@ -1514,7 +1757,7 @@ export function AssistantChat({
               <Button
                 size="icon"
                 variant="ghost"
-                onClick={() => abortRef.current?.abort()}
+                onClick={stopTurn}
                 // A square with no name is a square to a screen reader. The
                 // dictionary already had the word for it.
                 aria-label={t("assistant.stop")}
@@ -1617,7 +1860,12 @@ export function AssistantChat({
                   ) : (
                     <button
                       type="button"
+                      disabled={busy && th.id !== threadId}
                       onClick={() => {
+                        // Switching away mid-turn would show one thread while
+                        // the stream writes into another; wait for the turn or
+                        // stop it first.
+                        if (busy && th.id !== threadId) return;
                         setThreadId(th.id);
                         setHistoryOpen(false);
                         // The clear `newThread` and `removeThread` both do.
@@ -1627,7 +1875,7 @@ export function AssistantChat({
                         setWebSearch(th.webSearch ?? webSearchDefault);
                       }}
                       title={th.title}
-                      className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm leading-snug"
+                      className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm leading-snug disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {th.title}
                     </button>
