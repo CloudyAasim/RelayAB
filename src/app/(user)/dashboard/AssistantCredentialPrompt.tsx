@@ -1,0 +1,94 @@
+"use client";
+
+/**
+ * The top-of-dashboard callout for the assistant credential.
+ *
+ * The row in the key list is where the credential is managed, but a new account
+ * opening the dashboard is not looking for a row to manage — it wants to know
+ * why the assistant will not work. A row inside a table (and its ⋮ menu before
+ * that) was found by nobody in testing, so the missing piece is said in words
+ * above the fold with the one button that fixes it.
+ *
+ * Renders nothing once the credential exists and is switched on. `initialNeeds`
+ * comes from the server so the first paint (before the credential store has
+ * answered) already shows the callout for an account that needs it, rather
+ * than flashing it in a moment later.
+ */
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Sparkles } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { useT } from "@/components/i18n/I18nProvider";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { useCredentialStore } from "@/lib/assistant/credential-store";
+
+export function AssistantCredentialPrompt({
+  initialNeeds,
+  className,
+}: {
+  initialNeeds: boolean;
+  className?: string;
+}) {
+  const t = useT();
+  const router = useRouter();
+  const { data: state, loaded, busy, error, mutate } = useCredentialStore();
+
+  const needs = loaded ? !(state.created && state.enabled) : initialNeeds;
+  if (!needs) return null;
+
+  const action = state.created ? "enable" : "create";
+  const label =
+    busy === "create"
+      ? t("assistant.credential.creating")
+      : busy === "enable"
+        ? t("assistant.credential.enabling")
+        : state.created
+          ? t("assistant.credential.enableNow")
+          : t("dashboard.assistantKey.promptAction");
+
+  return (
+    <section
+      className={[
+        "flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-4 shadow-paper",
+        className ?? "",
+      ]
+        .join(" ")
+        .trim()}
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <Sparkles className="h-4 w-4" aria-hidden />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-sm font-semibold text-foreground">
+          {t("dashboard.assistantKey.promptTitle")}
+        </h2>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+          {t("dashboard.assistantKey.promptDesc")}
+        </p>
+        {error && (
+          <p role="alert" className="mt-1 text-xs text-destructive">
+            {apiErrorMessage(t, error.code, error.message)}
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          disabled={busy !== null}
+          onClick={async () => {
+            const ok = await mutate(action);
+            if (ok) router.refresh();
+          }}
+        >
+          {label}
+        </Button>
+        <Link
+          href="/dashboard/assistant"
+          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+        >
+          {t("dashboard.assistantKey.goAssistant")}
+        </Link>
+      </div>
+    </section>
+  );
+}

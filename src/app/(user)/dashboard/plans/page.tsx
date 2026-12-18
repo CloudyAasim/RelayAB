@@ -162,12 +162,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
     intervalNotInPlan: t("dashboard.plans.quotaIntervalNotInPlan"),
   };
 
-  const notes = {
-    auth: t("docs.plans.auth"),
-    billing: t("docs.plans.billing"),
-    client: t("dashboard.plans.client"),
-  };
-
   // The range switch only changes charts that actually exist; plans with no
   // key yet have no report, so a page of only those should not carry a filter.
   const showRange = visible.some((plan) => planReports.has(plan.id));
@@ -217,28 +211,15 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                   {
                     label: t("dashboard.plans.endpoint.anthropic"),
                     url: `${gateway}/anthropic`,
-                    example: t("dashboard.plans.example", {
-                      url: `${gateway}/anthropic/v1/messages`,
-                    }),
                   },
                   {
                     label: t("dashboard.plans.endpoint.openai"),
                     url: `${gateway}/v1`,
-                    example: t("dashboard.plans.example", {
-                      url: `${gateway}/v1/chat/completions`,
-                    }),
                   },
                 ];
               });
 
               const local = isLocalPlan(plan);
-              const planNotes = local
-                ? {
-                    ...notes,
-                    billing: t("dashboard.plans.localBilling"),
-                    client: t("dashboard.plans.localClient", { model: plan.localModel ?? "" }),
-                  }
-                : notes;
 
               return (
                 <PlanCard
@@ -289,7 +270,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                   }
                   endpoints={endpoints}
                   labels={cardLabels}
-                  notes={planNotes}
                 />
               );
             })}

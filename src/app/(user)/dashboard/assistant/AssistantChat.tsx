@@ -1703,12 +1703,15 @@ export function AssistantChat({
           )}
 
           {accountCredentialBlocked && (
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-sm text-amber-700 dark:text-amber-300">
-              <span className="min-w-0 flex-1">
-                {credentialState.created
-                  ? t("assistant.credential.chatBannerOff")
-                  : t("assistant.credential.chatBannerMissing")}
-              </span>
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">{t("dashboard.assistantKey.promptTitle")}</p>
+                <p className="mt-0.5 text-xs">
+                  {credentialState.created
+                    ? t("assistant.credential.chatBannerOff")
+                    : t("assistant.credential.chatBannerMissing")}
+                </p>
+              </div>
               <Button
                 type="button"
                 size="sm"
@@ -1721,7 +1724,7 @@ export function AssistantChat({
                     ? t("assistant.credential.enabling")
                     : credentialState.created
                       ? t("assistant.credential.enableNow")
-                      : t("assistant.credential.create")}
+                      : t("dashboard.assistantKey.promptAction")}
               </Button>
             </div>
           )}

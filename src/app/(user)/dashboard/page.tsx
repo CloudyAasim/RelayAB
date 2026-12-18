@@ -54,6 +54,7 @@ import {
 } from "./CreateKeyButton";
 import { UserKeyActions } from "./UserKeyActions";
 import { AssistantKeyActions } from "./AssistantKeyActions";
+import { AssistantCredentialPrompt } from "./AssistantCredentialPrompt";
 import { AllocationSummary } from "./AllocationSummary";
 import { Coins, Activity, Database } from "lucide-react";
 import {
@@ -126,6 +127,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   // include the spending that lowered it.
   const agg = await cachedAggregateByUser(usageKeyIds);
   const assistantKeyId = assistantCredential?.apiKeyId;
+  const assistantCredentialUsable = Boolean(
+    assistantCredential?.enabled && assistantCredential.key.enabled,
+  );
 
   // The whitelist is shown grouped by kind, which needs the catalogue. An
   // account on "every model" has no list to group, so it skips the query
@@ -293,6 +297,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           titled cards rather than as a pile of boxes that happen to touch.
         */}
         <div className="space-y-3">
+          {/* The assistant credential is the one setup step a new account
+              cannot find from inside the key table, so it is said in words at
+              the top of the page until it is switched on. */}
+          {!assistantCredentialUsable && (
+            <AssistantCredentialPrompt initialNeeds />
+          )}
+
           {/*
             Balance, spend and the whitelist come from one panel. The usage page
             used to repeat the balance and the active-key count in its own
@@ -378,7 +389,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       one that outlives every key below it, and it is the row a
                       new account has before it has any key at all. */}
                   <TR key="assistant">
-                    <TD className="font-medium">{assistantRowLabel}</TD>
+                    <TD className="font-medium">
+                      <div>{assistantRowLabel}</div>
+                      {!assistantCredentialUsable && (
+                        <div className="mt-0.5 text-xs font-normal text-muted-foreground">
+                          {t("dashboard.assistantKey.rowHint")}
+                        </div>
+                      )}
+                    </TD>
                     <TD className="hidden md:table-cell text-muted-foreground">
                       {assistantCredential && assistantCredential.key.allowedModels.length > 0
                         ? assistantCredential.key.allowedModels.join(", ")
@@ -400,7 +418,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       )}
                     </TD>
                     <TD>
-                      <AssistantKeyActions />
+                      <AssistantKeyActions initialNeeds={!assistantCredentialUsable} />
                     </TD>
                   </TR>
 

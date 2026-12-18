@@ -18,7 +18,6 @@
  */
 import { useState } from "react";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
@@ -110,9 +109,8 @@ export interface PlanCardProps {
   usageSlot?: ReactNode;
   /** IANA zone for the key rows' timestamps. */
   timeZone?: string;
-  endpoints: { label: string; url: string; example?: string }[];
+  endpoints: { label: string; url: string }[];
   labels: PlanCardLabels;
-  notes: { auth: string; billing: string; client: string };
   /**
    * Open on first paint. A single plan opens (there is nothing to scan past);
    * with several plans the page opens as a compact list of headers.
@@ -192,7 +190,6 @@ export function PlanCard({
   timeZone,
   endpoints,
   labels,
-  notes,
   defaultOpen = false,
 }: PlanCardProps) {
   const [open, setOpen] = useState(defaultOpen);
@@ -206,11 +203,11 @@ export function PlanCard({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={open ? bodyId : undefined}
-        className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-muted/40 sm:p-5"
+        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-muted/40 sm:px-4"
       >
         <ChevronDown
           className={cn(
-            "mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
             !open && "-rotate-90",
           )}
         />
@@ -219,7 +216,7 @@ export function PlanCard({
             <span className="font-medium text-foreground">{name}</span>
             <Badge tone="neutral">{kindLabel}</Badge>
           </span>
-          <span className="mt-1 block truncate text-xs text-muted-foreground" title={summary}>
+          <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={summary}>
             {summary}
           </span>
         </span>
@@ -228,18 +225,18 @@ export function PlanCard({
       {open && (
         <div
           id={bodyId}
-          className="space-y-4 border-t border-border p-4 sm:p-5 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
+          className="space-y-2.5 border-t border-border px-3 py-3 sm:px-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
         >
           <QuotaPanel quota={quota} labels={labels} />
 
-          <div className="space-y-4 border-t border-border pt-4">
+          <div className="grid gap-1.5 border-t border-border pt-2.5 sm:grid-cols-2">
             {endpoints.map((endpoint) => (
               <EndpointBox key={endpoint.url} endpoint={endpoint} labels={labels} />
             ))}
           </div>
 
           {usageSlot && (
-            <div className="space-y-2 border-t border-border pt-4">
+            <div className="space-y-1.5 border-t border-border pt-2.5">
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 {labels.usageTitle}
               </p>
@@ -247,7 +244,7 @@ export function PlanCard({
             </div>
           )}
 
-          <div className="space-y-2 border-t border-border pt-4">
+          <div className="space-y-1.5 border-t border-border pt-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="text-xs font-medium">{labels.keyTitle}</span>
@@ -305,12 +302,6 @@ export function PlanCard({
               </div>
             )}
           </div>
-
-          <div className="space-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
-            <p>{notes.auth}</p>
-            <p>{notes.billing}</p>
-            <p>{notes.client}</p>
-          </div>
         </div>
       )}
     </Card>
@@ -326,13 +317,17 @@ function QuotaBar({ label, value }: { label: string; value: number }) {
   // Low remaining quota is the bad end here, so the ramp runs the other way
   // from the spend bars: under 10% is a warning, under 30% a caution.
   const tone: ProgressTone = value <= 10 ? "danger" : value <= 30 ? "warn" : "primary";
+  // One row per window: label, bar and percentage share the same baseline,
+  // which is half the height of a two-row bar.
   return (
-    <div className="space-y-1">
-      <div className="flex items-baseline justify-between text-xs">
-        <span className="text-muted-foreground">{label}</span>
-        <span className="font-mono text-foreground">{Math.round(value)}%</span>
-      </div>
-      <ProgressBar pct={value} tone={tone} />
+    <div className="flex items-center gap-2 text-xs">
+      <span className="w-16 shrink-0 truncate text-muted-foreground" title={label}>
+        {label}
+      </span>
+      <ProgressBar pct={value} tone={tone} className="min-w-0 flex-1" />
+      <span className="w-9 shrink-0 text-right font-mono text-foreground">
+        {Math.round(value)}%
+      </span>
     </div>
   );
 }
@@ -361,13 +356,15 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {labels.quotaTitle}
       </p>
-      {quota.windows.map((w) => (
-        <QuotaRow key={w.model} window={w} labels={labels} />
-      ))}
+      <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
+        {quota.windows.map((w) => (
+          <QuotaRow key={w.model} window={w} labels={labels} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -419,47 +416,43 @@ function EndpointBox({
   endpoint,
   labels,
 }: {
-  endpoint: { label: string; url: string; example?: string };
+  endpoint: { label: string; url: string };
   labels: PlanCardLabels;
 }) {
   const [copied, setCopied] = useState(false);
 
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {/* No `uppercase`: the label names a path, and `/anthropic` rendered as
-            `/ANTHROPIC` is a different string from the one the user must call. */}
-        <span className="text-xs font-medium text-muted-foreground">{endpoint.label}</span>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(endpoint.url);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            } catch {
-              alert(labels.copyFailed);
-            }
-          }}
-        >
-          {copied ? (
-            <>
-              <Check className="mr-1 h-3.5 w-3.5" />
-              {labels.copied}
-            </>
-          ) : (
-            <>
-              <Copy className="mr-1 h-3.5 w-3.5" />
-              {labels.copy}
-            </>
-          )}
-        </Button>
-      </div>
-      <code className="block select-all break-all rounded-md border border-border bg-muted/40 px-2.5 py-2 font-mono text-sm text-foreground">
+    <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5">
+      {/* No `uppercase`: the label names a path, and `/anthropic` rendered as
+          `/ANTHROPIC` is a different string from the one the user must call. */}
+      <span className="shrink-0 text-xs text-muted-foreground">{endpoint.label}</span>
+      <code
+        className="min-w-0 flex-1 select-all truncate font-mono text-xs text-foreground"
+        title={endpoint.url}
+      >
         {endpoint.url}
       </code>
-      {endpoint.example && <p className="text-xs text-muted-foreground">{endpoint.example}</p>}
+      <button
+        type="button"
+        aria-label={copied ? labels.copied : labels.copy}
+        title={copied ? labels.copied : labels.copy}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(endpoint.url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1500);
+          } catch {
+            alert(labels.copyFailed);
+          }
+        }}
+        className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+      >
+        {copied ? (
+          <Check className="h-3.5 w-3.5 text-success" />
+        ) : (
+          <Copy className="h-3.5 w-3.5" />
+        )}
+      </button>
     </div>
   );
 }

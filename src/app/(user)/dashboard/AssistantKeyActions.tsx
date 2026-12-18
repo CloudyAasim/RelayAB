@@ -21,7 +21,12 @@ import { AccountCredentialPanel } from "@/lib/assistant/CredentialPanel";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
 import { MoreHorizontal } from "lucide-react";
 
-export function AssistantKeyActions() {
+export function AssistantKeyActions({
+  initialNeeds = false,
+}: {
+  /** Server-rendered answer, so the button is there on the first paint. */
+  initialNeeds?: boolean;
+} = {}) {
   const t = useT();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -46,8 +51,9 @@ export function AssistantKeyActions() {
     else setMenuOpen(true);
   }
 
-  const needsCredential =
-    credentialLoaded && !(credentialState.created && credentialState.enabled);
+  const needsCredential = credentialLoaded
+    ? !(credentialState.created && credentialState.enabled)
+    : initialNeeds;
 
   return (
     // Same wrapper as `UserKeyActions`, left-aligned for the same reason: the
@@ -58,7 +64,6 @@ export function AssistantKeyActions() {
       {needsCredential && (
         <Button
           size="sm"
-          variant="outline"
           className="whitespace-nowrap"
           disabled={credentialBusy !== null}
           onClick={() => void quickEnable()}
@@ -69,7 +74,7 @@ export function AssistantKeyActions() {
               ? t("assistant.credential.enabling")
               : credentialState.created
                 ? t("assistant.credential.enableNow")
-                : t("assistant.credential.create")}
+                : t("dashboard.assistantKey.rowAction")}
         </Button>
       )}
       <Button

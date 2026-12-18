@@ -42,7 +42,7 @@ describe("plans page", () => {
 
   it("uses flat sections inside the plan card rather than boxes in a box", () => {
     expect(card).not.toContain("rounded-md border border-border bg-muted/20");
-    expect(card).toMatch(/border-t border-border pt-4/);
+    expect(card).toMatch(/border-t border-border pt-2\.5/);
     // The nested key table still scrolls instead of squeezing columns.
     expect(card).toContain("overflow-x-auto");
   });
@@ -135,10 +135,44 @@ describe("plans page: simplified and collapsible", () => {
     expect(page).toContain("const showRange = visible.some((plan) => planReports.has(plan.id));");
     expect(page).toMatch(/\{showRange && \(/);
   });
+
+  it("removes the three long usage notes from the cards", () => {
+    expect(card).not.toContain("notes.auth");
+    expect(card).not.toContain("notes.billing");
+    expect(card).not.toContain("notes.client");
+    expect(page).not.toContain("docs.plans.auth");
+    expect(page).not.toContain("dashboard.plans.client");
+    for (const key of [
+      "dashboard.plans.client",
+      "dashboard.plans.localBilling",
+      "dashboard.plans.localClient",
+      "dashboard.plans.example",
+    ]) {
+      expect(DICTS["zh-CN"], `zh still has ${key}`).not.toHaveProperty(key);
+      expect(DICTS.en, `en still has ${key}`).not.toHaveProperty(key);
+    }
+    // The documentation page still explains these in its plans chapter.
+    expect(DICTS["zh-CN"]).toHaveProperty("docs.plans.auth");
+  });
+
+  it("packs quota, endpoints and keys densely instead of stacking tall blocks", () => {
+    // Quota windows are two-up on wider cards and one line per bar.
+    expect(card).toMatch(/grid gap-x-5 gap-y-2 sm:grid-cols-2/);
+    expect(card).toMatch(/flex items-center gap-2 text-xs[\s\S]{0,500}ProgressBar/);
+    // Endpoints are compact rows in a two-column grid with an inline copy icon.
+    expect(card).toMatch(/grid gap-1\.5 border-t border-border pt-2\.5 sm:grid-cols-2/);
+    expect(card).toContain("select-all truncate font-mono text-xs");
+    expect(card).not.toContain("endpoint.example");
+    // Tight header/body padding.
+    expect(card).toMatch(/px-3 py-2\.5 text-left/);
+    expect(card).toMatch(/border-t border-border px-3 py-3 sm:px-4/);
+  });
 });
 
 describe("assistant credential is discoverable and one click away", () => {
   const actions = read("src", "app", "(user)", "dashboard", "AssistantKeyActions.tsx");
+  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const prompt = read("src", "app", "(user)", "dashboard", "AssistantCredentialPrompt.tsx");
   const chat = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
   const settings = read(
     "src",
@@ -150,14 +184,44 @@ describe("assistant credential is discoverable and one click away", () => {
   );
   const panel = read("src", "lib", "assistant", "CredentialPanel.tsx");
 
-  it("the dashboard key row shows a labeled create/enable button instead of only ⋮", () => {
+  it("puts a dedicated enable callout at the top of the dashboard", () => {
+    expect(dashboard).toContain("AssistantCredentialPrompt");
+    expect(dashboard).toContain("assistantCredentialUsable");
+    expect(dashboard).toMatch(/\{!assistantCredentialUsable && \(/);
+    expect(prompt).toContain("dashboard.assistantKey.promptTitle");
+    expect(prompt).toContain("dashboard.assistantKey.promptDesc");
+    expect(prompt).toMatch(/mutate\(action\)/);
+    expect(prompt).toMatch(/state\.created \? "enable" : "create"/);
+    // The row also says in words what to do under the key's name.
+    expect(dashboard).toContain("dashboard.assistantKey.rowHint");
+  });
+
+  it("the dashboard key row shows a labeled, primary create/enable button instead of only ⋮", () => {
     expect(actions).toContain("useCredentialStore()");
     expect(actions).toContain("needsCredential");
+    expect(actions).toContain("initialNeeds");
     expect(actions).toMatch(/onClick=\{\(\) => void quickEnable\(\)\}/);
-    expect(actions).toMatch(/assistant\.credential\.create/);
+    expect(actions).toMatch(/dashboard\.assistantKey\.rowAction/);
     expect(actions).toMatch(/assistant\.credential\.enableNow/);
+    // Solid button, not an outlined secondary.
+    expect(actions).not.toContain('variant="outline"');
     // The ⋮ menu remains for manage/rotate/remove.
     expect(actions).toContain("<AccountCredentialPanel plain");
+  });
+
+  it("names the action in plain words on every prompt surface", () => {
+    for (const key of [
+      "dashboard.assistantKey.promptTitle",
+      "dashboard.assistantKey.promptDesc",
+      "dashboard.assistantKey.promptAction",
+      "dashboard.assistantKey.rowAction",
+      "dashboard.assistantKey.rowHint",
+      "dashboard.assistantKey.goAssistant",
+    ]) {
+      expect(DICTS["zh-CN"][key], key).toBeTruthy();
+      expect(DICTS.en[key], key).toBeTruthy();
+    }
+    expect(DICTS["zh-CN"]["dashboard.assistantKey.promptAction"]).toContain("启用");
   });
 
   it("the chat itself surfaces the wall with an inline create/enable action", () => {
