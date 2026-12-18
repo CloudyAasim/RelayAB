@@ -87,7 +87,7 @@ describe("leaving and coming back picks the running turn up again", () => {
     expect(THREADS).toMatch(/findActiveThreadForUser\(me\.id\)/);
     expect(THREADS).toMatch(/activeThreadId/);
     expect(CHAT).toMatch(/activeThreadId/);
-    expect(CHAT).toMatch(/if \(activeThread\) void attachRef\.current\(activeThread\)/);
+    expect(CHAT).toMatch(/if \(activeThreadId\) \{[\s\S]{0,120}?void attachRef\.current\(activeThreadId\)/);
   });
 
   it("the client resumes through the reattach endpoint with a snapshot first", () => {
@@ -95,6 +95,12 @@ describe("leaving and coming back picks the running turn up again", () => {
     expect(CHAT).toMatch(/\/api\/assistant\/threads\/\$\{id\}\/stream/);
     expect(CHAT).toMatch(/evt\.type === "snapshot" && evt\.snapshot/);
     expect(CHAT).toContain("attachToActiveTurn");
+  });
+
+  it("reopens the last conversation if the turn finished while the page was unmounted", () => {
+    expect(CHAT).toContain("LAST_THREAD_KEY");
+    expect(CHAT).toMatch(/if \(saved && ids\.includes\(saved\)\) setThreadId\(saved\)/);
+    expect(CHAT).toMatch(/function newThread\(\) \{[\s\S]{0,120}?writeLastThread\(null\)/);
   });
 
   it("a connection drop is retried before it is reported as interrupted", () => {

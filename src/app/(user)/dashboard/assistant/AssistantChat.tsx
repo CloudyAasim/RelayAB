@@ -183,6 +183,35 @@ const RESUME_BACKOFF_MS = 600;
  */
 const STALE_STREAM_MS = 40_000;
 
+/**
+ * The conversation this browser was last looking at.
+ *
+ * The chat component unmounts on every navigation, so its `threadId` state is
+ * gone when the reader comes back. If the turn finished while they were on
+ * another page there is no active turn to reattach to either — without this
+ * key the assistant would greet them with a blank new chat as if the
+ * conversation had stopped, and the answer would only be found by opening the
+ * history drawer. "New chat" clears it so an empty conversation stays empty.
+ */
+const LAST_THREAD_KEY = "relayab:assistant:lastThread";
+
+function readLastThread(): string | null {
+  try {
+    return window.localStorage.getItem(LAST_THREAD_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastThread(id: string | null): void {
+  try {
+    if (id) window.localStorage.setItem(LAST_THREAD_KEY, id);
+    else window.localStorage.removeItem(LAST_THREAD_KEY);
+  } catch {
+    // Storage can be refused (private mode); the history drawer still works.
+  }
+}
+
 /** The server's running-turn snapshot, sent as the first frame of a resume. */
 interface TurnSnapshotPayload {
   content?: string;
@@ -517,7 +546,10 @@ export function AssistantChat({
     };
   }, []);
 
-  const loadThreads = useCallback(async (): Promise<string | null> => {
+  const loadThreads = useCallback(async (): Promise<{
+    activeThreadId: string | null;
+    ids: string[];
+  }> => {
     const res = await fetch("/api/assistant/threads", { cache: "no-store" });
     const json = (await res.json().catch(() => null)) as
       | { data?: { threads?: Thread[]; activeThreadId?: string | null } }
@@ -527,9 +559,12 @@ export function AssistantChat({
     // connection tells the reader their history is empty — which is also what
     // they are told after a failed deploy, when nothing is actually wrong with
     // their history.
-    if (!res.ok || !json?.data) return null;
+    if (!res.ok || !json?.data) return { activeThreadId: null, ids: [] };
     setThreads(json.data.threads ?? []);
-    return json.data.activeThreadId ?? null;
+    return {
+      activeThreadId: json.data.activeThreadId ?? null,
+      ids: (json.data.threads ?? []).map((thread) => thread.id),
+    };
   }, []);
 
   /**
@@ -818,6 +853,7 @@ export function AssistantChat({
       cancelledRef.current = false;
       reconnectRef.current = false;
       createdThreadRef.current = id;
+      writeLastThread(id);
       lastByteAtRef.current = 0;
       setBusy(true);
       setError(null);
@@ -889,12 +925,20 @@ export function AssistantChat({
   useEffect(() => {
     let alive = true;
     void (async () => {
-      const activeThread = await loadThreads();
+      const { activeThreadId, ids } = await loadThreads();
       if (!alive) return;
       // A turn that survived navigation away from this page is still filling
       // the transcript; open it rather than showing a conversation that looks
-      // finished. Nothing here fires for a normal visit.
-      if (activeThread) void attachRef.current(activeThread);
+      // finished. When it already finished while the reader was elsewhere,
+      // reopen the conversation they left instead of an empty new chat.
+      if (activeThreadId) {
+        writeLastThread(activeThreadId);
+        void attachRef.current(activeThreadId);
+      } else {
+        const saved = readLastThread();
+        if (saved && ids.includes(saved)) setThreadId(saved);
+        else if (saved) writeLastThread(null);
+      }
       void loadPendingCount();
     })();
     return () => {
@@ -987,6 +1031,7 @@ export function AssistantChat({
   function newThread() {
     if (busy) return;
     createdThreadRef.current = null;
+    writeLastThread(null);
     // Retire every read still in flight before clearing the transcript. The
     // effect below reaches the `else setMessages([])` branch when there is no
     // threadId, and that branch claims no sequence number — so a `loadThread`
@@ -1090,6 +1135,7 @@ export function AssistantChat({
       // the id here means the next message starts a new thread, instead of
       // sending a stale id and earning a 404 the user did nothing to deserve.
       if (threadId === target.id) {
+        writeLastThread(null);
         setThreadId(null);
         setMessages([]);
         setError(null);
@@ -1333,6 +1379,7 @@ export function AssistantChat({
       const created = res.headers.get("x-assistant-thread");
       if (created) {
         createdThreadRef.current = created;
+        writeLastThread(created);
         setThreadId(created);
       }
 
@@ -1866,6 +1913,7 @@ export function AssistantChat({
                         // the stream writes into another; wait for the turn or
                         // stop it first.
                         if (busy && th.id !== threadId) return;
+                        writeLastThread(th.id);
                         setThreadId(th.id);
                         setHistoryOpen(false);
                         // The clear `newThread` and `removeThread` both do.
