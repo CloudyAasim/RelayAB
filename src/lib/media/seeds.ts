@@ -151,7 +151,7 @@ export const MINIMAX_VIDEO_V1_SPEC: MediaSpec = {
   errors: [
     { when: { $eq: ["$.base_resp.status_code", 1002] }, status: 429, code: "rate_limited" },
     { when: { $eq: ["$.base_resp.status_code", 1008] }, status: 402, code: "upstream_credit_exhausted" },
-    // 2067 is the Token Plan ceiling. It answers 2xx with an empty `task_id`,
+    // 2067 is the MPlan ceiling. It answers 2xx with an empty `task_id`,
     // so without this rule it fell through to the generic "no task id" branch
     // and read like a permissions problem rather than an exhausted plan.
     { when: { $eq: ["$.base_resp.status_code", 2067] }, status: 402, code: "upstream_credit_exhausted" },

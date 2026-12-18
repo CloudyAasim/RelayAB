@@ -21,6 +21,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { decryptSecret } from "@/lib/crypto/secrets";
 import { getPlanById } from "@/lib/db/plans";
+import { isLocalPlan } from "@/lib/plans/types";
 
 export const dynamic = "force-dynamic";
 
@@ -52,6 +53,21 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const stored = typeof body.id === "string" && body.id ? await getPlanById(body.id) : null;
+  // A local plan stores no credential; decrypting its empty blob would throw
+  // before the empty-address check below. There is no vendor quota to read
+  // for it in the first place.
+  if (stored && isLocalPlan(stored)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: "local_plan",
+          message: "Local plans have no vendor quota to probe",
+        },
+      },
+      { status: 400 },
+    );
+  }
   const baseUrl = (body.baseUrl ?? stored?.baseUrl ?? "").trim();
   const probePath = (body.probePath ?? stored?.probePath ?? "/v1/token_plan/remains").trim();
   const apiKey =

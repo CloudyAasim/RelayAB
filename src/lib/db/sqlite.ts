@@ -43,7 +43,7 @@ import {
   type UsageLog,
 } from "./types";
 import type { MediaProvider } from "../media/spec";
-import { normalizeHost, type Plan, type PlanUpstream } from "../plans/types";
+import { normalizeHost, type Plan, type PlanPoolEntry, type PlanUpstream } from "../plans/types";
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import {
   derivedFaceFlags,
@@ -202,19 +202,31 @@ CREATE TABLE IF NOT EXISTS search_providers (
 CREATE INDEX IF NOT EXISTS idx_search_providers_enabled
   ON search_providers(enabled, priority);
 
--- Subscription plans (MiniMax Token Plan / M Plan, and anything shaped like it).
+-- Subscription plans (MiniMax MPlan, and anything shaped like it) and local
+-- plans.
 --
--- A plan is deliberately not a model provider: nothing here is routed by model
--- name, and no price is attached to a call. It is a credentialed upstream
--- account whose quota belongs to the vendor, and every request under
--- /v1/... carrying that plan's key is forwarded verbatim to base_url. RelayAB swaps the
--- credential in and streams the answer back, so the vendor's own quota
--- endpoints (and its own errors) are what the client sees — a second accounting
--- layer here would only disagree with the one being paid for.
+-- A passthrough plan is deliberately not a model provider: nothing here is
+-- routed by model name, and no price is attached to a call. It is a
+-- credentialed upstream account whose quota belongs to the vendor, and every
+-- request under /v1/... carrying that plan's key is forwarded verbatim to
+-- base_url. RelayAB swaps the credential in and streams the answer back, so the
+-- vendor's own quota endpoints (and its own errors) are what the client sees —
+-- a second accounting layer here would only disagree with the one being paid
+-- for. Those rows leave local_model empty and pool at '[]'.
+--
+-- A kind = 'local' plan is the other way round: it holds no vendor credential
+-- (base_url and encrypted_api_key are stored empty) and instead names a model
+-- of its own in local_model for clients to call, spreading those calls over
+-- the (provider, model) pairs in pool. Those calls go through this
+-- deployment's providers; like every plan key they never draw on the relay
+-- pool — tokens are recorded on the plan's ledger (plan:<id>, credits 0) and
+-- the operator pays the providers' bills — which is why a local row carries
+-- no price of its own.
 --
 -- probe_path is the endpoint the admin panel reads to show the remaining
 -- quota. It is a column rather than a constant because the next vendor with a
--- plan will not spell it /v1/token_plan/remains.
+-- plan will not spell it /v1/token_plan/remains. Local plans have no upstream
+-- to ask, so the panel skips the probe for them.
 CREATE TABLE IF NOT EXISTS plans (
   id                TEXT PRIMARY KEY,
   name              TEXT NOT NULL,
@@ -1080,6 +1092,16 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // is the single address it forwards to, so `rowToPlan` synthesises that
   // catch-all instead of leaving the plan unroutable after an upgrade.
   { table: "plans", column: "upstreams", type: "TEXT NOT NULL DEFAULT '[]'" },
+  // The model name a local plan's clients call. Empty on every passthrough
+  // plan, and on every row written before local plans existed — which is the
+  // same thing, so no migration has to touch a single row: `isLocalPlan` reads
+  // `kind`, and only a row an operator deliberately made local is one.
+  { table: "plans", column: "local_model", type: "TEXT NOT NULL DEFAULT ''" },
+  // The `(provider, model)` pairs a local plan spreads its traffic over, as
+  // JSON. Empty on passthrough plans and on every pre-existing row; a local
+  // plan saved without one is refused at the repository, so an empty pool on a
+  // local row can only mean a hand-edited database.
+  { table: "plans", column: "pool", type: "TEXT NOT NULL DEFAULT '[]'" },
   // The group an account is assigned to, if any. NULL for a hand-managed
   // account and for every row written before groups existed. No foreign key:
   // SQLite cannot add one to an existing table, so `deleteGroup` unbinds its
@@ -1517,22 +1539,59 @@ function planUpstreams(raw: unknown, baseUrl: string, probePath: string): PlanUp
   return upstreams.length > 0 ? upstreams : [{ id: "default", host: "", baseUrl, probePath }];
 }
 
+/**
+ * The `(provider, model)` pool stored on a local plan row.
+ *
+ * Unlike `planUpstreams` there is no sensible single-entry fallback — a pool
+ * with no usable entry has nowhere to send anything — so bad rows degrade to an
+ * empty pool and the local-plan entry point answers `plan_unavailable` rather
+ * than picking an arbitrary provider. Entries are kept per `(provider, model)`,
+ * not per model: the same client model served by two providers is two entries.
+ */
+function planPool(raw: unknown): PlanPoolEntry[] {
+  const parsed = parseJson<unknown>(String(raw ?? "[]"), []);
+  const rows: unknown[] = Array.isArray(parsed) ? parsed : [];
+  const pool: PlanPoolEntry[] = [];
+  for (const [index, item] of rows.entries()) {
+    if (typeof item !== "object" || item === null) continue;
+    const e = item as Record<string, unknown>;
+    const providerId = typeof e.providerId === "string" ? e.providerId.trim() : "";
+    const model = typeof e.model === "string" ? e.model.trim() : "";
+    if (!providerId || !model) continue;
+    const weight = Number(e.weight);
+    pool.push({
+      id: typeof e.id === "string" && e.id ? e.id : `pool-${index}`,
+      providerId,
+      model,
+      weight: Number.isFinite(weight) && weight > 0 ? weight : 0,
+    });
+  }
+  return pool;
+}
+
 export function rowToPlan(row: Record<string, unknown>): Plan {
   const baseUrl = String(row.base_url);
   const probePath =
     typeof row.probe_path === "string" && row.probe_path
       ? row.probe_path
       : "/v1/token_plan/remains";
+  const kind = (typeof row.kind === "string" && row.kind ? row.kind : "custom") as Plan["kind"];
   return {
     id: String(row.id),
     name: String(row.name),
-    kind: (typeof row.kind === "string" && row.kind ? row.kind : "custom") as Plan["kind"],
+    kind,
     baseUrl,
     encryptedApiKey: String(row.encrypted_api_key),
     enabled: fromDbBool(row.enabled),
     priority: Number(row.priority ?? 0),
     probePath,
-    upstreams: planUpstreams(row.upstreams, baseUrl, probePath),
+    // `planUpstreams` synthesises a catch-all row for an empty table, which is
+    // right for a pre-`upstreams` passthrough row and wrong for a local plan:
+    // that plan has no address at all, and a fabricated one would make it look
+    // like it could forward verbatim.
+    upstreams: kind === "local" ? [] : planUpstreams(row.upstreams, baseUrl, probePath),
+    localModel: typeof row.local_model === "string" ? row.local_model : "",
+    pool: planPool(row.pool),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

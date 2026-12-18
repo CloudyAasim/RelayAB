@@ -9,7 +9,7 @@
  *     request left, and MiniMax answered
  *     "必须显式指定 ratio 且不能为 adaptive". The field was accepted by the
  *     gateway and then thrown away.
- *  2. Token Plan exhaustion (status 2067) answers 2xx with an empty
+ *  2. MPlan exhaustion (status 2067) answers 2xx with an empty
  *     `task_id`, so it used to fall through to the generic no-task-id branch
  *     and read like a permissions problem. It is a billing ceiling.
  */
@@ -80,7 +80,7 @@ describe("video V2 spec", () => {
 });
 
 describe("video V1 spec", () => {
-  it("names Token Plan exhaustion instead of calling it a missing task", async () => {
+  it("names MPlan exhaustion instead of calling it a missing task", async () => {
     vi.stubGlobal("fetch", async () =>
       new Response(
         JSON.stringify({

@@ -19,7 +19,7 @@ const KEY = "sk-upstream-plan-credential";
 function makePlan(baseUrl: string): Plan {
   return {
     id: "minimax",
-    name: "MiniMax Token Plan",
+    name: "MiniMax MPlan",
     kind: "minimax",
     baseUrl,
     encryptedApiKey: encryptSecret(KEY),

@@ -1,6 +1,6 @@
 # 套餐透传协议（订阅账号 · protocolVersion 1）
 
-> 把 MiniMax Token Plan / M Plan 这类**订阅账号**接进中转站：客户端以为自己连的还是厂商，
+> 把 MiniMax MPlan 这类**订阅账号**接进中转站：客户端以为自己连的还是厂商，
 > 实际请求先被本机一个极简 MITM 代理改道到云端网关，由网关用官方 Key 完成认证，
 > 再把厂商的响应**原样**送回去。
 >
@@ -38,7 +38,7 @@
 MiniMax Code（客户端本机）
   → 本地极简 MITM 代理（只改 API 流量）
   → 云端聚合网关（RelayAB，持有官方 Key）
-  → MiniMax TokenPlan / MPlan 上游
+  → MiniMax MPlan 上游
 ```
 
 ### 1.2 已经确认、不需要再论证的前提

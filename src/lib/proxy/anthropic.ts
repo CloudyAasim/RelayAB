@@ -20,6 +20,7 @@ import { checkKeyStatus, reasonToHttp } from "../auth/apikey";
 import { estimateTokensFromText } from "../quota/calculator";
 import { shouldRejectBeforeRequest } from "../quota/calculator";
 import { settleUsage } from "./billing";
+import { planProviderId } from "../plans/usage";
 import { extractCacheBuckets, type CacheBuckets } from "../quota/rates";
 import { ssePassthrough } from "./stream-tap";
 import { upstreamDeadline } from "../http/upstream-deadline";
@@ -123,12 +124,15 @@ export async function proxyAnthropicMessage(args: {
     key: apiKey,
     user,
     requestedModel: req.model,
+    // A local plan calls this surface with its plan key; the plan's own pool,
+    // not the relay's model whitelist, decides what it may reach.
+    allowPlanKey: true,
   });
   if (!status.ok) {
     const http = reasonToHttp(status.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };
   }
-  const preFlight = shouldRejectBeforeRequest(user);
+  const preFlight = shouldRejectBeforeRequest(user, apiKey);
   if (preFlight) {
     const http = reasonToHttp(preFlight.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };
@@ -475,7 +479,9 @@ async function recordFailure(args: {
   await recordUsage({
     apiKeyId: args.apiKey.id,
     userId: args.apiKey.userId,
-    providerId: args.provider.id,
+    // A failed plan call stays on the plan's ledger, like a successful one, so
+    // it cannot leak into the ordinary-usage totals keyed by provider id.
+    providerId: args.apiKey.planId ? planProviderId(args.apiKey.planId) : args.provider.id,
     model: args.model,
     upstreamModel: args.upstreamModel,
     promptTokens: 0,

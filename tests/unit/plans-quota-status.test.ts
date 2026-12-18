@@ -2,12 +2,12 @@ import { describe, it, expect } from "vitest";
 import { parseMiniMaxRemains, PLAN_STATUS_NOT_INCLUDED } from "@/lib/plans/quota";
 
 /**
- * The real body a Token Plan Plus answers with. Kept verbatim (trimmed to the
+ * The real body an MPlan Plus answers with. Kept verbatim (trimmed to the
  * fields that matter): it is the shape this module exists to interpret
  * correctly, and the bug it fixes — a `100%` video bar on a plan that has no
  * video allowance — was only visible against a real response.
  */
-const TOKEN_PLAN_PLUS = {
+const MPLAN_PLUS = {
   model_remains: [
     {
       start_time: 1796022000000,
@@ -49,7 +49,7 @@ const TOKEN_PLAN_PLUS = {
 
 describe("parseMiniMaxRemains — status 3 means 'not in this plan'", () => {
   it("marks an excluded model as not included in either window", () => {
-    const windows = parseMiniMaxRemains(TOKEN_PLAN_PLUS)!;
+    const windows = parseMiniMaxRemains(MPLAN_PLUS)!;
     const video = windows.find((w) => w.model === "video")!;
     expect(video.intervalIncluded).toBe(false);
     expect(video.weeklyIncluded).toBe(false);
@@ -59,7 +59,7 @@ describe("parseMiniMaxRemains — status 3 means 'not in this plan'", () => {
   });
 
   it("leaves an included model included", () => {
-    const general = parseMiniMaxRemains(TOKEN_PLAN_PLUS)!.find((w) => w.model === "general")!;
+    const general = parseMiniMaxRemains(MPLAN_PLUS)!.find((w) => w.model === "general")!;
     expect(general.intervalIncluded).toBe(true);
     expect(general.weeklyIncluded).toBe(true);
     expect(general.intervalPercent).toBe(100);
@@ -67,7 +67,7 @@ describe("parseMiniMaxRemains — status 3 means 'not in this plan'", () => {
   });
 
   it("does not treat 0/0 as exclusion — a time plan reports 0/0 on models it has", () => {
-    const general = parseMiniMaxRemains(TOKEN_PLAN_PLUS)!.find((w) => w.model === "general")!;
+    const general = parseMiniMaxRemains(MPLAN_PLUS)!.find((w) => w.model === "general")!;
     expect(general.intervalTotal).toBe(0);
     expect(general.intervalIncluded).toBe(true);
   });

@@ -79,12 +79,15 @@ export async function proxyChatCompletion(args: {
     key: apiKey,
     user,
     requestedModel: req.model,
+    // A local plan calls this proxy with its plan key; the plan's own pool,
+    // not the relay's model whitelist, decides what it may reach.
+    allowPlanKey: true,
   });
   if (!status.ok) {
     const http = reasonToHttp(status.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };
   }
-  const preFlight = shouldRejectBeforeRequest(user);
+  const preFlight = shouldRejectBeforeRequest(user, apiKey);
   if (preFlight) {
     const http = reasonToHttp(preFlight.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };
@@ -150,6 +153,11 @@ export async function proxyChatCompletion(args: {
       signal,
       deps,
       surface: "openai-chat",
+      // The row was already chosen above; without it the pivot would resolve
+      // the model name again and could pick a different provider than the one
+      // whose dialect sent us here (and fails outright for a local plan's
+      // rewritten model when several providers serve it).
+      provider,
     });
     if (!viaPivot.ok) {
       return { ok: false, status: viaPivot.status, error: viaPivot.error };

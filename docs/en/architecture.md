@@ -73,7 +73,7 @@
 | Framework | Next.js 15 App Router | Server Actions / Route Handlers from one source; SSR-friendly |
 | Data store | **A local SQLite file** (Node 24's built-in `node:sqlite`); hosted environments can switch to Upstash REST | Zero external dependency when self-hosting: nothing to install, no port, no password, and backup is copying the file; unique constraints and foreign keys are now the database's job |
 | Authentication | iron-session + bcryptjs | Lightweight, Edge-compatible, no external dependency; bcryptjs is pure JS |
-| Upstream key encryption | AES-256-GCM, master key from env | Standard practice; consistent with the TokenPlan approach |
+| Upstream key encryption | AES-256-GCM, master key from env | Standard practice; consistent with the MPlan approach |
 | AI proxy | Hand-written proxy layer (`src/lib/proxy/*`) | Direct control of SSE framing, protocol conversion, and baseURL; no third-party SDK |
 | UI | Tailwind CSS + hand-written components | Small and controllable; skipping shadcn reduces the learning curve |
 | Testing | Vitest + Playwright | Vitest integrates well with Vite/Turbopack; Playwright covers login and responsive regressions |

@@ -1,19 +1,28 @@
 /**
  * src/lib/plans/types.ts
  *
- * A plan is a credentialed upstream *subscription* account (MiniMax Token Plan,
- * M Plan, ...) that RelayAB forwards to verbatim. It is intentionally separate
- * from `MediaProvider` and `Provider`: neither of those routes by plan, and
- * neither should ever be charged per call the way plans are not.
+ * A plan is what a client dials with a plan key. It comes in two shapes:
  *
- * `kind` is display-only — it picks an icon/label and a default probe path in
- * the admin UI. The proxy never branches on it, so an unknown kind still
- * works; it just shows as "custom".
+ * - **Passthrough** (`minimax`, `custom`): a credentialed upstream *subscription*
+ *   account (MiniMax MPlan, ...). The request is forwarded verbatim — path, body
+ *   and response are the client's, and nothing is priced.
+ * - **Local** (`local`): no vendor credential of its own. The plan names a
+ *   model for clients to call and spreads those calls over a pool of this
+ *   deployment's own providers. Like every plan key it never spends the relay
+ *   pool: its tokens are recorded on the plan's ledger (`plan:<id>`), and the
+ *   operator pays the providers' bills.
+ *
+ * It is intentionally separate from `MediaProvider` and `Provider`: neither of
+ * those routes by plan.
+ *
+ * `kind` decides the shape. For the passthrough kinds it is otherwise
+ * display-only — it picks an icon/label and a default probe path in the admin
+ * UI, and an unknown kind still works; it just shows as "custom".
  */
 
-export type PlanKind = "minimax" | "custom";
+export type PlanKind = "minimax" | "custom" | "local";
 
-export const PLAN_KINDS: readonly PlanKind[] = ["minimax", "custom"];
+export const PLAN_KINDS: readonly PlanKind[] = ["minimax", "custom", "local"];
 
 /**
  * One address a plan answers on.
@@ -41,6 +50,26 @@ export interface PlanUpstream {
   probePath?: string;
 }
 
+/**
+ * One upstream a **local plan** spreads traffic over.
+ *
+ * An entry is a `(provider, model)` pair rather than a bare model name because
+ * two providers commonly serve the *same* client model — DeepSeek and GLM both
+ * offering `deepseek-chat` — and the pool has to hold both without one shadowing
+ * the other. `model` is the client-facing name, so the entry still resolves
+ * through its own provider's `modelMapping` when the request is sent.
+ */
+export interface PlanPoolEntry {
+  /** Stable id within the plan; the admin UI uses it as a list key. */
+  id: string;
+  /** The provider this entry sends to. */
+  providerId: string;
+  /** The client-facing model name, as the provider's `modelMapping` spells it. */
+  model: string;
+  /** Relative share of traffic. `0` parks the entry without deleting it. */
+  weight: number;
+}
+
 export interface Plan {
   id: string;
   name: string;
@@ -58,8 +87,27 @@ export interface Plan {
   probePath: string;
   /** Every host this plan answers on. Empty means "the mirrored `baseUrl`". */
   upstreams?: PlanUpstream[];
+  /**
+   * The model name a local plan's clients call, e.g. `web-translate`. It is a
+   * name of the plan's own choosing: no provider has to define it, and it is
+   * what `/v1/models` advertises for a local plan key. Empty on passthrough
+   * plans, which serve whatever their vendor serves.
+   */
+  localModel?: string;
+  /** Where a local plan sends its traffic. Empty on passthrough plans. */
+  pool?: PlanPoolEntry[];
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * Whether a plan routes through this deployment instead of forwarding verbatim.
+ *
+ * Every caller that has to tell the two shapes apart asks this rather than
+ * comparing `kind` to `"local"`, so the rule lives in one place.
+ */
+export function isLocalPlan(plan: Pick<Plan, "kind">): boolean {
+  return plan.kind === "local";
 }
 
 /**
@@ -117,3 +165,17 @@ export function upstreamsOf(
 
 /** What leaves the server: the encrypted key never does. */
 export type PublicPlan = Omit<Plan, "encryptedApiKey">;
+
+/**
+ * A provider as the plan editor needs it: which client models it serves.
+ *
+ * Only the fields the pool editor renders are sent to the browser, rather than
+ * the whole `PublicProvider` (headers, specs, credentials-adjacent config).
+ */
+export interface PlanProviderOption {
+  id: string;
+  name: string;
+  enabled: boolean;
+  /** Client-facing model names from the provider's `modelMapping`. */
+  models: string[];
+}

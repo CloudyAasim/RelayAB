@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { PlanForm } from "./PlanForm";
+import type { PlanProviderOption } from "@/lib/plans/types";
 
 /**
  * "添加服务商" — opens the same editor used by the row actions.
@@ -13,7 +14,7 @@ import { PlanForm } from "./PlanForm";
  * The label matches the other three provider pages ("add service provider"),
  * while the dialog keeps its own title so it still says what it creates: a plan.
  */
-export function CreatePlanButton() {
+export function CreatePlanButton({ providers }: { providers: PlanProviderOption[] }) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -30,6 +31,7 @@ export function CreatePlanButton() {
         wide
       >
         <PlanForm
+          providers={providers}
           onSaved={() => {
             setOpen(false);
             router.refresh();

@@ -16,6 +16,8 @@
  *
  * A key that is not bound to a plan has no business here: this route is not a
  * relay endpoint, and answering it with a vendor call would be inventing one.
+ * A local plan has no vendor to forward an unknown path to either; its
+ * forwarder answers 404 for anything outside the surfaces it serves.
  */
 import { authenticateBearer, reasonToHttp, resolveAuthHeader } from "@/lib/auth/apikey";
 import { proxyError } from "@/lib/proxy/errors";
@@ -40,7 +42,7 @@ async function handle(req: Request): Promise<Response> {
   return proxyError(
     404,
     "not_found",
-    "No such endpoint. This path only serves keys bound to a subscription plan.",
+    "No such endpoint. This path only serves keys bound to a plan.",
   );
 }
 

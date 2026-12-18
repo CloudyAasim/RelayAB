@@ -28,7 +28,7 @@ import { UsageBarChart } from "@/components/usage/UsageBarChart";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { Card } from "@/components/ui/Card";
 import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
-import { upstreamsOf } from "@/lib/plans/types";
+import { upstreamsOf, isLocalPlan } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
@@ -100,29 +100,28 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   );
 
   // Quotas are read concurrently: one vendor round trip each, and a slow plan
-  // should not delay the cards that already answered.
-  const quotas = await Promise.all(
-    visible.map(async (plan) => {
-      const q = await readPlanQuota(plan);
-      return [plan.id, q] as const;
-    }),
-  );
-  const quotaByPlan = new Map<string, PlanQuotaView>(
-    quotas.map(([id, q]) => [
-      id,
-      {
-        ok: q.ok,
-        path: q.path,
-        windows: q.windows,
-        unparsed: q.unparsed,
-        rawBody: q.rawBody,
-      },
-    ]),
+  // should not delay the cards that already answered. A local plan has no
+  // vendor to ask — its card shows no quota panel at all.
+  const quotaByPlan = new Map<string, PlanQuotaView>();
+  await Promise.all(
+    visible
+      .filter((plan) => !isLocalPlan(plan))
+      .map(async (plan) => {
+        const q = await readPlanQuota(plan);
+        quotaByPlan.set(plan.id, {
+          ok: q.ok,
+          path: q.path,
+          windows: q.windows,
+          unparsed: q.unparsed,
+          rawBody: q.rawBody,
+        });
+      }),
   );
 
   const kindLabels: Record<string, string> = {
     minimax: t("admin.plans.kind.minimax"),
     custom: t("admin.plans.kind.custom"),
+    local: t("admin.plans.kind.local"),
   };
 
   const cardLabels = {
@@ -147,6 +146,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
     keyExpires: t("dashboard.plans.keyExpires"),
     keyLastUsed: t("dashboard.plans.keyLastUsed"),
     keyNeverUsed: t("dashboard.plans.keyNeverUsed"),
+    modelName: t("dashboard.plans.modelName"),
     // The vendor keys its windows by internal group names. A reader is not
     // expected to know that `general` means text and `video` means video
     // generation, so each known group is named; an unknown one falls back to
@@ -229,12 +229,22 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                 ];
               });
 
+              const local = isLocalPlan(plan);
+              const planNotes = local
+                ? {
+                    ...notes,
+                    billing: t("dashboard.plans.localBilling"),
+                    client: t("dashboard.plans.localClient", { model: plan.localModel ?? "" }),
+                  }
+                : notes;
+
               return (
                 <PlanCard
                   key={plan.id}
                   name={plan.name}
                   id={plan.id}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
+                  modelName={local ? plan.localModel : undefined}
                   quota={quotaByPlan.get(plan.id) ?? null}
                   keyCount={(planKeys.get(plan.id) ?? []).length}
                   keys={planKeys.get(plan.id) ?? []}
@@ -276,7 +286,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                   }
                   endpoints={endpoints}
                   labels={cardLabels}
-                  notes={notes}
+                  notes={planNotes}
                 />
               );
             })}

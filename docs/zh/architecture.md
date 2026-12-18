@@ -72,7 +72,7 @@
 | 框架 | Next.js 15 App Router | Server Actions / Route Handlers 同源；SSR 友好 |
 | 数据存储 | **本机 SQLite 文件**（Node 24 内置 `node:sqlite`）；托管环境可切 Upstash REST | 自托管零外部依赖：没有服务要装、没有端口、没有密码，备份就是复制文件；唯一约束与外键改由数据库保证 |
 | 认证 | iron-session + bcryptjs | 轻量、Edge 兼容、无外部依赖；bcryptjs 纯 JS |
-| 上游 Key 加密 | AES-256-GCM，主密钥从 env | 标准做法；与 TokenPlan 思路一致 |
+| 上游 Key 加密 | AES-256-GCM，主密钥从 env | 标准做法；与 MPlan 思路一致 |
 | AI 代理 | 自写代理层（`src/lib/proxy/*`） | 直接控制 SSE 分帧、协议转换与 baseURL；不依赖第三方 SDK |
 | UI | Tailwind CSS + 自写组件 | 体积小、可控；不引入 shadcn 减少认知负担 |
 | 测试 | Vitest + Playwright | Vitest 与 Vite/Turbopack 集成好；Playwright 覆盖登录与响应式回归 |

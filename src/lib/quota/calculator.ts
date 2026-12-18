@@ -31,9 +31,16 @@ import type { ApiKey, UsageLog, User } from "../db/types";
  * The other reasons (disabled, expired) are already enforced in
  * `lib/auth/apikey.ts`. This function only adds a defensive double-check.
  */
-export function shouldRejectBeforeRequest(user: Pick<User, "quotaType" | "quotaLimit" | "quotaUsed">): false | {
+export function shouldRejectBeforeRequest(
+  user: Pick<User, "quotaType" | "quotaLimit" | "quotaUsed">,
+  apiKey?: Pick<ApiKey, "planId">,
+): false | {
   reason: "quota_exceeded_credits" | "quota_exceeded_tokens";
 } {
+  // Plan keys never draw on the relay pool — the plan is what pays for the
+  // call — so an exhausted relay balance must not lock the account out of it.
+  // The same rule `checkKeyStatus` applies.
+  if (apiKey?.planId) return false;
   if (user.quotaType === "credits" && user.quotaUsed >= user.quotaLimit) {
     return { reason: "quota_exceeded_credits" };
   }

@@ -17,7 +17,7 @@
  *
  * A model the plan does not include is still returned — as `0/0` with
  * `current_*_remaining_percent: 100`. Rendering that percentage is how a
- * Token Plan Plus came to advertise 100% video quota while every video call was
+ * MPlan Plus came to advertise 100% video quota while every video call was
  * rejected with "usage limit exceeded". `current_interval_status` /
  * `current_weekly_status` are the discriminator: `1` is an ordinary window,
  * `3` means "not in this plan" (the same meaning the vendor's own CLI fix
@@ -35,7 +35,7 @@
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
 import { planRequestHeaders, resolvePlanTarget, type PlanTarget } from "./proxy";
-import { defaultUpstream, upstreamsOf, type Plan, type PlanUpstream } from "./types";
+import { defaultUpstream, isLocalPlan, upstreamsOf, type Plan, type PlanUpstream } from "./types";
 
 /** `current_*_status` value meaning "this plan does not include the model". */
 export const PLAN_STATUS_NOT_INCLUDED = 3;
@@ -170,6 +170,13 @@ export async function readPlanQuota(
   /** Which upstream to probe; defaults to the catch-all (or the first). */
   upstream?: PlanUpstream,
 ): Promise<PlanQuota> {
+  // A local plan has no vendor account and no upstream address to ask; its
+  // traffic is served by this deployment's providers, whose balances are not
+  // this plan's quota. Answer "nothing to read" without a fetch rather than
+  // asking an empty address and reporting a transport error.
+  if (isLocalPlan(plan)) {
+    return { ok: true, status: 200, latencyMs: 0, path: "", windows: [], unparsed: false };
+  }
   const chosen = upstream ?? defaultUpstream(upstreamsOf(plan));
   const probePath = (chosen?.probePath || plan.probePath || "/v1/token_plan/remains").trim();
 

@@ -9,6 +9,7 @@
 
 import { recordUsage } from "../../db/usage";
 import { extractCacheBuckets, type CacheBuckets } from "../../quota/rates";
+import { planProviderId } from "../../plans/usage";
 import type { ApiKey, Provider } from "../../db/types";
 import type { StreamUsage } from "../types";
 
@@ -58,7 +59,9 @@ export async function recordFailure(args: {
   await recordUsage({
     apiKeyId: args.apiKey.id,
     userId: args.apiKey.userId,
-    providerId: args.provider.id,
+    // A failed plan call stays on the plan's ledger, like a successful one, so
+    // it cannot leak into the ordinary-usage totals keyed by provider id.
+    providerId: args.apiKey.planId ? planProviderId(args.apiKey.planId) : args.provider.id,
     model: args.model,
     upstreamModel: args.upstreamModel,
     promptTokens: 0,

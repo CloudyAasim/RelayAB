@@ -4,6 +4,13 @@
  * GET    /api/admin/plans/[id]
  * PATCH  /api/admin/plans/[id] → edit fields; a blank apiKey keeps the stored one
  * DELETE /api/admin/plans/[id]
+ *
+ * A patch is applied field by field, so a panel that only knows about half the
+ * shape cannot blank the other half by omission: an absent `localModel` or `pool`
+ * leaves the stored value alone, and an absent `apiKey` keeps the stored
+ * credential. Switching a row between the passthrough and local shapes is
+ * validated in `updatePlan`, which is where the requirements of each shape are
+ * known.
  */
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth/session";
@@ -13,6 +20,7 @@ import {
   PlanValidationError,
   toPublicPlan,
   updatePlan,
+  type PlanPoolInput,
   type PlanUpstreamInput,
 } from "@/lib/db/plans";
 import type { PlanKind } from "@/lib/plans/types";
@@ -80,6 +88,11 @@ export async function PATCH(
       ...(Array.isArray(body.upstreams)
         ? { upstreams: body.upstreams as PlanUpstreamInput[] }
         : {}),
+      // Same rule for a local plan's own two fields. A blank `localModel` is
+      // passed through rather than ignored, so the error names the field the
+      // operator emptied instead of silently keeping the old name.
+      ...(typeof body.localModel === "string" ? { localModel: body.localModel } : {}),
+      ...(Array.isArray(body.pool) ? { pool: body.pool as PlanPoolInput[] } : {}),
     });
     if (!plan) {
       return NextResponse.json(

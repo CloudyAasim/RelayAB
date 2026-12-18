@@ -10,7 +10,13 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
-import { PLAN_KINDS, normalizeHost, type PlanKind, type PublicPlan } from "@/lib/plans/types";
+import {
+  PLAN_KINDS,
+  normalizeHost,
+  type PlanKind,
+  type PlanProviderOption,
+  type PublicPlan,
+} from "@/lib/plans/types";
 import { Activity, Plus, Save, Trash2 } from "lucide-react";
 import { ProbeFailureText, ProbeResult } from "./ProbeResult";
 import { runProbe, type ProbeFailure, type ProbeResultData } from "./probe-client";
@@ -28,6 +34,18 @@ interface UpstreamRow {
   probePath: string;
 }
 
+/** One row of a local plan's pool, as the form edits it. */
+interface PoolRow {
+  /** React list key, stable across add/remove; never sent. */
+  key: string;
+  /** The stored id, when the row came from the server. */
+  id?: string;
+  providerId: string;
+  model: string;
+  /** Kept as text so an empty box stays empty rather than becoming 0. */
+  weight: string;
+}
+
 interface RowProbe {
   busy: boolean;
   result: ProbeResultData | null;
@@ -38,6 +56,8 @@ interface RowProbe {
 interface Props {
   /** Present → edit mode (PATCH); absent → create mode (POST). */
   plan?: PublicPlan;
+  /** The providers and their client models the pool editor can pick from. */
+  providers: PlanProviderOption[];
   onSaved?: () => void;
 }
 
@@ -70,23 +90,47 @@ function seedRows(plan?: PublicPlan): UpstreamRow[] {
   ];
 }
 
+/**
+ * The pool a local plan starts with.
+ *
+ * An empty pool on an existing row (a hand-edited database, or a plan that was
+ * just switched to local) still gets one blank row: a table with no rows gives
+ * the operator nothing to fill in and no remove button to reason about.
+ */
+function seedPool(plan?: PublicPlan): PoolRow[] {
+  const stored = plan?.pool ?? [];
+  if (stored.length > 0) {
+    return stored.map((entry, index) => ({
+      key: entry.id || `pool-${index}`,
+      id: entry.id,
+      providerId: entry.providerId,
+      model: entry.model,
+      weight: String(entry.weight),
+    }));
+  }
+  return [{ key: "default", providerId: "", model: "", weight: "1" }];
+}
+
 const EMPTY_PROBE: RowProbe = { busy: false, result: null, failure: null };
 
 /**
- * Editor for one plan: a table of gateway hosts → vendor addresses, plus the
- * vendor key and the priority.
+ * Editor for one plan.
  *
- * The table exists because a vendor splits its own protocol across hosts — Code
- * traffic goes to `agent.minimax.cn/mavis/…`, plain API traffic to
- * `api.minimax.com` — and the same credential is accepted by one and refused by
- * the other. A plan therefore maps each of this deployment's domains onto the
- * vendor surface that domain should reach; the client dials a domain it was
- * given and the gateway forwards verbatim to whatever that domain is bound to.
+ * A passthrough plan is a table of gateway hosts → vendor addresses, plus the
+ * vendor key and the priority. The table exists because a vendor splits its own
+ * protocol across hosts — Code traffic goes to `agent.minimax.cn/mavis/…`, plain
+ * API traffic to `api.minimax.com` — and the same credential is accepted by one
+ * and refused by the other. The probe button sends the *unsaved* values of its
+ * own row, so a wrong address or key is caught before the row exists.
  *
- * The probe button sends the *unsaved* values of its own row, so a wrong address
- * or key is caught before the row exists.
+ * A local plan is the other shape: it names a model of its own (`localModel`)
+ * and spreads calls over a pool of `(provider, model)` pairs. The editor hides
+ * the address table and the vendor key for it, since a local plan has neither,
+ * and shows the pool instead. Every pair is a provider plus one of that
+ * provider's client models, so two providers serving the same model name are
+ * two distinct rows.
  */
-export function PlanForm({ plan, onSaved }: Props) {
+export function PlanForm({ plan, providers, onSaved }: Props) {
   const t = useT();
   const router = useRouter();
   const editing = Boolean(plan);
@@ -94,6 +138,8 @@ export function PlanForm({ plan, onSaved }: Props) {
   const [name, setName] = useState(plan?.name ?? "");
   const [kind, setKind] = useState<PlanKind>(plan?.kind ?? "minimax");
   const [rows, setRows] = useState<UpstreamRow[]>(() => seedRows(plan));
+  const [localModel, setLocalModel] = useState(plan?.localModel ?? "");
+  const [poolRows, setPoolRows] = useState<PoolRow[]>(() => seedPool(plan));
   const [apiKey, setApiKey] = useState("");
   const [priority, setPriority] = useState(String(plan?.priority ?? 1));
   const [enabled, setEnabled] = useState(plan?.enabled ?? true);
@@ -105,6 +151,9 @@ export function PlanForm({ plan, onSaved }: Props) {
   // New rows get a key the seeded ones cannot collide with: a stored row's key
   // is its id, and ids come from the server.
   const nextRowKey = useRef(0);
+  const nextPoolKey = useRef(0);
+
+  const local = kind === "local";
 
   function updateRow(key: string, patch: Partial<UpstreamRow>) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -148,46 +197,121 @@ export function PlanForm({ plan, onSaved }: Props) {
     setProbe(row.key, { busy: false, result: outcome.result });
   }
 
+  function updatePoolRow(key: string, patch: Partial<PoolRow>) {
+    setPoolRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  }
+
+  function changePoolProvider(key: string, providerId: string) {
+    const models = providers.find((p) => p.id === providerId)?.models ?? [];
+    setPoolRows((prev) =>
+      prev.map((row) => {
+        if (row.key !== key) return row;
+        // Keeping a model the new provider does not serve would submit a pair
+        // the server refuses; snap to its first model instead.
+        const model = models.includes(row.model) ? row.model : models[0] ?? "";
+        return { ...row, providerId, model };
+      }),
+    );
+  }
+
+  function addPoolRow() {
+    const key = `new-pool-${nextPoolKey.current++}`;
+    setPoolRows((prev) => [...prev, { key, providerId: "", model: "", weight: "1" }]);
+  }
+
+  function removePoolRow(key: string) {
+    setPoolRows((prev) => (prev.length === 1 ? prev : prev.filter((row) => row.key !== key)));
+  }
+
   async function save() {
     setSaved(false);
 
-    // A row the operator added and never filled in is not an address; one with
-    // a host but no address is a mistake worth naming.
-    const kept = rows.filter((row) => row.host.trim() || row.baseUrl.trim());
-    if (kept.length === 0) {
-      setError(t("admin.plans.upstreams.required"));
-      return;
-    }
-    const incomplete = kept.findIndex((row) => !row.baseUrl.trim());
-    if (incomplete !== -1) {
-      setError(t("admin.plans.upstreams.incomplete", { index: incomplete + 1 }));
-      return;
+    const payload: Record<string, unknown> = {
+      name,
+      kind,
+      priority: Number(priority) || 1,
+      enabled,
+    };
+
+    if (local) {
+      const wantedModel = localModel.trim();
+      if (!wantedModel) {
+        setError(t("admin.plans.localModel.required"));
+        return;
+      }
+      // A row the operator added and never filled in is not an entry; one with
+      // only half a pair is a mistake worth naming.
+      const keptPool = poolRows.filter((row) => row.providerId || row.model);
+      if (keptPool.length === 0) {
+        setError(t("admin.plans.pool.required"));
+        return;
+      }
+      const incomplete = keptPool.findIndex((row) => !row.providerId || !row.model);
+      if (incomplete !== -1) {
+        setError(t("admin.plans.pool.incomplete", { index: incomplete + 1 }));
+        return;
+      }
+      // Two rows with the same pair would let one shadow the other in the
+      // rotation; the server refuses it, so name it here before sending.
+      const seen = new Set<string>();
+      const duplicate = keptPool.findIndex((row) => {
+        const pair = `${row.providerId}\u0000${row.model}`;
+        if (seen.has(pair)) return true;
+        seen.add(pair);
+        return false;
+      });
+      if (duplicate !== -1) {
+        setError(t("admin.plans.pool.duplicate", { index: duplicate + 1 }));
+        return;
+      }
+      const weights = keptPool.map((row) => {
+        // An empty box is the default share (1), not a parked entry.
+        const value = row.weight.trim() === "" ? 1 : Number(row.weight);
+        return Number.isFinite(value) ? value : 0;
+      });
+      if (!weights.some((w) => w > 0)) {
+        setError(t("admin.plans.pool.weight.required"));
+        return;
+      }
+      payload.localModel = wantedModel;
+      payload.pool = keptPool.map((row, index) => ({
+        ...(row.id ? { id: row.id } : {}),
+        providerId: row.providerId,
+        model: row.model,
+        weight: weights[index],
+      }));
+    } else {
+      // A row the operator added and never filled in is not an address; one with
+      // a host but no address is a mistake worth naming.
+      const kept = rows.filter((row) => row.host.trim() || row.baseUrl.trim());
+      if (kept.length === 0) {
+        setError(t("admin.plans.upstreams.required"));
+        return;
+      }
+      const incomplete = kept.findIndex((row) => !row.baseUrl.trim());
+      if (incomplete !== -1) {
+        setError(t("admin.plans.upstreams.incomplete", { index: incomplete + 1 }));
+        return;
+      }
+
+      // `POST` still has to carry a top-level address; `baseUrl` has always
+      // meant the catch-all's, so it is derived from that row rather than
+      // invented here.
+      const primary = kept.find((row) => !normalizeHost(row.host)) ?? kept[0];
+      payload.baseUrl = primary.baseUrl.trim();
+      payload.upstreams = kept.map((row) => ({
+        ...(row.id ? { id: row.id } : {}),
+        host: row.host.trim(),
+        baseUrl: row.baseUrl.trim(),
+        ...(row.probePath.trim() ? { probePath: row.probePath.trim() } : {}),
+      }));
+      // Blank key in edit mode means "keep the stored one".
+      if (apiKey || !editing) payload.apiKey = apiKey;
     }
 
     setBusy(true);
     setError(null);
     try {
-      // `POST` still has to carry a top-level address; `baseUrl` has always
-      // meant the catch-all's, so it is derived from that row rather than
-      // invented here.
-      const primary = kept.find((row) => !normalizeHost(row.host)) ?? kept[0];
-
-      const payload: Record<string, unknown> = {
-        name,
-        kind,
-        baseUrl: primary.baseUrl.trim(),
-        priority: Number(priority) || 1,
-        enabled,
-        upstreams: kept.map((row) => ({
-          ...(row.id ? { id: row.id } : {}),
-          host: row.host.trim(),
-          baseUrl: row.baseUrl.trim(),
-          ...(row.probePath.trim() ? { probePath: row.probePath.trim() } : {}),
-        })),
-      };
-      // Blank key in edit mode means "keep the stored one".
-      if (apiKey || !editing) payload.apiKey = apiKey;
-
       const res = await fetch(
         editing ? `/api/admin/plans/${plan!.id}` : "/api/admin/plans",
         {
@@ -235,117 +359,232 @@ export function PlanForm({ plan, onSaved }: Props) {
         </Select>
       </div>
 
-      <div>
-        <p className="flex items-center gap-1 text-sm font-medium text-foreground">
-          {t("admin.plans.upstreams")}
-          <InfoHint
-            text={
-              <>
-                {t("admin.plans.upstreams.hint")}
-                <br />
-                {t("admin.plans.baseUrl.hint")}
-              </>
-            }
-            label={t("admin.plans.upstreams")}
+      {local ? (
+        <>
+          <Input
+            label={t("admin.plans.localModel")}
+            labelHint={t("admin.plans.localModel.hint")}
+            value={localModel}
+            onChange={(e) => setLocalModel(e.target.value)}
+            placeholder="web-translate"
+            spellCheck={false}
+            className="font-mono"
           />
-        </p>
-      </div>
 
-      <div className="space-y-3">
-        {rows.map((row, index) => {
-          const probe = probes[row.key] ?? EMPTY_PROBE;
-          const host = normalizeHost(row.host);
-          return (
-            <div key={row.key} className="space-y-3 rounded-md border border-border p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="grid flex-1 grid-cols-2 gap-3">
-                  <Input
-                    label={t("admin.plans.upstream.host")}
-                    labelHint={t("admin.plans.upstream.host.hint")}
-                    value={row.host}
-                    onChange={(e) => updateRow(row.key, { host: e.target.value })}
-                    placeholder="agent.example.com"
-                    spellCheck={false}
-                  />
-                  <Input
-                    label={t("admin.plans.upstream.baseUrl")}
-                    value={row.baseUrl}
-                    onChange={(e) => updateRow(row.key, { baseUrl: e.target.value })}
-                    placeholder="https://agent.minimax.cn"
-                    spellCheck={false}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="mt-6 shrink-0"
-                  disabled={rows.length === 1}
-                  aria-label={t("admin.plans.upstream.remove")}
-                  title={t("admin.plans.upstream.remove")}
-                  onClick={() => removeRow(row.key)}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </div>
+          <div>
+            <p className="flex items-center gap-1 text-sm font-medium text-foreground">
+              {t("admin.plans.pool")}
+              <InfoHint text={t("admin.plans.pool.hint")} label={t("admin.plans.pool")} />
+            </p>
+          </div>
 
-              {/* What a client is actually configured with. Derived from the
-                  row so an operator never has to assemble the URL by hand. */}
-              <p className="text-xs text-muted-foreground">
-                {host
-                  ? t("admin.plans.upstream.clientUrl", { url: `https://${host}/v1` })
-                  : t("admin.plans.upstream.catchAll")}
-              </p>
-
-              <div className="space-y-2">
-                <Textarea
-                  label={t("admin.plans.probePath")}
-                  labelHint={t("admin.plans.probePath.hint")}
-                  value={row.probePath}
-                  onChange={(e) => updateRow(row.key, { probePath: e.target.value })}
-                  rows={1}
-                  spellCheck={false}
-                  placeholder={DEFAULT_PROBE_PATH}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  loading={probe.busy}
-                  onClick={() => probeRow(row)}
-                >
-                  <Activity className="mr-1.5 h-4 w-4" />
-                  {t("admin.plans.probe")}
-                </Button>
-              </div>
-
-              {probe.failure && <ProbeFailureText failure={probe.failure} />}
-              {probe.result && <ProbeResult result={probe.result} />}
-
-              <p className="text-xs text-muted-foreground">
-                {index + 1} / {rows.length}
-              </p>
+          {providers.length === 0 ? (
+            <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
+              {t("admin.plans.pool.noProviders")}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {poolRows.map((row, index) => {
+                const provider = providers.find((p) => p.id === row.providerId);
+                const models = provider?.models ?? [];
+                const providerMissing = Boolean(row.providerId) && !provider;
+                const modelMissing = Boolean(row.model) && !models.includes(row.model);
+                return (
+                  <div
+                    key={row.key}
+                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_auto] items-end gap-3 rounded-md border border-border p-3"
+                  >
+                    <Select
+                      id={`pool-provider-${row.key}`}
+                      label={t("admin.plans.pool.provider")}
+                      value={row.providerId}
+                      onChange={(e) => changePoolProvider(row.key, e.target.value)}
+                    >
+                      <option value="">{t("admin.plans.pool.provider.placeholder")}</option>
+                      {providers.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.enabled
+                            ? p.name
+                            : t("admin.plans.pool.providerDisabled", { name: p.name })}
+                        </option>
+                      ))}
+                      {providerMissing && (
+                        <option value={row.providerId}>
+                          {t("admin.plans.pool.providerMissing", { id: row.providerId })}
+                        </option>
+                      )}
+                    </Select>
+                    <Select
+                      id={`pool-model-${row.key}`}
+                      label={t("admin.plans.pool.model")}
+                      value={row.model}
+                      disabled={!row.providerId}
+                      onChange={(e) => updatePoolRow(row.key, { model: e.target.value })}
+                    >
+                      <option value="">{t("admin.plans.pool.model.placeholder")}</option>
+                      {models.map((model) => (
+                        <option key={model} value={model}>
+                          {model}
+                        </option>
+                      ))}
+                      {modelMissing && (
+                        <option value={row.model}>
+                          {t("admin.plans.pool.modelMissing", { model: row.model })}
+                        </option>
+                      )}
+                    </Select>
+                    <Input
+                      id={`pool-weight-${row.key}`}
+                      label={t("admin.plans.pool.weight")}
+                      type="number"
+                      min={0}
+                      step="any"
+                      value={row.weight}
+                      onChange={(e) => updatePoolRow(row.key, { weight: e.target.value })}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="shrink-0"
+                      disabled={poolRows.length === 1}
+                      aria-label={t("admin.plans.pool.remove")}
+                      title={t("admin.plans.pool.remove")}
+                      onClick={() => removePoolRow(row.key)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                    <p className="col-span-4 text-xs text-muted-foreground">
+                      {index + 1} / {poolRows.length}
+                    </p>
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
-      </div>
+          )}
 
-      <Button type="button" variant="outline" size="sm" onClick={addRow}>
-        <Plus className="mr-1.5 h-4 w-4" />
-        {t("admin.plans.upstream.add")}
-      </Button>
+          {providers.length > 0 && (
+            <Button type="button" variant="outline" size="sm" onClick={addPoolRow}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              {t("admin.plans.pool.add")}
+            </Button>
+          )}
+        </>
+      ) : (
+        <>
+          <div>
+            <p className="flex items-center gap-1 text-sm font-medium text-foreground">
+              {t("admin.plans.upstreams")}
+              <InfoHint
+                text={
+                  <>
+                    {t("admin.plans.upstreams.hint")}
+                    <br />
+                    {t("admin.plans.baseUrl.hint")}
+                  </>
+                }
+                label={t("admin.plans.upstreams")}
+              />
+            </p>
+          </div>
 
-      <Input
-        label={
-          editing
-            ? `${t("admin.plans.apiKey")} (${t("admin.providers.edit.leaveBlank")})`
-            : t("admin.plans.apiKey")
-        }
-        type="password"
-        value={apiKey}
-        onChange={(e) => setApiKey(e.target.value)}
-        placeholder={editing ? "••••••" : ""}
-      />
+          <div className="space-y-3">
+            {rows.map((row, index) => {
+              const probe = probes[row.key] ?? EMPTY_PROBE;
+              const host = normalizeHost(row.host);
+              return (
+                <div key={row.key} className="space-y-3 rounded-md border border-border p-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="grid flex-1 grid-cols-2 gap-3">
+                      <Input
+                        label={t("admin.plans.upstream.host")}
+                        labelHint={t("admin.plans.upstream.host.hint")}
+                        value={row.host}
+                        onChange={(e) => updateRow(row.key, { host: e.target.value })}
+                        placeholder="agent.example.com"
+                        spellCheck={false}
+                      />
+                      <Input
+                        label={t("admin.plans.upstream.baseUrl")}
+                        value={row.baseUrl}
+                        onChange={(e) => updateRow(row.key, { baseUrl: e.target.value })}
+                        placeholder="https://agent.minimax.cn"
+                        spellCheck={false}
+                      />
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="mt-6 shrink-0"
+                      disabled={rows.length === 1}
+                      aria-label={t("admin.plans.upstream.remove")}
+                      title={t("admin.plans.upstream.remove")}
+                      onClick={() => removeRow(row.key)}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  {/* What a client is actually configured with. Derived from the
+                      row so an operator never has to assemble the URL by hand. */}
+                  <p className="text-xs text-muted-foreground">
+                    {host
+                      ? t("admin.plans.upstream.clientUrl", { url: `https://${host}/v1` })
+                      : t("admin.plans.upstream.catchAll")}
+                  </p>
+
+                  <div className="space-y-2">
+                    <Textarea
+                      label={t("admin.plans.probePath")}
+                      labelHint={t("admin.plans.probePath.hint")}
+                      value={row.probePath}
+                      onChange={(e) => updateRow(row.key, { probePath: e.target.value })}
+                      rows={1}
+                      spellCheck={false}
+                      placeholder={DEFAULT_PROBE_PATH}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      loading={probe.busy}
+                      onClick={() => probeRow(row)}
+                    >
+                      <Activity className="mr-1.5 h-4 w-4" />
+                      {t("admin.plans.probe")}
+                    </Button>
+                  </div>
+
+                  {probe.failure && <ProbeFailureText failure={probe.failure} />}
+                  {probe.result && <ProbeResult result={probe.result} />}
+
+                  <p className="text-xs text-muted-foreground">
+                    {index + 1} / {rows.length}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          <Button type="button" variant="outline" size="sm" onClick={addRow}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            {t("admin.plans.upstream.add")}
+          </Button>
+
+          <Input
+            label={
+              editing
+                ? `${t("admin.plans.apiKey")} (${t("admin.providers.edit.leaveBlank")})`
+                : t("admin.plans.apiKey")
+            }
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={editing ? "••••••" : ""}
+          />
+        </>
+      )}
 
       <div className="grid grid-cols-2 gap-4">
         <Input

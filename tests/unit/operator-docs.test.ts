@@ -500,7 +500,7 @@ describe("the outline", () => {
       "media",
       // A subscription plan is its own chapter: it forwards a whole upstream
       // account verbatim rather than shaping a model call, so it is documented
-      // where a client author wiring a Token Plan looks, not under models.
+      // where a client author wiring an MPlan looks, not under models.
       "plans",
       "vectors",
       "catalog",

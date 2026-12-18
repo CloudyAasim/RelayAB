@@ -43,6 +43,13 @@ export async function proxyAnthropicSurface(args: {
   user: User;
   signal?: AbortSignal;
   deps?: ProxyDeps;
+  /**
+   * The row to serve this request from.
+   *
+   * Absent means "pick one" — the usual case. It is passed when the caller has
+   * already chosen one: a local plan's pool entry.
+   */
+  provider?: Provider;
 }): Promise<ProxyResult> {
   const { req, apiKey, user, signal, deps } = args;
   const model = typeof req.model === "string" ? req.model : "";
@@ -50,8 +57,9 @@ export async function proxyAnthropicSurface(args: {
     return { ok: false, status: 400, error: { code: "missing_model", message: "model is required" } };
   }
 
-  // The row this surface picks: the ones that answer this surface.
-  const candidates = await findAnthropicProvidersForModel(model);
+  // The row this surface picks: the ones that answer this surface, or the one
+  // the caller fixed for this request.
+  const candidates = args.provider ? [args.provider] : await findAnthropicProvidersForModel(model);
   const provider: Provider | undefined = candidates[0];
   const face = provider ? providerFaces(provider).anthropic : null;
   if (!provider || !face) {
@@ -91,12 +99,19 @@ export async function proxyAnthropicSurface(args: {
 
   // The vendor speaks no Anthropic. The checks the native path does for itself
   // are done here, because this path does not go through it.
-  const status = checkKeyStatus({ key: apiKey, user, requestedModel: model });
+  const status = checkKeyStatus({
+    key: apiKey,
+    user,
+    requestedModel: model,
+    // A local plan calls this surface with its plan key; the plan's own pool,
+    // not the relay's model whitelist, decides what it may reach.
+    allowPlanKey: true,
+  });
   if (!status.ok) {
     const http = reasonToHttp(status.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };
   }
-  const preFlight = shouldRejectBeforeRequest(user);
+  const preFlight = shouldRejectBeforeRequest(user, apiKey);
   if (preFlight) {
     const http = reasonToHttp(preFlight.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };

@@ -1,19 +1,34 @@
 /**
  * src/lib/db/plans.ts
  *
- * Repository for **plans** — credentialed upstream subscription accounts
- * (MiniMax Token Plan / M Plan, and anything else shaped the same way). A plan
- * is not a model provider and not a media provider: requests are not routed by
- * model name and nothing is charged per call. The whole row exists so the
- * proxy can put a real vendor credential on a verbatim request.
+ * Repository for **plans**. A plan is what a client dials with a plan key, and
+ * it comes in two shapes (see `plans/types.ts` for the rule that tells them
+ * apart):
+ *
+ * - **Passthrough** (`minimax`, `custom`): a credentialed upstream subscription
+ *   account (MiniMax MPlan, and anything else shaped the same way). It is not a
+ *   model provider and not a media provider — nothing is routed by model name
+ *   and nothing is charged per call. The whole row exists so the proxy can put a
+ *   real vendor credential on a verbatim request.
+ * - **Local** (`local`): no vendor credential at all. It names a model of its own
+ *   (`local_model`) for clients to call and spreads those calls over the
+ *   `(provider, model)` pairs in `pool`, which go through this deployment's own
+ *   providers. Like every plan key it never spends the relay pool: tokens land
+ *   on the plan's ledger (`plan:<id>`, credits 0).
  *
  * Schema:
- *   TABLE plans → one row per account, key encrypted at rest
+ *   TABLE plans → one row per plan, vendor key encrypted at rest
  *
  * Design notes:
  * - The API key is encrypted with `encryptSecret` on write and only ever
  *   decrypted inside the proxy, never on the way to a client. `toPublicPlan`
  *   strips the ciphertext the same way `toPublicMediaProvider` does.
+ * - A local row stores `base_url` and `encrypted_api_key` as empty strings. That
+ *   is safe because only two places on the plan path ever call `decryptSecret`
+ *   (`plans/proxy.ts`, `plans/quota.ts`) and neither is reached for a local plan.
+ *   `encryptSecret("")` is deliberately *not* called: a zero-length plaintext
+ *   yields a blob `decryptSecret` would reject as malformed, so the empty string
+ *   is the honest representation of "this row has no credential".
  * - `probePath` is validated as a plain path here rather than trusted from the
  *   panel, because it is concatenated onto `baseUrl` when the admin clicks
  *   "probe" — the same origin/traversal checks the live proxy uses must hold.
@@ -21,19 +36,26 @@
  *   mirror for the catch-all row, so a row written before plans had several
  *   addresses still answers exactly as it did. `mirrorPrimary` is the single
  *   place that keeps the two in step — never write one without the other.
+ * - `pool` entries are checked against the providers that exist *right now*, via
+ *   `listProvidersFresh` — the writer's view, not the cached one. A
+ *   `(provider, model)` pair no provider serves would otherwise be saved happily
+ *   and only fail on the next real request, which is the worst place to find out.
  * - `node:sqlite` refuses to bind `undefined`, so defaults are filled in
  *   before the INSERT rather than left to SQL DEFAULTs.
  */
 import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
 import { getAll, getOne, rowToPlan, run, toDbBool, withTransaction } from "./sqlite";
+import { listProvidersFresh } from "./providers";
 import {
   PLAN_KINDS,
   defaultUpstream,
+  isLocalPlan,
   normalizeHost,
   upstreamsOf,
   type Plan,
   type PlanKind,
+  type PlanPoolEntry,
   type PlanUpstream,
   type PublicPlan,
 } from "../plans/types";
@@ -46,16 +68,30 @@ export interface PlanUpstreamInput {
   probePath?: string;
 }
 
+/** One `(provider, model)` pool row as the admin API accepts it. */
+export interface PlanPoolInput {
+  id?: string;
+  providerId: string;
+  model: string;
+  weight?: number;
+}
+
 export interface CreatePlanInput {
   name: string;
-  baseUrl: string;
-  apiKey: string;
+  /** Required for a passthrough plan, ignored (stored empty) for a local one. */
+  baseUrl?: string;
+  /** Required for a passthrough plan, ignored (stored empty) for a local one. */
+  apiKey?: string;
   kind?: PlanKind;
   enabled?: boolean;
   priority?: number;
   probePath?: string;
   /** Every address the plan answers on; omitted means "just `baseUrl`". */
   upstreams?: PlanUpstreamInput[];
+  /** The model name a local plan's clients call; required for `kind: "local"`. */
+  localModel?: string;
+  /** Where a local plan spreads its traffic; required for `kind: "local"`. */
+  pool?: PlanPoolInput[];
 }
 
 export interface UpdatePlanInput {
@@ -68,6 +104,10 @@ export interface UpdatePlanInput {
   probePath?: string;
   /** Replaces the whole table. Omitted means "leave it alone". */
   upstreams?: PlanUpstreamInput[];
+  /** Replaces the whole pool. Omitted means "leave it alone". */
+  pool?: PlanPoolInput[];
+  /** Replaces the client-facing model name. Omitted means "leave it alone". */
+  localModel?: string;
 }
 
 export class PlanValidationError extends Error {
@@ -173,6 +213,112 @@ function normalizeUpstreams(rows: PlanUpstreamInput[]): PlanUpstream[] {
 }
 
 /**
+ * Validate the `(provider, model)` pool an admin sent for a local plan.
+ *
+ * Every entry is checked against the providers that exist *right now*, through
+ * `listProvidersFresh` — the writer's view, not the cached one. A pair no
+ * provider serves would otherwise be saved happily and only fail on the next
+ * real request, which is the worst place to find out. The pair is the unit, not
+ * the model: the same client model served by two providers is two entries and
+ * both have to survive, or one would silently shadow the other.
+ *
+ * A `weight` of 0 or less is allowed and means "parked" — the entry stays in the
+ * table but is skipped when traffic is spread — so at least one entry has to be
+ * positive, or the plan would have nowhere to send anything.
+ */
+async function normalizePool(rows: PlanPoolInput[]): Promise<PlanPoolEntry[]> {
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new PlanValidationError(["pool must contain at least one provider/model pair"]);
+  }
+
+  const providers = await listProvidersFresh();
+  const byId = new Map(providers.map((p) => [p.id, p]));
+
+  const issues: string[] = [];
+  const pool: PlanPoolEntry[] = [];
+  const seen = new Set<string>();
+  const ids = new Set<string>();
+  for (const [index, row] of rows.entries()) {
+    const label = `pool[${index}]`;
+    const providerId = (row?.providerId ?? "").trim();
+    const model = (row?.model ?? "").trim();
+    if (!providerId) {
+      issues.push(`${label}.providerId is required`);
+      continue;
+    }
+    if (!model) {
+      issues.push(`${label}.model is required`);
+      continue;
+    }
+    const provider = byId.get(providerId);
+    if (!provider) {
+      issues.push(`${label}.providerId "${providerId}" does not exist`);
+      continue;
+    }
+    // A disabled provider is accepted: enabling and disabling one is a routine
+    // operational move, and refusing to save the plan would not stop traffic
+    // from reaching it later anyway. The forwarding path skips entries whose
+    // provider is gone or switched off.
+    if (!Object.prototype.hasOwnProperty.call(provider.modelMapping, model)) {
+      issues.push(`${label}: provider "${provider.name}" does not serve model "${model}"`);
+      continue;
+    }
+    // `\0` cannot occur in either half, so the pair cannot collide by
+    // concatenation the way `"a" + "bc"` and `"ab" + "c"` would.
+    const key = `${providerId}\u0000${model}`;
+    if (seen.has(key)) {
+      issues.push(`${label}: "${provider.name}" + "${model}" appears in the pool twice`);
+      continue;
+    }
+    seen.add(key);
+
+    // The rotation keeps one cursor per entry id, so two entries sharing an
+    // id would share a turn instead of each getting their own.
+    const id = typeof row.id === "string" && row.id ? row.id : `pool-${index}`;
+    if (ids.has(id)) {
+      issues.push(`${label}.id "${id}" is already used by another pool entry`);
+      continue;
+    }
+    ids.add(id);
+
+    // An omitted weight means the ordinary share (1); an explicit 0 or less
+    // parks the entry. Treating `undefined` as 0 would have parked every entry
+    // a minimal API client sent without a weight.
+    const requestedWeight = row.weight === undefined || row.weight === null ? 1 : Number(row.weight);
+    pool.push({
+      id,
+      providerId,
+      model,
+      weight: Number.isFinite(requestedWeight) && requestedWeight > 0 ? requestedWeight : 0,
+    });
+  }
+
+  if (issues.length === 0 && pool.every((entry) => entry.weight <= 0)) {
+    issues.push("pool must have at least one entry with a weight above 0");
+  }
+  if (issues.length > 0) throw new PlanValidationError(issues);
+  return pool;
+}
+
+/**
+ * The model name a local plan's clients call.
+ *
+ * Nothing else in the deployment defines it, so the only thing to check is that
+ * there is one at all: it is matched verbatim against the request's `model`, and
+ * an empty name would make the plan unreachable while still looking configured.
+ */
+function normalizeLocalModel(model: string | undefined): string {
+  const value = (model ?? "").trim();
+  if (!value) {
+    throw new PlanValidationError(["localModel is required for a local plan"]);
+  }
+  if (/[\u0000-\u001f]/.test(value)) {
+    throw new PlanValidationError([`localModel "${value}" must not contain control characters`]);
+  }
+  return value;
+}
+
+/**
  * Keep `base_url` / `probe_path` equal to the catch-all upstream's address.
  *
  * Those two columns predate the table and are still what a downgraded build
@@ -207,30 +353,50 @@ export function toPublicPlan(plan: Plan): PublicPlan {
 
 export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   const now = new Date().toISOString();
+  const kind = normalizeKind(input.kind);
   const probePath = normalizeProbePath(input.probePath);
-  const upstreams = upstreamsFor(input.upstreams, [
-    { id: "default", host: "", baseUrl: input.baseUrl, probePath },
-  ]);
-  const primary = mirrorPrimary(upstreams, { baseUrl: input.baseUrl, probePath });
+  const baseUrl = (input.baseUrl ?? "").trim();
+  const apiKey = (input.apiKey ?? "").trim();
+  const local = isLocalPlan({ kind });
+
+  // Which fields are required depends on the shape, so they are checked here
+  // rather than by the caller: the admin API accepts one body for both, and a
+  // passthrough row saved without an address would only fail on the next call.
+  const issues: string[] = [];
+  if (!local) {
+    if (!baseUrl) issues.push("baseUrl is required");
+    if (!apiKey) issues.push("apiKey is required");
+  }
+  if (issues.length > 0) throw new PlanValidationError(issues);
+
+  const upstreams = local
+    ? []
+    : upstreamsFor(input.upstreams, [{ id: "default", host: "", baseUrl, probePath }]);
+  const primary = mirrorPrimary(upstreams, { baseUrl: local ? "" : baseUrl, probePath });
+  const localModel = local ? normalizeLocalModel(input.localModel) : "";
+  const pool = local ? await normalizePool(input.pool ?? []) : [];
 
   const plan: Plan = {
     id: generateId(),
     name: input.name,
-    kind: normalizeKind(input.kind),
+    kind,
     baseUrl: primary.baseUrl,
-    encryptedApiKey: encryptSecret(input.apiKey),
+    encryptedApiKey: local ? "" : encryptSecret(apiKey),
     enabled: input.enabled ?? true,
     priority: input.priority ?? 1,
     probePath: primary.probePath,
     upstreams,
+    localModel,
+    pool,
     createdAt: now,
     updatedAt: now,
   };
 
   run(
     `INSERT INTO plans
-       (id, name, kind, base_url, encrypted_api_key, enabled, priority, probe_path, upstreams, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+       (id, name, kind, base_url, encrypted_api_key, enabled, priority, probe_path,
+        upstreams, local_model, pool, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       plan.id,
       plan.name,
@@ -241,6 +407,8 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
       plan.priority,
       plan.probePath,
       JSON.stringify(upstreams),
+      localModel,
+      JSON.stringify(pool),
       plan.createdAt,
       plan.updatedAt,
     ],
@@ -252,40 +420,77 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
   const existing = await getPlanById(id);
   if (!existing) return null;
 
+  const kind = patch.kind === undefined ? existing.kind : normalizeKind(patch.kind);
+  const local = isLocalPlan({ kind });
+
+  // Turning a local plan back into a passthrough one has to bring the address and
+  // the credential with it. Accepting the patch without them would leave a row
+  // that looks configured, holds no upstream, and answers `plan_unavailable` on
+  // every call — the kind of row nobody notices until a client is already down.
+  if (!local && isLocalPlan(existing)) {
+    const issues: string[] = [];
+    if (patch.upstreams === undefined && !(patch.baseUrl ?? "").trim()) {
+      issues.push("baseUrl is required when switching a local plan back to passthrough");
+    }
+    if (!patch.apiKey) {
+      issues.push("apiKey is required when switching a local plan back to passthrough");
+    }
+    if (issues.length > 0) throw new PlanValidationError(issues);
+  }
+
   // A patch that changes `baseUrl` without a new table is editing the
   // catch-all's address — that is what those two fields have always meant.
-  // Rows bound to a host are left where they are.
-  let upstreams = upstreamsOf(existing);
-  if (patch.upstreams !== undefined) {
-    upstreams = normalizeUpstreams(patch.upstreams);
-  } else if (patch.baseUrl !== undefined || patch.probePath !== undefined) {
-    const primary = defaultUpstream(upstreams);
-    upstreams = upstreams.map((u) =>
-      u === primary
-        ? {
-            ...u,
-            baseUrl: (patch.baseUrl ?? u.baseUrl).trim(),
-            ...(patch.probePath === undefined ? {} : { probePath: normalizeProbePath(patch.probePath) }),
-          }
-        : u,
-    );
+  // Rows bound to a host are left where they are. A local plan has no address
+  // table at all, so none of this applies to it.
+  let upstreams = local ? [] : upstreamsOf(existing);
+  if (!local) {
+    if (patch.upstreams !== undefined) {
+      upstreams = normalizeUpstreams(patch.upstreams);
+    } else if (patch.baseUrl !== undefined || patch.probePath !== undefined) {
+      const primary = defaultUpstream(upstreams);
+      upstreams = upstreams.map((u) =>
+        u === primary
+          ? {
+              ...u,
+              baseUrl: (patch.baseUrl ?? u.baseUrl).trim(),
+              ...(patch.probePath === undefined ? {} : { probePath: normalizeProbePath(patch.probePath) }),
+            }
+          : u,
+      );
+    }
   }
 
   const primary = mirrorPrimary(upstreams, {
-    baseUrl: patch.baseUrl ?? existing.baseUrl,
+    baseUrl: local ? "" : patch.baseUrl ?? existing.baseUrl,
     probePath: patch.probePath === undefined ? existing.probePath : normalizeProbePath(patch.probePath),
   });
+
+  // The pool is only re-validated when the patch carries one. A rename would
+  // otherwise start failing because a provider was deleted in the meantime, and
+  // the request path skips entries whose provider is gone or switched off anyway.
+  // A patch that *does* carry one gets the same check `createPlan` runs.
+  const localModel = local ? normalizeLocalModel(patch.localModel ?? existing.localModel) : "";
+  const pool = local
+    ? patch.pool === undefined
+      ? existing.pool ?? []
+      : await normalizePool(patch.pool)
+    : [];
+  if (local && pool.length === 0) {
+    throw new PlanValidationError(["pool must contain at least one provider/model pair"]);
+  }
 
   const merged: Plan = {
     ...existing,
     name: patch.name ?? existing.name,
-    kind: patch.kind === undefined ? existing.kind : normalizeKind(patch.kind),
+    kind,
     baseUrl: primary.baseUrl,
-    encryptedApiKey: patch.apiKey ? encryptSecret(patch.apiKey) : existing.encryptedApiKey,
+    encryptedApiKey: local ? "" : patch.apiKey ? encryptSecret(patch.apiKey) : existing.encryptedApiKey,
     enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
     priority: patch.priority ?? existing.priority,
     probePath: primary.probePath,
     upstreams,
+    localModel,
+    pool,
     updatedAt: new Date().toISOString(),
   };
 
@@ -293,7 +498,8 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
   run(
     `UPDATE plans SET
        name = ?, kind = ?, base_url = ?, encrypted_api_key = ?,
-       enabled = ?, priority = ?, probe_path = ?, upstreams = ?, updated_at = ?
+       enabled = ?, priority = ?, probe_path = ?, upstreams = ?,
+       local_model = ?, pool = ?, updated_at = ?
      WHERE id = ?`,
     [
       merged.name,
@@ -304,6 +510,8 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
       merged.priority,
       merged.probePath,
       JSON.stringify(upstreams),
+      merged.localModel,
+      JSON.stringify(pool),
       merged.updatedAt,
       id,
     ],

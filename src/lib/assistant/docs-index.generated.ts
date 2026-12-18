@@ -179,7 +179,7 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   {
     surface: "admin",
     id: "plans",
-    summary: "订阅套餐：把 MiniMax 的 Token Plan / M Plan 整条账号原样透传（/v1，由套餐密钥区分），不翻译、不扣中转额度、按用户授权、页面直读厂商额度，附协议全文",
+    summary: "订阅套餐：把 MiniMax MPlan 的整条账号原样透传（/v1，由套餐密钥区分），不翻译、不扣中转额度、按用户授权、页面直读厂商额度，附协议全文",
     keys: ["admin.docs.plans.title","admin.docs.plans.desc","admin.docs.plans.point1","admin.docs.plans.point2","admin.docs.plans.point3","admin.docs.plans.point4","admin.docs.nav.plans","admin.docs.plans.userPage","admin.docs.plans.protocol.title","admin.docs.plans.protocol.desc"],
     after: "这一页下半部分的「套餐透传协议全文」是一个仓库文件（docs/套餐透传协议/README.md）渲染出来的，read_docs 拿不到它，也没有对应的工具可读 —— 需要协议正文时，请管理员把那一页的内容贴过来，或直接读仓库里那份文件。",
   },

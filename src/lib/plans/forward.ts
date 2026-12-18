@@ -37,27 +37,20 @@ import { proxyError } from "@/lib/proxy/errors";
 import { rawResponseHeaders } from "@/lib/media/passthrough";
 import { ssePassthrough } from "@/lib/proxy/stream-tap";
 import { planRequestHeaders, resolvePlanTarget, type PlanTarget } from "./proxy";
+import { publicPathOf } from "./path";
+import { forwardLocalPlan } from "./local";
 import {
   createSseUsageCollector,
   recordPlanUsage,
   usageFromJson,
   type PlanUsageTokens,
 } from "./usage";
-import type { Plan } from "./types";
+import { isLocalPlan, type Plan } from "./types";
 
-/**
- * The client-facing path, with the internal `/api` prefix removed.
- *
- * Every public surface is rewritten by `next.config.mjs` (`/v1/*` →
- * `/api/v1/*`), and whether `req.url` shows the rewritten or the original path
- * depends on where the request was stopped. Both spellings must forward the
- * same way, so the prefix is stripped when it is there rather than assumed
- * absent.
- */
-export function publicPathOf(req: Request): string {
-  const { pathname } = new URL(req.url);
-  return pathname.startsWith("/api/") ? pathname.slice(4) : pathname;
-}
+// Re-exported so callers that already read the public path through this module
+// keep working; the definition lives in `path.ts` to keep the import graph
+// acyclic (`local.ts` reads it too).
+export { publicPathOf };
 
 /**
  * The plan a key is bound to, or `null` when it is an ordinary relay key.
@@ -207,11 +200,14 @@ function modelFromBody(body: Buffer | null): string {
 }
 
 /**
- * `forwardToPlan`, or `null` when the key is an ordinary relay key.
+ * Forward the request for a plan key, or `null` when the key is an ordinary
+ * relay key.
  *
  * This is the whole branch the public handlers need: authenticate, hand the key
  * here, and if it comes back non-null the request belonged to a plan and has
- * already been answered.
+ * already been answered. Which answer depends on the plan's shape: a
+ * passthrough plan forwards verbatim to its vendor, a local plan routes
+ * through this deployment's providers (see `local.ts`).
  */
 export async function forwardIfPlanKey(
   req: Request,
@@ -220,5 +216,6 @@ export async function forwardIfPlanKey(
   const found = await planFor(key);
   if (found === null) return null;
   if ("error" in found) return found.error;
+  if (isLocalPlan(found.plan)) return forwardLocalPlan(req, found.plan, key);
   return forwardToPlan(req, found.plan, key);
 }

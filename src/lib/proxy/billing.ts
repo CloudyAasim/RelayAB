@@ -19,6 +19,7 @@ import { incrementUserQuotaUsed } from "../db/users";
 import { quotaDelta, recordUsage } from "../db/usage";
 import { getModelConfig } from "../db/providers";
 import { computeCredits, resolveModelRate, type CacheBuckets } from "../quota/rates";
+import { planProviderId } from "../plans/usage";
 import type { ApiKey, Provider, User } from "../db/types";
 
 export interface SettleUsageArgs {
@@ -52,6 +53,33 @@ export async function settleUsage(args: SettleUsageArgs): Promise<void> {
   // quota modes are derived from, which is why this is the sum and not
   // `prompt + read + write`.
   const totalTokens = promptTokens + completionTokens;
+
+  // A plan key never spends the relay pool: its traffic belongs to the plan
+  // (a vendor subscription, or a local plan's pool of this deployment's
+  // providers, which the operator pays for). Record the tokens on the plan's
+  // ledger — the same `plan:<id>` attribution a passthrough plan uses, so the
+  // plan report and the ordinary-usage exclusion both recognise it — with
+  // credits at 0, and leave the owner's balance alone.
+  const planId = args.apiKey.planId;
+  if (planId) {
+    await touchApiKeyLastUsed(args.apiKey.id);
+    await recordUsage({
+      apiKeyId: args.apiKey.id,
+      userId: args.apiKey.userId,
+      providerId: planProviderId(planId),
+      model: args.model,
+      upstreamModel: args.upstreamModel,
+      promptTokens,
+      completionTokens,
+      creditsUsed: 0,
+      ...(cache.reported
+        ? { cachedPromptTokens: cache.read, cacheWriteTokens: cache.write }
+        : {}),
+      status: "success",
+      billingMode: args.billingMode ?? "usage",
+    });
+    return;
+  }
 
   // 积分 consumed, in integer 0.001-积分 units, so even a tiny request
   // registers a fraction of a 积分 instead of being rounded up to a whole one.

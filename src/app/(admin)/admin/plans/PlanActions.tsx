@@ -9,7 +9,7 @@ import { Activity, Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { PlanForm } from "./PlanForm";
 import { ProbeFailureText, ProbeResult } from "./ProbeResult";
 import { runProbe, type ProbeFailure, type ProbeResultData } from "./probe-client";
-import type { PublicPlan } from "@/lib/plans/types";
+import { isLocalPlan, type PlanProviderOption, type PublicPlan } from "@/lib/plans/types";
 
 /**
  * Row actions for the plan table: probe the account's quota, edit, toggle,
@@ -19,7 +19,13 @@ import type { PublicPlan } from "@/lib/plans/types";
  * — the browser never holds it after the row is saved, which is also why the
  * edit form shows a blank password box.
  */
-export function PlanActions({ plan }: { plan: PublicPlan }) {
+export function PlanActions({
+  plan,
+  providers,
+}: {
+  plan: PublicPlan;
+  providers: PlanProviderOption[];
+}) {
   const t = useT();
   const [editOpen, setEditOpen] = useState(false);
   const [probeOpen, setProbeOpen] = useState(false);
@@ -91,16 +97,20 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
       <div
         className={`flex flex-row items-center gap-1 ${isPending ? "opacity-60" : ""}`}
       >
-        <Button
-          size="icon"
-          variant="ghost"
-          onClick={probeQuota}
-          loading={busy === "probe"}
-          title={t("admin.plans.probe")}
-          aria-label={t("admin.plans.probe")}
-        >
-          <Activity className="h-4 w-4" />
-        </Button>
+        {/* A local plan has no vendor account to ask; its pool entries are
+            this deployment's own providers, whose balances live elsewhere. */}
+        {!isLocalPlan(plan) && (
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={probeQuota}
+            loading={busy === "probe"}
+            title={t("admin.plans.probe")}
+            aria-label={t("admin.plans.probe")}
+          >
+            <Activity className="h-4 w-4" />
+          </Button>
+        )}
         <Button
           size="icon"
           variant="ghost"
@@ -145,6 +155,7 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
       >
         <PlanForm
           plan={plan}
+          providers={providers}
           onSaved={() => {
             setEditOpen(false);
             startTransition(() => window.location.reload());

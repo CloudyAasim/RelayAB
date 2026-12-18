@@ -10,7 +10,7 @@
 import { checkKeyStatus, reasonToHttp } from "../auth/apikey";
 import { shouldRejectBeforeRequest } from "../quota/calculator";
 import { findOpenAIProvidersForModel } from "../db/providers";
-import { type ApiKey, type User } from "../db/types";
+import { type ApiKey, type Provider, type User } from "../db/types";
 import type { ProxyDeps, ProxyResult, ResponseAPIRequest } from "./types";
 import { proxyResponsesViaDialect } from "./pivot";
 import { dialectForSurface, servesSurface, type SurfaceId } from "../protocol/surface-routes";
@@ -51,6 +51,15 @@ export async function proxyOpenAIResponse(args: {
    * defaults to the Responses surface, which is what the hub used to assume.
    */
   surface?: SurfaceId;
+  /**
+   * The row to serve this request from.
+   *
+   * Absent means "pick one" — the usual case. It is passed when the caller has
+   * already chosen one: the Chat face's pivot, or a local plan's pool entry,
+   * which is what keeps two providers serving the same client model from
+   * being resolved twice and disagreeing.
+   */
+  provider?: Provider;
 }): Promise<ProxyResult> {
   const { apiKey, user, signal, deps } = args;
   /** The request as it will go upstream — the search may add to it. */
@@ -65,12 +74,15 @@ export async function proxyOpenAIResponse(args: {
     key: apiKey,
     user,
     requestedModel: req.model,
+    // A local plan calls this proxy with its plan key; the plan's own pool,
+    // not the relay's model whitelist, decides what it may reach.
+    allowPlanKey: true,
   });
   if (!status.ok) {
     const http = reasonToHttp(status.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };
   }
-  const preFlight = shouldRejectBeforeRequest(user);
+  const preFlight = shouldRejectBeforeRequest(user, apiKey);
   if (preFlight) {
     const http = reasonToHttp(preFlight.reason);
     return { ok: false, status: http.status, error: { code: http.code, message: http.message } };
@@ -87,9 +99,9 @@ export async function proxyOpenAIResponse(args: {
   // the answer comes back in: a provider that does not answer this surface is
   // not a candidate for it, whatever the model mapping says.
   const surface = args.surface ?? "openai-responses";
-  const providers = (await findOpenAIProvidersForModel(req.model)).filter((p) =>
-    servesSurface(p, surface),
-  );
+  const providers = args.provider
+    ? [args.provider]
+    : (await findOpenAIProvidersForModel(req.model)).filter((p) => servesSurface(p, surface));
   if (providers.length === 0) {
     return {
       ok: false,

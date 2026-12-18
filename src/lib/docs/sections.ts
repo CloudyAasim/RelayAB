@@ -74,7 +74,7 @@ const USER_SECTION_IDS = [
   // A subscription plan is a whole upstream account passed through verbatim,
   // not a model call the gateway shapes. It is documented beside media because
   // both are "call the vendor's own surface through this relay", and a client
-  // author wiring up a Token Plan looks here.
+  // author wiring up an MPlan looks here.
   "plans",
   // Two model calls that are not conversations. Their own chapter because
   // neither of them is a conversation, and filing them under "media" would be

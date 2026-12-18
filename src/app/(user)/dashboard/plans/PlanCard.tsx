@@ -90,12 +90,16 @@ export interface PlanCardLabels {
   keyNeverUsed: string;
   keyStatus: string;
   keyActions: string;
+  /** Label beside a local plan's public model name. */
+  modelName: string;
 }
 
 export interface PlanCardProps {
   name: string;
   id: string;
   kindLabel: string;
+  /** A local plan's public model name; absent on passthrough plans. */
+  modelName?: string;
   quota: PlanQuotaView | null;
   /** How many keys this account already holds for this plan. */
   keyCount: number;
@@ -114,6 +118,7 @@ export function PlanCard({
   name,
   id,
   kindLabel,
+  modelName,
   quota,
   keyCount,
   keys,
@@ -130,6 +135,13 @@ export function PlanCard({
         <h3 className="font-medium">{name}</h3>
         <Badge tone="neutral">{kindLabel}</Badge>
       </div>
+
+      {modelName && (
+        <p className="text-sm text-muted-foreground">
+          {labels.modelName}:{" "}
+          <code className="select-all font-mono text-foreground">{modelName}</code>
+        </p>
+      )}
 
       <QuotaPanel quota={quota} labels={labels} />
 

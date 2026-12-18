@@ -225,10 +225,15 @@ export function checkKeyStatus(args: {
     }
   }
 
-  if (requestedModel) {
-    // The owner's whitelist is the outer bound; a key may narrow it further
-    // but can never widen it. An empty list at either level means "no
-    // additional restriction here".
+  if (requestedModel && !(key.planId && allowPlanKey)) {
+    // A plan key is deliberately exempt: a local plan's model name is one the
+    // operator chose and no provider defines, and the plan's own pool is what
+    // says which models it may reach. Running the relay's whitelist over the
+    // plan's model would refuse every call the plan exists to serve.
+    //
+    // For a relay key the owner's whitelist is the outer bound; a key may
+    // narrow it further but can never widen it. An empty list at either level
+    // means "no additional restriction here".
     //
     // The rule lives in one place so that the catalogue, which advertises
     // what this key may call, cannot drift away from what is enforced here.
@@ -381,7 +386,7 @@ export function reasonToHttp(reason: string): { status: number; code: string; me
         status: 403,
         code: "plan_key_wrong_surface",
         message:
-          "This key is bound to a subscription plan and only works on the plan passthrough surface",
+          "This key is bound to a plan and only works on the plan surfaces",
       };
     case "quota_exceeded_credits":
       return {

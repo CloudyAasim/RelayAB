@@ -25,7 +25,7 @@ export async function GET(req: Request): Promise<Response> {
   }
 
   // A plan key's catalogue is the vendor's, not this deployment's: a client
-  // asking a Token Plan what it can call must be answered by the plan, or it
+  // asking an MPlan what it can call must be answered by the plan, or it
   // will be handed a list of models that plan has never heard of.
   const forwarded = await forwardIfPlanKey(req, auth.key);
   if (forwarded) return forwarded;
