@@ -163,7 +163,6 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
   return (
     <CollapsibleCard
       title={t("admin.docsSettings.pagesTitle")}
-      description={t("admin.docsSettings.pagesDesc")}
       meta={t("admin.docsSettings.pageCount", { n: pages.length })}
       keepMounted
     >

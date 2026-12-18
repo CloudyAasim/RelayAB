@@ -8,9 +8,7 @@
  *
  * **Why collapsible.** Fifteen rows of eleven fields is two hundred controls on
  * one screen, and the operator's actual question is usually "what does this one
- * model do" — so a row is a summary line until it is asked for. The count of
- * annotated rows is on the header, which is the other question ("what have I
- * already written").
+ * model do" — so a row is a summary line until it is asked for.
  *
  * **What a row edits.** Both halves, because they describe the same model: the
  * gateway configuration that decides how it behaves on the OpenAI-compatible
@@ -143,13 +141,6 @@ export function ModelConfigForm({
   const expandAll = () => setOpen(new Set(visibleKeys));
   const collapseAll = () => setOpen(new Set());
 
-  const annotated = list.filter(
-    (r) =>
-      r.note.trim() ||
-      r.tags.trim() ||
-      r.hidden ||
-      (r.displayName.trim() && r.displayName.trim() !== r.clientId),
-  ).length;
   const disabled = list.filter((r) => !r.enabled).length;
 
   /**
@@ -190,8 +181,7 @@ export function ModelConfigForm({
   return (
     <CollapsibleCard
       title={t("admin.modelConfig.title")}
-      description={t("admin.modelConfig.desc")}
-      meta={t("admin.modelConfig.summary", { total: list.length, annotated, disabled })}
+      meta={t("admin.modelConfig.summary", { total: list.length, disabled })}
       defaultOpen={defaultOpen}
       keepMounted
     >
@@ -217,7 +207,7 @@ export function ModelConfigForm({
       </div>
 
       <p className="mb-3 text-xs text-muted-foreground">
-        {t("admin.modelConfig.summary", { total: list.length, annotated, disabled })}
+        {t("admin.modelConfig.summary", { total: list.length, disabled })}
         {q && (
           <>
             {" · "}

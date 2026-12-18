@@ -18,12 +18,36 @@ import { Button } from "@/components/ui/Button";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { AccountCredentialPanel } from "@/lib/assistant/CredentialPanel";
+import { useCredentialStore } from "@/lib/assistant/credential-store";
 import { MoreHorizontal } from "lucide-react";
 
 export function AssistantKeyActions() {
   const t = useT();
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
+  const {
+    data: credentialState,
+    loaded: credentialLoaded,
+    busy: credentialBusy,
+    mutate: mutateCredential,
+  } = useCredentialStore();
+
+  /**
+   * A new account used to see only a ⋮ on this row and never found that the
+   * assistant credential had to be created and switched on there. When it is
+   * missing or off, put the action in words at the front of the cell: one
+   * press creates (and enables) or switches it on, and a failure opens the
+   * full panel so the store's error is visible instead of silent.
+   */
+  async function quickEnable(): Promise<void> {
+    const action = credentialState.created ? "enable" : "create";
+    const ok = await mutateCredential(action);
+    if (ok) router.refresh();
+    else setMenuOpen(true);
+  }
+
+  const needsCredential =
+    credentialLoaded && !(credentialState.created && credentialState.enabled);
 
   return (
     // Same wrapper as `UserKeyActions`, left-aligned for the same reason: the
@@ -31,6 +55,23 @@ export function AssistantKeyActions() {
     // the cells to the right edge put that word above the ⋮ while the primary
     // button sat at the far left of the same cell.
     <div className="flex items-center gap-2">
+      {needsCredential && (
+        <Button
+          size="sm"
+          variant="outline"
+          className="whitespace-nowrap"
+          disabled={credentialBusy !== null}
+          onClick={() => void quickEnable()}
+        >
+          {credentialBusy === "create"
+            ? t("assistant.credential.creating")
+            : credentialBusy === "enable"
+              ? t("assistant.credential.enabling")
+              : credentialState.created
+                ? t("assistant.credential.enableNow")
+                : t("assistant.credential.create")}
+        </Button>
+      )}
       <Button
         size="icon"
         variant="ghost"

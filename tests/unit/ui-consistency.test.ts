@@ -124,7 +124,9 @@ describe("the search source is the same three choices", () => {
 describe("an off credential can be turned on where it blocks you", () => {
   it("the locked account option offers 现在开启, and the store notices other tabs", () => {
     const panel = read("lib", "assistant", "CredentialPanel.tsx");
-    expect(panel).toContain('mutate("enable")');
+    // One control covers both states: create when absent, enable when off.
+    expect(panel).toContain('state.created ? "enable" : "create"');
+    expect(panel).toContain("mutate(action)");
     expect(panel).toContain('t("assistant.credential.enableNow")');
     const settings = read("app", "(user)", "dashboard", "assistant", "AssistantSettingsPanel.tsx");
     expect(settings).toContain("onEnable=");

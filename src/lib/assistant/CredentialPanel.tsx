@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { Select } from "@/components/ui/Select";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { cn } from "@/lib/utils";
 import { useCredentialStore } from "./credential-store";
 import type { CredentialAction } from "./credential-store";
 
@@ -356,29 +357,14 @@ export function CredentialChoice({
             {extraOption && <option value="other">{extraOption.label}</option>}
           </Select>
           {!canUseAccount && (
-            <p className="text-xs text-muted-foreground">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               {blockedReason ?? (
                 <>
-                  {t("assistant.credential.modeAccountLocked")}{" "}
-                  {state.created ? (
-                    // Created but switched off: the switch lives in the
-                    // dashboard's key list, but the wall is here. Let the
-                    // reader open it where they hit it instead of sending them
-                    // to another page to find a control they have already used
-                    // once.
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => void mutate("enable")}
-                      className="text-primary underline underline-offset-2 disabled:opacity-50"
-                    >
-                      {t("assistant.credential.enableNow")}
-                    </button>
-                  ) : (
-                    <a href="/dashboard" className="text-primary underline underline-offset-2">
-                      {t("assistant.credential.openInKeys")}
-                    </a>
-                  )}
+                  <span>{t("assistant.credential.modeAccountLocked")}</span>
+                  <CredentialEnableControl />
+                  <a href="/dashboard" className="text-primary underline underline-offset-2">
+                    {t("assistant.credential.openInKeys")}
+                  </a>
                 </>
               )}
             </p>
@@ -455,6 +441,21 @@ export function CredentialChoice({
       </fieldset>
       )}
 
+      {variant === "rows" && !canUseAccount && !blockedReason && (
+        /* One click from the place the reader hit the wall: creating the
+           credential also switches it on (the create endpoint enables it from
+           the start), so they should not have to find the dashboard's key row
+           to complete a setup they started here. */
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
+          <span className="min-w-0 flex-1">
+            {state.created
+              ? t("assistant.credential.status.off")
+              : t("assistant.credential.notCreated")}
+          </span>
+          <CredentialEnableControl />
+        </div>
+      )}
+
       {mode === "key" && !hideKeyField && (
         <div className="space-y-1.5">
           <label htmlFor={keyFieldId} className="block text-sm font-medium text-foreground">
@@ -473,5 +474,54 @@ export function CredentialChoice({
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The one-click create-or-enable button, shared by every screen where the
+ * account path is unavailable.
+ *
+ * Creating a credential switches it on from the start on the server, so a new
+ * account gets there in one press either way; a credential that exists but was
+ * switched off is enabled with the same press. Renders nothing once the
+ * credential is usable, so callers can mount it unconditionally beside their
+ * explanation.
+ */
+export function CredentialEnableControl({
+  onDone,
+  className,
+}: {
+  onDone?: () => void;
+  className?: string;
+}) {
+  const t = useT();
+  const { data: state, loaded, busy, error, mutate } = useCredentialStore();
+  if (!loaded || (state.created && state.enabled)) return null;
+  const action: CredentialAction = state.created ? "enable" : "create";
+  return (
+    <span className={cn("inline-flex flex-wrap items-center gap-2", className)}>
+      <Button
+        type="button"
+        size="sm"
+        disabled={busy !== null}
+        onClick={async () => {
+          const ok = await mutate(action);
+          if (ok) onDone?.();
+        }}
+      >
+        {busy === "create"
+          ? t("assistant.credential.creating")
+          : busy === "enable"
+            ? t("assistant.credential.enabling")
+            : state.created
+              ? t("assistant.credential.enableNow")
+              : t("assistant.credential.create")}
+      </Button>
+      {error && (
+        <span role="alert" className="text-xs text-destructive">
+          {apiErrorMessage(t, error.code, error.message)}
+        </span>
+      )}
+    </span>
   );
 }

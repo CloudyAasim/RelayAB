@@ -168,13 +168,14 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
     client: t("dashboard.plans.client"),
   };
 
+  // The range switch only changes charts that actually exist; plans with no
+  // key yet have no report, so a page of only those should not carry a filter.
+  const showRange = visible.some((plan) => planReports.has(plan.id));
+
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("dashboard.plans.title")}</SectionPageLayout.Title>
-      <SectionPageLayout.Description>
-        {t("dashboard.plans.desc")}
-      </SectionPageLayout.Description>
-      {visible.length > 0 && (
+      {showRange && (
         <SectionPageLayout.Actions>
           {/* The range applies to the usage charts inside the plan cards, so it
               rides in the page header instead of in a card of its own — one
@@ -199,10 +200,9 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
           <EmptyState
             icon={<Package className="h-5 w-5" />}
             title={t("dashboard.plans.empty.title")}
-            description={t("dashboard.plans.empty.desc")}
           />
         ) : (
-          <div className="space-y-4">
+          <div className="space-y-3">
             {visible.map((plan) => {
               // One base URL per domain the plan answers on. A row without a
               // host is the catch-all: it answers on whichever domain the
@@ -246,6 +246,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                   name={plan.name}
                   id={plan.id}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
+                  defaultOpen={visible.length === 1}
                   modelName={local ? plan.localModel : undefined}
                   quota={quotaByPlan.get(plan.id) ?? null}
                   keyCount={(planKeys.get(plan.id) ?? []).length}

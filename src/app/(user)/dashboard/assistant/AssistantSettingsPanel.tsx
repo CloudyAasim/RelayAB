@@ -213,32 +213,31 @@ function CredentialNotice({
   text,
   loading,
   onEnable,
+  onCreate,
 }: {
   text: string;
   loading: boolean;
   /** When the credential exists but is switched off, unlock it here. */
   onEnable?: () => void;
+  /** When no credential exists yet, create (and switch on) it here. */
+  onCreate?: () => void;
 }) {
   const t = useT();
   return (
-    <p className="mt-1.5 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
-      {loading ? t("assistant.settings.wayAccountLoading") : text}
-      {!loading && onEnable && (
-        <>
-          {" "}
-          <button
-            type="button"
-            onClick={onEnable}
-            className="underline underline-offset-2"
-          >
-            {t("assistant.credential.enableNow")}
-          </button>
-        </>
+    <p className="mt-1.5 space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
+      <span className="block">{loading ? t("assistant.settings.wayAccountLoading") : text}</span>
+      {!loading && (
+        <span className="flex flex-wrap items-center gap-2">
+          {(onCreate || onEnable) && (
+            <Button type="button" size="sm" onClick={onCreate ?? onEnable}>
+              {onCreate ? t("assistant.credential.create") : t("assistant.credential.enableNow")}
+            </Button>
+          )}
+          <Link href="/dashboard" className="underline underline-offset-2">
+            {t("assistant.settings.wayAccountGo")}
+          </Link>
+        </span>
       )}
-      {" "}
-      <Link href="/dashboard" className="underline underline-offset-2">
-        {t("assistant.settings.wayAccountGo")}
-      </Link>
     </p>
   );
 }
@@ -307,6 +306,19 @@ export function AssistantSettingsPanel({
     mutate: mutateCredential,
   } = useCredentialStore();
   const accountUsable = credentialState.created && credentialState.enabled;
+
+  /**
+   * Create or switch on the assistant credential from the wall itself.
+   *
+   * Creating one switches it on from the start on the server, so one press is
+   * all a new account needs; the reader does not have to find the dashboard's
+   * key row to finish setting up the assistant they are already configuring.
+   */
+  function activateCredential(action: "create" | "enable") {
+    void mutateCredential(action).then((ok) => {
+      if (ok) router.refresh();
+    });
+  }
 
   // The mode comes from the stored row, through the same rule the page and the
   // chat route use. No row at all means the account path, because that is the
@@ -823,9 +835,14 @@ export function AssistantSettingsPanel({
           <CredentialNotice
             loading={!credentialLoaded}
             text={t("assistant.settings.wayAccountOff")}
+            onCreate={
+              credentialLoaded && !credentialState.created && !credentialBusy
+                ? () => activateCredential("create")
+                : undefined
+            }
             onEnable={
-              credentialState.created && !credentialState.enabled && !credentialBusy
-                ? () => void mutateCredential("enable")
+              credentialLoaded && credentialState.created && !credentialState.enabled && !credentialBusy
+                ? () => activateCredential("enable")
                 : undefined
             }
           />
@@ -1449,9 +1466,14 @@ export function AssistantSettingsPanel({
             <CredentialNotice
               loading={!credentialLoaded}
               text={t("assistant.settings.searchService.needsCredential")}
+              onCreate={
+                credentialLoaded && !credentialState.created && !credentialBusy
+                  ? () => activateCredential("create")
+                  : undefined
+              }
               onEnable={
-                credentialState.created && !credentialState.enabled && !credentialBusy
-                  ? () => void mutateCredential("enable")
+                credentialLoaded && credentialState.created && !credentialState.enabled && !credentialBusy
+                  ? () => activateCredential("enable")
                   : undefined
               }
             />

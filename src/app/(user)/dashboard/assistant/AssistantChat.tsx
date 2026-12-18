@@ -39,6 +39,7 @@ import { announcePendingChanged, onPendingChanged } from "@/lib/assistant/pendin
 import { MediaArtifacts, ToolResultCard, AssistantBody, QuestionCard } from "./MediaArtifacts";
 import type { ArtifactRef } from "@/lib/db/assistant-artifacts";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { useCredentialStore } from "@/lib/assistant/credential-store";
 import { Globe, Pencil, Trash2, Paperclip, X } from "lucide-react";
 import { useId } from "react";
 
@@ -358,6 +359,13 @@ export function AssistantChat({
   pendingPanel,
 }: Props) {
   const t = useT();
+  const router = useRouter();
+  const {
+    data: credentialState,
+    loaded: credentialLoaded,
+    busy: credentialBusy,
+    mutate: mutateCredential,
+  } = useCredentialStore();
 
   /**
    * Whether replies are rendered or shown raw. Kept in state as well as
@@ -1257,6 +1265,23 @@ export function AssistantChat({
    */
   const canSend = config.ready;
   const missingUpstream = !config.ready;
+  /**
+   * The account path needs the user's own assistant credential switched on.
+   * Without it the first message fails with a 409 that points at another page,
+   * which is how a new account concluded the assistant was simply broken. Show
+   * the one-click fix here, where the wall is hit, rather than only in the
+   * dashboard's key row.
+   */
+  const accountCredentialBlocked =
+    config.mode === "account" &&
+    credentialLoaded &&
+    !(credentialState.created && credentialState.enabled);
+
+  async function activateCredential(): Promise<void> {
+    const action = credentialState.created ? "enable" : "create";
+    const ok = await mutateCredential(action);
+    if (ok) router.refresh();
+  }
 
   /**
    * Answer a question the assistant asked.
@@ -1675,6 +1700,30 @@ export function AssistantChat({
             <pre className="mb-2 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-md bg-destructive/10 p-2 text-xs text-destructive">
               {error}
             </pre>
+          )}
+
+          {accountCredentialBlocked && (
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2.5 text-sm text-amber-700 dark:text-amber-300">
+              <span className="min-w-0 flex-1">
+                {credentialState.created
+                  ? t("assistant.credential.chatBannerOff")
+                  : t("assistant.credential.chatBannerMissing")}
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                disabled={credentialBusy !== null}
+                onClick={() => void activateCredential()}
+              >
+                {credentialBusy === "create"
+                  ? t("assistant.credential.creating")
+                  : credentialBusy === "enable"
+                    ? t("assistant.credential.enabling")
+                    : credentialState.created
+                      ? t("assistant.credential.enableNow")
+                      : t("assistant.credential.create")}
+              </Button>
+            </div>
           )}
 
           {missingUpstream && (

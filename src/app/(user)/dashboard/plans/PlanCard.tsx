@@ -22,9 +22,10 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
-import { Check, Copy, KeyRound } from "lucide-react";
+import { Check, ChevronDown, Copy, KeyRound } from "lucide-react";
 import type { ReactNode } from "react";
 import type { ApiKey } from "@/lib/db/types";
+import { cn } from "@/lib/utils";
 import { UserKeyActions } from "../UserKeyActions";
 import { CreateKeyButton } from "../CreateKeyButton";
 
@@ -112,6 +113,71 @@ export interface PlanCardProps {
   endpoints: { label: string; url: string; example?: string }[];
   labels: PlanCardLabels;
   notes: { auth: string; billing: string; client: string };
+  /**
+   * Open on first paint. A single plan opens (there is nothing to scan past);
+   * with several plans the page opens as a compact list of headers.
+   */
+  defaultOpen?: boolean;
+}
+
+/** Remaining percentage for the 5-hour window, or null when excluded/unreported. */
+function intervalRemainingPercent(w: QuotaWindow): number | null {
+  if (w.intervalIncluded === false) return null;
+  const direct = percent(w.intervalPercent);
+  if (direct !== null) return direct;
+  if (
+    typeof w.intervalRemaining === "number" &&
+    typeof w.intervalTotal === "number" &&
+    w.intervalTotal > 0
+  ) {
+    return Math.max(0, Math.min(100, (w.intervalRemaining / w.intervalTotal) * 100));
+  }
+  return null;
+}
+
+/** Remaining percentage for the weekly window, or null when excluded/unreported. */
+function weeklyRemainingPercent(w: QuotaWindow): number | null {
+  if (w.weeklyIncluded === false) return null;
+  const direct = percent(w.weeklyPercent);
+  if (direct !== null) return direct;
+  if (
+    typeof w.weeklyRemaining === "number" &&
+    typeof w.weeklyTotal === "number" &&
+    w.weeklyTotal > 0
+  ) {
+    return Math.max(0, Math.min(100, (w.weeklyRemaining / w.weeklyTotal) * 100));
+  }
+  return null;
+}
+
+/**
+ * One line for the collapsed header: the numbers a returning user opens the
+ * page to check, so a collapsed card still answers "how much is left".
+ */
+function headerSummary(
+  labels: PlanCardLabels,
+  quota: PlanQuotaView | null,
+  keyCount: number,
+  modelName?: string,
+): string {
+  const bits: string[] = [];
+  if (modelName) bits.push(`${labels.modelName} ${modelName}`);
+  if (quota) {
+    if (quota.ok && quota.windows.length > 0) {
+      for (const w of quota.windows) {
+        const percentages = [intervalRemainingPercent(w), weeklyRemainingPercent(w)]
+          .filter((v): v is number => v !== null)
+          .map((v) => `${Math.round(v)}%`);
+        if (percentages.length > 0) {
+          bits.push(`${labels.modelNames[w.model] ?? w.model} ${percentages.join(" / ")}`);
+        }
+      }
+    } else {
+      bits.push(labels.quotaUnavailable);
+    }
+  }
+  bits.push(keyCount > 0 ? `${labels.keyTitle} ${keyCount}` : labels.noKeyYet);
+  return bits.join(" · ");
 }
 
 export function PlanCard({
@@ -127,103 +193,126 @@ export function PlanCard({
   endpoints,
   labels,
   notes,
+  defaultOpen = false,
 }: PlanCardProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const summary = headerSummary(labels, quota, keyCount, modelName);
+  const bodyId = `plan-body-${id}`;
 
   return (
-    <Card className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="font-medium">{name}</h3>
-        <Badge tone="neutral">{kindLabel}</Badge>
-      </div>
-
-      {modelName && (
-        <p className="text-sm text-muted-foreground">
-          {labels.modelName}:{" "}
-          <code className="select-all font-mono text-foreground">{modelName}</code>
-        </p>
-      )}
-
-      <QuotaPanel quota={quota} labels={labels} />
-
-      <div className="space-y-4 border-t border-border pt-4">
-        {endpoints.map((endpoint) => (
-          <EndpointBox key={endpoint.url} endpoint={endpoint} labels={labels} />
-        ))}
-      </div>
-
-      {usageSlot && (
-        <div className="space-y-2 border-t border-border pt-4">
-          <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {labels.usageTitle}
-          </p>
-          {usageSlot}
-        </div>
-      )}
-
-      <div className="space-y-2 border-t border-border pt-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
-          <span className="text-xs font-medium">{labels.keyTitle}</span>
-          {keyCount > 0 ? (
-            <Badge tone="success">{keyCount}</Badge>
-          ) : (
-            <span className="text-xs text-muted-foreground">{labels.noKeyYet}</span>
+    <Card padded={false}>
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-controls={open ? bodyId : undefined}
+        className="flex w-full items-start gap-3 p-4 text-left transition-colors hover:bg-muted/40 sm:p-5"
+      >
+        <ChevronDown
+          className={cn(
+            "mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+            !open && "-rotate-90",
           )}
-          <span className="ml-auto">
-            <CreateKeyButton
-              allocation={null}
-              endpoint={`/api/user/plans/${id}/keys`}
-              label={labels.createKey}
-            />
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="font-medium text-foreground">{name}</span>
+            <Badge tone="neutral">{kindLabel}</Badge>
           </span>
-        </div>
+          <span className="mt-1 block truncate text-xs text-muted-foreground" title={summary}>
+            {summary}
+          </span>
+        </span>
+      </button>
 
-        {keys.length > 0 && (
-          // Same responsive shape as the dashboard's own key table: the card
-          // is narrow on a phone, so the two date columns drop out below `md`
-          // and `lg` instead of squeezing every label onto three lines.
-          <div className="overflow-x-auto">
-            <Table bare>
-              <THead>
-                <TR>
-                  <TH className="whitespace-nowrap">{labels.keyLabel}</TH>
-                  <TH className="whitespace-nowrap">{labels.keyStatus}</TH>
-                  <TH className="hidden whitespace-nowrap md:table-cell">{labels.keyLastUsed}</TH>
-                  <TH className="hidden whitespace-nowrap lg:table-cell">{labels.keyExpires}</TH>
-                  <TH className="whitespace-nowrap">{labels.keyActions}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {keys.map((key) => (
-                  <TR key={key.id}>
-                    <TD>
-                      <div className="font-medium">{key.label}</div>
-                    </TD>
-                    <TD className="whitespace-nowrap text-muted-foreground">
-                      {key.enabled ? labels.keyEnabled : labels.keyDisabled}
-                    </TD>
-                    <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                      {key.lastUsedAt ? key.lastUsedAt.slice(0, 10) : labels.keyNeverUsed}
-                    </TD>
-                    <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
-                      {key.expiresAt ? key.expiresAt.slice(0, 10) : "—"}
-                    </TD>
-                    <TD>
-                      <UserKeyActions apiKey={key} timeZone={timeZone} />
-                    </TD>
-                  </TR>
-                ))}
-              </TBody>
-            </Table>
+      {open && (
+        <div
+          id={bodyId}
+          className="space-y-4 border-t border-border p-4 sm:p-5 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
+        >
+          <QuotaPanel quota={quota} labels={labels} />
+
+          <div className="space-y-4 border-t border-border pt-4">
+            {endpoints.map((endpoint) => (
+              <EndpointBox key={endpoint.url} endpoint={endpoint} labels={labels} />
+            ))}
           </div>
-        )}
-      </div>
 
-      <div className="space-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
-        <p>{notes.auth}</p>
-        <p>{notes.billing}</p>
-        <p>{notes.client}</p>
-      </div>
+          {usageSlot && (
+            <div className="space-y-2 border-t border-border pt-4">
+              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                {labels.usageTitle}
+              </p>
+              {usageSlot}
+            </div>
+          )}
+
+          <div className="space-y-2 border-t border-border pt-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
+              <span className="text-xs font-medium">{labels.keyTitle}</span>
+              {keyCount > 0 ? (
+                <Badge tone="success">{keyCount}</Badge>
+              ) : (
+                <span className="text-xs text-muted-foreground">{labels.noKeyYet}</span>
+              )}
+              <span className="ml-auto">
+                <CreateKeyButton
+                  allocation={null}
+                  endpoint={`/api/user/plans/${id}/keys`}
+                  label={labels.createKey}
+                />
+              </span>
+            </div>
+
+            {keys.length > 0 && (
+              // Same responsive shape as the dashboard's own key table: the card
+              // is narrow on a phone, so the two date columns drop out below `md`
+              // and `lg` instead of squeezing every label onto three lines.
+              <div className="overflow-x-auto">
+                <Table bare>
+                  <THead>
+                    <TR>
+                      <TH className="whitespace-nowrap">{labels.keyLabel}</TH>
+                      <TH className="whitespace-nowrap">{labels.keyStatus}</TH>
+                      <TH className="hidden whitespace-nowrap md:table-cell">{labels.keyLastUsed}</TH>
+                      <TH className="hidden whitespace-nowrap lg:table-cell">{labels.keyExpires}</TH>
+                      <TH className="whitespace-nowrap">{labels.keyActions}</TH>
+                    </TR>
+                  </THead>
+                  <TBody>
+                    {keys.map((key) => (
+                      <TR key={key.id}>
+                        <TD>
+                          <div className="font-medium">{key.label}</div>
+                        </TD>
+                        <TD className="whitespace-nowrap text-muted-foreground">
+                          {key.enabled ? labels.keyEnabled : labels.keyDisabled}
+                        </TD>
+                        <TD className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
+                          {key.lastUsedAt ? key.lastUsedAt.slice(0, 10) : labels.keyNeverUsed}
+                        </TD>
+                        <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                          {key.expiresAt ? key.expiresAt.slice(0, 10) : "—"}
+                        </TD>
+                        <TD>
+                          <UserKeyActions apiKey={key} timeZone={timeZone} />
+                        </TD>
+                      </TR>
+                    ))}
+                  </TBody>
+                </Table>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2 border-t border-border pt-3 text-xs text-muted-foreground">
+            <p>{notes.auth}</p>
+            <p>{notes.billing}</p>
+            <p>{notes.client}</p>
+          </div>
+        </div>
+      )}
     </Card>
   );
 }
@@ -257,7 +346,7 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
     // vendor's body is shown only when the vendor *did* answer and the shape
     // was unrecognised: that JSON is the one thing that explains the gap.
     return (
-      <div className="space-y-1.5 border-t border-border pt-4 text-xs text-muted-foreground">
+      <div className="space-y-1.5 text-xs text-muted-foreground">
         <p>{labels.quotaUnavailable}</p>
         {quota.unparsed && quota.rawBody && (
           <>
@@ -272,7 +361,7 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
   }
 
   return (
-    <div className="space-y-3 border-t border-border pt-4">
+    <div className="space-y-3">
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {labels.quotaTitle}
       </p>
@@ -295,25 +384,8 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
 function QuotaRow({ window: w, labels }: { window: QuotaWindow; labels: PlanCardLabels }) {
   const excluded = w.intervalIncluded === false && w.weeklyIncluded === false;
 
-  const interval =
-    w.intervalIncluded === false
-      ? null
-      : percent(w.intervalPercent) ??
-        (typeof w.intervalRemaining === "number" &&
-        typeof w.intervalTotal === "number" &&
-        w.intervalTotal > 0
-          ? Math.max(0, Math.min(100, (w.intervalRemaining / w.intervalTotal) * 100))
-          : null);
-
-  const weekly = w.weeklyIncluded === false ? null : percent(w.weeklyPercent);
-  const weeklyCount =
-    weekly === null &&
-    w.weeklyIncluded !== false &&
-    typeof w.weeklyRemaining === "number" &&
-    typeof w.weeklyTotal === "number" &&
-    w.weeklyTotal > 0
-      ? Math.max(0, Math.min(100, (w.weeklyRemaining / w.weeklyTotal) * 100))
-      : null;
+  const interval = intervalRemainingPercent(w);
+  const weekly = weeklyRemainingPercent(w);
 
   return (
     <div className="space-y-1.5">
@@ -334,9 +406,6 @@ function QuotaRow({ window: w, labels }: { window: QuotaWindow; labels: PlanCard
         <>
           {interval !== null && <QuotaBar label={labels.interval} value={interval} />}
           {weekly !== null && <QuotaBar label={labels.weekly} value={weekly} />}
-          {weekly === null && weeklyCount !== null && (
-            <QuotaBar label={labels.weekly} value={weeklyCount} />
-          )}
           {w.intervalIncluded === false && (
             <p className="text-xs text-muted-foreground">{labels.intervalNotInPlan}</p>
           )}

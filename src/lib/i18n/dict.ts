@@ -324,8 +324,7 @@ const zhCN: Dict = {
   "admin.modelNotes.annotated": "已写 {n} 个",
   "admin.modelNotes.noMatch": "没有匹配的模型。",
   "admin.modelConfig.title": "模型配置与说明",
-  "admin.modelConfig.desc": "保存后文档和网关读的是同一份数据。",
-  "admin.modelConfig.summary": "共 {total} 个模型 · 已写说明 {annotated} 个 · 网关已停用 {disabled} 个",
+  "admin.modelConfig.summary": "共 {total} 个模型 · 网关已停用 {disabled} 个",
   "admin.modelConfig.showing": "显示 {shown} / {total} 个",
   "admin.modelConfig.expandAll": "全部展开",
   "admin.modelConfig.collapseAll": "全部收起",
@@ -358,7 +357,6 @@ const zhCN: Dict = {
   "admin.modelConfig.problem.upstreamIdEmpty": "上游 ID 不能为空",
   "admin.modelConfig.problem.positiveWhole": "{field}必须是正整数",
   "admin.modelConfig.problem.nonNegative": "{field}不能为负数",
-  "admin.docsSettings.pagesDesc": "写给自己的用户看的参数参考，展示为文档里的「参数指南」，和「接入指南」并列。一页只写一类。",
   "admin.docsSettings.pagesEmpty": "还没有自定义页面。",
   "admin.docsSettings.pageNew": "新增一页",
   "admin.docsSettings.pageUntitled": "未命名页面",
@@ -1557,7 +1555,6 @@ const zhCN: Dict = {
   // rather than copied, except `client`, which names the field *on this card*
   // instead of using the docs' `{openaiBase}` placeholder.
   "dashboard.plans.title": "我的套餐",
-  "dashboard.plans.desc": "管理员开给你的套餐。透传套餐是一个独立的上游账号，用自己的 RelayAB 密钥就能直接访问；本地模型池套餐对外提供一个模型名，由网关转发到本站的服务商。",
   "dashboard.plans.baseUrl": "接口地址",
   "dashboard.plans.endpoint.anthropic": "Anthropic 接口（/anthropic）",
   "dashboard.plans.endpoint.openai": "OpenAI 兼容（/v1）",
@@ -1593,7 +1590,6 @@ const zhCN: Dict = {
   "dashboard.plans.model.music": "音乐",
   "dashboard.plans.model.image": "图片",
   "dashboard.plans.empty.title": "还没有可用的套餐",
-  "dashboard.plans.empty.desc": "套餐由管理员开通，需要的话找管理员开一个。",
 
   // ===== 模型测试 =====
   "dashboard.models.title": "测试",
@@ -1751,6 +1747,9 @@ const zhCN: Dict = {
   "assistant.credential.notCreated": "你还没有助手凭据。创建后立即生效，随时可以关掉。",
   "assistant.credential.create": "创建助手凭据",
   "assistant.credential.enableNow": "现在开启",
+  "assistant.credential.enabling": "开启中…",
+  "assistant.credential.chatBannerMissing": "AI 助手要用你的账号身份调用，还需要先开启「AI 助手专用」凭据（不需要密钥）。",
+  "assistant.credential.chatBannerOff": "「AI 助手专用」凭据现在没有开启，开启后才能继续用账号身份调用。",
   "assistant.credential.creating": "创建中…",
   "assistant.credential.rotate": "重建",
   "assistant.credential.rotating": "重建中…",
@@ -2405,8 +2404,7 @@ const en: Dict = {
   "admin.modelNotes.annotated": "{n} written",
   "admin.modelNotes.noMatch": "No model matches that.",
   "admin.modelConfig.title": "Model configuration and notes",
-  "admin.modelConfig.desc": "The documentation and the gateway read the same values.",
-  "admin.modelConfig.summary": "{total} models · {annotated} with a note · {disabled} switched off",
+  "admin.modelConfig.summary": "{total} models · {disabled} switched off",
   "admin.modelConfig.showing": "showing {shown} of {total}",
   "admin.modelConfig.expandAll": "Expand all",
   "admin.modelConfig.collapseAll": "Collapse all",
@@ -2434,7 +2432,6 @@ const en: Dict = {
   "admin.modelConfig.problem.upstreamIdEmpty": "upstream id is empty",
   "admin.modelConfig.problem.positiveWhole": "{field} must be a positive whole number",
   "admin.modelConfig.problem.nonNegative": "{field} cannot be negative",
-  "admin.docsSettings.pagesDesc": "Prose you write for your users. Pick the chapter it belongs to and it appears at the end of that chapter.",
   "admin.docsSettings.pagesEmpty": "No custom pages yet.",
   "admin.docsSettings.pageNew": "New page",
   "admin.docsSettings.pageUntitled": "Untitled page",
@@ -3634,7 +3631,6 @@ const en: Dict = {
   // rather than copied, except `client`, which names the field *on this card*
   // instead of using the docs' `{openaiBase}` placeholder.
   "dashboard.plans.title": "My plans",
-  "dashboard.plans.desc": "Plans an administrator granted you. A passthrough plan is its own upstream account reached directly with your RelayAB key; a local model pool exposes a model name that the gateway serves through this deployment's providers.",
   "dashboard.plans.baseUrl": "API base",
   "dashboard.plans.endpoint.anthropic": "Anthropic API (/anthropic)",
   "dashboard.plans.endpoint.openai": "OpenAI-compatible (/v1)",
@@ -3670,7 +3666,6 @@ const en: Dict = {
   "dashboard.plans.model.music": "Music",
   "dashboard.plans.model.image": "Images",
   "dashboard.plans.empty.title": "No plans yet",
-  "dashboard.plans.empty.desc": "Plans are granted by an administrator — ask one to enable one for you.",
 
   // ===== Model testing =====
   "nav.models": "Testing",
@@ -3836,6 +3831,9 @@ const en: Dict = {
     "You have no assistant credential yet. Creating one takes effect immediately, and you can switch it off whenever you like.",
   "assistant.credential.create": "Create assistant credential",
   "assistant.credential.enableNow": "Turn it on now",
+  "assistant.credential.enabling": "Turning on…",
+  "assistant.credential.chatBannerMissing": "The assistant needs its “AI assistant only” credential switched on to call as your account. It takes one click and no key.",
+  "assistant.credential.chatBannerOff": "The “AI assistant only” credential is switched off right now. Switch it on to keep calling as your account.",
   "assistant.credential.creating": "Creating…",
   "assistant.credential.rotate": "Rebuild",
   "assistant.credential.rotating": "Rebuilding…",
