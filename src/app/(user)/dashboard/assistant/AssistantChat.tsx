@@ -1135,8 +1135,8 @@ export function AssistantChat({
       // the id here means the next message starts a new thread, instead of
       // sending a stale id and earning a 404 the user did nothing to deserve.
       if (threadId === target.id) {
-        writeLastThread(null);
         setThreadId(null);
+        writeLastThread(null);
         setMessages([]);
         setError(null);
       }
