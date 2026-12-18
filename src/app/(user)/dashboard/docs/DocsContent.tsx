@@ -53,19 +53,6 @@ export function DocsContent({
   if (section === "start") {
     return (
       <div className="space-y-4 sm:space-y-6">
-        <Card className="border-primary/20 bg-gradient-to-br from-primary/5 via-background to-info/5">
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary sm:h-10 sm:w-10">
-              <Sparkles className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-foreground sm:text-base">
-                {t("docs.title")}
-              </h3>
-            </div>
-          </div>
-        </Card>
-
         <Card>
           <CardHeader
             title={t("docs.basics.title")}

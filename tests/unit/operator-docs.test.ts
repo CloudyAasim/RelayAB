@@ -449,7 +449,7 @@ describe("the outline", () => {
     // …and on adjacency, which no comment can fake: the guide list is the
     // switch's first child, so nothing can wrap it in a condition.
     expect(APP).toMatch(
-      /<div role="tablist" aria-label=\{outlineLabel\} className="mb-3 grid grid-cols-2 gap-2">\s*\{guides\.map\(/,
+      /role="tablist"[\s\S]{0,240}?grid-cols-2 gap-1 rounded-lg bg-muted p-1[\s\S]{0,120}?\{guides\.map\(/,
     );
     // Two words would be two labels; the count is what tells a reader which
     // question they are opening the other half to ask.

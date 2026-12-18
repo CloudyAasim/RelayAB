@@ -37,7 +37,7 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     surface: "user",
     id: "start",
     summary: "快速开始：这是什么、对外地址（/v1 与 /anthropic）、第一个请求和 Python / Node 示例",
-    keys: ["docs.title","docs.basics.title","docs.basics.desc","docs.basics.line1","docs.basics.line2","docs.basics.line3","docs.basics.line4","docs.basics.warning","docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase","docs.python.title","docs.python.desc","docs.python.openai","docs.node.title","docs.node.desc","docs.node.openai"],
+    keys: ["docs.basics.title","docs.basics.desc","docs.basics.line1","docs.basics.line2","docs.basics.line3","docs.basics.line4","docs.basics.warning","docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase","docs.python.title","docs.python.desc","docs.python.openai","docs.node.title","docs.node.desc","docs.node.openai"],
     chrome: ["docs.unknown.title","docs.unknown.desc","docs.copy.failed","docs.copy.copied","common.copy"],
   },
   {

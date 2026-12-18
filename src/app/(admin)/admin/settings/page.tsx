@@ -79,7 +79,6 @@ export default async function SettingsPage() {
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <CollapsibleCard
             title={t("admin.settings.publicUrl")}
-            description={t("admin.settings.publicUrlHint")}
             meta={currentUrl || t("admin.settings.notSet")}
             keepMounted
           >
@@ -88,7 +87,6 @@ export default async function SettingsPage() {
 
           <CollapsibleCard
             title={t("admin.settings.consoleUrl")}
-            description={t("admin.settings.consoleUrlHint")}
             meta={currentConsoleUrl || t("admin.settings.consoleFollows")}
             keepMounted
           >

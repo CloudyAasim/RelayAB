@@ -62,7 +62,6 @@ export function DocsSiteForm({
   return (
     <CollapsibleCard
       title={t("admin.docsSettings.siteTitle")}
-      description={t("admin.docsSettings.siteDesc")}
       meta={siteName.trim() || t("admin.docsSettings.siteUnset")}
       defaultOpen={defaultOpen}
       keepMounted

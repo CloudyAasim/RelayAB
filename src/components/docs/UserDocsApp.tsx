@@ -197,9 +197,22 @@ export function UserDocsApp({
 
   return (
     <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:items-start">
-      <div className="min-w-0 space-y-5">
-        <div className="flex justify-end">
-          <Button type="button" size="sm" variant="secondary" onClick={copyPage}>
+      <div className="min-w-0 space-y-4">
+        {/*
+          The chapter's own question and the copy action share one row: a
+          standalone button row left a blank strip at the top of every page.
+        */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {!onParameters && answer && (
+            <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">{answer}</p>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={copyPage}
+            className="ml-auto shrink-0"
+          >
             {copied ? (
               <>
                 <Check className="mr-1 h-3.5 w-3.5" />
@@ -214,16 +227,7 @@ export function UserDocsApp({
           </Button>
         </div>
 
-        {/*
-          The chapter's own question, above the prose — a title says which
-          chapter, not why this is the one you want, and a reader who lands in
-          the wrong chapter cannot tell from the title alone.
-        */}
-        {!onParameters && answer && (
-          <p className="-mt-2 text-xs text-muted-foreground">{answer}</p>
-        )}
-
-        <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 space-y-5">
+        <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 space-y-4">
           {/*
             The catalogue is a chapter, so it is rendered only when its entry is
             open. Passing it as a node rather than reading it here keeps this
@@ -298,19 +302,23 @@ export function UserDocsApp({
       <aside
         aria-label={outlineLabel}
         className={cn(
-          "rounded-xl border border-border bg-card p-3 shadow-sm",
-          "lg:sticky lg:top-20 lg:z-auto lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto",
+          "rounded-xl border border-border bg-card p-4 shadow-sm",
+          "lg:sticky lg:top-6 lg:z-auto lg:block lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto",
           navOpen
             ? "fixed right-4 top-20 bottom-20 z-50 block w-72 max-w-[calc(100vw-2rem)] overflow-y-auto"
             : "hidden lg:block",
         )}
       >
-        <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
           {outlineLabel}
         </p>
 
         {guides.length > 1 && (
-          <div role="tablist" aria-label={outlineLabel} className="mb-3 grid grid-cols-2 gap-2">
+          <div
+            role="tablist"
+            aria-label={outlineLabel}
+            className="mb-4 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1"
+          >
             {guides.map((g) => {
               const on = g.id === guide;
               return (
@@ -325,10 +333,10 @@ export function UserDocsApp({
                       : toParameters(g.pages[0]?.id ?? "")
                   }
                   className={cn(
-                    "rounded-lg border px-2 py-1.5 text-left transition-colors",
+                    "rounded-md px-2.5 py-1.5 text-left transition-colors",
                     on
-                      ? "border-primary bg-primary/5 text-primary"
-                      : "border-border text-foreground hover:border-muted-foreground/40",
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   <span className="block truncate text-xs font-medium">{g.label}</span>
@@ -342,16 +350,18 @@ export function UserDocsApp({
         )}
 
         {searchLabel && chapters.length > 4 && !onParameters && (
-          <Input
-            label={searchLabel}
-            placeholder={searchPlaceholder}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <div className="mb-4">
+            <Input
+              label={searchLabel}
+              placeholder={searchPlaceholder}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
         )}
 
         {onParameters ? (
-          <nav className="mt-3 space-y-1">
+          <nav className="space-y-1">
             {pages.map((p, i) => {
               const on = p.id === activePage?.id;
               return (
@@ -361,7 +371,7 @@ export function UserDocsApp({
                   onClick={() => toParameters(p.id)}
                   aria-current={on ? "page" : undefined}
                   className={cn(
-                    "block w-full truncate rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+                    "block w-full truncate rounded-md px-3 py-2 text-left text-sm transition-colors",
                     on
                       ? "bg-primary/10 font-medium text-primary"
                       : "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -385,7 +395,7 @@ export function UserDocsApp({
                   aria-selected={on}
                   onClick={() => toIntegration(s.id)}
                   className={cn(
-                    "block w-full truncate rounded-md px-2.5 py-1.5 text-left text-xs transition-colors",
+                    "block w-full truncate rounded-md px-3 py-2 text-left text-sm transition-colors",
                     on
                       ? "bg-primary/10 font-medium text-primary"
                       : "text-muted-foreground hover:bg-accent hover:text-foreground",
@@ -399,7 +409,7 @@ export function UserDocsApp({
         )}
 
         {supportContact && (
-          <p className="mt-3 border-t border-border pt-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-4 border-t border-border pt-3 text-xs leading-relaxed text-muted-foreground">
             {supportContact}
           </p>
         )}
