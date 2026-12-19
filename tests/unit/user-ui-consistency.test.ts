@@ -295,8 +295,10 @@ describe("high-concurrency translation service moved out of plans", () => {
   it("renames 本地模型池 to 高并发翻译服务 in both languages", () => {
     expect(DICTS["zh-CN"]["admin.plans.kind.local"]).toBe("高并发翻译服务");
     expect(DICTS.en["admin.plans.kind.local"]).toMatch(/High-concurrency translation service/);
-    expect(DICTS["zh-CN"]["admin.plans.new.otherTitle"]).toContain("高并发翻译服务");
-    expect(DICTS["zh-CN"]["admin.plans.editOther"]).toContain("高并发翻译服务");
+    expect(DICTS["zh-CN"]["admin.plans.new.otherTitle"]).toBe("添加其它服务");
+    expect(DICTS["zh-CN"]["admin.plans.editOther"]).toBe("编辑其它服务");
+    expect(DICTS["zh-CN"]["admin.otherProviders.empty.title"]).toBe("还没有其它服务。");
+    expect(DICTS["zh-CN"]["admin.otherProviders.empty.description"]).not.toContain("高并发翻译服务");
     expect(DICTS["zh-CN"]["admin.docs.plans.title"]).toContain("高并发翻译服务");
     expect(DICTS["zh-CN"]["docs.plans.line1"]).toContain("高并发翻译服务");
     expect(DICTS["zh-CN"]["docs.plans.desc"]).not.toContain("本地模型池");

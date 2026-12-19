@@ -920,16 +920,16 @@ const zhCN: Dict = {
   // 四个服务商页右上角的按钮统一叫「添加服务商」；弹窗标题仍说明它建的是套餐。
   "admin.plans.new": "添加服务商",
   "admin.plans.new.title": "添加套餐",
-  "admin.plans.new.otherTitle": "添加高并发翻译服务",
+  "admin.plans.new.otherTitle": "添加其它服务",
   "admin.plans.edit": "编辑套餐",
-  "admin.plans.editOther": "编辑高并发翻译服务",
+  "admin.plans.editOther": "编辑其它服务",
   "admin.plans.otherName": "服务名称",
   "admin.plans.empty": "还没有套餐。",
   "admin.plans.empty.description":
     "添加一个订阅账号（例如 MiniMax MPlan）由网关原样转发。",
-  "admin.otherProviders.empty.title": "还没有高并发翻译服务。",
+  "admin.otherProviders.empty.title": "还没有其它服务。",
   "admin.otherProviders.empty.description":
-    "添加一个高并发翻译服务：对外提供一个模型名，由本站服务商按权重分摊请求。",
+    "文本、媒体、搜索之外的服务会出现在这里。",
   "admin.plans.name": "名称",
   "admin.plans.kind": "类型",
   "admin.plans.kind.minimax": "MiniMax MPlan",
@@ -3011,16 +3011,16 @@ const en: Dict = {
   // what the dialog creates.
   "admin.plans.new": "Add provider",
   "admin.plans.new.title": "Add plan",
-  "admin.plans.new.otherTitle": "Add high-concurrency translation service",
+  "admin.plans.new.otherTitle": "Add other service",
   "admin.plans.edit": "Edit plan",
-  "admin.plans.editOther": "Edit high-concurrency translation service",
+  "admin.plans.editOther": "Edit other service",
   "admin.plans.otherName": "Service name",
   "admin.plans.empty": "No plans yet.",
   "admin.plans.empty.description":
     "Add a subscription account (MiniMax MPlan, ...) for verbatim passthrough.",
-  "admin.otherProviders.empty.title": "No high-concurrency translation services yet.",
+  "admin.otherProviders.empty.title": "No other services yet.",
   "admin.otherProviders.empty.description":
-    "Add one: expose a model name and let this deployment's providers share requests by weight.",
+    "Services outside Text, Media and Search will appear here.",
   "admin.plans.name": "Name",
   "admin.plans.kind": "Kind",
   "admin.plans.kind.minimax": "MiniMax MPlan",
