@@ -129,12 +129,13 @@ export function UsageHeatmap({
               ))}
             </div>
             {/*
-              Reversed columns + row-reverse: visually still oldest→newest, but
-              the scroll origin sits at the right edge, so a phone shows the
-              latest weeks instead of the oldest ones on first paint.
+              Show as many weeks as fit, counted backwards from today: DOM order
+              is newest→oldest with row-reverse so the newest week is pinned to
+              the right edge; older weeks that do not fit are clipped (overflow
+              hidden) instead of scrolling or squeezing cells.
             */}
-            <div className="min-w-0 flex-1 overflow-x-auto scrollbar-none">
-              <div className="flex flex-row-reverse justify-end gap-1.5 sm:gap-1">
+            <div className="min-w-0 flex-1 overflow-hidden">
+              <div className="flex flex-row-reverse justify-start gap-1.5 sm:gap-1">
                 {[...weeks].reverse().map((week, wi) => (
                   <div key={wi} className="flex flex-col gap-1.5 sm:gap-1">
                     {week.map((cell) => (

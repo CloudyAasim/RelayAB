@@ -75,8 +75,9 @@ describe("mobile usage visuals", () => {
   });
 
   it("opens the heatmap on the newest weeks on narrow screens and trims dead space", () => {
-    expect(heat).toContain("flex flex-row-reverse justify-end gap-1.5 sm:gap-1");
+    expect(heat).toContain("flex flex-row-reverse justify-start gap-1.5 sm:gap-1");
     expect(heat).toContain("[...weeks].reverse()");
+    expect(heat).toContain("overflow-hidden");
     expect(heat).toContain("text-base font-semibold tabular-nums text-foreground sm:text-lg");
     // The grid no longer stretches vertically, and the caption/subtitle are gone.
     expect(heat).not.toContain("mt-3 min-w-0 flex-1");
