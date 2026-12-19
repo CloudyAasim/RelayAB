@@ -63,19 +63,25 @@ describe("mobile usage visuals", () => {
     expect(hero).toContain("gap-3 sm:gap-4");
   });
 
-  it("makes the bar chart scroll for long windows and dismisses taps outside", () => {
-    expect(chart).toContain("flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto");
-    expect(chart).toContain("minWidth: `${points.length * 8}px`");
+  it("fits the bar chart on a phone without inner scrollbars and trims axis labels", () => {
+    expect(chart).not.toContain("overflow-x-auto");
+    expect(chart).not.toContain("minWidth: `${points.length * 8}px`");
+    expect(chart).toContain("hidden sm:inline");
+    expect(chart).toContain("whitespace-nowrap tabular-nums");
     expect(chart).toContain('addEventListener("pointerdown"');
     expect(chart).toContain('event.key === "Escape"');
     expect(chart).toContain("max-w-[min(16rem,calc(100vw-2rem))]");
     expect(chart).toMatch(/const plotHeight = compact \? "min-h-20" : "min-h-36 sm:min-h-40"/);
   });
 
-  it("opens the heatmap on the newest weeks on narrow screens", () => {
-    expect(heat).toContain("flex-row-reverse justify-end gap-1");
+  it("opens the heatmap on the newest weeks on narrow screens and trims dead space", () => {
+    expect(heat).toContain("flex flex-row-reverse justify-end gap-1.5 sm:gap-1");
     expect(heat).toContain("[...weeks].reverse()");
     expect(heat).toContain("text-base font-semibold tabular-nums text-foreground sm:text-lg");
+    // The grid no longer stretches vertically, and caption + legend share a row.
+    expect(heat).not.toContain("mt-3 min-w-0 flex-1");
+    expect(heat).toContain("justify-between gap-x-3 gap-y-1.5");
+    expect(heat).toContain("h-3.5 w-3.5 rounded-[3px] sm:h-3 sm:w-3");
   });
 
   it("keeps the report padding and gaps compact on phones", () => {

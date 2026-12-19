@@ -114,8 +114,8 @@ export function UsageBarChart({
 
   // A minimum height (taller on phones so bars stay tappable) rather than a
   // fixed one: the chart fills its grid row so it ends level with the heatmap
-  // beside it instead of leaving a blank block under the axis. A long window
-  // also gets a minimum width per bar and scrolls horizontally.
+  // beside it instead of leaving a blank block under the axis. Bars always fit
+  // the available width — no inner scrollbars on a phone.
   const plotHeight = compact ? "min-h-20" : "min-h-36 sm:min-h-40";
   const axisWidth = compact ? "w-9 sm:w-14" : "w-10 sm:w-16";
 
@@ -142,11 +142,7 @@ export function UsageBarChart({
           ))}
         </div>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto">
-          <div
-            className="flex min-h-0 flex-1 flex-col"
-            style={{ minWidth: `${points.length * 8}px` }}
-          >
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             className={cn(
               "relative flex min-h-0 flex-1 items-end border-b border-border",
@@ -248,10 +244,16 @@ export function UsageBarChart({
                   <span
                     key={index}
                     className={cn(
-                      "absolute top-0 tabular-nums",
+                      "absolute top-0 whitespace-nowrap tabular-nums",
                       first && "translate-x-0",
                       last && "-translate-x-full",
                       !first && !last && "-translate-x-1/2",
+                      // Five samples collide on a phone; keep the first,
+                      // middle and last and reveal the rest from `sm` up.
+                      !first &&
+                        !last &&
+                        index !== labelIndexes[Math.floor(labelIndexes.length / 2)] &&
+                        "hidden sm:inline",
                     )}
                     style={{ left: `${position}%` }}
                   >
@@ -260,7 +262,6 @@ export function UsageBarChart({
                 );
               })
             )}
-          </div>
           </div>
         </div>
       </div>

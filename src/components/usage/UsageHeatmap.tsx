@@ -111,7 +111,7 @@ export function UsageHeatmap({
     first && last ? `${bucketLabel(first.bucket, grain)} – ${bucketLabel(last.bucket, grain)}` : "";
 
   return (
-    <div className="flex h-full min-w-0 flex-col">
+    <div className="flex min-w-0 flex-col">
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold tracking-tight text-foreground">
@@ -126,12 +126,15 @@ export function UsageHeatmap({
         )}
       </div>
 
-      <div className="mt-3 min-w-0 flex-1">
+      <div className="mt-3 min-w-0">
         {grain === "day" && weeks.length > 0 ? (
           <div className="flex gap-1.5">
-            <div className="grid grid-rows-7 gap-1 text-xs leading-none text-muted-foreground">
+            <div className="grid grid-rows-7 gap-1.5 text-xs leading-none text-muted-foreground sm:gap-1">
               {weekdayLabels.map((label, index) => (
-                <span key={index} className="flex h-3 w-3 items-center justify-center">
+                <span
+                  key={index}
+                  className="flex h-3.5 w-3.5 items-center justify-center sm:h-3 sm:w-3"
+                >
                   {label}
                 </span>
               ))}
@@ -141,10 +144,10 @@ export function UsageHeatmap({
               the scroll origin sits at the right edge, so a phone shows the
               latest weeks instead of the oldest ones on first paint.
             */}
-            <div className="min-w-0 flex-1 overflow-x-auto pb-1">
-              <div className="flex flex-row-reverse justify-end gap-1">
+            <div className="min-w-0 flex-1 overflow-x-auto scrollbar-none">
+              <div className="flex flex-row-reverse justify-end gap-1.5 sm:gap-1">
                 {[...weeks].reverse().map((week, wi) => (
-                  <div key={wi} className="flex flex-col gap-1">
+                  <div key={wi} className="flex flex-col gap-1.5 sm:gap-1">
                     {week.map((cell) => (
                       <span
                         key={cell.day}
@@ -159,7 +162,7 @@ export function UsageHeatmap({
                             : `${monthDay(cell.day)} ${metricLabel} ${formatUsageMetric(cell.value, metric, locale)}`
                         }
                         className={cn(
-                          "h-3 w-3 rounded-[3px]",
+                          "h-3.5 w-3.5 rounded-[3px] sm:h-3 sm:w-3",
                           cell.value === null ? "bg-transparent" : levelClass(cell.value, max),
                         )}
                       />
@@ -188,17 +191,20 @@ export function UsageHeatmap({
         )}
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5 text-xs text-muted-foreground">
-        <span>{translate(locale, "usage.heat.less")}</span>
-        {CELL_LEVELS.map((cellClass, index) => (
-          <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", cellClass)} aria-hidden />
-        ))}
-        <span>{translate(locale, "usage.heat.more")}</span>
+      {/* Caption and legend share one row: stacking them left a band of empty
+          space on a phone, where the week grid is only a few columns wide. */}
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <p className="text-xs text-muted-foreground">
+          {translate(locale, "usage.heat.caption", { unit, metric: metricLabel })}
+        </p>
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span>{translate(locale, "usage.heat.less")}</span>
+          {CELL_LEVELS.map((cellClass, index) => (
+            <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", cellClass)} aria-hidden />
+          ))}
+          <span>{translate(locale, "usage.heat.more")}</span>
+        </div>
       </div>
-
-      <p className="mt-2.5 text-xs text-muted-foreground">
-        {translate(locale, "usage.heat.caption", { unit, metric: metricLabel })}
-      </p>
       <dl className="mt-1.5 grid grid-cols-3 gap-2 sm:gap-3">
         <div className="flex min-w-0 flex-col">
           <dt className="order-2 mt-0.5 text-xs text-muted-foreground">
