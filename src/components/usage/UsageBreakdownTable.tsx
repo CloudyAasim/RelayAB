@@ -106,7 +106,7 @@ export function UsageBreakdownTable({
     <Table bare className="[&_td]:py-2 [&_th]:py-2">
       <THead>
         <TR>
-          <TH>{headers.item}</TH>
+          <TH className="whitespace-nowrap">{headers.item}</TH>
           <TH className={cn("text-right", emph("requests"))}>{headers.requests}</TH>
           <TH className={cn("text-right", emph("tokens"))}>{headers.tokens}</TH>
           {!hideCredits && (
@@ -123,7 +123,7 @@ export function UsageBreakdownTable({
       <TBody>
         {rows.map((row) => (
           <TR key={row.id}>
-            <TD>
+            <TD className="whitespace-nowrap">
               <div className="font-medium">{row.label}</div>
               {row.sublabel && (
                 <div className="font-mono text-xs text-muted-foreground">
@@ -183,7 +183,7 @@ export function UsageBreakdownTable({
       {totalLabel && (
         <tfoot>
           <tr className="border-t border-border bg-muted/30 font-medium">
-            <TD className="text-muted-foreground">{totalLabel}</TD>
+            <TD className="whitespace-nowrap text-muted-foreground">{totalLabel}</TD>
             <TD
               className="whitespace-nowrap text-right tabular-nums"
               title={exactTitle(formatNumber(totals.requests, locale), formatNumberExact(totals.requests))}

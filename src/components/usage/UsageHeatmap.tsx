@@ -15,8 +15,6 @@ interface Props {
   metric: UsageMetric;
   metricLabel: string;
   locale: Locale;
-  /** Fewer week columns for the plan cards, where the column is narrower. */
-  compact?: boolean;
 }
 
 const CELL_LEVELS = ["bg-muted", "bg-primary/25", "bg-primary/50", "bg-primary/75", "bg-primary"];
@@ -63,7 +61,6 @@ export function UsageHeatmap({
   metric,
   metricLabel,
   locale,
-  compact = false,
 }: Props) {
   const values = points.map((point) => metricValue(point, metric));
   const max = Math.max(0, ...values);
@@ -88,8 +85,7 @@ export function UsageHeatmap({
   if (grain === "day" && days.length > 0) {
     const minDay = Math.min(...days);
     const maxDay = Math.max(...days);
-    const maxWeeks = compact ? 13 : MAX_WEEKS;
-    const start = Math.max(minDay, maxDay - maxWeeks * 7 + 1);
+    const start = Math.max(minDay, maxDay - MAX_WEEKS * 7 + 1);
     const alignedStart = start - ((new Date(start * 86_400_000).getUTCDay() + 6) % 7);
     const weekCount = Math.ceil((maxDay - alignedStart + 1) / 7);
     weeks = Array.from({ length: weekCount }, (_, w) =>

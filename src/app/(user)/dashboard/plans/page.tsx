@@ -23,7 +23,7 @@ import { listPlans } from "@/lib/db/plans";
 import { listApiKeysByUser } from "@/lib/db/keys";
 import { readPlanQuota } from "@/lib/plans/quota";
 import { resolveRange, sortByMetric } from "@/lib/usage/report";
-import { loadUsageReportCached } from "@/lib/usage/load";
+import { loadHeatmapSeriesCached, loadUsageReportCached } from "@/lib/usage/load";
 import { UsageReportView } from "@/components/usage/UsageReportView";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
@@ -94,6 +94,20 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
           tzOffsetMinutes,
           range,
           includeUsers: false,
+        }),
+      );
+    }),
+  );
+
+  const planHeatmap = new Map<string, Awaited<ReturnType<typeof loadHeatmapSeriesCached>>>();
+  await Promise.all(
+    visible.map(async (plan) => {
+      if (!planReports.has(plan.id)) return;
+      planHeatmap.set(
+        plan.id,
+        await loadHeatmapSeriesCached({
+          keyIds: planKeyIds.get(plan.id) ?? [],
+          tzOffsetMinutes,
         }),
       );
     }),
@@ -244,6 +258,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                           locale={locale}
                           contextLabel={rangeLabel}
                           rangeLabel={rangeLabel}
+                          heatmapPoints={planHeatmap.get(plan.id)}
                           shareRows={sortByMetric(
                             planReports.get(plan.id)!.byKey.map((row) => {
                               const key = (planKeys.get(plan.id) ?? []).find(

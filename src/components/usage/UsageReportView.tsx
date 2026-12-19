@@ -28,6 +28,8 @@ interface Props {
   rangeLabel: string;
   /** Already sorted by the selected metric (desc). */
   shareRows: UsageBreakdownRow[];
+  /** Daily series for the heatmap (a wider window than the selected range). */
+  heatmapPoints?: UsageSeriesPoint[];
   /** Plan usage is paid upstream, so every credits figure is zero there. */
   hideCredits?: boolean;
   /** Shorter bands for use inside a plan card. */
@@ -55,6 +57,7 @@ export function UsageReportView({
   contextLabel,
   rangeLabel,
   shareRows,
+  heatmapPoints,
   hideCredits = false,
   compact = false,
   embedded = false,
@@ -108,12 +111,11 @@ export function UsageReportView({
         )}
       >
         <UsageHeatmap
-          points={points}
-          grain={grain}
+          points={heatmapPoints && heatmapPoints.length > 0 ? heatmapPoints : points}
+          grain={heatmapPoints && heatmapPoints.length > 0 ? "day" : grain}
           metric={metric}
           metricLabel={metricLabel}
           locale={locale}
-          compact={compact}
         />
       </div>
     </div>

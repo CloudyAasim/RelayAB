@@ -26,6 +26,7 @@ import { aggregateByKeyMany, listUsageBuckets } from "@/lib/db/usage";
 import {
   EMPTY_USAGE_SUMMARY,
   fillSeries,
+  trailingWeeksRange,
   type UsageGrain,
   type UsageGroupRow,
   type UsageRange,
@@ -177,6 +178,30 @@ const cachedReport = unstable_cache(
   ["usage-report"],
   { revalidate: REPORT_REVALIDATE_SECONDS },
 );
+
+/** Weeks of daily buckets the activity heatmap draws. */
+export const HEATMAP_WEEKS = 26;
+
+/**
+ * The daily usage series for the heatmap, independent of the selected range.
+ *
+ * Loaded through the same cached report path so switching ranges does not
+ * re-scan the bucket table for the heatmap; the cache key includes the window.
+ */
+export async function loadHeatmapSeriesCached(input: {
+  keyIds: readonly string[];
+  tzOffsetMinutes: number;
+  model?: string;
+}): Promise<UsageSeriesPoint[]> {
+  if (input.keyIds.length === 0) return [];
+  const report = await loadUsageReportCached({
+    keyIds: input.keyIds,
+    tzOffsetMinutes: input.tzOffsetMinutes,
+    model: input.model,
+    range: trailingWeeksRange(HEATMAP_WEEKS, input.tzOffsetMinutes),
+  });
+  return report.series;
+}
 
 /** Lifetime totals from the running per-key counters. */
 export async function sumAllTime(keyIds: readonly string[]): Promise<UsageSummary> {

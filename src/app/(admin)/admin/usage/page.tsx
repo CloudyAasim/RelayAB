@@ -33,6 +33,7 @@ import {
 } from "@/lib/usage/report";
 import { timezoneOffsetMinutes } from "@/lib/timezone";
 import {
+  loadHeatmapSeriesCached,
   loadUsageReportCached,
   sumAllTimeCached,
   type UsageReport,
@@ -260,6 +261,17 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
       modelOptionRows = report.byModel;
     }
   }
+
+  // A trailing 26-week calendar for the heatmap, independent of the selected
+  // range so short windows still render a full heatmap.
+  const heatmapPoints =
+    ledgerKeyIds.length > 0
+      ? await loadHeatmapSeriesCached({
+          keyIds: ledgerKeyIds,
+          tzOffsetMinutes,
+          model: scope === "model" ? effectiveModel : undefined,
+        })
+      : [];
 
   const lifetime = billing === "plan" ? null : await sumAllTimeCached(universeIds);
 
@@ -528,6 +540,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                       contextLabel={`${scopeLabel} · ${rangeLabel}`}
                       rangeLabel={rangeLabel}
                       shareRows={rows}
+                      heatmapPoints={heatmapPoints}
                       hideCredits={hideCredits}
                     />
                   ) : (

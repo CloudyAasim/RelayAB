@@ -45,7 +45,7 @@ import {
   sortByMetric,
   type UsageGroupRow,
 } from "@/lib/usage/report";
-import { loadUsageReportCached, type UsageReport } from "@/lib/usage/load";
+import { loadHeatmapSeriesCached, loadUsageReportCached, type UsageReport } from "@/lib/usage/load";
 import {
   CreateKeyButton,
   type UserAllocation,
@@ -209,6 +209,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     });
     modelOptionRows = report.byModel;
   }
+
+  // The heatmap always draws a trailing 26-week calendar, independent of the
+  // selected range, so a 7-day choice no longer collapses it to one column.
+  const heatmapPoints = await loadHeatmapSeriesCached({
+    keyIds: scope === "key" && effectiveKeyId ? [effectiveKeyId] : universeIds,
+    tzOffsetMinutes,
+    model: scope === "model" ? effectiveModel : undefined,
+  });
 
   const scopeLabel =
     scope === "all"
@@ -576,6 +584,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   contextLabel={`${scopeLabel} · ${rangeLabel}`}
                   rangeLabel={rangeLabel}
                   shareRows={rows}
+                  heatmapPoints={heatmapPoints}
                 />
               )}
 

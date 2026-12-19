@@ -449,6 +449,30 @@ function normalizeRangeKey(
   return DEFAULT_RANGE_KEY;
 }
 
+/**
+ * The trailing N-day window used by the activity heatmap.
+ *
+ * The heatmap is a calendar view of recent habit, not a slice of the selected
+ * range: plotting only the chosen 7 days turned it into a single narrow
+ * column. Pages load this wider day series separately so the heatmap always
+ * has a full grid to draw, while the trend chart and totals still follow the
+ * range filter.
+ */
+export function trailingWeeksRange(
+  weeks: number,
+  tzOffsetMinutes: number,
+  now?: Date,
+): UsageRange {
+  const endLocal = localDayStart((now ?? new Date()).getTime(), tzOffsetMinutes) + DAY_MS;
+  const startLocal = endLocal - weeks * 7 * DAY_MS;
+  return {
+    key: "custom",
+    fromIso: localToIso(startLocal, tzOffsetMinutes),
+    toIso: localToIso(endLocal, tzOffsetMinutes),
+    grain: "day",
+  };
+}
+
 /** Local midnight of the day containing `ms`, expressed as a local-shifted ms. */
 function localDayStart(ms: number, tz: number): number {
   return Math.floor((ms + tz * MINUTE_MS) / DAY_MS) * DAY_MS;
