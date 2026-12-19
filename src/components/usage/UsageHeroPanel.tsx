@@ -114,11 +114,11 @@ export function UsageHeroPanel({
   return (
     <div
       className={cn(
-        "grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-0 lg:divide-x lg:divide-border",
+        "grid gap-2.5 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-0 lg:divide-x lg:divide-border",
         embedded
-          ? "rounded-lg bg-muted/25 p-3 sm:p-4"
-          : "rounded-lg border border-border bg-card p-3 shadow-paper sm:p-5",
-        compact && "gap-3 p-3 sm:p-4",
+          ? "rounded-lg bg-muted/25 p-2.5 sm:p-3"
+          : "rounded-lg border border-border bg-card p-2.5 shadow-paper sm:p-4",
+        compact && "gap-2.5 p-2.5 sm:p-3",
       )}
     >
       {/* ---- the headline figure ---- */}
@@ -135,7 +135,7 @@ export function UsageHeroPanel({
           </span>
           <span className="text-sm text-muted-foreground">{metricLabel}</span>
         </p>
-        <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground sm:flex sm:flex-wrap sm:gap-x-3 sm:gap-y-1">
+        <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground sm:flex sm:flex-wrap sm:gap-x-3">
           {secondary.map((item) => (
             <span key={item.key}>
               {item.label} <span className="tabular-nums text-foreground">{item.value}</span>
@@ -147,8 +147,8 @@ export function UsageHeroPanel({
       {/* ---- where the metric went ---- */}
       <div
         className={cn(
-          "min-w-0 border-t border-border pt-3 sm:pt-4 lg:border-t-0 lg:pt-0",
-          compact ? "lg:px-4" : "lg:px-5",
+          "min-w-0 border-t border-border pt-2.5 sm:pt-3 lg:border-t-0 lg:pt-0",
+          compact ? "lg:px-3" : "lg:px-4",
         )}
       >
         <p className="text-xs font-medium text-foreground">
@@ -160,7 +160,7 @@ export function UsageHeroPanel({
           </p>
         ) : (
           <>
-            <div className="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-muted">
+            <div className="mt-1.5 flex h-2 w-full overflow-hidden rounded-full bg-muted">
               {segments.map((segment) => (
                 <span
                   key={segment.id}
@@ -170,7 +170,7 @@ export function UsageHeroPanel({
                 />
               ))}
             </div>
-            <ul className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-2 sm:gap-y-1">
+            <ul className="mt-1.5 grid gap-x-3 gap-y-1 sm:grid-cols-2">
               {segments.map((segment) => (
                 <li key={segment.id} className="flex min-w-0 items-center gap-1.5 text-xs">
                   <span className={cn("h-2 w-2 shrink-0 rounded-full", segment.color)} aria-hidden />
@@ -193,8 +193,8 @@ export function UsageHeroPanel({
       {/* ---- cache hit rate ---- */}
       <div
         className={cn(
-          "min-w-0 border-t border-border pt-3 sm:pt-4 lg:border-t-0 lg:pt-0",
-          compact ? "lg:pl-4" : "lg:pl-5",
+          "min-w-0 border-t border-border pt-2.5 sm:pt-3 lg:border-t-0 lg:pt-0",
+          compact ? "lg:pl-3" : "lg:pl-4",
         )}
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
@@ -205,13 +205,13 @@ export function UsageHeroPanel({
             {cacheLabel}
           </p>
         </div>
-        <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-muted">
           <div
             className="h-full rounded-full bg-foreground transition-[width]"
             style={{ width: `${hit === null ? 0 : Math.max(0, Math.min(100, hit.rate * 100))}%` }}
           />
         </div>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{cacheHint}</p>
+        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{cacheHint}</p>
       </div>
     </div>
   );

@@ -70,10 +70,6 @@ export function UsageHeatmap({
   const total = values.reduce((sum, value) => sum + value, 0);
   const peak = max;
   const active = values.filter((value) => value > 0).length;
-  const unit = translate(
-    locale,
-    grain === "hour" ? "usage.chart.grainHour" : "usage.chart.grainDay",
-  );
 
   const dayValues = new Map<number, number>();
   if (grain === "day") {
@@ -117,16 +113,13 @@ export function UsageHeatmap({
           <h3 className="text-sm font-semibold tracking-tight text-foreground">
             {translate(locale, "usage.heat.title")}
           </h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {translate(locale, "usage.heat.subtitle", { unit })}
-          </p>
         </div>
         {range && (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{range}</span>
         )}
       </div>
 
-      <div className="mt-3 min-w-0">
+      <div className="mt-2 min-w-0">
         {grain === "day" && weeks.length > 0 ? (
           <div className="flex gap-1.5">
             <div className="grid grid-rows-7 gap-1.5 text-xs leading-none text-muted-foreground sm:gap-1">
@@ -191,19 +184,12 @@ export function UsageHeatmap({
         )}
       </div>
 
-      {/* Caption and legend share one row: stacking them left a band of empty
-          space on a phone, where the week grid is only a few columns wide. */}
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-        <p className="text-xs text-muted-foreground">
-          {translate(locale, "usage.heat.caption", { unit, metric: metricLabel })}
-        </p>
-        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span>{translate(locale, "usage.heat.less")}</span>
-          {CELL_LEVELS.map((cellClass, index) => (
-            <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", cellClass)} aria-hidden />
-          ))}
-          <span>{translate(locale, "usage.heat.more")}</span>
-        </div>
+      <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 text-xs text-muted-foreground">
+        <span>{translate(locale, "usage.heat.less")}</span>
+        {CELL_LEVELS.map((cellClass, index) => (
+          <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", cellClass)} aria-hidden />
+        ))}
+        <span>{translate(locale, "usage.heat.more")}</span>
       </div>
       <dl className="mt-1.5 grid grid-cols-3 gap-2 sm:gap-3">
         <div className="flex min-w-0 flex-col">

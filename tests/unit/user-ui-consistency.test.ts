@@ -42,7 +42,7 @@ describe("plans page", () => {
 
   it("uses flat sections inside the plan card rather than boxes in a box", () => {
     expect(card).not.toContain("rounded-md border border-border bg-muted/20");
-    expect(card).toMatch(new RegExp("border-t border-border pt-2"));
+    expect(card).toMatch(new RegExp("border-t border-border pt-1\.5"));
     // The nested key table still scrolls instead of squeezing columns.
     expect(card).toContain("overflow-x-auto");
   });
@@ -157,18 +157,18 @@ describe("plans page: simplified and collapsible", () => {
 
   it("packs quota, endpoints and keys densely instead of stacking tall blocks", () => {
     // Quota windows are two-up on wider cards and one line per bar.
-    expect(card).toMatch(/grid gap-x-4 gap-y-1\.5 sm:grid-cols-2/);
-    expect(card).toMatch(/flex items-center gap-2 text-xs[\s\S]{0,500}ProgressBar/);
+    expect(card).toMatch(/grid gap-x-3 gap-y-1 sm:grid-cols-2/);
+    expect(card).toMatch(/flex items-center gap-1\.5 text-xs[\s\S]{0,500}ProgressBar/);
     // Endpoints sit beside the quota block on wide screens (same row, hairline
     // divider) and fall back to a stacked pair when there is no quota to show.
     expect(card).toMatch(/lg:grid-cols-\[minmax\(0,1\.15fr\)_minmax\(0,1fr\)\]/);
     expect(card).toMatch(/<QuotaPanel quota=\{quota\} labels=\{labels\} \/>[\s\S]{0,400}?endpoints\.map/);
-    expect(card).toContain("lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0");
+    expect(card).toContain("lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0");
     expect(card).toContain("select-all truncate font-mono text-xs");
     expect(card).not.toContain("endpoint.example");
     // Tight header/body padding.
-    expect(card).toMatch(/px-3 py-2 text-left/);
-    expect(card).toMatch(/border-t border-border px-3 py-2\.5 sm:px-4/);
+    expect(card).toMatch(/px-2\.5 py-1\.5 text-left/);
+    expect(card).toMatch(/border-t border-border px-2\.5 py-2 sm:px-3/);
     // The plan page itself keeps tight vertical rhythm and hides the always-zero
     // credits figure from the chart.
     expect(page).toContain('<SectionPageLayout className="space-y-4">');

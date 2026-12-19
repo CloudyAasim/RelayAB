@@ -58,9 +58,9 @@ describe("mobile usage visuals", () => {
   const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
 
   it("wraps hero statistics into two columns and keeps mobile padding tight", () => {
-    expect(hero).toContain("grid grid-cols-2 gap-x-3 gap-y-1.5");
-    expect(hero).toContain("p-3 shadow-paper sm:p-5");
-    expect(hero).toContain("gap-3 sm:gap-4");
+    expect(hero).toContain("grid grid-cols-2 gap-x-3 gap-y-1");
+    expect(hero).toContain("p-2.5 shadow-paper sm:p-4");
+    expect(hero).toContain("gap-2.5 sm:gap-3");
   });
 
   it("fits the bar chart on a phone without inner scrollbars and trims axis labels", () => {
@@ -78,15 +78,17 @@ describe("mobile usage visuals", () => {
     expect(heat).toContain("flex flex-row-reverse justify-end gap-1.5 sm:gap-1");
     expect(heat).toContain("[...weeks].reverse()");
     expect(heat).toContain("text-base font-semibold tabular-nums text-foreground sm:text-lg");
-    // The grid no longer stretches vertically, and caption + legend share a row.
+    // The grid no longer stretches vertically, and the caption/subtitle are gone.
     expect(heat).not.toContain("mt-3 min-w-0 flex-1");
-    expect(heat).toContain("justify-between gap-x-3 gap-y-1.5");
+    expect(heat).not.toContain("usage.heat.subtitle");
+    expect(heat).not.toContain("usage.heat.caption");
+    expect(heat).toContain("mt-2 flex flex-wrap items-center justify-end gap-1.5");
     expect(heat).toContain("h-3.5 w-3.5 rounded-[3px] sm:h-3 sm:w-3");
   });
 
   it("keeps the report padding and gaps compact on phones", () => {
-    expect(report).toContain("grid gap-4 sm:gap-5");
-    expect(report).toContain('className={compact ? "p-3 sm:p-4" : "p-3 sm:p-5"}');
+    expect(report).toContain("grid gap-3 sm:gap-4");
+    expect(report).toContain('className={compact ? "p-2.5 sm:p-3" : "p-2.5 sm:p-4"}');
   });
 
   it("uses two-up account figures and non-wrapping numbers in the breakdown", () => {

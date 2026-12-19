@@ -47,10 +47,12 @@ export const filterBoxButton =
  * Below `sm` the label sits above its controls, where a column would eat too
  * much of the width.
  */
-export function UsageFilterField({ label, children }: { label: string; children: ReactNode }) {
+export function UsageFilterField({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <div className="flex w-full min-w-0 flex-col items-stretch gap-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
-      <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+      {label ? (
+        <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+      ) : null}
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">{children}</div>
     </div>
   );

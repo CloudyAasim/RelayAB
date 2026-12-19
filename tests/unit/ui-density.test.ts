@@ -736,7 +736,7 @@ describe("the rendered screens do not repeat their own primary action", () => {
     expect(dashboard).not.toContain("gap-x-6");
     // The chart is a sibling of the controls inside the same card, so the card
     // keeps `space-y-2.5` and the rows are a wrapper — not the card itself.
-    expect(dashboard).toContain('className="space-y-2.5 p-3 sm:p-4"');
+    expect(dashboard).toContain('className="space-y-2 p-2.5 sm:p-3"');
   });
 
   it("the removed paragraphs have no dictionary entry left behind", () => {

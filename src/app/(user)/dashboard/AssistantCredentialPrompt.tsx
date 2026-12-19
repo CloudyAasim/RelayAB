@@ -49,13 +49,13 @@ export function AssistantCredentialPrompt({
   return (
     <section
       className={[
-        "flex flex-wrap items-center gap-3 rounded-lg border border-primary/40 bg-primary/5 p-4 shadow-paper",
+        "flex flex-wrap items-center gap-2.5 rounded-lg border border-primary/40 bg-primary/5 p-2.5 shadow-paper sm:p-3",
         className ?? "",
       ]
         .join(" ")
         .trim()}
     >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
         <Sparkles className="h-4 w-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -74,6 +74,7 @@ export function AssistantCredentialPrompt({
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button
           type="button"
+          size="sm"
           disabled={busy !== null}
           onClick={async () => {
             const ok = await mutate(action);

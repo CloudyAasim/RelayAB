@@ -298,7 +298,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           own, separated by the same 12px, so the page reads as a stack of
           titled cards rather than as a pile of boxes that happen to touch.
         */}
-        <div className="space-y-3">
+        <div className="space-y-2">
           {/* The assistant credential is the one setup step a new account
               cannot find from inside the key table, so it is said in words at
               the top of the page until it is switched on. */}
@@ -326,7 +326,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             Lifetime totals only: the balance above is the quota figure, so a
             "keys" tile and a second "used" tile would restate the panel.
           */}
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
             {/* The tile shows the compact form; `exact` carries the full
                 figure, because a total that reads 「4.62亿」 must still be
                 inspectable down to the digit. */}
@@ -336,6 +336,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               exact={formatNumberExact(agg.totalTokens)}
               icon={<Activity className="h-4 w-4" />}
               tone="info"
+              className="p-2.5 sm:p-3"
             />
             <StatCard
               label={t("dashboard.stat.creditsUsed")}
@@ -343,11 +344,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               exact={formatCreditsExact(agg.creditsUsed)}
               icon={<Coins className="h-4 w-4" />}
               tone="orange"
+              className="p-2.5 sm:p-3"
             />
           </div>
 
           {/* API Keys list */}
-          <Card padded={false} className="space-y-2.5 p-3 sm:p-4">
+          <Card padded={false} className="space-y-2 p-2.5 sm:p-3">
             <CardHeader title={t("dashboard.apiKeys.title")} />
             {keys.length === 0 && (
               /*
@@ -364,8 +366,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 {t("dashboard.apiKeys.empty.hint")}
               </p>
             )}
-            <div className="overflow-x-auto -mx-3 sm:mx-0">
-              <Table bare>
+            <div className="overflow-x-auto -mx-2.5 sm:mx-0">
+              <Table bare className="[&_td]:py-2 [&_th]:py-2">
                 <THead>
                   <TR>
                     <TH className="whitespace-nowrap">{t("admin.keys.create.label")}</TH>
@@ -466,7 +468,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               {t("usage.title")}
             </h2>
 
-            <div className="mt-3 space-y-3">
+            <div className="mt-2 space-y-2">
               <Card padded={false} className="p-3 sm:p-4">
                 {/*
                   Four labelled rows, one decision each — the same shape as the
@@ -621,9 +623,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </div>
           </section>
 
-          <p className="text-center text-xs text-muted-foreground">
-            {t("dashboard.help.contactAdmin")}
-          </p>
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

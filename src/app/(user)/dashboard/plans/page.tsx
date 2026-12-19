@@ -225,7 +225,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                               params={{}}
                               param="range"
                               active={range.key}
-                              label={t("usage.range.label")}
+                              label=""
                               options={[
                                 { value: "today", label: t("usage.range.today") },
                                 { value: "7d", label: t("usage.range.7d") },
@@ -242,7 +242,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                           metric="tokens"
                           metricLabel={t("usage.table.tokens")}
                           locale={locale}
-                          contextLabel={`${plan.name} · ${rangeLabel}`}
+                          contextLabel={rangeLabel}
                           rangeLabel={rangeLabel}
                           shareRows={sortByMetric(
                             planReports.get(plan.id)!.byKey.map((row) => {

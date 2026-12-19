@@ -202,7 +202,7 @@ export function PlanCard({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={open ? bodyId : undefined}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-muted/40 sm:px-4"
+        className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/40 sm:px-3"
       >
         <ChevronDown
           className={cn(
@@ -211,29 +211,31 @@ export function PlanCard({
           )}
         />
         <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-1.5">
             <span className="font-medium text-foreground">{name}</span>
             <Badge tone="neutral">{kindLabel}</Badge>
           </span>
-          <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={summary}>
-            {summary}
-          </span>
+          {!open && (
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={summary}>
+              {summary}
+            </span>
+          )}
         </span>
       </button>
 
       {open && (
         <div
           id={bodyId}
-          className="space-y-2 border-t border-border px-3 py-2.5 sm:px-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
+          className="space-y-1.5 border-t border-border px-2.5 py-2 sm:px-3 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
         >
           {/* Quota on the left and the two call addresses on the right: they
               are read together ("how much is left, and where do I point the
               client"), and stacking them cost a full row of vertical space. */}
           <div
             className={cn(
-              "grid gap-2 border-t border-border pt-2",
+              "grid gap-1.5 border-t border-border pt-1.5",
               quota
-                ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-4"
+                ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-3"
                 : "sm:grid-cols-2",
             )}
           >
@@ -242,7 +244,7 @@ export function PlanCard({
               className={cn(
                 "grid gap-1",
                 quota &&
-                  "border-t border-border pt-2 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0",
+                  "border-t border-border pt-1.5 lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0",
               )}
             >
               {endpoints.map((endpoint) => (
@@ -251,10 +253,10 @@ export function PlanCard({
             </div>
           </div>
 
-          {usageSlot && <div className="border-t border-border pt-2">{usageSlot}</div>}
+          {usageSlot && <div className="border-t border-border pt-1.5">{usageSlot}</div>}
 
-          <div className="space-y-1 border-t border-border pt-2">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="space-y-1 border-t border-border pt-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="text-xs font-medium">{labels.keyTitle}</span>
               {keyCount > 0 ? (
@@ -276,7 +278,7 @@ export function PlanCard({
               // is narrow on a phone, so the two date columns drop out below `md`
               // and `lg` instead of squeezing every label onto three lines.
               <div className="overflow-x-auto">
-                <Table bare>
+                <Table bare className="[&_td]:py-1.5 [&_th]:py-1.5">
                   <THead>
                     <TR>
                       <TH className="whitespace-nowrap">{labels.keyLabel}</TH>
@@ -329,7 +331,7 @@ function QuotaBar({ label, value }: { label: string; value: number }) {
   // One row per window: label, bar and percentage share the same baseline,
   // which is half the height of a two-row bar.
   return (
-    <div className="flex items-center gap-2 text-xs">
+    <div className="flex items-center gap-1.5 text-xs">
       <span className="w-16 shrink-0 truncate text-muted-foreground" title={label}>
         {label}
       </span>
@@ -369,7 +371,7 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {labels.quotaTitle}
       </p>
-      <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
+      <div className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
         {quota.windows.map((w) => (
           <QuotaRow key={w.model} window={w} labels={labels} />
         ))}
@@ -394,7 +396,7 @@ function QuotaRow({ window: w, labels }: { window: QuotaWindow; labels: PlanCard
   const weekly = weeklyRemainingPercent(w);
 
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-foreground">
           {labels.modelNames[w.model] ?? w.model}
@@ -431,7 +433,7 @@ function EndpointBox({
   const [copied, setCopied] = useState(false);
 
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 px-2 py-1.5">
+    <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 px-2 py-1">
       {/* No `uppercase`: the label names a path, and `/anthropic` rendered as
           `/ANTHROPIC` is a different string from the one the user must call. */}
       <span className="shrink-0 text-xs text-muted-foreground">{endpoint.label}</span>

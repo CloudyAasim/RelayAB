@@ -60,10 +60,10 @@ export function AllocationSummary({
   const barTone: ProgressTone = exhausted ? "danger" : pct >= 80 ? "warn" : "primary";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-3 shadow-paper sm:p-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+    <div className="rounded-lg border border-border bg-card p-2.5 shadow-paper sm:p-3">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
             <Wallet className="h-4 w-4" />
           </span>
           <div className="min-w-0">
@@ -72,7 +72,7 @@ export function AllocationSummary({
                 {t("dashboard.pool.title")}
               </span>
               <span
-                className="min-w-0 break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+                className="min-w-0 break-words text-base font-semibold tracking-tight text-foreground sm:text-lg"
                 title={neverGranted ? undefined : exactTitle(balance.shown, balance.full)}
               >
                 {neverGranted ? t("dashboard.pool.none") : `${balance.shown} ${unitLabel}`}
@@ -98,7 +98,7 @@ export function AllocationSummary({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <Meta
             icon={<ListChecks className="h-3.5 w-3.5" />}
             label={t("dashboard.allocation.modelWhitelist")}
@@ -112,12 +112,9 @@ export function AllocationSummary({
       </div>
 
       {!neverGranted && (
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className="mt-2 flex items-center gap-2">
           <ProgressBar pct={pct} tone={barTone} className="flex-1" />
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{Math.round(pct)}%</span>
-          <span className="hidden shrink-0 text-xs text-muted-foreground sm:inline">
-            {t("dashboard.pool.sharedByKeys")}
-          </span>
         </div>
       )}
     </div>

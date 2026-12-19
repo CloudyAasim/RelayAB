@@ -78,12 +78,12 @@ export function UsageReportView({
   const panel = (
     <div
       className={cn(
-        "grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
-        compact && "gap-3 sm:gap-4",
+        "grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
+        compact && "gap-2.5 sm:gap-3",
       )}
     >
       <div className="flex min-w-0 flex-col">
-        <div className="mb-2 flex shrink-0 items-baseline justify-between gap-3">
+        <div className="mb-1.5 flex shrink-0 items-baseline justify-between gap-3">
           <h3 className="text-sm font-semibold tracking-tight text-foreground">
             {translate(locale, "usage.chart.title")}
           </h3>
@@ -103,8 +103,8 @@ export function UsageReportView({
       </div>
       <div
         className={cn(
-          "min-w-0 border-t border-border pt-3 sm:pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0",
-          compact && "lg:pl-4",
+          "min-w-0 border-t border-border pt-2.5 sm:pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0",
+          compact && "lg:pl-3",
         )}
       >
         <UsageHeatmap
@@ -133,9 +133,9 @@ export function UsageReportView({
         embedded={embedded}
       />
       {embedded ? (
-        <div className={cn("pt-3", compact && "pt-2.5")}>{panel}</div>
+        <div className={cn("pt-2.5", compact && "pt-2")}>{panel}</div>
       ) : (
-        <Card padded={false} className={compact ? "p-3 sm:p-4" : "p-3 sm:p-5"}>
+        <Card padded={false} className={compact ? "p-2.5 sm:p-3" : "p-2.5 sm:p-4"}>
           {panel}
         </Card>
       )}

@@ -103,7 +103,7 @@ export function UsageBreakdownTable({
   );
 
   return (
-    <Table bare>
+    <Table bare className="[&_td]:py-2 [&_th]:py-2">
       <THead>
         <TR>
           <TH>{headers.item}</TH>
