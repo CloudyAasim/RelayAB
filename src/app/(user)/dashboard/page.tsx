@@ -34,6 +34,8 @@ import { UsageFilterReset } from "@/components/usage/UsageFilterControls";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
 import { UsageBarChart } from "@/components/usage/UsageBarChart";
+import { UsageHeroPanel } from "@/components/usage/UsageHeroPanel";
+import { UsageHeatmap } from "@/components/usage/UsageHeatmap";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -42,7 +44,6 @@ import {
   parseUsageMetric,
   resolveRange,
   sortByMetric,
-  cacheHitRate,
   formatUsageMetric,
   usagePace,
   type UsageGroupRow,
@@ -56,7 +57,7 @@ import { UserKeyActions } from "./UserKeyActions";
 import { AssistantKeyActions } from "./AssistantKeyActions";
 import { AssistantCredentialPrompt } from "./AssistantCredentialPrompt";
 import { AllocationSummary } from "./AllocationSummary";
-import { Coins, Activity, Database, Sparkles } from "lucide-react";
+import { Coins, Activity, Sparkles } from "lucide-react";
 import {
   cachedGetUserById,
   cachedListApiKeysByUser,
@@ -214,6 +215,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   /** The pace over the selected range: the average per bucket, and the peak. */
   const pace = usagePace(report.series, metric);
+  const scopeLabel =
+    scope === "all"
+      ? t("usage.scope.all")
+      : scope === "key"
+        ? keys.find((key) => key.id === effectiveKeyId)?.label ?? t("usage.scope.key")
+        : effectiveModel ?? t("usage.scope.model");
 
   const labels = {
     credits: t("usage.table.credits"),
@@ -477,7 +484,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   when there is no room for it.
                 */}
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-3">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
                     <UsageScopePicker
                       basePath={BASE_PATH}
                       params={{ range: range.key, ...rangeParams, metric, group }}
@@ -546,97 +553,65 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
                 </div>
 
-                {/*
-                  The answer sits in the same card as the controls that choose
-                  it. Two cards put the filters in one box and the trend in the
-                  next, so the reader had to look back up to check which window
-                  the bars belonged to — and the range label was printed twice.
-                */}
-                {hasUsage ? (
-                  <div className="border-t border-border pt-2.5">
-                    <CardHeader title={t("usage.chart.title")} />
-                    {/*
-                      The cache hit rate, above the trend it explains.
+              </Card>
 
-                      A trend of "input tokens" on its own says nothing about
-                      how much of it was free: the same bar is 100% billed or
-                      40% billed depending on cache, and the reader has no way
-                      to tell which they are looking at.
-
-                      `cacheHitRate` returns null when nothing in the period
-                      reported a cache, and null is shown as 「未上报」 rather
-                      than as 0%. Those are different facts — "no prompt was
-                      ever cached" is a claim about a vendor, and "this vendor
-                      does not report a cache" is what an empty column has
-                      actually told us.
-
-                      One line, not a 40px tile: the rate is a caption to the
-                      bars, and a tile this size beside them was read as one of
-                      the page's top-level figures.
-                    */}
-                    {(() => {
-                      const hit = cacheHitRate(report.summary);
-                      return (
-                        <div className="mb-2.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                          <span
-                            className={cn(
-                              "flex h-5 w-5 shrink-0 items-center justify-center rounded",
-                              hit !== null && hit.rate > 0
-                                ? "bg-success/10 text-success"
-                                : "bg-muted text-muted-foreground",
-                            )}
-                          >
-                            <Database className="h-3.5 w-3.5" />
-                          </span>
-                          <span className="uppercase tracking-wider text-muted-foreground">
-                            {t("usage.stat.cacheHit")}
-                          </span>
-                          <span className="font-semibold tabular-nums text-foreground">
-                            {hit === null
-                              ? t("usage.stat.cacheUnreported")
-                              : `${(hit.rate * 100).toFixed(1)}%`}
-                          </span>
-                          <span className="text-muted-foreground">
-                            {hit === null
-                              ? t("usage.stat.cacheUnreportedHint")
-                              : t("usage.stat.cacheHitHint", {
-                                  cached: formatNumber(hit.cachedTokens, locale),
-                                  // The denominator the rate was computed from,
-                                  // taken from the same object. Printing the
-                                  // whole period's prompt tokens here put two
-                                  // different fractions on screen at once.
-                                  prompt: formatNumber(hit.reportedPromptTokens, locale),
-                                  reported: formatNumber(hit.reportedRequests, locale),
-                                })}
-                          </span>
-                        </div>
-                      );
-                    })()}
-                    <UsageBarChart
-                      points={report.series}
-                      grain={range.grain}
-                      metric={metric}
-                      metricLabel={metricLabel}
-                      summary={report.summary}
-                      labels={labels}
-                      paceLabel={t("usage.chart.average", {
-                        unit: t(
-                          range.grain === "hour"
-                            ? "usage.chart.grainHour"
-                            : "usage.chart.grainDay",
-                        ),
-                        value: formatUsageMetric(pace.average, metric, locale),
-                        peak: formatUsageMetric(pace.peak, metric, locale),
-                      })}
-                      emptyLabel={t("usage.empty")}
-                    />
-                  </div>
-                ) : (
-                  <p className="border-t border-border pt-2.5 text-xs text-muted-foreground">
+              {!hasUsage ? (
+                <Card>
+                  <p className="py-4 text-center text-xs text-muted-foreground">
                     {t("usage.empty")}
                   </p>
-                )}
-              </Card>
+                </Card>
+              ) : (
+                <>
+                  <UsageHeroPanel
+                    summary={report.summary}
+                    metric={metric}
+                    metricLabel={metricLabel}
+                    locale={locale}
+                    contextLabel={`${scopeLabel} · ${rangeLabel}`}
+                    shareRows={rows}
+                  />
+                  <Card>
+                    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                      <div className="min-w-0">
+                        <div className="mb-2 flex items-baseline justify-between gap-3">
+                          <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                            {t("usage.chart.title")}
+                          </h3>
+                          <span className="text-xs text-muted-foreground">{rangeLabel}</span>
+                        </div>
+                        <UsageBarChart
+                          points={report.series}
+                          grain={range.grain}
+                          metric={metric}
+                          metricLabel={metricLabel}
+                          summary={report.summary}
+                          labels={labels}
+                          paceLabel={t("usage.chart.average", {
+                            unit: t(
+                              range.grain === "hour"
+                                ? "usage.chart.grainHour"
+                                : "usage.chart.grainDay",
+                            ),
+                            value: formatUsageMetric(pace.average, metric, locale),
+                            peak: formatUsageMetric(pace.peak, metric, locale),
+                          })}
+                          emptyLabel={t("usage.empty")}
+                        />
+                      </div>
+                      <div className="min-w-0 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+                        <UsageHeatmap
+                          points={report.series}
+                          grain={range.grain}
+                          metric={metric}
+                          metricLabel={metricLabel}
+                          locale={locale}
+                        />
+                      </div>
+                    </div>
+                  </Card>
+                </>
+              )}
 
               {/*
                 Web search is a side channel: most accounts never call it, and a

@@ -49,6 +49,7 @@ const MODEL_CONFIG_ROUTE = read("src", "app", "api", "admin", "model-config", "r
 const TOOLS = read("src", "lib", "assistant", "tools.ts");
 const OVERVIEW_PAGE = read("src", "app", "(admin)", "admin", "page.tsx");
 const DASHBOARD_PAGE = read("src", "app", "(user)", "dashboard", "page.tsx");
+const USAGE_HERO = read("src", "components", "usage", "UsageHeroPanel.tsx");
 
 /** Every rate a model row can carry. The three editors must agree on this list. */
 const RATES = ["inputCost", "outputCost", "cachedInputCost", "cacheWriteCost"] as const;
@@ -124,9 +125,10 @@ describe("cache pricing: one rate list, typed in three places", () => {
     expect(OVERVIEW_PAGE).not.toContain("admin.overview.usageCache");
     expect(OVERVIEW_PAGE).not.toContain("lifetime.cachedPromptTokens");
     expect(OVERVIEW_PAGE).not.toContain("lifetime.cacheReportedPromptTokens");
-    expect(DASHBOARD_PAGE).toContain("cacheHitRate(report.summary)");
-    expect(DASHBOARD_PAGE).toContain('t("usage.stat.cacheHit")');
-    expect(DASHBOARD_PAGE).toContain('t("usage.stat.cacheUnreported")');
+    expect(DASHBOARD_PAGE).toContain("<UsageHeroPanel");
+    expect(USAGE_HERO).toContain("cacheHitRate(summary)");
+    expect(USAGE_HERO).toContain("usage.stat.cacheHit");
+    expect(USAGE_HERO).toContain("usage.stat.cacheUnreported");
   });
 });
 

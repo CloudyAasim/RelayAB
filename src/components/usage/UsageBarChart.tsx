@@ -39,24 +39,18 @@ interface Props {
    * the point of the chart.
    */
   hideCredits?: boolean;
+  /** Shorter plot for the plan cards; the usage pages use the full-height chart. */
+  compact?: boolean;
 }
 
 /**
- * Dependency-free, compact bar chart for the usage series.
+ * Dependency-free trend chart for the usage series.
  *
- * Redesigned for density: totals and pace share one line above the plot, the
- * plot itself is 64–80px tall (was 112–144px), and the Y axis is a slim label
- * column instead of a 80px gutter. Hover / focus / tap still reveal the full
- * bucket detail card, so nothing was dropped from the data — only from the
- * vertical space.
- *
- * - The Y axis carries max / mid / 0 and a mid gridline, so bar heights stay
- *   readable at a glance.
- * - Each bar reveals its detail card on hover, keyboard focus, and tap (a
- *   phone has neither hover nor a focus ring to aim); a tapped bar stays open
- *   until tapped again.
- * - The card aligns to the bar's edge near the ends of the axis so it is never
- *   clipped.
+ * Styled after the reference usage dashboard: a compact totals + pace header,
+ * a slim Y axis with dashed grid lines, gradient bars with tight gaps, and
+ * evenly chosen date ticks (all of them for a short window, a sample for a
+ * long one). Hover, keyboard focus and tap each reveal the full bucket detail
+ * card, so the compact presentation never hides data.
  */
 export function UsageBarChart({
   points,
@@ -68,6 +62,7 @@ export function UsageBarChart({
   paceLabel,
   emptyLabel,
   hideCredits = false,
+  compact = false,
 }: Props) {
   const [active, setActive] = useState<number | null>(null);
   const locale = useLocale();
@@ -80,7 +75,6 @@ export function UsageBarChart({
 
   const values = points.map((point) => metricValue(point, metric));
   const max = Math.max(1, ...values);
-  const midIndex = points.length >= 3 ? Math.floor((points.length - 1) / 2) : -1;
 
   // Keep the card inside the plot: the first two bars align left, the last two
   // right, everything between stays centred.
@@ -127,9 +121,25 @@ export function UsageBarChart({
       ]
     : [];
 
+  const tickCount = compact ? 3 : 5;
+  const ticks = Array.from({ length: tickCount }, (_, index) => {
+    const fraction = 1 - index / (tickCount - 1);
+    return { fraction, label: formatMetric(max * fraction, metric, locale) };
+  });
+
+  // Label every bucket for a short window; sample evenly for a long one so
+  // ticks never collide.
+  const labelIndexes =
+    points.length <= 8
+      ? points.map((_, index) => index)
+      : [...new Set([0, 1, 2, 3, 4].map((step) => Math.round((step * (points.length - 1)) / 4)))];
+
+  const plotHeight = compact ? "h-16 sm:h-20" : "h-32 sm:h-40";
+  const axisWidth = compact ? "w-12 sm:w-14" : "w-14 sm:w-16";
+
   return (
-    <div className="space-y-1">
-      {(summary || paceLabel) && (
+    <div className="space-y-1.5">
+      {(summaryItems.length > 0 || paceLabel) && (
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
           {summaryItems.length > 0 && (
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
@@ -149,25 +159,41 @@ export function UsageBarChart({
         </div>
       )}
 
-      <div className="flex gap-1.5">
-        {/* Slim Y axis: max / mid / 0. */}
-        <div className="flex h-16 w-12 shrink-0 flex-col justify-between text-right text-xs leading-none tabular-nums text-muted-foreground sm:h-20 sm:w-14">
-          <span className="truncate" title={formatMetric(max, metric, locale)}>
-            {formatMetric(max, metric, locale)}
-          </span>
-          <span className="truncate text-muted-foreground/70" title={formatMetric(max / 2, metric, locale)}>
-            {formatMetric(max / 2, metric, locale)}
-          </span>
-          <span>0</span>
+      <div className="flex gap-2">
+        {/* Y axis: evenly spaced max..0 ticks. */}
+        <div
+          className={cn(
+            "flex shrink-0 flex-col justify-between text-right text-xs leading-none tabular-nums text-muted-foreground",
+            plotHeight,
+            axisWidth,
+          )}
+        >
+          {ticks.map((tick, index) => (
+            <span key={index} className="truncate" title={tick.label}>
+              {tick.label}
+            </span>
+          ))}
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="relative flex h-16 items-end gap-px border-b border-border sm:h-20 sm:gap-0.5">
-            <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-border/40" />
+          <div
+            className={cn(
+              "relative flex items-end border-b border-border",
+              plotHeight,
+              compact ? "gap-px sm:gap-0.5" : "gap-[2px] sm:gap-1",
+            )}
+          >
+            {ticks.slice(1, -1).map((tick, index) => (
+              <div
+                key={index}
+                className="pointer-events-none absolute inset-x-0 border-t border-dashed border-border/60"
+                style={{ top: `${(1 - tick.fraction) * 100}%` }}
+              />
+            ))}
             {points.map((point, index) => {
               const value = metricValue(point, metric);
               const height =
-                value > 0 ? Math.max(3, Math.round((value / max) * 100)) : 0;
+                value > 0 ? Math.max(compact ? 3 : 2, Math.round((value / max) * 100)) : 0;
               const bucket = bucketLabel(point.bucket, grain);
               const detailParts = [
                 ...(hideCredits
@@ -196,8 +222,8 @@ export function UsageBarChart({
                 >
                   <div
                     className={cn(
-                      "w-full rounded-t-[2px] bg-primary/85 transition-[filter,background-color] group-hover:bg-primary group-focus:bg-primary",
-                      isActive && "bg-primary brightness-110 ring-1 ring-ring",
+                      "w-full rounded-t-[3px] bg-gradient-to-t from-primary/60 to-primary transition-[filter] group-hover:brightness-110 group-focus:brightness-110",
+                      isActive && "brightness-110 ring-2 ring-ring ring-offset-1",
                     )}
                     style={{ height: `${height}%` }}
                   />
@@ -230,15 +256,38 @@ export function UsageBarChart({
               );
             })}
           </div>
-          <div className="relative mt-0.5 flex justify-between text-xs leading-none text-muted-foreground">
-            <span>{bucketLabel(points[0].bucket, grain)}</span>
-            {midIndex >= 0 && (
-              <span className="absolute left-1/2 -translate-x-1/2">
-                {bucketLabel(points[midIndex].bucket, grain)}
-              </span>
-            )}
-            {points.length > 1 && (
-              <span>{bucketLabel(points[points.length - 1].bucket, grain)}</span>
+          <div className="relative mt-1 h-4 text-xs leading-none text-muted-foreground">
+            {points.length <= 8 ? (
+              <div
+                className="grid"
+                style={{ gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))` }}
+              >
+                {points.map((point) => (
+                  <span key={point.bucket} className="truncate text-center tabular-nums">
+                    {bucketLabel(point.bucket, grain)}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              labelIndexes.map((index) => {
+                const position = ((index + 0.5) / points.length) * 100;
+                const first = index === labelIndexes[0];
+                const last = index === labelIndexes[labelIndexes.length - 1];
+                return (
+                  <span
+                    key={index}
+                    className={cn(
+                      "absolute top-0 tabular-nums",
+                      first && "translate-x-0",
+                      last && "-translate-x-full",
+                      !first && !last && "-translate-x-1/2",
+                    )}
+                    style={{ left: `${position}%` }}
+                  >
+                    {bucketLabel(points[index].bucket, grain)}
+                  </span>
+                );
+              })
             )}
           </div>
         </div>

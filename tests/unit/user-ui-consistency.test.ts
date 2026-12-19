@@ -174,20 +174,55 @@ describe("plans page: simplified and collapsible", () => {
   });
 });
 
-describe("usage bar chart is compact and dense", () => {
+describe("usage statistics visuals", () => {
   const chart = read("src", "components", "usage", "UsageBarChart.tsx");
+  const hero = read("src", "components", "usage", "UsageHeroPanel.tsx");
+  const heat = read("src", "components", "usage", "UsageHeatmap.tsx");
+  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
 
-  it("shrinks the plot and the Y gutter instead of the old tall chart", () => {
-    expect(chart).toMatch(/h-16 w-12[^"]*sm:h-20 sm:w-14/);
-    expect(chart).not.toMatch(/h-28|sm:h-36|w-16 shrink-0|sm:w-20/);
+  it("uses the reference-style bar chart on usage pages and a compact variant in plan cards", () => {
+    expect(chart).toContain('const plotHeight = compact ? "h-16 sm:h-20" : "h-32 sm:h-40";');
+    expect(chart).toContain('const axisWidth = compact ? "w-12 sm:w-14" : "w-14 sm:w-16";');
+    expect(chart).toMatch(/bg-gradient-to-t from-primary\/60 to-primary/);
+    expect(chart).toMatch(/border-t border-dashed border-border\/60/);
+    expect(chart).toContain("labelIndexes");
+    expect(chart).toContain("compact?: boolean");
   });
 
-  it("merges totals and pace into one header line", () => {
-    expect(chart).toContain("summaryItems");
-    expect(chart).toMatch(/flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0\.5/);
+  it("shows the three-column hero: headline metric, share bar, cache hit rate", () => {
+    expect(hero).toContain("UsageHeroPanel");
+    expect(hero).toMatch(/bg-chart-1/);
+    expect(hero).toContain("usage.share.title");
+    expect(hero).toContain("usage.stat.cacheHit");
+    expect(hero).toContain("cacheHitRate(summary)");
+    expect(hero).toMatch(/lg:grid-cols-\[minmax\(0,1fr\)_minmax\(0,1\.25fr\)_minmax\(0,1fr\)\]/);
   });
 
-  it("keeps the detail card and tap/focus accessibility", () => {
+  it("draws a calendar heatmap with per-bucket stats beside the trend", () => {
+    expect(heat).toContain("usage.heat.title");
+    expect(heat).toContain("weekdayLabels");
+    expect(heat).toContain("CELL_LEVELS");
+    expect(heat).toContain("usage.heat.total");
+    expect(heat).toContain("usage.heat.activeDays");
+    expect(heat).toContain("usage.heat.activeHours");
+  });
+
+  it("composes hero + trend + heatmap on both the dashboard and admin usage page", () => {
+    for (const [name, src] of [
+      ["dashboard", dashboard],
+      ["admin usage", admin],
+    ] as const) {
+      expect(src, `${name} is missing the hero`).toContain("<UsageHeroPanel");
+      expect(src, `${name} is missing the heatmap`).toContain("<UsageHeatmap");
+      expect(src, `${name} is missing the trend chart`).toContain("<UsageBarChart");
+      expect(src, `${name} is missing the two-column results grid`).toMatch(
+        /lg:grid-cols-\[minmax\(0,1\.6fr\)_minmax\(0,1fr\)\]/,
+      );
+    }
+  });
+
+  it("keeps the chart's detail card and tap/focus accessibility", () => {
     expect(chart).toContain("tabIndex={0}");
     expect(chart).toContain("aria-pressed={isActive}");
     expect(chart).toMatch(/isActive \? "block" : "hidden group-hover:block group-focus:block"/);

@@ -208,26 +208,25 @@ describe("the two views of the same deployment agree", () => {
 describe("the page", () => {
   const page = () =>
     readFileSync(`${process.cwd()}/src/app/(user)/dashboard/page.tsx`, "utf-8");
+  const hero = () =>
+    readFileSync(`${process.cwd()}/src/components/usage/UsageHeroPanel.tsx`, "utf-8");
 
-  it("puts the rate in the same card as the trend", () => {
-    const src = page();
-    const card = src.slice(src.indexOf('title={t("usage.chart.title")}'));
-    expect(card.slice(0, 3000)).toContain("cacheHitRate(report.summary)");
+  it("shows the rate in the usage hero above the trend", () => {
+    expect(page()).toContain("<UsageHeroPanel");
+    expect(page()).toContain("summary={report.summary}");
+    expect(hero()).toContain("cacheHitRate(summary)");
   });
 
   it("and has a word for unknown, so it never renders a bare 0%", () => {
-    const src = page();
+    const src = hero();
     expect(src).toContain("usage.stat.cacheUnreported");
-    // Across line breaks: the branch is formatted as a multi-line ternary, and a
-    // single-line pattern for it would go stale on a reformat rather than on a
-    // behaviour change.
-    expect(src).toMatch(/hit === null\s*\n?\s*\?\s*t\("usage\.stat\.cacheUnreported"\)/);
+    expect(src).toMatch(/hit === null\s*\n?\s*\?\s*translate\(locale, "usage\.stat\.cacheUnreported"\)/);
   });
 
   it("and prints the figures the rate was computed from, never the period totals", () => {
     // The bug this pins: the percentage above and the numbers below were two
     // different denominators, and both were individually correct.
-    const src = page();
+    const src = hero();
     expect(src).toContain("cached: formatNumber(hit.cachedTokens, locale)");
     expect(src).toContain("prompt: formatNumber(hit.reportedPromptTokens, locale)");
     expect(src).toContain("reported: formatNumber(hit.reportedRequests, locale)");

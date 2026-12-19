@@ -139,16 +139,15 @@ describe("filter metrics: every control sits on one 32px baseline", () => {
 });
 
 describe("UsageFilterField: one labelled row per decision", () => {
-  it("reserves a single label column and puts the controls beside it", () => {
+  it("keeps the label and controls inline so the filter card can wrap them as a bar", () => {
     const html = markupOf(
       h(UsageFilterField, { label: "时间范围", children: h("span", null, "控件") }),
     );
-    // Exactly one fixed label column, so the rows share a left edge.
-    expect(count(html, "sm:w-16")).toBe(1);
-    // Below `sm` the label stacks above the controls instead of eating width.
-    expect(html).toContain("sm:flex-row");
-    expect(html).toContain("gap-1");
-    expect(html).toContain("sm:gap-3");
+    // No fixed label column: groups sit side by side and wrap as one toolbar.
+    expect(count(html, "sm:w-16")).toBe(0);
+    expect(html).toContain("flex-wrap");
+    expect(html).toContain("items-center");
+    expect(html).toContain("shrink-0");
   });
 
   it("wraps its controls as a unit, at one consistent gap", () => {
@@ -239,14 +238,14 @@ describe("UsageRangePicker: presets and the custom window are one row", () => {
     const custom = markupOf(
       h(UsageRangePicker, { basePath: BASE, params: {}, active: "custom", labels: rangeLabels }),
     );
-    expect(count(custom, "bg-primary")).toBe(1);
+    expect(count(custom, "bg-card")).toBe(1);
     expect(count(custom, "bg-primary/5")).toBe(0);
 
     const preset = markupOf(
       h(UsageRangePicker, { basePath: BASE, params: {}, active: "7d", labels: rangeLabels }),
     );
-    // The preset chip is filled; the custom box stays unhighlighted.
-    expect(count(preset, "bg-primary")).toBe(1);
+    // The preset chip is highlighted; the custom box stays unhighlighted.
+    expect(count(preset, "bg-card")).toBe(1);
   });
 });
 

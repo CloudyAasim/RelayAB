@@ -18,6 +18,8 @@ import {
 } from "@/components/usage/UsageAccountSummary";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
 import { UsageBarChart } from "@/components/usage/UsageBarChart";
+import { UsageHeroPanel } from "@/components/usage/UsageHeroPanel";
+import { UsageHeatmap } from "@/components/usage/UsageHeatmap";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -265,6 +267,17 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
   const lifetime = billing === "plan" ? null : await sumAllTimeCached(universeIds);
 
   const pace = report ? usagePace(report.series, metric) : null;
+  const scopeLabel =
+    scope === "all"
+      ? t("usage.scope.all")
+      : scope === "key"
+        ? (() => {
+            const key = ledgerKeys.find((item) => item.id === effectiveKeyId);
+            return key
+              ? `${userLabel(key.userId)} · ${assistantKeyLabel(key.label, t)}`
+              : t("usage.scope.key");
+          })()
+        : effectiveModel ?? t("usage.scope.model");
   const sourceRows = report
     ? group === "user"
       ? report.byUser
@@ -403,7 +416,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
             */}
             <Card padded={false} className="mt-3 p-3 sm:p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-1 flex-col gap-3">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
                   <UsageScopePicker
                     basePath={BASE_PATH}
                     params={{ range: range.key, ...rangeParams, metric, group }}
@@ -497,26 +510,65 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                 />
               ) : (
                 <>
-                  <Card>
-                    <CardHeader title={t("usage.chart.title")} description={rangeLabel} />
-                    <UsageBarChart
-                      points={report?.series ?? []}
-                      grain={range.grain}
-                      metric={metric}
-                      metricLabel={metricLabel}
-                      summary={report?.summary}
-                      labels={labels}
-                      paceLabel={t("usage.chart.average", {
-                        unit: t(
-                          range.grain === "hour" ? "usage.chart.grainHour" : "usage.chart.grainDay",
-                        ),
-                        value: formatUsageMetric(pace?.average ?? 0, metric, locale),
-                        peak: formatUsageMetric(pace?.peak ?? 0, metric, locale),
-                      })}
-                      emptyLabel={emptyLabel}
-                      hideCredits={hideCredits}
-                    />
-                  </Card>
+                  {report ? (
+                    <>
+                      <UsageHeroPanel
+                        summary={report.summary}
+                        metric={metric}
+                        metricLabel={metricLabel}
+                        locale={locale}
+                        contextLabel={`${scopeLabel} · ${rangeLabel}`}
+                        shareRows={rows}
+                        hideCredits={hideCredits}
+                      />
+                      <Card>
+                        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+                          <div className="min-w-0">
+                            <div className="mb-2 flex items-baseline justify-between gap-3">
+                              <h3 className="text-sm font-semibold tracking-tight text-foreground">
+                                {t("usage.chart.title")}
+                              </h3>
+                              <span className="text-xs text-muted-foreground">{rangeLabel}</span>
+                            </div>
+                            <UsageBarChart
+                              points={report.series}
+                              grain={range.grain}
+                              metric={metric}
+                              metricLabel={metricLabel}
+                              summary={report.summary}
+                              labels={labels}
+                              paceLabel={t("usage.chart.average", {
+                                unit: t(
+                                  range.grain === "hour"
+                                    ? "usage.chart.grainHour"
+                                    : "usage.chart.grainDay",
+                                ),
+                                value: formatUsageMetric(pace?.average ?? 0, metric, locale),
+                                peak: formatUsageMetric(pace?.peak ?? 0, metric, locale),
+                              })}
+                              emptyLabel={emptyLabel}
+                              hideCredits={hideCredits}
+                            />
+                          </div>
+                          <div className="min-w-0 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+                            <UsageHeatmap
+                              points={report.series}
+                              grain={range.grain}
+                              metric={metric}
+                              metricLabel={metricLabel}
+                              locale={locale}
+                            />
+                          </div>
+                        </div>
+                      </Card>
+                    </>
+                  ) : (
+                    <Card>
+                      <p className="py-4 text-center text-xs text-muted-foreground">
+                        {emptyLabel}
+                      </p>
+                    </Card>
+                  )}
 
                   {/* Web search is billed by the relay, so it belongs to that
                       ledger only; a plan key never produces these rows. */}

@@ -13,15 +13,15 @@ import { cn } from "@/lib/utils";
  * the box itself sat on the 32px line — the two paddings disagreed.
  */
 export const filterBox =
-  "inline-flex min-h-8 flex-wrap items-center gap-0.5 rounded-md border border-border p-[3px]";
+  "inline-flex min-h-8 flex-wrap items-center gap-0.5 rounded-lg bg-muted p-[3px]";
 
 /** A chip inside `filterBox`: 24px tall, so the box's 3px inset fills out to 32px. */
 export function filterPill(active: boolean) {
   return cn(
-    "inline-flex h-6 items-center justify-center whitespace-nowrap rounded px-2.5 text-xs transition-colors",
+    "inline-flex h-6 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-xs transition-colors",
     active
-      ? "bg-primary text-primary-foreground"
-      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+      ? "bg-card font-medium text-foreground shadow-sm"
+      : "text-muted-foreground hover:text-foreground",
   );
 }
 
@@ -49,8 +49,8 @@ export const filterBoxButton =
  */
 export function UsageFilterField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-      <span className="shrink-0 text-xs font-medium text-muted-foreground sm:w-16">{label}</span>
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">{children}</div>
     </div>
   );

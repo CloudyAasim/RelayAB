@@ -265,6 +265,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                         })}
                         emptyLabel={t("usage.empty")}
                         hideCredits
+                        compact
                       />
                     ) : null
                   }
