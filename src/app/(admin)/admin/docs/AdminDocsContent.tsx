@@ -3,6 +3,11 @@
  *
  * One page of the admin operator reference. The reader (UserDocsApp) owns the
  * outline and prev/next; this file only renders the section body.
+ *
+ * The chapters are consolidated: setup/settings/ops, provider configuration
+ * with its protocol and troubleshooting, media with its protocol and judge,
+ * and quota with usage. Each chapter is one task, so the outline no longer
+ * carries a row of one-card pages.
  */
 import Link from "next/link";
 import {
@@ -33,27 +38,19 @@ import type { AdminDocId, TFn } from "@/lib/docs/sections";
 export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }) {
   if (section === "overview") {
     return (
-      <>
+      <div className="space-y-4 sm:space-y-6">
         <Card>
           <div className="flex items-start gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
               <BookOpen className="h-5 w-5" />
             </span>
-            <p className="text-sm text-muted-foreground">{t("admin.docs.subtitle")}</p>
+            <div className="min-w-0 space-y-2">
+              <p className="text-sm text-muted-foreground">{t("admin.docs.subtitle")}</p>
+              <p className="text-sm text-muted-foreground">{t("admin.docs.overview.hint")}</p>
+            </div>
           </div>
         </Card>
-        <Card>
-          <CardHeader
-            title={<CardTitle icon={<Wrench className="h-4 w-4" />}>{t("admin.docs.overview.hint")}</CardTitle>}
-          />
-        </Card>
-      </>
-    );
-  }
 
-  if (section === "settings") {
-    return (
-      <div className="space-y-4 sm:space-y-6">
         <Card>
           <CardHeader
             title={
@@ -88,7 +85,25 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
           </p>
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <Link href="/admin/settings" className="underline underline-offset-2">
-              {t("admin.docs.nav.settings")}
+              {t("admin.settings.title")}
+            </Link>
+          </p>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={<CardTitle icon={<Wrench className="h-4 w-4" />}>{t("admin.docs.ops.title")}</CardTitle>}
+            description={t("admin.docs.ops.desc")}
+          />
+          <pre className="overflow-x-auto rounded-md border border-border bg-foreground/[0.03] px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
+            {`pnpm bootstrap-admin --username <name> [--password <pw>]
+pnpm reset-password --username <name>
+pnpm rotate-key
+pnpm list-usage [--user <name>] [--days N]`}
+          </pre>
+          <p className="mt-3 text-xs text-muted-foreground">
+            <Link href="/docs" className="underline underline-offset-2">
+              {t("docs.title")}
             </Link>
           </p>
         </Card>
@@ -114,6 +129,104 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
             <li>{t("admin.docs.provider.specs")}</li>
             <li>{t("admin.docs.provider.textProtocol")}</li>
           </ul>
+        </Card>
+
+        <Card className="border-primary/20 bg-primary/[0.03]">
+          <CardHeader
+            title={<CardTitle icon={<Split className="h-4 w-4" />}>{t("admin.docs.add.title")}</CardTitle>}
+            description={t("admin.docs.add.desc")}
+          />
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground/90">
+            <li>{t("admin.docs.add.step1")}</li>
+            <li>{t("admin.docs.add.step2")}</li>
+            <li>{t("admin.docs.add.step3")}</li>
+            <li>{t("admin.docs.add.step4")}</li>
+          </ol>
+          <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-muted-foreground">
+            {t("admin.docs.add.why")}
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">{t("admin.docs.add.note")}</p>
+          {/* The other direction: a vendor that only speaks Anthropic is still
+              reachable from the OpenAI side, because the gateway translates. */}
+          <p className="mt-3 rounded-md border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
+            {t("admin.docs.add.translate")}
+          </p>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={<CardTitle icon={<Route className="h-4 w-4" />}>{t("admin.docs.routes.title")}</CardTitle>}
+            description={t("admin.docs.routes.desc")}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">{t("admin.docs.routes.col.endpoint")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("admin.docs.routes.col.base")}</th>
+                  <th className="py-2 font-medium">{t("admin.docs.routes.col.format")}</th>
+                </tr>
+              </thead>
+              <tbody className="text-muted-foreground">
+                {/* Written out literally (not mapped) so the i18n scanner
+                    in tests/unit/i18n-usage.test.ts can see every key. */}
+                <tr className="border-b border-border/60">
+                  <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
+                    {t("admin.docs.routes.r1.endpoint")}
+                  </td>
+                  <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r1.base")}</td>
+                  <td className="py-2 align-top text-xs">{t("admin.docs.routes.r1.format")}</td>
+                </tr>
+                <tr className="border-b border-border/60">
+                  <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
+                    {t("admin.docs.routes.r2.endpoint")}
+                  </td>
+                  <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r2.base")}</td>
+                  <td className="py-2 align-top text-xs">{t("admin.docs.routes.r2.format")}</td>
+                </tr>
+                <tr className="border-b border-border/60">
+                  <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
+                    {t("admin.docs.routes.r3.endpoint")}
+                  </td>
+                  <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r3.base")}</td>
+                  <td className="py-2 align-top text-xs">{t("admin.docs.routes.r3.format")}</td>
+                </tr>
+                {/* A vendor that publishes Google's own API: the base is not an
+                    OpenAI-compatible one, and the format says so. */}
+                <tr>
+                  <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
+                    {t("admin.docs.routes.r4.endpoint")}
+                  </td>
+                  <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r4.base")}</td>
+                  <td className="py-2 align-top text-xs">{t("admin.docs.routes.r4.format")}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={<CardTitle icon={<Tags className="h-4 w-4" />}>{t("admin.docs.mapping.title")}</CardTitle>}
+            description={t("admin.docs.mapping.desc")}
+          />
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>{t("admin.docs.mapping.rule1")}</li>
+            <li>{t("admin.docs.mapping.rule2")}</li>
+            <li>{t("admin.docs.mapping.rule3")}</li>
+          </ul>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={<CardTitle icon={<LifeBuoy className="h-4 w-4" />}>{t("admin.docs.trouble.title")}</CardTitle>}
+            description={t("admin.docs.trouble.desc")}
+          />
+          <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>{t("admin.docs.trouble.step1")}</li>
+            <li>{t("admin.docs.trouble.step2")}</li>
+            <li>{t("admin.docs.trouble.step3")}</li>
+          </ol>
         </Card>
 
         {/*
@@ -186,120 +299,6 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
     );
   }
 
-  if (section === "faces") {
-    return (
-      <Card className="border-primary/20 bg-primary/[0.03]">
-        <CardHeader
-          title={<CardTitle icon={<Split className="h-4 w-4" />}>{t("admin.docs.add.title")}</CardTitle>}
-          description={t("admin.docs.add.desc")}
-        />
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground/90">
-          <li>{t("admin.docs.add.step1")}</li>
-          <li>{t("admin.docs.add.step2")}</li>
-          <li>{t("admin.docs.add.step3")}</li>
-          <li>{t("admin.docs.add.step4")}</li>
-        </ol>
-        <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-muted-foreground">
-          {t("admin.docs.add.why")}
-        </p>
-        <p className="mt-2 text-xs text-muted-foreground">{t("admin.docs.add.note")}</p>
-        {/* The other direction: a vendor that only speaks Anthropic is still
-            reachable from the OpenAI side, because the gateway translates. */}
-        <p className="mt-3 rounded-md border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-          {t("admin.docs.add.translate")}
-        </p>
-      </Card>
-    );
-  }
-
-  if (section === "routes") {
-    return (
-      <Card>
-        <CardHeader
-          title={<CardTitle icon={<Route className="h-4 w-4" />}>{t("admin.docs.routes.title")}</CardTitle>}
-          description={t("admin.docs.routes.desc")}
-        />
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
-                <th className="py-2 pr-3 font-medium">{t("admin.docs.routes.col.endpoint")}</th>
-                <th className="py-2 pr-3 font-medium">{t("admin.docs.routes.col.base")}</th>
-                <th className="py-2 font-medium">{t("admin.docs.routes.col.format")}</th>
-              </tr>
-            </thead>
-            <tbody className="text-muted-foreground">
-              {/* Written out literally (not mapped) so the i18n scanner
-                  in tests/unit/i18n-usage.test.ts can see every key. */}
-              <tr className="border-b border-border/60">
-                <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
-                  {t("admin.docs.routes.r1.endpoint")}
-                </td>
-                <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r1.base")}</td>
-                <td className="py-2 align-top text-xs">{t("admin.docs.routes.r1.format")}</td>
-              </tr>
-              <tr className="border-b border-border/60">
-                <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
-                  {t("admin.docs.routes.r2.endpoint")}
-                </td>
-                <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r2.base")}</td>
-                <td className="py-2 align-top text-xs">{t("admin.docs.routes.r2.format")}</td>
-              </tr>
-              <tr className="border-b border-border/60">
-                <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
-                  {t("admin.docs.routes.r3.endpoint")}
-                </td>
-                <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r3.base")}</td>
-                <td className="py-2 align-top text-xs">{t("admin.docs.routes.r3.format")}</td>
-              </tr>
-              {/* A vendor that publishes Google's own API: the base is not an
-                  OpenAI-compatible one, and the format says so. */}
-              <tr>
-                <td className="py-2 pr-3 align-top font-mono text-xs text-foreground">
-                  {t("admin.docs.routes.r4.endpoint")}
-                </td>
-                <td className="py-2 pr-3 align-top text-xs">{t("admin.docs.routes.r4.base")}</td>
-                <td className="py-2 align-top text-xs">{t("admin.docs.routes.r4.format")}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </Card>
-    );
-  }
-
-  if (section === "mapping") {
-    return (
-      <Card>
-        <CardHeader
-          title={<CardTitle icon={<Tags className="h-4 w-4" />}>{t("admin.docs.mapping.title")}</CardTitle>}
-          description={t("admin.docs.mapping.desc")}
-        />
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-          <li>{t("admin.docs.mapping.rule1")}</li>
-          <li>{t("admin.docs.mapping.rule2")}</li>
-          <li>{t("admin.docs.mapping.rule3")}</li>
-        </ul>
-      </Card>
-    );
-  }
-
-  if (section === "quota") {
-    return (
-      <Card>
-        <CardHeader
-          title={<CardTitle icon={<Coins className="h-4 w-4" />}>{t("admin.docs.quota.title")}</CardTitle>}
-          description={t("admin.docs.quota.desc")}
-        />
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-          <li>{t("admin.docs.quota.point1")}</li>
-          <li>{t("admin.docs.quota.point2")}</li>
-          <li>{t("admin.docs.quota.point3")}</li>
-        </ul>
-      </Card>
-    );
-  }
-
   if (section === "media") {
     return (
       <div className="space-y-4 sm:space-y-6">
@@ -335,6 +334,45 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
             description={t("admin.docs.protocol.desc")}
           />
           <ProtocolReference />
+        </Card>
+
+        {/* The judge checks the protocol above, so it lives in the same
+            chapter instead of on a short page of its own. */}
+        <Card>
+          <CardHeader
+            title={
+              <CardTitle icon={<FileCode className="h-4 w-4" />}>
+                {t("admin.docs.specCheck.title")}
+              </CardTitle>
+            }
+            description={t("admin.docs.specCheck.desc")}
+          />
+          <pre className="overflow-x-auto rounded-md border border-border bg-foreground/[0.03] px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
+            {`pnpm spec-check <file.json>        # {"models":…,"specs":[…]}`}
+          </pre>
+          <p className="mt-3 text-xs text-muted-foreground">{t("admin.docs.specCheck.fixtures")}</p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            <a href="/spec-check.html" target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              {t("admin.docs.specCheck.openStandalone")}
+            </a>
+          </p>
+          <p className="mt-2 text-xs text-muted-foreground">
+            <Link href="/admin/docs/media" className="underline underline-offset-2">
+              {t("admin.docs.nav.media")}
+            </Link>
+          </p>
+        </Card>
+
+        <Card>
+          <CardHeader
+            title={
+              <CardTitle icon={<FileCode className="h-4 w-4" />}>
+                {t("admin.docs.specCheck.usage")}
+              </CardTitle>
+            }
+            description={t("admin.docs.specCheck.readonly")}
+          />
+          <SpecCheckReference />
         </Card>
       </div>
     );
@@ -399,89 +437,44 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
     );
   }
 
-  if (section === "spec-check") {
+  if (section === "usage") {
     return (
       <div className="space-y-4 sm:space-y-6">
         <Card>
           <CardHeader
-            title={
-              <CardTitle icon={<FileCode className="h-4 w-4" />}>
-                {t("admin.docs.specCheck.title")}
-              </CardTitle>
-            }
-            description={t("admin.docs.specCheck.desc")}
+            title={<CardTitle icon={<Coins className="h-4 w-4" />}>{t("admin.docs.quota.title")}</CardTitle>}
+            description={t("admin.docs.quota.desc")}
           />
-          <pre className="overflow-x-auto rounded-md border border-border bg-foreground/[0.03] px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
-            {`pnpm spec-check <file.json>        # {"models":…,"specs":[…]}`}
-          </pre>
-          <p className="mt-3 text-xs text-muted-foreground">{t("admin.docs.specCheck.fixtures")}</p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            <a href="/spec-check.html" target="_blank" rel="noreferrer" className="underline underline-offset-2">
-              {t("admin.docs.specCheck.openStandalone")}
-            </a>
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            <Link href="/admin/docs/media" className="underline underline-offset-2">
-              {t("admin.docs.nav.media")}
-            </Link>
-          </p>
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>{t("admin.docs.quota.point1")}</li>
+            <li>{t("admin.docs.quota.point2")}</li>
+            <li>{t("admin.docs.quota.point3")}</li>
+          </ul>
         </Card>
 
         <Card>
           <CardHeader
             title={
-              <CardTitle icon={<FileCode className="h-4 w-4" />}>
-                {t("admin.docs.specCheck.usage")}
+              <CardTitle icon={<BarChart3 className="h-4 w-4" />}>
+                {t("admin.docs.usage.title")}
               </CardTitle>
             }
-            description={t("admin.docs.specCheck.readonly")}
+            description={t("admin.docs.usage.desc")}
           />
-          <SpecCheckReference />
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+            <li>{t("admin.docs.usage.rule1")}</li>
+            <li>{t("admin.docs.usage.rule2")}</li>
+            <li>{t("admin.docs.usage.rule3")}</li>
+            <li>{t("admin.docs.usage.rule4")}</li>
+            <li>{t("admin.docs.usage.rule5")}</li>
+          </ul>
+          <p className="mt-3 text-xs text-muted-foreground">
+            <Link href="/admin/usage" className="underline underline-offset-2">
+              {t("usage.title")}
+            </Link>
+          </p>
         </Card>
       </div>
-    );
-  }
-
-  if (section === "usage") {
-    return (
-      <Card>
-        <CardHeader
-          title={
-            <CardTitle icon={<BarChart3 className="h-4 w-4" />}>
-              {t("admin.docs.usage.title")}
-            </CardTitle>
-          }
-          description={t("admin.docs.usage.desc")}
-        />
-        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
-          <li>{t("admin.docs.usage.rule1")}</li>
-          <li>{t("admin.docs.usage.rule2")}</li>
-          <li>{t("admin.docs.usage.rule3")}</li>
-          <li>{t("admin.docs.usage.rule4")}</li>
-          <li>{t("admin.docs.usage.rule5")}</li>
-        </ul>
-        <p className="mt-3 text-xs text-muted-foreground">
-          <Link href="/admin/usage" className="underline underline-offset-2">
-            {t("usage.title")}
-          </Link>
-        </p>
-      </Card>
-    );
-  }
-
-  if (section === "trouble") {
-    return (
-      <Card>
-        <CardHeader
-          title={<CardTitle icon={<LifeBuoy className="h-4 w-4" />}>{t("admin.docs.trouble.title")}</CardTitle>}
-          description={t("admin.docs.trouble.desc")}
-        />
-        <ol className="list-decimal space-y-1.5 pl-5 text-sm text-muted-foreground">
-          <li>{t("admin.docs.trouble.step1")}</li>
-          <li>{t("admin.docs.trouble.step2")}</li>
-          <li>{t("admin.docs.trouble.step3")}</li>
-        </ol>
-      </Card>
     );
   }
 
@@ -529,34 +522,6 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
           </ul>
         </Card>
       </>
-    );
-  }
-
-  // ops
-  //
-  // An explicit branch, not the fallthrough. The fallthrough meant the
-  // generator could not tell which page a key belonged to, so the `ops` page's
-  // own words were filed under `overview` and the index described `ops` as
-  // something it is not — a pair of reference files that live on other pages.
-  if (section === "ops") {
-    return (
-      <Card>
-        <CardHeader
-          title={<CardTitle icon={<Wrench className="h-4 w-4" />}>{t("admin.docs.ops.title")}</CardTitle>}
-          description={t("admin.docs.ops.desc")}
-        />
-        <pre className="overflow-x-auto rounded-md border border-border bg-foreground/[0.03] px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
-          {`pnpm bootstrap-admin --username <name> [--password <pw>]
-pnpm reset-password --username <name>
-pnpm rotate-key
-pnpm list-usage [--user <name>] [--days N]`}
-        </pre>
-        <p className="mt-3 text-xs text-muted-foreground">
-          <Link href="/docs" className="underline underline-offset-2">
-            {t("docs.title")}
-          </Link>
-        </p>
-      </Card>
     );
   }
 

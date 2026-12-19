@@ -108,20 +108,14 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   {
     surface: "admin",
     id: "overview",
-    summary: "管理员文档总览",
-    keys: ["admin.docs.subtitle","admin.docs.overview.hint"],
-  },
-  {
-    surface: "admin",
-    id: "settings",
-    summary: "系统设置页面：标准 API 域名、控制面板域名、站点信息三个选项的说明与入口（站点名称、简介、反馈方式、图标等）",
-    keys: ["admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.docs.nav.settings"],
+    summary: "管理员文档概览与系统设置：标准 API 域名、控制面板域名、站点信息（站点名称、简介、反馈方式、图标）及运维命令（建管理员、改密码、换密钥、查用量）",
+    keys: ["admin.docs.subtitle","admin.docs.overview.hint","admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.settings.title","admin.docs.ops.title","admin.docs.ops.desc","docs.title"],
   },
   {
     surface: "admin",
     id: "providers",
-    summary: "服务商配置：新增、编辑、启用、优先级、格式，以及文本适配协议全文（普通服务商每个兼容接口的参数规则怎么写）",
-    keys: ["admin.docs.provider.title","admin.docs.provider.desc","admin.docs.provider.kind","admin.docs.provider.baseUrl","admin.docs.provider.headers","admin.docs.provider.routes","admin.docs.provider.routesTrap","admin.docs.provider.modes","admin.docs.provider.specs","admin.docs.provider.textProtocol","admin.docs.textProtocol.title","admin.docs.textProtocol.desc"],
+    summary: "服务商与路由：新增/编辑必填项、让厂商也答 Anthropic 接口、端点与 baseUrl 配对、模型映射、故障排查，以及文本适配协议全文（普通服务商每个兼容接口的参数规则）",
+    keys: ["admin.docs.provider.title","admin.docs.provider.desc","admin.docs.provider.kind","admin.docs.provider.baseUrl","admin.docs.provider.headers","admin.docs.provider.routes","admin.docs.provider.routesTrap","admin.docs.provider.modes","admin.docs.provider.specs","admin.docs.provider.textProtocol","admin.docs.add.title","admin.docs.add.desc","admin.docs.add.step1","admin.docs.add.step2","admin.docs.add.step3","admin.docs.add.step4","admin.docs.add.why","admin.docs.add.note","admin.docs.add.translate","admin.docs.routes.title","admin.docs.routes.desc","admin.docs.routes.col.endpoint","admin.docs.routes.col.base","admin.docs.routes.col.format","admin.docs.routes.r1.endpoint","admin.docs.routes.r1.base","admin.docs.routes.r1.format","admin.docs.routes.r2.endpoint","admin.docs.routes.r2.base","admin.docs.routes.r2.format","admin.docs.routes.r3.endpoint","admin.docs.routes.r3.base","admin.docs.routes.r3.format","admin.docs.routes.r4.endpoint","admin.docs.routes.r4.base","admin.docs.routes.r4.format","admin.docs.mapping.title","admin.docs.mapping.desc","admin.docs.mapping.rule1","admin.docs.mapping.rule2","admin.docs.mapping.rule3","admin.docs.trouble.title","admin.docs.trouble.desc","admin.docs.trouble.step1","admin.docs.trouble.step2","admin.docs.trouble.step3","admin.docs.textProtocol.title","admin.docs.textProtocol.desc"],
     after: "这一页下半部分的「文本适配协议全文」也是一个仓库文件渲染出来的，read_docs 拿不到它 —— 协议正文用 get_text_spec_reference(what=\"protocol\") 读，分段读，读到 nextOffset 就接着读下一段；可套用的内置预设用 get_text_spec_reference(what=\"presets\") 取。",
   },
   {
@@ -133,40 +127,10 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   },
   {
     surface: "admin",
-    id: "faces",
-    summary: "OpenAI 面与 Anthropic 面：分别接哪些模型、为什么要分",
-    keys: ["admin.docs.add.title","admin.docs.add.desc","admin.docs.add.step1","admin.docs.add.step2","admin.docs.add.step3","admin.docs.add.step4","admin.docs.add.why","admin.docs.add.note","admin.docs.add.translate"],
-  },
-  {
-    surface: "admin",
-    id: "routes",
-    summary: "路由规则：一个模型名会走到哪个上游",
-    keys: ["admin.docs.routes.title","admin.docs.routes.desc","admin.docs.routes.col.endpoint","admin.docs.routes.col.base","admin.docs.routes.col.format","admin.docs.routes.r1.endpoint","admin.docs.routes.r1.base","admin.docs.routes.r1.format","admin.docs.routes.r2.endpoint","admin.docs.routes.r2.base","admin.docs.routes.r2.format","admin.docs.routes.r3.endpoint","admin.docs.routes.r3.base","admin.docs.routes.r3.format","admin.docs.routes.r4.endpoint","admin.docs.routes.r4.base","admin.docs.routes.r4.format"],
-  },
-  {
-    surface: "admin",
-    id: "mapping",
-    summary: "模型映射：客户端模型名 → 上游模型名",
-    keys: ["admin.docs.mapping.title","admin.docs.mapping.desc","admin.docs.mapping.rule1","admin.docs.mapping.rule2","admin.docs.mapping.rule3"],
-  },
-  {
-    surface: "admin",
-    id: "quota",
-    summary: "额度与计费：积分怎么算、池子怎么分配",
-    keys: ["admin.docs.quota.title","admin.docs.quota.desc","admin.docs.quota.point1","admin.docs.quota.point2","admin.docs.quota.point3"],
-  },
-  {
-    surface: "admin",
     id: "media",
-    summary: "媒体适配：spec 怎么写、request/response 映射",
-    keys: ["admin.docs.media.title","admin.docs.media.desc","admin.docs.media.rule1","admin.docs.media.rule2","admin.docs.media.rule3","admin.docs.nav.media","admin.docs.protocol.title","admin.docs.protocol.desc"],
-    after: "这一页里的「适配协议全文」是一个仓库文件渲染出来的，read_docs 拿不到它 —— 协议正文用 get_media_spec_reference(what=\"protocol\") 读，分段读，读到 nextOffset 就接着读下一段。",
-  },
-  {
-    surface: "admin",
-    id: "spec-check",
-    summary: "spec 自检：怎么验证一份 spec 写对了",
-    keys: ["admin.docs.specCheck.title","admin.docs.specCheck.desc","admin.docs.specCheck.fixtures","admin.docs.specCheck.openStandalone","admin.docs.nav.media","admin.docs.specCheck.usage","admin.docs.specCheck.readonly"],
+    summary: "媒体适配：图片 / 视频 / 语音服务商 spec 怎么写、request/response 映射、适配协议全文与 spec 自检脚本",
+    keys: ["admin.docs.media.title","admin.docs.media.desc","admin.docs.media.rule1","admin.docs.media.rule2","admin.docs.media.rule3","admin.docs.nav.media","admin.docs.protocol.title","admin.docs.protocol.desc","admin.docs.specCheck.title","admin.docs.specCheck.desc","admin.docs.specCheck.fixtures","admin.docs.specCheck.openStandalone","admin.docs.specCheck.usage","admin.docs.specCheck.readonly"],
+    after: "这一页里的「适配协议全文」和「spec 自检脚本」是仓库文件渲染出来的，read_docs 拿不到它们 —— 协议正文用 get_media_spec_reference(what=\"protocol\") 读，分段读，读到 nextOffset 就接着读下一段；自检脚本是 scripts/spec-check.ts，离线版在 /spec-check.html。",
   },
   {
     surface: "admin",
@@ -177,21 +141,8 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   {
     surface: "admin",
     id: "usage",
-    summary: "用量与统计：中转额度和套餐两个账本，按范围（全部 / 密钥 / 模型 / 套餐）、时间与指标查看趋势和明细，套餐用量不从中转积分里扣",
-    keys: ["admin.docs.usage.title","admin.docs.usage.desc","admin.docs.usage.rule1","admin.docs.usage.rule2","admin.docs.usage.rule3","admin.docs.usage.rule4","admin.docs.usage.rule5","usage.title"],
-  },
-  {
-    surface: "admin",
-    id: "trouble",
-    summary: "排错：常见报错与对应原因",
-    keys: ["admin.docs.trouble.title","admin.docs.trouble.desc","admin.docs.trouble.step1","admin.docs.trouble.step2","admin.docs.trouble.step3"],
-  },
-  {
-    surface: "admin",
-    id: "ops",
-    summary: "运维命令：建管理员、改密码、换密钥、查用量（命令是页面上的字面量，read_docs 读不到）",
-    note: "这一页是运维命令：建管理员、改密码、换密钥、查用量。命令本身是页面上的字面量，不是词典里的句子，所以 read_docs 只能拿到这一页的标题和说明，命令列表读不到 —— 需要哪条命令，去 /admin/docs/ops 那一页看，或者问管理员。",
-    keys: ["admin.docs.ops.title","admin.docs.ops.desc","docs.title"],
+    summary: "用量与计费：积分怎么算、池子怎么分配，中转与套餐两个账本按范围（全部 / 密钥 / 模型 / 套餐）、时间与指标查看趋势和明细，套餐用量不从中转积分里扣",
+    keys: ["admin.docs.quota.title","admin.docs.quota.desc","admin.docs.quota.point1","admin.docs.quota.point2","admin.docs.quota.point3","admin.docs.usage.title","admin.docs.usage.desc","admin.docs.usage.rule1","admin.docs.usage.rule2","admin.docs.usage.rule3","admin.docs.usage.rule4","admin.docs.usage.rule5","usage.title"],
   },
   {
     surface: "admin",

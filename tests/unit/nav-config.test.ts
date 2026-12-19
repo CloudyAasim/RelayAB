@@ -104,3 +104,25 @@ describe("nav config: RB-001 regression guard", () => {
     });
   });
 });
+
+describe("admin sidebar: personal area and docs groups", () => {
+  it("the admin's personal area equals the user's: same pages, same names, same order", () => {
+    expect(adminPersonalItems().map((i) => i.href)).toEqual(
+      userWorkspaceItems().map((i: any) => i.href),
+    );
+    expect(adminPersonalItems().map((i) => i.labelKey)).toEqual(
+      userWorkspaceItems().map((i: any) => i.labelKey),
+    );
+    // The old admin-only name for the dashboard no longer differs from the user's.
+    expect(adminPersonalItems()[0].labelKey).toBe("nav.dashboard");
+  });
+
+  it("admin docs sits in the admin group and user docs in the personal group", () => {
+    const adminGroup = ADMIN_NAV.find((s) => s.labelKey === "nav.sidebar.admin")?.items ?? [];
+    expect(findItem(adminGroup, "/admin/docs")).toBeDefined();
+    expect(findItem(adminPersonalItems(), "/dashboard/docs")).toBeDefined();
+    expect(findItem(adminPersonalItems(), "/dashboard/docs")?.labelKey).toBe("nav.docs");
+    // The old separate "reference" group that held both documents is gone.
+    expect(ADMIN_NAV.some((s) => s.labelKey === "nav.sidebar.reference")).toBe(false);
+  });
+});

@@ -355,14 +355,11 @@ describe("the generated index describes the pages as they are", () => {
     expect(providers?.keys).toContain("admin.docs.textProtocol.title");
   });
 
-  it("and the ops chapter is named for what it is", () => {
-    // It used to be described as a pair of reference files that live on two
-    // other pages, which made the model look for a protocol on a page of
-    // shell commands.
-    const ops = WEB_DOC_SECTIONS.find((s) => s.surface === "admin" && s.id === "ops");
-    expect(ops?.summary).toContain("运维命令");
-    expect(ops?.note ?? "").not.toContain("模型适配协议");
-    // …and it has its own words, rather than having them filed elsewhere.
-    expect(ops?.keys).toContain("admin.docs.ops.title");
+  it("and the ops commands live in the overview chapter, described for what they are", () => {
+    const overview = WEB_DOC_SECTIONS.find((s) => s.surface === "admin" && s.id === "overview");
+    expect(overview?.summary).toContain("运维命令");
+    expect(overview?.note ?? "").not.toContain("模型适配协议");
+    // …and the page carries its own words, rather than having them filed elsewhere.
+    expect(overview?.keys).toContain("admin.docs.ops.title");
   });
 });

@@ -136,22 +136,22 @@ export const ADMIN_NAV: NavSection[] = [
       // is why it stopped being a field on the settings page.
       { href: "/admin/announcements", labelKey: "nav.announcements", titleKey: "admin.announcements.title", icon: Megaphone },
       { href: "/admin/settings", labelKey: "admin.settings.title", icon: Settings },
-    ],
-  },
-  {
-    labelKey: "nav.sidebar.reference",
-    items: [
+      // The operator reference belongs to the admin group, not a separate
+      // "reference" group that duplicated the two documents beside each other.
       { href: "/admin/docs", labelKey: "admin.docs.title", titleKey: "admin.docs.title", icon: BookOpen },
-      { href: "/dashboard/docs", labelKey: "nav.userDocs", titleKey: "docs.title", icon: FileText },
     ],
   },
   {
+    // Same name, order and label keys as USER_NAV's workspace: an admin's own
+    // pages are the same pages a user sees, so "面板 / 套餐 / 测试 / AI 助手 /
+    // 文档 / 公告 / 设置" must read identically on both sides.
     labelKey: "nav.sidebar.personal",
     items: [
-      { href: "/dashboard", labelKey: "nav.myDashboard", titleKey: "dashboard.title", icon: Wallet, exact: true },
+      { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: Wallet, exact: true },
       { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
       { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
       { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
+      { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
       { href: "/dashboard/announcements", labelKey: "announcements.title", titleKey: "announcements.title", icon: Megaphone },
       { href: "/dashboard/settings", labelKey: "nav.settings", titleKey: "settings.title", icon: Settings },
     ],

@@ -112,7 +112,7 @@ describe("who may read what", () => {
     expect(Array.isArray(index.adminDocs)).toBe(true);
 
     const page = payload(
-      await executeTool("read_docs", JSON.stringify({ topic: "admin:trouble" }), asAdmin()),
+      await executeTool("read_docs", JSON.stringify({ topic: "admin:providers" }), asAdmin()),
     );
     expect(page.text.length).toBeGreaterThan(30);
   });
@@ -120,8 +120,8 @@ describe("who may read what", () => {
   it("tells a user who asked for an admin page which page they probably wanted", async () => {
     // Refusing outright would leave a model guessing; the user docs may well
     // have the answer even though the admin one does not.
-    const result = await executeTool("read_docs", JSON.stringify({ topic: "trouble" }), asUser());
-    // `trouble` exists only in the admin docs.
+    const result = await executeTool("read_docs", JSON.stringify({ topic: "providers" }), asUser());
+    // `providers` exists only in the admin docs.
     expect(result.ok).toBe(false);
     expect(result.content).toMatch(/管理员/);
   });

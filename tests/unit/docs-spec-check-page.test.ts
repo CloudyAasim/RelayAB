@@ -11,15 +11,21 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ADMIN_SECTION_IDS, isAdminDocId, isKnownDocsPath } from "@/lib/docs/sections";
+import {
+  ADMIN_SECTION_IDS,
+  isAdminDocId,
+  isKnownDocsPath,
+  resolveAdminDocId,
+} from "@/lib/docs/sections";
 
 const JUDGE = join(process.cwd(), "scripts", "spec-check.ts");
 const DICT = readFileSync(join(process.cwd(), "src", "lib", "i18n", "dict.ts"), "utf8");
 
 describe("admin docs: judge page", () => {
-  it("is registered as a section", () => {
-    expect(isAdminDocId("spec-check")).toBe(true);
-    expect(ADMIN_SECTION_IDS).toContain("spec-check");
+  it("lives in the media chapter, with its old slug resolving there", () => {
+    expect(isAdminDocId("spec-check")).toBe(false);
+    expect(ADMIN_SECTION_IDS).toContain("media");
+    expect(resolveAdminDocId("spec-check")).toBe("media");
   });
 
   it("is reachable without tripping the unknown-slug redirect in middleware", () => {
@@ -27,13 +33,21 @@ describe("admin docs: judge page", () => {
     // broken even though the component renders fine.
     expect(isKnownDocsPath("/admin/docs/spec-check")).toBe(true);
     expect(isKnownDocsPath("/admin/docs/spec-check/")).toBe(true);
+    expect(isKnownDocsPath("/admin/docs/media")).toBe(true);
+    expect(isKnownDocsPath("/admin/docs/not-a-chapter")).toBe(false);
   });
 
-  it("sits next to the protocol page in the outline", () => {
-    const mediaIndex = ADMIN_SECTION_IDS.indexOf("media");
-    const judgeIndex = ADMIN_SECTION_IDS.indexOf("spec-check");
-    expect(judgeIndex).toBeGreaterThan(mediaIndex);
-    expect(judgeIndex).toBe(mediaIndex + 1);
+  it("renders beside the protocol in that chapter", () => {
+    const content = readFileSync(
+      join(process.cwd(), "src", "app", "(admin)", "admin", "docs", "AdminDocsContent.tsx"),
+      "utf8",
+    );
+    const mediaBranch = content.slice(
+      content.indexOf('if (section === "media")'),
+      content.indexOf('if (section === "search")'),
+    );
+    expect(mediaBranch).toContain("<ProtocolReference />");
+    expect(mediaBranch).toContain("<SpecCheckReference />");
   });
 
   it("ships the source file with the deployment", () => {
@@ -63,10 +77,10 @@ describe("admin docs: judge page", () => {
   });
 
   it("has a label in both languages", () => {
-    const matches = DICT.match(/"admin\.docs\.nav\.specCheck"/g) ?? [];
-    expect(matches.length).toBe(2);
     for (const key of [
-      "admin.docs.nav.specCheck",
+      "admin.docs.nav.media",
+      "admin.docs.nav.providers",
+      "admin.docs.nav.usage",
       "admin.docs.specCheck.title",
       "admin.docs.specCheck.desc",
       "admin.docs.specCheck.fixtures",

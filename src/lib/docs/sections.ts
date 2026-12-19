@@ -136,32 +136,21 @@ export const INTEGRATION_GUIDE = "integration" satisfies GuideId;
 
 /** Exported for tests: the exact slugs the admin docs outline accepts. */
 export const ADMIN_SECTION_IDS = [
+  // Overview folds in the system settings and the CLI cheat sheet: all three
+  // are "where do I set things up / run things", and as separate pages they
+  // were three of the shortest chapters in the outline.
   "overview",
-  // The system settings page: the three options on it and what each does.
-  "settings",
+  // Providers, routing, mapping and troubleshooting are one configuration
+  // task read in order; the text protocol lives here too.
   "providers",
-  // A subscription plan is an upstream account with its own quota, forwarded
-  // verbatim rather than shaped by the gateway. It sits beside providers
-  // because it is the other way an upstream gets configured, and it is the one
-  // whose header policy can 401 a request that a provider row would not.
   "plans",
-  "faces",
-  "routes",
-  "mapping",
-  "quota",
+  // Media carries its protocol and the spec judge: the judge checks the
+  // protocol, so splitting them left a one-card page next to a reference.
   "media",
-  // The judge's own source, rendered from scripts/spec-check.ts. It lives on its
-  // own page because it is ~1,400 lines — a reference to read or copy, not part
-  // of the protocol prose. It stays immediately after `media`: the judge is
-  // what checks the protocol, and the two are read together.
-  "spec-check",
-  // Search is a capability the operator runs, not a field of a provider. It
-  // has its own backend, its own price and its own failure modes, so it gets
-  // its own chapter rather than a paragraph in the media one.
   "search",
+  // Quota rules and the usage screen describe the same accounting; they are
+  // read together when an operator checks a balance.
   "usage",
-  "trouble",
-  "ops",
   // How to use the assistant, which is a page about the assistant rather than
   // about the gateway. It is separate from the user documentation on purpose:
   // what the assistant can change, and what it cannot, is a question only the
@@ -186,8 +175,28 @@ export function resolveUserDocId(value: string): UserDocId | null {
   return LEGACY_USER_DOC_IDS[value] ?? null;
 }
 
+/**
+ * Old admin chapter slugs that now live inside a merged chapter, so bookmarks
+ * and links from the assistant keep landing on the page that absorbed them.
+ */
+const LEGACY_ADMIN_DOC_IDS: Readonly<Record<string, AdminDocId>> = {
+  settings: "overview",
+  ops: "overview",
+  faces: "providers",
+  routes: "providers",
+  mapping: "providers",
+  trouble: "providers",
+  quota: "usage",
+  "spec-check": "media",
+};
+
 export function isAdminDocId(value: string): value is AdminDocId {
   return (ADMIN_SECTION_IDS as readonly string[]).includes(value);
+}
+
+export function resolveAdminDocId(value: string): AdminDocId | null {
+  if (isAdminDocId(value)) return value;
+  return LEGACY_ADMIN_DOC_IDS[value] ?? null;
 }
 
 /** Every user-doc chapter id, in outline order. */
@@ -251,21 +260,14 @@ export function userChapterAnswers(t: TFn): Record<string, string> {
   return out;
 }
 
-export function adminDocSections(t: TFn): DocSection[] {  return [
+export function adminDocSections(t: TFn): DocSection[] {
+  return [
     { id: "overview", label: t("admin.docs.nav.overview") },
-    { id: "settings", label: t("admin.docs.nav.settings") },
     { id: "providers", label: t("admin.docs.nav.providers") },
     { id: "plans", label: t("admin.docs.nav.plans") },
-    { id: "faces", label: t("admin.docs.nav.faces") },
-    { id: "routes", label: t("admin.docs.nav.routes") },
-    { id: "mapping", label: t("admin.docs.nav.mapping") },
-    { id: "quota", label: t("admin.docs.nav.quota") },
     { id: "media", label: t("admin.docs.nav.media") },
-    { id: "spec-check", label: t("admin.docs.nav.specCheck") },
     { id: "search", label: t("admin.docs.nav.search") },
     { id: "usage", label: t("admin.docs.nav.usage") },
-    { id: "trouble", label: t("admin.docs.nav.trouble") },
-    { id: "ops", label: t("admin.docs.nav.ops") },
     { id: "assistant", label: t("admin.docs.nav.assistant") },
   ];
 }
@@ -279,8 +281,10 @@ export function adminDocSections(t: TFn): DocSection[] {  return [
  * turn an unknown slug into a real redirect.
  */
 export function isKnownDocsPath(pathname: string): boolean {
-  const match = /^\/(?:admin\/docs|dashboard\/docs|docs)\/([^/]+)\/?$/.exec(pathname);
+  const match = /^\/(admin\/docs|dashboard\/docs|docs)\/([^/]+)\/?$/.exec(pathname);
   if (!match) return true;
-  const slug = match[1];
-  return resolveUserDocId(slug) !== null || isAdminDocId(slug);
+  const [, surface, slug] = match;
+  return surface === "admin/docs"
+    ? resolveAdminDocId(slug) !== null
+    : resolveUserDocId(slug) !== null;
 }

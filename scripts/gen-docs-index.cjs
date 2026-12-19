@@ -123,8 +123,9 @@ const CHROME = {};
  */
 const AFTER = {
   "admin:media":
-    "这一页里的「适配协议全文」是一个仓库文件渲染出来的，read_docs 拿不到它 —— " +
-    "协议正文用 get_media_spec_reference(what=\"protocol\") 读，分段读，读到 nextOffset 就接着读下一段。",
+    "这一页里的「适配协议全文」和「spec 自检脚本」是仓库文件渲染出来的，read_docs 拿不到它们 —— " +
+    "协议正文用 get_media_spec_reference(what=\"protocol\") 读，分段读，读到 nextOffset 就接着读下一段；" +
+    "自检脚本是 scripts/spec-check.ts，离线版在 /spec-check.html。",
   "admin:providers":
     "这一页下半部分的「文本适配协议全文」也是一个仓库文件渲染出来的，read_docs 拿不到它 —— " +
     "协议正文用 get_text_spec_reference(what=\"protocol\") 读，分段读，读到 nextOffset 就接着读下一段；" +
@@ -191,10 +192,6 @@ for (const [key, list] of [
 // are not i18n prose and are not the documentation of the gateway; the entry
 // says so rather than returning an empty page the model would read as silence.
 const NOT_PROSE = {
-  "admin:ops":
-    "这一页是运维命令：建管理员、改密码、换密钥、查用量。命令本身是页面上的字面量，" +
-    "不是词典里的句子，所以 read_docs 只能拿到这一页的标题和说明，命令列表读不到 —— " +
-    "需要哪条命令，去 /admin/docs/ops 那一页看，或者问管理员。",
   // The live catalogue, rendered alone. Its table is data, and the tool that
   // returns data is `list_gateway_models` — a description of a table is worse
   // than the table when both are available.
@@ -304,26 +301,19 @@ const TITLES = {
   "user:search": "网页搜索接口 /v1/search：怎么调、按次计费、失败不扣费",
   "user:catalog": "本部署的模型目录：实时读取服务商表，分对话与媒体两张表",
   "user:parameters": "管理员自己写的参数参考（如果管理员写了的话）",
-  "admin:overview": "管理员文档总览",
-  "admin:settings":
-    "系统设置页面：标准 API 域名、控制面板域名、站点信息三个选项的说明与入口（站点名称、简介、反馈方式、图标等）",
+  "admin:overview":
+    "管理员文档概览与系统设置：标准 API 域名、控制面板域名、站点信息（站点名称、简介、反馈方式、图标）及运维命令（建管理员、改密码、换密钥、查用量）",
   "admin:assistant":
     "怎么用 AI 助手：它能体检和批量改配置、能核对厂商文档，以及它做不到什么（改动都要你确认、撤不回已生效的提案、看不到密钥）",
   "admin:providers":
-    "服务商配置：新增、编辑、启用、优先级、格式，以及文本适配协议全文（普通服务商每个兼容接口的参数规则怎么写）",
+    "服务商与路由：新增/编辑必填项、让厂商也答 Anthropic 接口、端点与 baseUrl 配对、模型映射、故障排查，以及文本适配协议全文（普通服务商每个兼容接口的参数规则）",
   "admin:plans":
     "订阅套餐：把 MiniMax MPlan 的整条账号原样透传（/v1，由套餐密钥区分），不翻译、不扣中转额度、按用户授权、页面直读厂商额度，附协议全文",
-  "admin:faces": "OpenAI 面与 Anthropic 面：分别接哪些模型、为什么要分",
-  "admin:routes": "路由规则：一个模型名会走到哪个上游",
-  "admin:mapping": "模型映射：客户端模型名 → 上游模型名",
-  "admin:quota": "额度与计费：积分怎么算、池子怎么分配",
-  "admin:media": "媒体适配：spec 怎么写、request/response 映射",
+  "admin:media":
+    "媒体适配：图片 / 视频 / 语音服务商 spec 怎么写、request/response 映射、适配协议全文与 spec 自检脚本",
   "admin:search": "网页搜索：SearXNG 后端、开关、按次计费、面板与排查",
-  "admin:spec-check": "spec 自检：怎么验证一份 spec 写对了",
   "admin:usage":
-    "用量与统计：中转额度和套餐两个账本，按范围（全部 / 密钥 / 模型 / 套餐）、时间与指标查看趋势和明细，套餐用量不从中转积分里扣",
-  "admin:trouble": "排错：常见报错与对应原因",
-  "admin:ops": "运维命令：建管理员、改密码、换密钥、查用量（命令是页面上的字面量，read_docs 读不到）",
+    "用量与计费：积分怎么算、池子怎么分配，中转与套餐两个账本按范围（全部 / 密钥 / 模型 / 套餐）、时间与指标查看趋势和明细，套餐用量不从中转积分里扣",
 };
 
 const q = (s) => JSON.stringify(s);

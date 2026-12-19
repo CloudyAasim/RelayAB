@@ -79,9 +79,11 @@ describe("the index is usable", () => {
     }
   });
 
-  it("names the admin `ops` page for what it is", () => {
-    const ops = WEB_DOC_SECTIONS.find((s) => s.surface === "admin" && s.id === "ops");
-    expect(ops?.note, "the ops page renders reference files, not prose").toBeTruthy();
+  it("folds ops commands into the overview chapter instead of a one-card page", () => {
+    const overview = WEB_DOC_SECTIONS.find((s) => s.surface === "admin" && s.id === "overview");
+    expect(overview?.summary).toContain("运维命令");
+    expect(overview?.keys).toContain("admin.docs.ops.title");
+    expect(WEB_DOC_SECTIONS.some((s) => s.surface === "admin" && s.id === "ops")).toBe(false);
   });
 
   it("lists both surfaces", () => {
@@ -292,11 +294,12 @@ describe("reading a page", () => {
   });
 
   it("says a page has no readable text rather than returning silence", () => {
-    const ops = reader().read("admin:ops", "zh-CN", "admin");
-    expect(ops.ok).toBe(true);
-    if (!ops.ok) return;
+    const catalog = reader().read("user:catalog", "zh-CN", "user");
+    expect(catalog.ok).toBe(true);
+    if (!catalog.ok) return;
     // The note, not an empty body the model would read as "nothing to say".
-    expect(ops.text.length).toBeGreaterThan(20);
+    expect(catalog.text.length).toBeGreaterThan(20);
+    expect(catalog.text).toContain("list_gateway_models");
   });
 
   it("lists what there is when asked for a page that does not exist", () => {
