@@ -13,12 +13,12 @@ import { cn } from "@/lib/utils";
  * the box itself sat on the 32px line — the two paddings disagreed.
  */
 export const filterBox =
-  "inline-flex min-h-8 flex-wrap items-center gap-0.5 rounded-lg bg-muted p-[3px]";
+  "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-[3px] sm:min-h-8";
 
 /** A chip inside `filterBox`: 24px tall, so the box's 3px inset fills out to 32px. */
 export function filterPill(active: boolean) {
   return cn(
-    "inline-flex h-6 items-center justify-center whitespace-nowrap rounded-md px-2.5 text-xs transition-colors",
+    "inline-flex h-7 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2.5",
     active
       ? "bg-card font-medium text-foreground shadow-sm"
       : "text-muted-foreground hover:text-foreground",
@@ -27,18 +27,18 @@ export function filterPill(active: boolean) {
 
 /** Standalone control standing next to a box, at the box's own height. */
 export const filterSelect =
-  "h-8 max-w-[16rem] rounded-md border border-input bg-background px-2 text-xs text-foreground";
+  "h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs text-foreground sm:h-8 sm:max-w-[16rem]";
 
 export const filterButton =
-  "h-8 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80";
+  "h-9 shrink-0 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 sm:h-8";
 
 /** Inside a box: the row is 24px, so the input has to be 24px too. */
 export const filterDateInput =
-  "h-6 rounded-md border border-input bg-background px-1.5 text-xs text-foreground";
+  "h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-xs text-foreground sm:h-6 sm:flex-none";
 
 /** Inside a box, next to `filterDateInput`. */
 export const filterBoxButton =
-  "inline-flex h-6 items-center rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80";
+  "inline-flex h-7 shrink-0 items-center rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 sm:h-6";
 
 /**
  * One labelled row of the filter card. The label column is fixed on wide
@@ -49,7 +49,7 @@ export const filterBoxButton =
  */
 export function UsageFilterField({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <div className="flex w-full min-w-0 flex-col items-stretch gap-1 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
       <span className="shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">{children}</div>
     </div>
@@ -86,7 +86,7 @@ export function UsageFilterReset({ href, label }: { href: string; label: string 
   return (
     <Link
       href={href}
-      className="inline-flex h-8 shrink-0 items-center rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      className="inline-flex h-9 shrink-0 items-center rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-8 sm:px-2"
     >
       {label}
     </Link>

@@ -72,7 +72,7 @@ const ModalContent = React.forwardRef<
         // stay put and whose middle is the only scrolling part. It used to be a
         // single scroll container, so a long form took its own title and close
         // button off-screen and the reader lost both the context and the exit.
-        "fixed left-[50%] top-[50%] z-50 flex max-h-[90vh] w-full translate-x-[-50%] translate-y-[-50%] flex-col gap-4 overflow-hidden rounded-lg border border-border bg-popover py-5 text-popover-foreground shadow-float",
+        "fixed left-[50%] top-[50%] z-50 flex max-h-[90vh] w-[calc(100%-1.5rem)] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 overflow-hidden rounded-lg border border-border bg-popover py-4 text-popover-foreground shadow-float sm:py-5",
         // `vh` is the visual viewport on desktop but the layout viewport on
         // mobile, where collapsing browser chrome can push the footer off-screen.
         "supports-[height:100dvh]:max-h-[90dvh]",

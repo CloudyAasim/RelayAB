@@ -132,27 +132,27 @@ export function UsageBreakdownTable({
               )}
             </TD>
             <TD
-              className={cn("text-right tabular-nums", emph("requests"))}
+              className={cn("whitespace-nowrap text-right tabular-nums", emph("requests"))}
               title={exactTitle(formatNumber(row.requests, locale), formatNumberExact(row.requests))}
             >
               {formatNumber(row.requests, locale)}
             </TD>
             <TD
-              className={cn("text-right tabular-nums", emph("tokens"))}
+              className={cn("whitespace-nowrap text-right tabular-nums", emph("tokens"))}
               title={exactTitle(formatNumber(row.totalTokens, locale), formatNumberExact(row.totalTokens))}
             >
               {formatNumber(row.totalTokens, locale)}
             </TD>
             {!hideCredits && (
               <TD
-                className={cn("text-right tabular-nums", emph("credits"))}
+                className={cn("whitespace-nowrap text-right tabular-nums", emph("credits"))}
                 title={exactTitle(formatCredits(row.creditsUsed, locale), formatCreditsExact(row.creditsUsed))}
               >
                 {formatCredits(row.creditsUsed, locale)}
               </TD>
             )}
             <TD
-              className={cn("text-right tabular-nums", emph("images"))}
+              className={cn("whitespace-nowrap text-right tabular-nums", emph("images"))}
               title={exactTitle(formatNumber(row.images, locale), formatNumberExact(row.images))}
             >
               {formatNumber(row.images, locale)}
@@ -164,7 +164,7 @@ export function UsageBreakdownTable({
                     pct={sharePct(row)}
                     className="hidden w-[110px] shrink-0 sm:inline-block"
                   />
-                  <span className="w-14 shrink-0 text-right">{share(row)}</span>
+                  <span className="w-12 shrink-0 text-right sm:w-14">{share(row)}</span>
                 </div>
               </TD>
             )}
@@ -185,13 +185,13 @@ export function UsageBreakdownTable({
           <tr className="border-t border-border bg-muted/30 font-medium">
             <TD className="text-muted-foreground">{totalLabel}</TD>
             <TD
-              className="text-right tabular-nums"
+              className="whitespace-nowrap text-right tabular-nums"
               title={exactTitle(formatNumber(totals.requests, locale), formatNumberExact(totals.requests))}
             >
               {formatNumber(totals.requests, locale)}
             </TD>
             <TD
-              className="text-right tabular-nums"
+              className="whitespace-nowrap text-right tabular-nums"
               title={exactTitle(
                 formatNumber(totals.totalTokens, locale),
                 formatNumberExact(totals.totalTokens),
@@ -201,7 +201,7 @@ export function UsageBreakdownTable({
             </TD>
             {!hideCredits && (
               <TD
-                className="text-right tabular-nums"
+                className="whitespace-nowrap text-right tabular-nums"
                 title={exactTitle(
                   formatCredits(totals.creditsUsed, locale),
                   formatCreditsExact(totals.creditsUsed),
@@ -211,7 +211,7 @@ export function UsageBreakdownTable({
               </TD>
             )}
             <TD
-              className="text-right tabular-nums"
+              className="whitespace-nowrap text-right tabular-nums"
               title={exactTitle(formatNumber(totals.images, locale), formatNumberExact(totals.images))}
             >
               {formatNumber(totals.images, locale)}
@@ -222,7 +222,7 @@ export function UsageBreakdownTable({
                   {shareTotal > 0 && (
                     <ProgressBar pct={100} className="hidden w-[110px] shrink-0 sm:inline-block" />
                   )}
-                  <span className="w-14 shrink-0 text-right">
+                  <span className="w-12 shrink-0 text-right sm:w-14">
                     {shareTotal > 0 ? "100.0%" : "—"}
                   </span>
                 </div>

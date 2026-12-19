@@ -410,8 +410,8 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               wide screens and drops below the rows when there is no room.
             */}
             <Card padded={false} className="mt-3 p-3 sm:p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                <div className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
                   <UsageScopePicker
                     basePath={BASE_PATH}
                     params={{ range: range.key, ...rangeParams, metric, group }}

@@ -93,7 +93,7 @@ export function UsageRangePicker({
       <form
         method="get"
         action={basePath}
-        className="inline-flex min-h-8 max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-muted p-[3px]"
+        className="inline-flex min-h-9 w-full max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-muted p-[3px] sm:min-h-8 sm:w-auto"
       >
         {Object.entries(params).map(([key, value]) =>
           value && key !== "from" && key !== "to" && key !== "range" ? (
@@ -103,13 +103,13 @@ export function UsageRangePicker({
         <input type="hidden" name="range" value="custom" />
         <span
           className={cn(
-            "inline-flex h-6 items-center whitespace-nowrap rounded-md px-2.5 text-xs",
+            "inline-flex h-7 items-center whitespace-nowrap rounded-md px-3 text-xs sm:h-6 sm:px-2.5",
             active === "custom" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground",
           )}
         >
           {labels.custom}
         </span>
-        <label className="flex items-center gap-1 text-xs text-muted-foreground">
+        <label className="flex min-w-0 flex-1 items-center justify-between gap-2 whitespace-nowrap text-xs text-muted-foreground sm:flex-none sm:justify-start sm:gap-1">
           {labels.from}
           <input
             type="date"
@@ -119,7 +119,7 @@ export function UsageRangePicker({
             className={filterDateInput}
           />
         </label>
-        <label className="flex items-center gap-1 text-xs text-muted-foreground">
+        <label className="flex min-w-0 flex-1 items-center justify-between gap-2 whitespace-nowrap text-xs text-muted-foreground sm:flex-none sm:justify-start sm:gap-1">
           {labels.to}
           <input
             type="date"

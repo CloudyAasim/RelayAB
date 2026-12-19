@@ -35,10 +35,10 @@ interface Props {
  * literally, so the counts are a lookup and never a template string.
  */
 const COLUMNS: Record<number, string> = {
-  1: "sm:grid-cols-1",
-  2: "sm:grid-cols-2",
-  3: "sm:grid-cols-3",
-  4: "sm:grid-cols-2 lg:grid-cols-4",
+  1: "grid-cols-1",
+  2: "grid-cols-2",
+  3: "grid-cols-2 sm:grid-cols-3",
+  4: "grid-cols-2 lg:grid-cols-4",
 };
 
 /**
@@ -49,13 +49,13 @@ const COLUMNS: Record<number, string> = {
 export function UsageAccountSummary({ figures, progress }: Props) {
   return (
     <Card>
-      <div className={cn("grid gap-4", COLUMNS[figures.length] ?? "sm:grid-cols-2 lg:grid-cols-4")}>
+      <div className={cn("grid gap-3 sm:gap-4", COLUMNS[figures.length] ?? "grid-cols-2 lg:grid-cols-4")}>
         {figures.map((figure) => (
           <div key={figure.label} className="flex items-start gap-3">
             {figure.icon && (
               <span
                 className={cn(
-                  "flex h-9 w-9 shrink-0 items-center justify-center rounded-md",
+                  "hidden h-9 w-9 shrink-0 items-center justify-center rounded-md sm:flex",
                   toneClass[figure.tone ?? "neutral"],
                 )}
               >
@@ -67,7 +67,7 @@ export function UsageAccountSummary({ figures, progress }: Props) {
                 {figure.label}
               </div>
               <div
-                className="mt-0.5 break-words text-lg font-semibold tracking-tight text-foreground sm:text-xl"
+                className="mt-0.5 break-words text-base font-semibold tracking-tight text-foreground sm:text-xl"
                 title={exactTitle(figure.value, figure.exact)}
               >
                 {figure.value}

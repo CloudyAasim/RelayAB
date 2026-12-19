@@ -78,8 +78,8 @@ export function UsageReportView({
   const panel = (
     <div
       className={cn(
-        "grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
-        compact && "gap-4",
+        "grid gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]",
+        compact && "gap-3 sm:gap-4",
       )}
     >
       <div className="min-w-0">
@@ -103,7 +103,7 @@ export function UsageReportView({
       </div>
       <div
         className={cn(
-          "min-w-0 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0",
+          "min-w-0 border-t border-border pt-3 sm:pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0",
           compact && "lg:pl-4",
         )}
       >
@@ -135,7 +135,7 @@ export function UsageReportView({
       {embedded ? (
         <div className={cn("pt-3", compact && "pt-2.5")}>{panel}</div>
       ) : (
-        <Card padded={false} className={compact ? "p-3 sm:p-4" : "p-4 sm:p-5"}>
+        <Card padded={false} className={compact ? "p-3 sm:p-4" : "p-3 sm:p-5"}>
           {panel}
         </Card>
       )}

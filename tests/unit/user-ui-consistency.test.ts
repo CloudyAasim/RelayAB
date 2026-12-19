@@ -187,8 +187,8 @@ describe("usage statistics visuals", () => {
   const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
 
   it("uses the reference-style bar chart on usage pages and a compact variant in plan cards", () => {
-    expect(chart).toContain('const plotHeight = compact ? "h-16 sm:h-20" : "h-32 sm:h-40";');
-    expect(chart).toContain('const axisWidth = compact ? "w-12 sm:w-14" : "w-14 sm:w-16";');
+    expect(chart).toContain('const plotHeight = compact ? "h-20" : "h-36 sm:h-40";');
+    expect(chart).toContain('const axisWidth = compact ? "w-9 sm:w-14" : "w-10 sm:w-16";');
     expect(chart).toMatch(/bg-gradient-to-t from-primary\/60 to-primary/);
     expect(chart).toMatch(/border-t border-dashed border-border\/60/);
     expect(chart).toContain("labelIndexes");

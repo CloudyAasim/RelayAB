@@ -136,9 +136,14 @@ export function UsageHeatmap({
                 </span>
               ))}
             </div>
+            {/*
+              Reversed columns + row-reverse: visually still oldest→newest, but
+              the scroll origin sits at the right edge, so a phone shows the
+              latest weeks instead of the oldest ones on first paint.
+            */}
             <div className="min-w-0 flex-1 overflow-x-auto pb-1">
-              <div className="flex gap-1">
-                {weeks.map((week, wi) => (
+              <div className="flex flex-row-reverse justify-end gap-1">
+                {[...weeks].reverse().map((week, wi) => (
                   <div key={wi} className="flex flex-col gap-1">
                     {week.map((cell) => (
                       <span
@@ -183,7 +188,7 @@ export function UsageHeatmap({
         )}
       </div>
 
-      <div className="mt-2.5 flex items-center justify-end gap-1.5 text-xs text-muted-foreground">
+      <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1.5 text-xs text-muted-foreground">
         <span>{translate(locale, "usage.heat.less")}</span>
         {CELL_LEVELS.map((cellClass, index) => (
           <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", cellClass)} aria-hidden />
@@ -194,12 +199,12 @@ export function UsageHeatmap({
       <p className="mt-2.5 text-xs text-muted-foreground">
         {translate(locale, "usage.heat.caption", { unit, metric: metricLabel })}
       </p>
-      <dl className="mt-1.5 grid grid-cols-3 gap-3">
+      <dl className="mt-1.5 grid grid-cols-3 gap-2 sm:gap-3">
         <div className="flex min-w-0 flex-col">
           <dt className="order-2 mt-0.5 text-xs text-muted-foreground">
             {translate(locale, "usage.heat.total", { metric: metricLabel })}
           </dt>
-          <dd className="order-1 truncate text-lg font-semibold tabular-nums text-foreground">
+          <dd className="order-1 truncate text-base font-semibold tabular-nums text-foreground sm:text-lg">
             {formatUsageMetric(total, metric, locale)}
           </dd>
         </div>
@@ -207,7 +212,7 @@ export function UsageHeatmap({
           <dt className="order-2 mt-0.5 text-xs text-muted-foreground">
             {translate(locale, grain === "hour" ? "usage.heat.peakHour" : "usage.heat.peakDay")}
           </dt>
-          <dd className="order-1 truncate text-lg font-semibold tabular-nums text-foreground">
+          <dd className="order-1 truncate text-base font-semibold tabular-nums text-foreground sm:text-lg">
             {formatUsageMetric(peak, metric, locale)}
           </dd>
         </div>
@@ -215,7 +220,7 @@ export function UsageHeatmap({
           <dt className="order-2 mt-0.5 text-xs text-muted-foreground">
             {translate(locale, grain === "hour" ? "usage.heat.activeHours" : "usage.heat.activeDays")}
           </dt>
-          <dd className="order-1 truncate text-lg font-semibold tabular-nums text-foreground">
+          <dd className="order-1 truncate text-base font-semibold tabular-nums text-foreground sm:text-lg">
             {active}
           </dd>
         </div>

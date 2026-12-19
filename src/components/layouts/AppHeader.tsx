@@ -65,9 +65,14 @@ export function AppHeader({
         <Menu className="h-5 w-5" />
       </Button>
 
-      <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight text-foreground">
-        {appIconUrl ? <img src={appIconUrl} alt="" className="h-6 w-6 rounded-md object-contain" /> : null}
-        <span>{siteName}</span>
+      <Link
+        href="/"
+        className="flex min-w-0 items-center gap-2 font-semibold tracking-tight text-foreground"
+      >
+        {appIconUrl ? (
+          <img src={appIconUrl} alt="" className="h-6 w-6 shrink-0 rounded-md object-contain" />
+        ) : null}
+        <span className="truncate">{siteName}</span>
       </Link>
 
       <div className="ml-auto flex items-center gap-1">

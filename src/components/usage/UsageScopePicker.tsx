@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import {
   UsageFilterField,
   UsageSegment,
@@ -139,13 +140,21 @@ export function UsageScopePicker({
       </UsageSegmentGroup>
 
       {scope !== "all" && (
-        <form method="get" action={basePath} className="flex min-w-0 flex-wrap items-center gap-2">
+        <form
+          method="get"
+          action={basePath}
+          className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto"
+        >
           {Object.entries(params).map(([key, value]) =>
             value ? <input key={key} type="hidden" name={key} value={value} /> : null,
           )}
           <input type="hidden" name="scope" value={scope} />
           {billing === "plan" && <input type="hidden" name="billing" value="plan" />}
-          <select name={entityName} defaultValue={entityValue ?? ""} className={filterSelect}>
+          <select
+            name={entityName}
+            defaultValue={entityValue ?? ""}
+            className={cn(filterSelect, "flex-1 sm:flex-none")}
+          >
             {!entityValue && <option value="">{placeholder}</option>}
             {entityOptions.map((option) => (
               <option key={option.value} value={option.value}>

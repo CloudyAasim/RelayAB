@@ -688,7 +688,7 @@ describe("the rendered screens do not repeat their own primary action", () => {
     // starts on the same left edge and no row can wrap into ragged widths of
     // its own. Three unlabelled bands with rules between them read as screens.
     const page = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
-    expect(page).toContain('className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2"');
+    expect(page).toContain('className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2"');
     for (const component of [
       "UsageScopePicker",
       "UsageRangePicker",
@@ -729,7 +729,7 @@ describe("the rendered screens do not repeat their own primary action", () => {
 
   it("the dashboard's usage card uses the same four rows", () => {
     const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
-    expect(dashboard).toContain('className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-2"');
+    expect(dashboard).toContain('className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2"');
     expect(dashboard).toContain("<UsageFilterReset");
     expect(dashboard).toContain("<UsageRangePicker");
     expect(dashboard.split("<UsageViewTabs").length - 1, "two tabs rows").toBe(2);
@@ -1068,14 +1068,15 @@ describe("the filter card's geometry lives in one place", () => {
     // 1px border + 3px inset + 24px chip + 3px inset + 1px border = 32px. The
     // inset is 3px rather than `p-0.5`'s 2px for exactly that reason.
     expect(CONTROLS).toContain(
-      "inline-flex min-h-8 flex-wrap items-center gap-0.5 rounded-lg bg-muted p-[3px]",
+      "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-[3px] sm:min-h-8",
     );
     expect(CONTROLS).toMatch(
-      /inline-flex h-6 items-center justify-center whitespace-nowrap rounded-md px-2\.5 text-xs/,
+      /inline-flex h-7 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2\.5/,
     );
-    // Standalone controls sit at the box height, not at chip height.
-    expect(CONTROLS).toMatch(/const filterSelect =\s*"h-8 /);
-    expect(CONTROLS).toMatch(/const filterButton =\s*"h-8 rounded-md bg-secondary/);
+    // Standalone controls sit at the box height, not at chip height; on phones
+    // they step up one size so a thumb can hit them.
+    expect(CONTROLS).toMatch(/const filterSelect =\s*"h-9 /);
+    expect(CONTROLS).toMatch(/const filterButton =\s*"h-9 /);
   });
 
   it("has every consumer import those constants instead of its own", () => {

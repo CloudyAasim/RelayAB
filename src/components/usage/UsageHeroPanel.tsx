@@ -114,10 +114,10 @@ export function UsageHeroPanel({
   return (
     <div
       className={cn(
-        "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-0 lg:divide-x lg:divide-border",
+        "grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-0 lg:divide-x lg:divide-border",
         embedded
           ? "rounded-lg bg-muted/25 p-3 sm:p-4"
-          : "rounded-lg border border-border bg-card p-4 shadow-paper sm:p-5",
+          : "rounded-lg border border-border bg-card p-3 shadow-paper sm:p-5",
         compact && "gap-3 p-3 sm:p-4",
       )}
     >
@@ -135,7 +135,7 @@ export function UsageHeroPanel({
           </span>
           <span className="text-sm text-muted-foreground">{metricLabel}</span>
         </p>
-        <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs text-muted-foreground sm:flex sm:flex-wrap sm:gap-x-3 sm:gap-y-1">
           {secondary.map((item) => (
             <span key={item.key}>
               {item.label} <span className="tabular-nums text-foreground">{item.value}</span>
@@ -147,7 +147,7 @@ export function UsageHeroPanel({
       {/* ---- where the metric went ---- */}
       <div
         className={cn(
-          "min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pt-0",
+          "min-w-0 border-t border-border pt-3 sm:pt-4 lg:border-t-0 lg:pt-0",
           compact ? "lg:px-4" : "lg:px-5",
         )}
       >
@@ -170,7 +170,7 @@ export function UsageHeroPanel({
                 />
               ))}
             </div>
-            <ul className="mt-2 grid gap-x-4 gap-y-1 sm:grid-cols-2">
+            <ul className="mt-2 grid gap-x-4 gap-y-1.5 sm:grid-cols-2 sm:gap-y-1">
               {segments.map((segment) => (
                 <li key={segment.id} className="flex min-w-0 items-center gap-1.5 text-xs">
                   <span className={cn("h-2 w-2 shrink-0 rounded-full", segment.color)} aria-hidden />
@@ -180,7 +180,7 @@ export function UsageHeroPanel({
                   <span className="shrink-0 tabular-nums text-muted-foreground">
                     {formatUsageMetric(segment.value, metric, locale)}
                   </span>
-                  <span className="w-11 shrink-0 text-right tabular-nums text-muted-foreground">
+                  <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">
                     {((segment.value / shareTotal) * 100).toFixed(1)}%
                   </span>
                 </li>
@@ -193,11 +193,11 @@ export function UsageHeroPanel({
       {/* ---- cache hit rate ---- */}
       <div
         className={cn(
-          "min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pt-0",
+          "min-w-0 border-t border-border pt-3 sm:pt-4 lg:border-t-0 lg:pt-0",
           compact ? "lg:pl-4" : "lg:pl-5",
         )}
       >
-        <div className="flex items-baseline justify-between gap-2">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
           <p className="text-xs font-medium text-muted-foreground">
             {translate(locale, "usage.stat.cacheHit")}
           </p>

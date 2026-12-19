@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   bucketLabel,
   formatUsageMetric,
@@ -61,7 +61,26 @@ export function UsageBarChart({
   compact = false,
 }: Props) {
   const [active, setActive] = useState<number | null>(null);
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const locale = useLocale();
+
+  // A tapped bar keeps its detail card open; tapping anywhere else (or Escape)
+  // dismisses it so the card never blocks the chart on a phone.
+  useEffect(() => {
+    if (active === null) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setActive(null);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setActive(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [active]);
 
   if (points.length === 0) {
     return (
@@ -93,11 +112,13 @@ export function UsageBarChart({
       ? points.map((_, index) => index)
       : [...new Set([0, 1, 2, 3, 4].map((step) => Math.round((step * (points.length - 1)) / 4)))];
 
-  const plotHeight = compact ? "h-16 sm:h-20" : "h-32 sm:h-40";
-  const axisWidth = compact ? "w-12 sm:w-14" : "w-14 sm:w-16";
+  // Taller plot on phones so bars stay tappable; a long window gets a minimum
+  // width per bar and scrolls horizontally instead of shrinking into hairlines.
+  const plotHeight = compact ? "h-20" : "h-36 sm:h-40";
+  const axisWidth = compact ? "w-9 sm:w-14" : "w-10 sm:w-16";
 
   return (
-    <div className="space-y-1.5">
+    <div ref={rootRef} className="space-y-1.5">
       {paceLabel && (
         <p className="text-xs tabular-nums text-muted-foreground">{paceLabel}</p>
       )}
@@ -118,7 +139,8 @@ export function UsageBarChart({
           ))}
         </div>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-x-auto pb-1">
+          <div style={{ minWidth: `${points.length * 8}px` }}>
           <div
             className={cn(
               "relative flex items-end border-b border-border",
@@ -172,7 +194,7 @@ export function UsageBarChart({
                   />
                   <div
                     className={cn(
-                      "pointer-events-none absolute bottom-full z-20 mb-1 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md",
+                      "pointer-events-none absolute top-1 z-20 max-w-[min(16rem,calc(100vw-2rem))] whitespace-normal break-words rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md sm:max-w-none sm:whitespace-nowrap",
                       align === "start" && "left-0",
                       align === "center" && "left-1/2 -translate-x-1/2",
                       align === "end" && "right-0",
@@ -232,6 +254,7 @@ export function UsageBarChart({
                 );
               })
             )}
+          </div>
           </div>
         </div>
       </div>

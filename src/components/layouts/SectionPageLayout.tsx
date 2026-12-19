@@ -95,7 +95,7 @@ export function SectionPageLayout({
       */}
       <div
         className={cn(
-          "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col space-y-6",
+          "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col space-y-4 sm:space-y-6",
           className,
         )}
       >
@@ -108,7 +108,7 @@ export function SectionPageLayout({
             {breadcrumb != null && <div className="mb-2">{breadcrumb}</div>}
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:gap-x-4">
               <div className="min-w-0">
-                <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
                   {title}
                 </h2>
                 {description != null && (
