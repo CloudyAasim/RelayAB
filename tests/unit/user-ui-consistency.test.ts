@@ -390,3 +390,22 @@ describe("high-concurrency translation service moved out of plans", () => {
     expect(createButton).toContain('localOnly ? t("admin.plans.new.otherTitle")');
   });
 });
+
+
+describe("dashboard balance band", () => {
+  const allocation = read("src", "app", "(user)", "dashboard", "AllocationSummary.tsx");
+  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+
+  it("labels the balance simply 余额 and drops the active-key row", () => {
+    expect(DICTS["zh-CN"]["dashboard.pool.title"]).toBe("余额");
+    expect(DICTS.en["dashboard.pool.title"]).toBe("Balance");
+    expect(allocation).toContain('t("dashboard.pool.title")');
+    expect(allocation).not.toContain("dashboard.allocation.activeKeys");
+    expect(allocation).not.toContain("maxActiveKeys");
+    expect(allocation).not.toContain("activeKeyCount");
+    for (const locale of ["zh-CN", "en"] as const) {
+      expect(DICTS[locale]).not.toHaveProperty("dashboard.allocation.activeKeys");
+    }
+    expect(dashboard).not.toContain("activeKeyCount={keys.filter");
+  });
+});

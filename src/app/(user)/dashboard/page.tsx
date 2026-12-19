@@ -319,8 +319,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               quotaUsed={fullUser.quotaUsed}
               allowedModels={fullUser.allowedModels}
               modelGroups={modelGroups}
-              maxActiveKeys={fullUser.maxActiveKeys}
-              activeKeyCount={keys.filter((k) => k.enabled).length}
             />
           )}
 

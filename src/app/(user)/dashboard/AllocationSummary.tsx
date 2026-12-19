@@ -5,7 +5,7 @@ import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { formatCredits, formatCreditsExact, formatNumber, formatNumberExact, exactTitle } from "@/lib/utils";
 import type { ModelGroup } from "@/lib/admin/model-groups";
-import { ListChecks, KeyRound, Wallet } from "lucide-react";
+import { ListChecks, Wallet } from "lucide-react";
 
 interface Props {
   quotaType: "credits" | "tokens";
@@ -15,16 +15,15 @@ interface Props {
   allowedModels: string[] | null;
   /** The catalogue's kinds, so the whitelist can be shown grouped by kind. */
   modelGroups: ModelGroup[];
-  maxActiveKeys: number;
-  activeKeyCount: number;
 }
 
 /**
- * Balance and the two policy figures on one band.
+ * Balance and the allowed-models figure on one band.
  *
- * They were three separate bordered panels, which on a phone put two 84-pixel
- * boxes between the balance and the key list — three answers to "how much can I
- * spend, and with what" stacked vertically, each mostly whitespace.
+ * They were separate bordered panels, which on a phone put two 84-pixel boxes
+ * between the balance and the key list — answers to "how much can I spend, and
+ * with what" stacked vertically, each mostly whitespace. The active-key count
+ * was dropped from this band as redundant with the key list directly below.
  */
 export function AllocationSummary({
   quotaType,
@@ -32,8 +31,6 @@ export function AllocationSummary({
   quotaUsed,
   allowedModels,
   modelGroups,
-  maxActiveKeys,
-  activeKeyCount,
 }: Props) {
   const t = useT();
   const locale = useLocale();
@@ -110,11 +107,6 @@ export function AllocationSummary({
               // lines here and push the key list off the fold.
               <AllowedModelsSummary allowedModels={allowedModels} groups={modelGroups} align="start" />
             }
-          />
-          <Meta
-            icon={<KeyRound className="h-3.5 w-3.5" />}
-            label={t("dashboard.allocation.activeKeys")}
-            value={maxActiveKeys > 0 ? `${activeKeyCount} / ${maxActiveKeys}` : `${activeKeyCount}`}
           />
         </div>
       </div>

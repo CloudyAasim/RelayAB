@@ -181,7 +181,7 @@ const zhCN: Dict = {
 
   // ===== User Dashboard: allocation summary card =====
   "dashboard.allocation.title": "管理员分配的额度",
-  "dashboard.pool.title": "我的积分余额",
+  "dashboard.pool.title": "余额",
   "dashboard.pool.none": "未分配",
   "dashboard.pool.noneHint": "管理员还没有给你分配积分，暂时无法调用模型。",
   "dashboard.pool.usedOf": "已用 {used} / 共 {total}",
@@ -190,7 +190,6 @@ const zhCN: Dict = {
   "dashboard.pool.sharedByKeys": "以上所有密钥共用这个余额",
   "dashboard.allocation.perKeyQuota": "每把密钥额度",
   "dashboard.allocation.modelWhitelist": "可用模型",
-  "dashboard.allocation.activeKeys": "活跃密钥数",
 
   // ===== User Dashboard: per-key actions =====
   "dashboard.keyActions.editTitle": "编辑密钥",
@@ -2270,7 +2269,7 @@ const en: Dict = {
 
   // ===== User Dashboard: allocation summary card =====
   "dashboard.allocation.title": "Admin allocation",
-  "dashboard.pool.title": "Credit balance",
+  "dashboard.pool.title": "Balance",
   "dashboard.pool.none": "Not granted",
   "dashboard.pool.noneHint": "Your admin has not granted credits yet, so requests are blocked.",
   "dashboard.pool.usedOf": "{used} used of {total}",
@@ -2279,7 +2278,6 @@ const en: Dict = {
   "dashboard.pool.sharedByKeys": "Shared by every key above",
   "dashboard.allocation.perKeyQuota": "Quota per key",
   "dashboard.allocation.modelWhitelist": "Allowed models",
-  "dashboard.allocation.activeKeys": "Active keys",
 
   // ===== User Dashboard: per-key actions =====
   "dashboard.keyActions.editTitle": "Edit Key",
