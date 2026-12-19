@@ -91,11 +91,11 @@ export function UsageBarChart({
   const values = points.map((point) => metricValue(point, metric));
   const max = Math.max(1, ...values);
 
-  // Keep the card inside the plot: the first two bars align left, the last two
-  // right, everything between stays centred.
+  // Keep the (auto-width) detail card inside the plot: the outer thirds align
+  // to their nearest edge, the middle third stays centred.
   const edge = (index: number): "start" | "center" | "end" => {
-    if (index <= 1) return "start";
-    if (index >= points.length - 2) return "end";
+    if (index < points.length / 3) return "start";
+    if (index >= (points.length * 2) / 3) return "end";
     return "center";
   };
 
@@ -196,27 +196,39 @@ export function UsageBarChart({
                   />
                   <div
                     className={cn(
-                      "pointer-events-none absolute top-1 z-20 max-w-[min(16rem,calc(100vw-2rem))] whitespace-normal break-words rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md sm:max-w-none sm:whitespace-nowrap",
+                      // `w-max`: an absolutely positioned card shrink-wraps to
+                      // its narrow bar column otherwise, one or two characters
+                      // per line. It grows to fit the text, capped to the viewport.
+                      "pointer-events-none absolute top-1 z-20 w-max max-w-[min(17rem,calc(100vw-2rem))] whitespace-normal break-normal rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md",
                       align === "start" && "left-0",
                       align === "center" && "left-1/2 -translate-x-1/2",
                       align === "end" && "right-0",
                       isActive ? "block" : "hidden group-hover:block group-focus:block",
                     )}
                   >
-                    <div className="font-medium">{bucket}</div>
-                    <div className="font-semibold text-primary">
+                    <div className="whitespace-nowrap font-medium">{bucket}</div>
+                    <div className="whitespace-nowrap font-semibold text-primary">
                       {metricLabel} {formatMetric(value, metric, locale)}
                     </div>
-                    <div className="text-muted-foreground">
+                    {/* Each "label value" is one unbreakable chunk; wrapping
+                        happens only between chunks. */}
+                    <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground">
                       {!hideCredits && (
-                        <>
-                          {labels.credits} {formatCredits(point.creditsUsed, locale)} ·{" "}
-                        </>
+                        <span className="whitespace-nowrap">
+                          {labels.credits} {formatCredits(point.creditsUsed, locale)}
+                        </span>
                       )}
-                      {labels.tokens} {formatNumber(point.totalTokens, locale)} ·{" "}
-                      {labels.requests} {formatNumber(point.requests, locale)}
-                      {point.images > 0 &&
-                        ` · ${labels.images} ${formatNumber(point.images, locale)}`}
+                      <span className="whitespace-nowrap">
+                        {labels.tokens} {formatNumber(point.totalTokens, locale)}
+                      </span>
+                      <span className="whitespace-nowrap">
+                        {labels.requests} {formatNumber(point.requests, locale)}
+                      </span>
+                      {point.images > 0 && (
+                        <span className="whitespace-nowrap">
+                          {labels.images} {formatNumber(point.images, locale)}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>

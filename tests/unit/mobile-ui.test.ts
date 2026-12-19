@@ -70,7 +70,10 @@ describe("mobile usage visuals", () => {
     expect(chart).toContain("whitespace-nowrap tabular-nums");
     expect(chart).toContain('addEventListener("pointerdown"');
     expect(chart).toContain('event.key === "Escape"');
-    expect(chart).toContain("max-w-[min(16rem,calc(100vw-2rem))]");
+    expect(chart).toContain("w-max max-w-[min(17rem,calc(100vw-2rem))]");
+    expect(chart).toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
+    expect(chart).toContain('className="whitespace-nowrap"');
+    expect(chart).not.toContain("break-words rounded-md");
     expect(chart).toMatch(/const plotHeight = compact \? "min-h-20" : "min-h-36 sm:min-h-40"/);
   });
 
