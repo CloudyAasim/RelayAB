@@ -8,7 +8,6 @@ import {
   type UsageGrain,
   type UsageMetric,
   type UsageSeriesPoint,
-  type UsageSummary,
 } from "@/lib/usage/report";
 import type { Locale } from "@/lib/i18n/dict";
 import { useLocale } from "@/components/i18n/I18nProvider";
@@ -24,8 +23,6 @@ interface Props {
   metric: UsageMetric;
   /** Localized name of the selected metric ("积分" / "Tokens" / "请求次数"). */
   metricLabel: string;
-  /** Window totals, shown above the chart with the selected metric emphasized. */
-  summary?: UsageSummary;
   labels: { credits: string; tokens: string; requests: string; images: string };
   /** "平均每 {unit} ≈ {value}（峰值 {peak}）" — the pace, already substituted. */
   paceLabel: string;
@@ -57,7 +54,6 @@ export function UsageBarChart({
   grain,
   metric,
   metricLabel,
-  summary,
   labels,
   paceLabel,
   emptyLabel,
@@ -84,43 +80,6 @@ export function UsageBarChart({
     return "center";
   };
 
-  const summaryItems = summary
-    ? [
-        {
-          key: "requests",
-          label: labels.requests,
-          value: formatNumber(summary.requests, locale),
-          active: metric === "requests",
-        },
-        {
-          key: "tokens",
-          label: labels.tokens,
-          value: formatNumber(summary.totalTokens, locale),
-          active: metric === "tokens",
-        },
-        ...(hideCredits
-          ? []
-          : [
-              {
-                key: "credits",
-                label: labels.credits,
-                value: formatCredits(summary.creditsUsed, locale),
-                active: metric === "credits",
-              },
-            ]),
-        ...(summary.images > 0
-          ? [
-              {
-                key: "images",
-                label: labels.images,
-                value: formatNumber(summary.images, locale),
-                active: metric === "images",
-              },
-            ]
-          : []),
-      ]
-    : [];
-
   const tickCount = compact ? 3 : 5;
   const ticks = Array.from({ length: tickCount }, (_, index) => {
     const fraction = 1 - index / (tickCount - 1);
@@ -139,24 +98,8 @@ export function UsageBarChart({
 
   return (
     <div className="space-y-1.5">
-      {(summaryItems.length > 0 || paceLabel) && (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-          {summaryItems.length > 0 && (
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-              {summaryItems.map((item) => (
-                <span
-                  key={item.key}
-                  className={cn(item.active && "font-semibold text-foreground")}
-                >
-                  {item.label} <span className="tabular-nums">{item.value}</span>
-                </span>
-              ))}
-            </div>
-          )}
-          {paceLabel && (
-            <span className="tabular-nums text-muted-foreground">{paceLabel}</span>
-          )}
-        </div>
+      {paceLabel && (
+        <p className="text-xs tabular-nums text-muted-foreground">{paceLabel}</p>
       )}
 
       <div className="flex gap-2">

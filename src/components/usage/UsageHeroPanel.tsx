@@ -19,6 +19,10 @@ interface Props {
   /** Already sorted by the selected metric (desc). */
   shareRows: UsageBreakdownRow[];
   hideCredits?: boolean;
+  /** Shorter type and tighter padding for the plan cards. */
+  compact?: boolean;
+  /** Drop the outer border/shadow when the caller already is a card. */
+  embedded?: boolean;
 }
 
 const SERIES_BG = ["bg-chart-1", "bg-chart-2", "bg-chart-3", "bg-chart-4", "bg-chart-5"];
@@ -40,6 +44,8 @@ export function UsageHeroPanel({
   contextLabel,
   shareRows,
   hideCredits = false,
+  compact = false,
+  embedded = false,
 }: Props) {
   const totalMetric = metricValue(summary, metric);
   const hit = cacheHitRate(summary);
@@ -106,17 +112,29 @@ export function UsageHeroPanel({
         });
 
   return (
-    <div className="grid gap-4 rounded-xl border border-border bg-card p-4 shadow-paper sm:p-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-0 lg:divide-x lg:divide-border">
+    <div
+      className={cn(
+        "grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-0 lg:divide-x lg:divide-border",
+        embedded
+          ? "rounded-lg bg-muted/25 p-3 sm:p-4"
+          : "rounded-lg border border-border bg-card p-4 shadow-paper sm:p-5",
+        compact && "gap-3 p-3 sm:p-4",
+      )}
+    >
       {/* ---- the headline figure ---- */}
-      <div className="min-w-0 lg:pr-5">
-        <p className="text-xs font-medium text-muted-foreground">{metricLabel}</p>
+      <div className={cn("min-w-0", compact ? "lg:pr-4" : "lg:pr-5")}>
+        <p className="text-xs font-medium text-muted-foreground">{contextLabel}</p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-          <span className="text-3xl font-semibold tracking-tight text-foreground tabular-nums sm:text-4xl">
+          <span
+            className={cn(
+              "font-semibold tracking-tight text-foreground tabular-nums",
+              compact ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl",
+            )}
+          >
             {formatUsageMetric(totalMetric, metric, locale)}
           </span>
           <span className="text-sm text-muted-foreground">{metricLabel}</span>
         </p>
-        <p className="mt-1 text-xs text-muted-foreground">{contextLabel}</p>
         <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
           {secondary.map((item) => (
             <span key={item.key}>
@@ -127,7 +145,12 @@ export function UsageHeroPanel({
       </div>
 
       {/* ---- where the metric went ---- */}
-      <div className="min-w-0 border-t border-border pt-4 lg:border-t-0 lg:px-5 lg:pt-0">
+      <div
+        className={cn(
+          "min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pt-0",
+          compact ? "lg:px-4" : "lg:px-5",
+        )}
+      >
         <p className="text-xs font-medium text-foreground">
           {translate(locale, "usage.share.title", { metric: metricLabel })}
         </p>
@@ -168,7 +191,12 @@ export function UsageHeroPanel({
       </div>
 
       {/* ---- cache hit rate ---- */}
-      <div className="min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pl-5 lg:pt-0">
+      <div
+        className={cn(
+          "min-w-0 border-t border-border pt-4 lg:border-t-0 lg:pt-0",
+          compact ? "lg:pl-4" : "lg:pl-5",
+        )}
+      >
         <div className="flex items-baseline justify-between gap-2">
           <p className="text-xs font-medium text-muted-foreground">
             {translate(locale, "usage.stat.cacheHit")}

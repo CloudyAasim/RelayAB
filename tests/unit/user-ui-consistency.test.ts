@@ -178,8 +178,10 @@ describe("usage statistics visuals", () => {
   const chart = read("src", "components", "usage", "UsageBarChart.tsx");
   const hero = read("src", "components", "usage", "UsageHeroPanel.tsx");
   const heat = read("src", "components", "usage", "UsageHeatmap.tsx");
+  const reportView = read("src", "components", "usage", "UsageReportView.tsx");
   const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
   const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
+  const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
 
   it("uses the reference-style bar chart on usage pages and a compact variant in plan cards", () => {
     expect(chart).toContain('const plotHeight = compact ? "h-16 sm:h-20" : "h-32 sm:h-40";');
@@ -208,18 +210,31 @@ describe("usage statistics visuals", () => {
     expect(heat).toContain("usage.heat.activeHours");
   });
 
-  it("composes hero + trend + heatmap on both the dashboard and admin usage page", () => {
+  it("composes hero + trend + heatmap once in UsageReportView", () => {
+    expect(reportView).toContain("<UsageHeroPanel");
+    expect(reportView).toContain("<UsageHeatmap");
+    expect(reportView).toContain("<UsageBarChart");
+    expect(reportView).toMatch(/lg:grid-cols-\[minmax\(0,1\.6fr\)_minmax\(0,1fr\)\]/);
+  });
+
+  it("uses the shared report view on the dashboard, admin usage and plan cards", () => {
     for (const [name, src] of [
       ["dashboard", dashboard],
       ["admin usage", admin],
     ] as const) {
-      expect(src, `${name} is missing the hero`).toContain("<UsageHeroPanel");
-      expect(src, `${name} is missing the heatmap`).toContain("<UsageHeatmap");
-      expect(src, `${name} is missing the trend chart`).toContain("<UsageBarChart");
-      expect(src, `${name} is missing the two-column results grid`).toMatch(
-        /lg:grid-cols-\[minmax\(0,1\.6fr\)_minmax\(0,1fr\)\]/,
-      );
+      expect(src, `${name} is missing the shared report view`).toContain("<UsageReportView");
+      // Hand-rolling any of the three pieces again is how they drift apart.
+      expect(src, `${name} hand-composes the hero`).not.toContain("<UsageHeroPanel");
+      expect(src, `${name} hand-composes the heatmap`).not.toContain("<UsageHeatmap");
+      expect(src, `${name} hand-composes the chart`).not.toContain("<UsageBarChart");
     }
+    // The plan cards are the third place usage is shown: they must render the
+    // same report (compact, inside the card) so a usage redesign reaches them.
+    expect(plans, "plans page does not use the shared report view").toContain(
+      "<UsageReportView",
+    );
+    expect(plans).toMatch(/<UsageReportView[\s\S]{0,1400}?compact[\s\S]{0,200}?embedded/);
+    expect(plans).toContain("shareRows={");
   });
 
   it("keeps the chart's detail card and tap/focus accessibility", () => {

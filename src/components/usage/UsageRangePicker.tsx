@@ -103,7 +103,7 @@ export function UsageRangePicker({
         <input type="hidden" name="range" value="custom" />
         <span
           className={cn(
-            "inline-flex h-6 items-center whitespace-nowrap rounded px-2.5 text-xs",
+            "inline-flex h-6 items-center whitespace-nowrap rounded-md px-2.5 text-xs",
             active === "custom" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground",
           )}
         >

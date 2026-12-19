@@ -33,9 +33,7 @@ import { UsageRangePicker } from "@/components/usage/UsageRangePicker";
 import { UsageFilterReset } from "@/components/usage/UsageFilterControls";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
-import { UsageBarChart } from "@/components/usage/UsageBarChart";
-import { UsageHeroPanel } from "@/components/usage/UsageHeroPanel";
-import { UsageHeatmap } from "@/components/usage/UsageHeatmap";
+import { UsageReportView } from "@/components/usage/UsageReportView";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -44,8 +42,6 @@ import {
   parseUsageMetric,
   resolveRange,
   sortByMetric,
-  formatUsageMetric,
-  usagePace,
   type UsageGroupRow,
 } from "@/lib/usage/report";
 import { loadUsageReportCached, type UsageReport } from "@/lib/usage/load";
@@ -213,8 +209,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     modelOptionRows = report.byModel;
   }
 
-  /** The pace over the selected range: the average per bucket, and the peak. */
-  const pace = usagePace(report.series, metric);
   const scopeLabel =
     scope === "all"
       ? t("usage.scope.all")
@@ -354,7 +348,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
 
           {/* API Keys list */}
-          <Card padded={false} className="p-3 sm:p-4">
+          <Card padded={false} className="space-y-2.5 p-3 sm:p-4">
             <CardHeader title={t("dashboard.apiKeys.title")} />
             {keys.length === 0 && (
               /*
@@ -474,7 +468,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </h2>
 
             <div className="mt-3 space-y-3">
-              <Card padded={false} className="space-y-2.5 p-3 sm:p-4">
+              <Card padded={false} className="p-3 sm:p-4">
                 {/*
                   Four labelled rows, one decision each — the same shape as the
                   admin usage screen. A label column keeps every strip on the
@@ -562,55 +556,17 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </p>
                 </Card>
               ) : (
-                <>
-                  <UsageHeroPanel
-                    summary={report.summary}
-                    metric={metric}
-                    metricLabel={metricLabel}
-                    locale={locale}
-                    contextLabel={`${scopeLabel} · ${rangeLabel}`}
-                    shareRows={rows}
-                  />
-                  <Card>
-                    <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                      <div className="min-w-0">
-                        <div className="mb-2 flex items-baseline justify-between gap-3">
-                          <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                            {t("usage.chart.title")}
-                          </h3>
-                          <span className="text-xs text-muted-foreground">{rangeLabel}</span>
-                        </div>
-                        <UsageBarChart
-                          points={report.series}
-                          grain={range.grain}
-                          metric={metric}
-                          metricLabel={metricLabel}
-                          summary={report.summary}
-                          labels={labels}
-                          paceLabel={t("usage.chart.average", {
-                            unit: t(
-                              range.grain === "hour"
-                                ? "usage.chart.grainHour"
-                                : "usage.chart.grainDay",
-                            ),
-                            value: formatUsageMetric(pace.average, metric, locale),
-                            peak: formatUsageMetric(pace.peak, metric, locale),
-                          })}
-                          emptyLabel={t("usage.empty")}
-                        />
-                      </div>
-                      <div className="min-w-0 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-                        <UsageHeatmap
-                          points={report.series}
-                          grain={range.grain}
-                          metric={metric}
-                          metricLabel={metricLabel}
-                          locale={locale}
-                        />
-                      </div>
-                    </div>
-                  </Card>
-                </>
+                <UsageReportView
+                  summary={report.summary}
+                  points={report.series}
+                  grain={range.grain}
+                  metric={metric}
+                  metricLabel={metricLabel}
+                  locale={locale}
+                  contextLabel={`${scopeLabel} · ${rangeLabel}`}
+                  rangeLabel={rangeLabel}
+                  shareRows={rows}
+                />
               )}
 
               {/*

@@ -210,10 +210,13 @@ describe("the page", () => {
     readFileSync(`${process.cwd()}/src/app/(user)/dashboard/page.tsx`, "utf-8");
   const hero = () =>
     readFileSync(`${process.cwd()}/src/components/usage/UsageHeroPanel.tsx`, "utf-8");
+  const reportView = () =>
+    readFileSync(`${process.cwd()}/src/components/usage/UsageReportView.tsx`, "utf-8");
 
   it("shows the rate in the usage hero above the trend", () => {
-    expect(page()).toContain("<UsageHeroPanel");
+    expect(page()).toContain("<UsageReportView");
     expect(page()).toContain("summary={report.summary}");
+    expect(reportView()).toContain("<UsageHeroPanel");
     expect(hero()).toContain("cacheHitRate(summary)");
   });
 

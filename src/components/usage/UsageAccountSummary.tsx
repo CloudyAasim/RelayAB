@@ -48,7 +48,7 @@ const COLUMNS: Record<number, string> = {
  */
 export function UsageAccountSummary({ figures, progress }: Props) {
   return (
-    <Card className="mb-4 sm:mb-6">
+    <Card>
       <div className={cn("grid gap-4", COLUMNS[figures.length] ?? "sm:grid-cols-2 lg:grid-cols-4")}>
         {figures.map((figure) => (
           <div key={figure.label} className="flex items-start gap-3">

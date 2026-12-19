@@ -17,9 +17,7 @@ import {
   type AccountFigure,
 } from "@/components/usage/UsageAccountSummary";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
-import { UsageBarChart } from "@/components/usage/UsageBarChart";
-import { UsageHeroPanel } from "@/components/usage/UsageHeroPanel";
-import { UsageHeatmap } from "@/components/usage/UsageHeatmap";
+import { UsageReportView } from "@/components/usage/UsageReportView";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -29,8 +27,6 @@ import {
   parseUsageMetric,
   resolveRange,
   sortByMetric,
-  formatUsageMetric,
-  usagePace,
   type UsageGroupRow,
   type UsageMetric,
 } from "@/lib/usage/report";
@@ -266,7 +262,6 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
 
   const lifetime = billing === "plan" ? null : await sumAllTimeCached(universeIds);
 
-  const pace = report ? usagePace(report.series, metric) : null;
   const scopeLabel =
     scope === "all"
       ? t("usage.scope.all")
@@ -510,58 +505,19 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                 />
               ) : (
                 <>
-                  {report ? (
-                    <>
-                      <UsageHeroPanel
-                        summary={report.summary}
-                        metric={metric}
-                        metricLabel={metricLabel}
-                        locale={locale}
-                        contextLabel={`${scopeLabel} · ${rangeLabel}`}
-                        shareRows={rows}
-                        hideCredits={hideCredits}
-                      />
-                      <Card>
-                        <div className="grid gap-5 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-                          <div className="min-w-0">
-                            <div className="mb-2 flex items-baseline justify-between gap-3">
-                              <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                                {t("usage.chart.title")}
-                              </h3>
-                              <span className="text-xs text-muted-foreground">{rangeLabel}</span>
-                            </div>
-                            <UsageBarChart
-                              points={report.series}
-                              grain={range.grain}
-                              metric={metric}
-                              metricLabel={metricLabel}
-                              summary={report.summary}
-                              labels={labels}
-                              paceLabel={t("usage.chart.average", {
-                                unit: t(
-                                  range.grain === "hour"
-                                    ? "usage.chart.grainHour"
-                                    : "usage.chart.grainDay",
-                                ),
-                                value: formatUsageMetric(pace?.average ?? 0, metric, locale),
-                                peak: formatUsageMetric(pace?.peak ?? 0, metric, locale),
-                              })}
-                              emptyLabel={emptyLabel}
-                              hideCredits={hideCredits}
-                            />
-                          </div>
-                          <div className="min-w-0 border-t border-border pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-                            <UsageHeatmap
-                              points={report.series}
-                              grain={range.grain}
-                              metric={metric}
-                              metricLabel={metricLabel}
-                              locale={locale}
-                            />
-                          </div>
-                        </div>
-                      </Card>
-                    </>
+                  {report && report.summary.requests > 0 ? (
+                    <UsageReportView
+                      summary={report.summary}
+                      points={report.series}
+                      grain={range.grain}
+                      metric={metric}
+                      metricLabel={metricLabel}
+                      locale={locale}
+                      contextLabel={`${scopeLabel} · ${rangeLabel}`}
+                      rangeLabel={rangeLabel}
+                      shareRows={rows}
+                      hideCredits={hideCredits}
+                    />
                   ) : (
                     <Card>
                       <p className="py-4 text-center text-xs text-muted-foreground">
@@ -571,11 +527,13 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                   )}
 
                   {/* Web search is billed by the relay, so it belongs to that
-                      ledger only; a plan key never produces these rows. */}
-                  {billing === "usage" && (
+                      ledger only; a plan key never produces these rows. It is
+                      hidden until the window actually has a search call, the
+                      same rule the dashboard follows. */}
+                  {billing === "usage" && (report?.webSearch.summary.requests ?? 0) > 0 && (
                     <UsageWebSearchCard
-                      summary={report?.webSearch.summary ?? EMPTY_USAGE_SUMMARY}
-                      totalCredits={report?.summary.creditsUsed ?? 0}
+                      summary={report!.webSearch.summary}
+                      totalCredits={report!.summary.creditsUsed}
                       locale={locale}
                       labels={{
                         title: t("usage.webSearch.title"),
@@ -589,19 +547,21 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                     />
                   )}
 
-                  <Card>
-                    <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
-                    <UsageBreakdownTable
-                      rows={rows}
-                      locale={locale}
-                      headers={headers}
-                      emphasis={metric}
-                      shareOf={metric}
-                      totalLabel={t("usage.table.total")}
-                      emptyLabel={emptyLabel}
-                      hideCredits={hideCredits}
-                    />
-                  </Card>
+                  {rows.length > 0 && (
+                    <Card>
+                      <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
+                      <UsageBreakdownTable
+                        rows={rows}
+                        locale={locale}
+                        headers={headers}
+                        emphasis={metric}
+                        shareOf={metric}
+                        totalLabel={t("usage.table.total")}
+                        emptyLabel={emptyLabel}
+                        hideCredits={hideCredits}
+                      />
+                    </Card>
+                  )}
                 </>
               )}
             </div>

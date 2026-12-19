@@ -50,8 +50,12 @@ export async function ProvidersShell({
       )}
       <SectionPageLayout.Actions>{actions}</SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <nav aria-label={t("admin.providers.tabs.label")} className="mb-6">
-          <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
+        <nav aria-label={t("admin.providers.tabs.label")} className="mb-4">
+          {/* The same recessed segmented control the usage filters and the
+              docs panel use: one grey track, the active tab lifted onto a
+              card. The old bordered track with a solid accent tab read as a
+              button group from another product. */}
+          <div className="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-[3px]">
             {TABS.map((tab) => {
               const isActive = tab.key === active;
               return (
@@ -60,10 +64,10 @@ export async function ProvidersShell({
                   href={tab.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "rounded px-3 py-1.5 text-sm transition-colors",
+                    "inline-flex h-7 items-center rounded-md px-3 text-sm transition-colors",
                     isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                      ? "bg-card font-medium text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {t(tab.labelKey)}

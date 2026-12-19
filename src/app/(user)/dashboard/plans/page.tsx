@@ -22,9 +22,9 @@ import { getUserById } from "@/lib/db/users";
 import { listPlans } from "@/lib/db/plans";
 import { listApiKeysByUser } from "@/lib/db/keys";
 import { readPlanQuota } from "@/lib/plans/quota";
-import { formatUsageMetric, resolveRange, usagePace } from "@/lib/usage/report";
+import { resolveRange, sortByMetric } from "@/lib/usage/report";
 import { loadUsageReportCached } from "@/lib/usage/load";
-import { UsageBarChart } from "@/components/usage/UsageBarChart";
+import { UsageReportView } from "@/components/usage/UsageReportView";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
 import { upstreamsOf, isLocalPlan } from "@/lib/plans/types";
@@ -67,6 +67,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   const first = (value: string | string[] | undefined) =>
     typeof value === "string" ? value : undefined;
   const range = resolveRange({ key: first(sp.range), tzOffsetMinutes });
+  const rangeLabel = t(`usage.range.${range.key}`);
 
   const planKeyIds = new Map<string, string[]>();
   const planKeys = new Map<string, Awaited<ReturnType<typeof listApiKeysByUser>>["keys"]>();
@@ -234,38 +235,30 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                   timeZone={timezoneToIana(sessionUser.timezone)}
                   usageSlot={
                     planReports.get(plan.id) ? (
-                      <UsageBarChart
+                      <UsageReportView
+                        summary={planReports.get(plan.id)!.summary}
                         points={planReports.get(plan.id)!.series}
                         grain={range.grain}
                         metric="tokens"
                         metricLabel={t("usage.table.tokens")}
-                        summary={planReports.get(plan.id)!.summary}
-                        labels={{
-                          credits: t("usage.table.credits"),
-                          tokens: t("usage.table.tokens"),
-                          requests: t("usage.table.requests"),
-                          images: t("usage.table.images"),
-                        }}
-                        paceLabel={t("usage.chart.average", {
-                          unit: t(
-                            range.grain === "hour"
-                              ? "usage.chart.grainHour"
-                              : "usage.chart.grainDay",
-                          ),
-                          value: formatUsageMetric(
-                            usagePace(planReports.get(plan.id)!.series, "tokens").average,
-                            "tokens",
-                            locale,
-                          ),
-                          peak: formatUsageMetric(
-                            usagePace(planReports.get(plan.id)!.series, "tokens").peak,
-                            "tokens",
-                            locale,
-                          ),
-                        })}
-                        emptyLabel={t("usage.empty")}
+                        locale={locale}
+                        contextLabel={`${plan.name} · ${rangeLabel}`}
+                        rangeLabel={rangeLabel}
+                        shareRows={sortByMetric(
+                          planReports.get(plan.id)!.byKey.map((row) => {
+                            const key = (planKeys.get(plan.id) ?? []).find(
+                              (candidate) => candidate.id === row.id,
+                            );
+                            return {
+                              ...row,
+                              label: key ? key.label : t("usage.table.removedKey"),
+                            };
+                          }),
+                          "tokens",
+                        )}
                         hideCredits
                         compact
+                        embedded
                       />
                     ) : null
                   }
