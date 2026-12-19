@@ -42,7 +42,7 @@ describe("plans page", () => {
 
   it("uses flat sections inside the plan card rather than boxes in a box", () => {
     expect(card).not.toContain("rounded-md border border-border bg-muted/20");
-    expect(card).toMatch(/border-t border-border pt-2\.5/);
+    expect(card).toMatch(new RegExp("border-t border-border pt-2"));
     // The nested key table still scrolls instead of squeezing columns.
     expect(card).toContain("overflow-x-auto");
   });
@@ -157,15 +157,40 @@ describe("plans page: simplified and collapsible", () => {
 
   it("packs quota, endpoints and keys densely instead of stacking tall blocks", () => {
     // Quota windows are two-up on wider cards and one line per bar.
-    expect(card).toMatch(/grid gap-x-5 gap-y-2 sm:grid-cols-2/);
+    expect(card).toMatch(/grid gap-x-4 gap-y-1\.5 sm:grid-cols-2/);
     expect(card).toMatch(/flex items-center gap-2 text-xs[\s\S]{0,500}ProgressBar/);
     // Endpoints are compact rows in a two-column grid with an inline copy icon.
-    expect(card).toMatch(/grid gap-1\.5 border-t border-border pt-2\.5 sm:grid-cols-2/);
+    expect(card).toMatch(/grid gap-1 border-t border-border pt-2 sm:grid-cols-2/);
     expect(card).toContain("select-all truncate font-mono text-xs");
     expect(card).not.toContain("endpoint.example");
     // Tight header/body padding.
-    expect(card).toMatch(/px-3 py-2\.5 text-left/);
-    expect(card).toMatch(/border-t border-border px-3 py-3 sm:px-4/);
+    expect(card).toMatch(/px-3 py-2 text-left/);
+    expect(card).toMatch(/border-t border-border px-3 py-2\.5 sm:px-4/);
+    // The plan page itself keeps tight vertical rhythm and hides the always-zero
+    // credits figure from the chart.
+    expect(page).toContain('<SectionPageLayout className="space-y-4">');
+    expect(page).toContain('<div className="space-y-2">');
+    expect(page).toContain("hideCredits");
+  });
+});
+
+describe("usage bar chart is compact and dense", () => {
+  const chart = read("src", "components", "usage", "UsageBarChart.tsx");
+
+  it("shrinks the plot and the Y gutter instead of the old tall chart", () => {
+    expect(chart).toMatch(/h-16 w-12[^"]*sm:h-20 sm:w-14/);
+    expect(chart).not.toMatch(/h-28|sm:h-36|w-16 shrink-0|sm:w-20/);
+  });
+
+  it("merges totals and pace into one header line", () => {
+    expect(chart).toContain("summaryItems");
+    expect(chart).toMatch(/flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0\.5/);
+  });
+
+  it("keeps the detail card and tap/focus accessibility", () => {
+    expect(chart).toContain("tabIndex={0}");
+    expect(chart).toContain("aria-pressed={isActive}");
+    expect(chart).toMatch(/isActive \? "block" : "hidden group-hover:block group-focus:block"/);
   });
 });
 

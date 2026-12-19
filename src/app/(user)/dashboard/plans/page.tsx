@@ -137,7 +137,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
     createKey: t("dashboard.plans.createKey"),
     noKeyYet: t("dashboard.plans.noKeyYet"),
     keyLabel: t("dashboard.plans.keyLabel"),
-    usageTitle: t("dashboard.plans.usageTitle"),
     keyEnabled: t("dashboard.plans.keyEnabled"),
     keyDisabled: t("dashboard.plans.keyDisabled"),
     keyStatus: t("dashboard.plans.keyStatus"),
@@ -167,7 +166,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   const showRange = visible.some((plan) => planReports.has(plan.id));
 
   return (
-    <SectionPageLayout>
+    <SectionPageLayout className="space-y-4">
       <SectionPageLayout.Title>{t("dashboard.plans.title")}</SectionPageLayout.Title>
       {showRange && (
         <SectionPageLayout.Actions>
@@ -196,7 +195,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
             title={t("dashboard.plans.empty.title")}
           />
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {visible.map((plan) => {
               // One base URL per domain the plan answers on. A row without a
               // host is the catch-all: it answers on whichever domain the
@@ -265,6 +264,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                           ),
                         })}
                         emptyLabel={t("usage.empty")}
+                        hideCredits
                       />
                     ) : null
                   }

@@ -28,7 +28,7 @@ function pageFiles(dir: string, out: string[] = []): string[] {
 }
 
 const pages = pageFiles(join(process.cwd(), "src", "app"));
-const usingLayout = pages.filter((p) => readFileSync(p, "utf8").includes("<SectionPageLayout>"));
+const usingLayout = pages.filter((p) => /<SectionPageLayout[\s>]/.test(readFileSync(p, "utf8")));
 
 describe("SectionPageLayout usage", () => {
   it("finds the pages that use it", () => {

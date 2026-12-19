@@ -82,7 +82,6 @@ export interface PlanCardLabels {
   notInPlan: string;
   /** Shown under the weekly bar when only the 5-hour window is excluded. */
   intervalNotInPlan: string;
-  usageTitle: string;
   keyEnabled: string;
   keyDisabled: string;
   keyExpires: string;
@@ -203,7 +202,7 @@ export function PlanCard({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={open ? bodyId : undefined}
-        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-muted/40 sm:px-4"
+        className="flex w-full items-center gap-2 px-3 py-2 text-left transition-colors hover:bg-muted/40 sm:px-4"
       >
         <ChevronDown
           className={cn(
@@ -225,26 +224,19 @@ export function PlanCard({
       {open && (
         <div
           id={bodyId}
-          className="space-y-2.5 border-t border-border px-3 py-3 sm:px-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
+          className="space-y-2 border-t border-border px-3 py-2.5 sm:px-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
         >
           <QuotaPanel quota={quota} labels={labels} />
 
-          <div className="grid gap-1.5 border-t border-border pt-2.5 sm:grid-cols-2">
+          <div className="grid gap-1 border-t border-border pt-2 sm:grid-cols-2">
             {endpoints.map((endpoint) => (
               <EndpointBox key={endpoint.url} endpoint={endpoint} labels={labels} />
             ))}
           </div>
 
-          {usageSlot && (
-            <div className="space-y-1.5 border-t border-border pt-2.5">
-              <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                {labels.usageTitle}
-              </p>
-              {usageSlot}
-            </div>
-          )}
+          {usageSlot && <div className="border-t border-border pt-2">{usageSlot}</div>}
 
-          <div className="space-y-1.5 border-t border-border pt-2.5">
+          <div className="space-y-1 border-t border-border pt-2">
             <div className="flex flex-wrap items-center gap-2">
               <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
               <span className="text-xs font-medium">{labels.keyTitle}</span>
@@ -356,11 +348,11 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-1.5">
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {labels.quotaTitle}
       </p>
-      <div className="grid gap-x-5 gap-y-2 sm:grid-cols-2">
+      <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2">
         {quota.windows.map((w) => (
           <QuotaRow key={w.model} window={w} labels={labels} />
         ))}

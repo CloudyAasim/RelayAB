@@ -42,16 +42,21 @@ interface Props {
 }
 
 /**
- * Dependency-free bar chart for the usage series.
+ * Dependency-free, compact bar chart for the usage series.
  *
- * - A numeric Y axis (max / mid / 0) plus a mid gridline gives a scale at a
- *   glance, so the bar heights are readable without hovering.
- * - Each bar reveals a detail card on hover, keyboard focus, and — because a
- *   phone has neither a hover nor a focus ring to aim — **on tap**. A tapped
- *   bar stays open until it is tapped again, so the numbers can be read without
- *   a finger held on the screen.
- * - The detail card flips to the bar's edge near the ends of the axis; centred
- *   on the first or last bar it would hang off the chart and be clipped.
+ * Redesigned for density: totals and pace share one line above the plot, the
+ * plot itself is 64–80px tall (was 112–144px), and the Y axis is a slim label
+ * column instead of a 80px gutter. Hover / focus / tap still reveal the full
+ * bucket detail card, so nothing was dropped from the data — only from the
+ * vertical space.
+ *
+ * - The Y axis carries max / mid / 0 and a mid gridline, so bar heights stay
+ *   readable at a glance.
+ * - Each bar reveals its detail card on hover, keyboard focus, and tap (a
+ *   phone has neither hover nor a focus ring to aim); a tapped bar stays open
+ *   until tapped again.
+ * - The card aligns to the bar's edge near the ends of the axis so it is never
+ *   clipped.
  */
 export function UsageBarChart({
   points,
@@ -69,7 +74,7 @@ export function UsageBarChart({
 
   if (points.length === 0) {
     return (
-      <p className="py-8 text-center text-sm text-muted-foreground">{emptyLabel}</p>
+      <p className="py-4 text-center text-xs text-muted-foreground">{emptyLabel}</p>
     );
   }
 
@@ -85,57 +90,79 @@ export function UsageBarChart({
     return "center";
   };
 
+  const summaryItems = summary
+    ? [
+        {
+          key: "requests",
+          label: labels.requests,
+          value: formatNumber(summary.requests, locale),
+          active: metric === "requests",
+        },
+        {
+          key: "tokens",
+          label: labels.tokens,
+          value: formatNumber(summary.totalTokens, locale),
+          active: metric === "tokens",
+        },
+        ...(hideCredits
+          ? []
+          : [
+              {
+                key: "credits",
+                label: labels.credits,
+                value: formatCredits(summary.creditsUsed, locale),
+                active: metric === "credits",
+              },
+            ]),
+        ...(summary.images > 0
+          ? [
+              {
+                key: "images",
+                label: labels.images,
+                value: formatNumber(summary.images, locale),
+                active: metric === "images",
+              },
+            ]
+          : []),
+      ]
+    : [];
+
   return (
-    <div>
-      {summary && (
-        <div className="mb-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span className={cn(metric === "requests" && "font-semibold text-foreground")}>
-            {labels.requests}{" "}
-            <span className="tabular-nums">{formatNumber(summary.requests, locale)}</span>
-          </span>
-          <span className={cn(metric === "tokens" && "font-semibold text-foreground")}>
-            {labels.tokens}{" "}
-            <span className="tabular-nums">{formatNumber(summary.totalTokens, locale)}</span>
-          </span>
-          {!hideCredits && (
-            <span className={cn(metric === "credits" && "font-semibold text-foreground")}>
-              {labels.credits}{" "}
-              <span className="tabular-nums">
-                {formatCredits(summary.creditsUsed, locale)}
-              </span>
-            </span>
+    <div className="space-y-1">
+      {(summary || paceLabel) && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+          {summaryItems.length > 0 && (
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              {summaryItems.map((item) => (
+                <span
+                  key={item.key}
+                  className={cn(item.active && "font-semibold text-foreground")}
+                >
+                  {item.label} <span className="tabular-nums">{item.value}</span>
+                </span>
+              ))}
+            </div>
           )}
-          {summary.images > 0 && (
-            <span className={cn(metric === "images" && "font-semibold text-foreground")}>
-              {labels.images}{" "}
-              <span className="tabular-nums">{formatNumber(summary.images, locale)}</span>
-            </span>
+          {paceLabel && (
+            <span className="tabular-nums text-muted-foreground">{paceLabel}</span>
           )}
         </div>
       )}
 
-      {/*
-        The pace, in one line.
-
-        The bars say "how much in each bucket"; this says "how fast it is
-        going" — the same reading a transfer notification gives you while the
-        file is still moving. Two numbers, because one is not enough: the
-        average is the pace, the peak is the worst bucket you will have.
-      */}
-      <p className="mb-1.5 text-xs text-muted-foreground">
-        <span className="tabular-nums">{paceLabel}</span>
-      </p>
-
-      <div className="flex gap-2">
-        {/* Y axis: max / mid / 0 */}
-        <div className="flex h-28 w-16 shrink-0 flex-col justify-between text-right text-xs tabular-nums text-muted-foreground sm:h-36 sm:w-20">
-          <span>{formatMetric(max, metric, locale)}</span>
-          <span>{formatMetric(max / 2, metric, locale)}</span>
+      <div className="flex gap-1.5">
+        {/* Slim Y axis: max / mid / 0. */}
+        <div className="flex h-16 w-12 shrink-0 flex-col justify-between text-right text-xs leading-none tabular-nums text-muted-foreground sm:h-20 sm:w-14">
+          <span className="truncate" title={formatMetric(max, metric, locale)}>
+            {formatMetric(max, metric, locale)}
+          </span>
+          <span className="truncate text-muted-foreground/70" title={formatMetric(max / 2, metric, locale)}>
+            {formatMetric(max / 2, metric, locale)}
+          </span>
           <span>0</span>
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="relative flex h-28 items-end gap-[2px] border-b border-border sm:h-36">
+          <div className="relative flex h-16 items-end gap-px border-b border-border sm:h-20 sm:gap-0.5">
             <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-border/40" />
             {points.map((point, index) => {
               const value = metricValue(point, metric);
@@ -169,8 +196,8 @@ export function UsageBarChart({
                 >
                   <div
                     className={cn(
-                      "w-full rounded-t-sm bg-primary transition-[filter] group-hover:brightness-110 group-focus:brightness-110",
-                      isActive && "brightness-110 ring-2 ring-ring ring-offset-1",
+                      "w-full rounded-t-[2px] bg-primary/85 transition-[filter,background-color] group-hover:bg-primary group-focus:bg-primary",
+                      isActive && "bg-primary brightness-110 ring-1 ring-ring",
                     )}
                     style={{ height: `${height}%` }}
                   />
@@ -203,7 +230,7 @@ export function UsageBarChart({
               );
             })}
           </div>
-          <div className="relative mt-1 flex justify-between text-xs text-muted-foreground">
+          <div className="relative mt-0.5 flex justify-between text-xs leading-none text-muted-foreground">
             <span>{bucketLabel(points[0].bucket, grain)}</span>
             {midIndex >= 0 && (
               <span className="absolute left-1/2 -translate-x-1/2">
