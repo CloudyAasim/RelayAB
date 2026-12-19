@@ -24,6 +24,7 @@ import { useCallback, useEffect, useId, useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { cn } from "@/lib/utils";
 import { useCredentialStore } from "./credential-store";
@@ -148,7 +149,10 @@ export function AccountCredentialPanel({
         : t("assistant.credential.status.off");
 
   return (
-    <div className="space-y-3">
+    // `py-1` when embedded in a modal: the modal body is a scroll container
+    // that clips at its top edge, and the switch's focus ring needs a few
+    // pixels of room so its outline is never cut off.
+    <div className={plain ? "space-y-2 py-1" : "space-y-3"}>
       <div className={plain ? "" : "rounded-lg border border-border p-3"}>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -168,15 +172,13 @@ export function AccountCredentialPanel({
             </div>
             <p className="mt-0.5 text-xs text-muted-foreground">{t("assistant.credential.switchHint")}</p>
           </div>
-          <input
-            type="checkbox"
-            role="switch"
+          <Switch
             aria-label={t("assistant.credential.switch")}
             aria-busy={busy !== null}
             checked={state.enabled}
             disabled={busy !== null || !state.created}
-            onChange={(e) => void act(e.target.checked ? "enable" : "disable")}
-            className="mt-0.5 h-5 w-5 shrink-0 rounded border-input text-primary focus:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+            onCheckedChange={(checked) => void act(checked ? "enable" : "disable")}
+            className="mt-0.5"
           />
         </div>
 

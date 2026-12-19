@@ -671,3 +671,18 @@ describe("credential UI: one form, and a model on both paths", () => {
     );
   });
 });
+
+describe("the account switch is the shared switch, with its ring never clipped", () => {
+
+  it("uses the Breeze Switch rather than a native checkbox", () => {
+    const accountSwitch = PANEL.slice(PANEL.indexOf("export function AccountCredentialPanel"));
+    expect(accountSwitch).toContain("<Switch");
+    expect(accountSwitch).toContain("onCheckedChange");
+    expect(accountSwitch).not.toContain('type="checkbox"');
+    expect(accountSwitch).toContain('aria-label={t("assistant.credential.switch")}');
+  });
+
+  it("leaves room for the focus ring inside the modal scroll container", () => {
+    expect(PANEL).toContain('plain ? "space-y-2 py-1" : "space-y-3"');
+  });
+});
