@@ -41,7 +41,7 @@ export function UsageWebSearchCard({ summary, totalCredits, locale, labels }: Pr
     totalCredits > 0 ? Math.min(100, (summary.creditsUsed / totalCredits) * 100) : null;
 
   return (
-    <Card padded={false} className="p-3 sm:p-4">
+    <Card padded={false} className="p-2.5 sm:p-3">
       <CardHeader
         title={
           <span className="flex items-center gap-1.5">
@@ -53,13 +53,13 @@ export function UsageWebSearchCard({ summary, totalCredits, locale, labels }: Pr
       {summary.requests === 0 ? (
         <p className="text-xs text-muted-foreground">{labels.empty}</p>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-3">
-          <div>
-            <p className="text-xs text-muted-foreground">{labels.calls}</p>
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground" title={labels.calls}>{labels.calls}</p>
             {/* Same rule as everywhere else a figure is compressed: the hover
                 carries the digits only when the ones on screen are not them. */}
             <p
-              className="mt-0.5 text-base font-medium"
+              className="mt-0.5 break-words text-base font-medium tabular-nums"
               title={exactTitle(
                 formatNumber(summary.requests, locale),
                 formatNumberExact(summary.requests),
@@ -68,10 +68,10 @@ export function UsageWebSearchCard({ summary, totalCredits, locale, labels }: Pr
               {formatNumber(summary.requests, locale)}
             </p>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{labels.credits}</p>
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground" title={labels.credits}>{labels.credits}</p>
             <p
-              className="mt-0.5 text-base font-medium"
+              className="mt-0.5 break-words text-base font-medium tabular-nums"
               title={exactTitle(
                 formatCredits(summary.creditsUsed, locale),
                 formatCreditsExact(summary.creditsUsed),
@@ -80,9 +80,9 @@ export function UsageWebSearchCard({ summary, totalCredits, locale, labels }: Pr
               {formatCredits(summary.creditsUsed, locale)}
             </p>
           </div>
-          <div>
-            <p className="text-xs text-muted-foreground">{labels.share}</p>
-            <p className="mt-0.5 text-base font-medium">
+          <div className="min-w-0">
+            <p className="truncate text-xs text-muted-foreground" title={labels.share}>{labels.share}</p>
+            <p className="mt-0.5 break-words text-base font-medium tabular-nums">
               {share === null ? "—" : `${share.toFixed(1)}%`}
             </p>
           </div>

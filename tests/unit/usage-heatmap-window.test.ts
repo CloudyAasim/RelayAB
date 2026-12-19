@@ -46,9 +46,13 @@ describe("pages give the heatmap its own wider series", () => {
     expect(view).toContain("heatmapPoints && heatmapPoints.length > 0 ? heatmapPoints : points");
   });
 
-  it("no longer shrinks the compact heatmap to 13 weeks", () => {
+  it("fits whole weeks from newest backwards instead of clipping a column", () => {
     const heat = read("src", "components", "usage", "UsageHeatmap.tsx");
     expect(heat).not.toContain("compact ? 13 : MAX_WEEKS");
+    expect(heat).toContain("ResizeObserver");
+    expect(heat).toContain("visibleWeeks = weeks.slice(-Math.max(1, visibleCount))");
+    expect(heat).toContain("monthLabels.map");
+    expect(heat).not.toContain("overflow-hidden");
   });
 });
 

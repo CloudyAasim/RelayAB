@@ -115,7 +115,6 @@ export function UsageReportView({
           grain={heatmapPoints && heatmapPoints.length > 0 ? "day" : grain}
           metric={metric}
           metricLabel={metricLabel}
-          locale={locale}
         />
       </div>
     </div>

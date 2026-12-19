@@ -74,17 +74,23 @@ describe("mobile usage visuals", () => {
     expect(chart).toMatch(/const plotHeight = compact \? "min-h-20" : "min-h-36 sm:min-h-40"/);
   });
 
-  it("opens the heatmap on the newest weeks on narrow screens and trims dead space", () => {
-    expect(heat).toContain("flex flex-row-reverse justify-start gap-1.5 sm:gap-1");
-    expect(heat).toContain("[...weeks].reverse()");
-    expect(heat).toContain("overflow-hidden");
+  it("measures the container and shows whole newest weeks, with a month header", () => {
+    expect(heat).toContain('"use client"');
+    expect(heat).toContain("ResizeObserver");
+    expect(heat).toContain("Math.floor((width + GAP) / STEP)");
+    expect(heat).toContain("weeks.slice(-Math.max(1, visibleCount))");
+    expect(heat).toContain("monthLabels");
+    expect(heat).toContain("weekMonth");
+    // Whole columns only — no clipped partial week and no inner scrollbar.
+    expect(heat).not.toContain("flex-row-reverse");
+    expect(heat).not.toContain("overflow-x-auto");
+    expect(heat).not.toContain("overflow-hidden");
     expect(heat).toContain("text-base font-semibold tabular-nums text-foreground sm:text-lg");
-    // The grid no longer stretches vertically, and the caption/subtitle are gone.
     expect(heat).not.toContain("mt-3 min-w-0 flex-1");
     expect(heat).not.toContain("usage.heat.subtitle");
     expect(heat).not.toContain("usage.heat.caption");
     expect(heat).toContain("mt-2 flex flex-wrap items-center justify-end gap-1.5");
-    expect(heat).toContain("h-3.5 w-3.5 rounded-[3px] sm:h-3 sm:w-3");
+    expect(heat).toContain("h-3.5 w-3.5 rounded-[3px]");
   });
 
   it("keeps the report padding and gaps compact on phones", () => {
@@ -153,5 +159,16 @@ describe("mobile usage filter toggle", () => {
     }
     expect(dict).toContain('"usage.filters.title": "筛选"');
     expect(dict).toContain('"usage.filters.title": "Filters"');
+  });
+});
+
+
+describe("web search card stays side-by-side on phones", () => {
+  const card = read("src", "components", "usage", "UsageWebSearchCard.tsx");
+
+  it("lays the three figures out in three columns at every width", () => {
+    expect(card).toContain('className="grid grid-cols-3 gap-2 sm:gap-3"');
+    expect(card).not.toContain("sm:grid-cols-3");
+    expect(card).toContain("truncate text-xs text-muted-foreground");
   });
 });

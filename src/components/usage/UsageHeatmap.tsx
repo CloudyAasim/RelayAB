@@ -1,4 +1,7 @@
-import { translate, type Locale } from "@/lib/i18n/dict";
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useLocale, useT } from "@/components/i18n/I18nProvider";
 import {
   bucketLabel,
   formatUsageMetric,
@@ -14,10 +17,30 @@ interface Props {
   grain: UsageGrain;
   metric: UsageMetric;
   metricLabel: string;
-  locale: Locale;
 }
 
 const CELL_LEVELS = ["bg-muted", "bg-primary/25", "bg-primary/50", "bg-primary/75", "bg-primary"];
+
+/** Cell size and gap in px; mirrored by the Tailwind classes on each cell. */
+const CELL = 14;
+const GAP = 4;
+const STEP = CELL + GAP;
+const DEFAULT_WEEKS = 12;
+
+const MONTH_SHORT_EN = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 function levelClass(value: number, max: number): string {
   if (value <= 0 || max <= 0) return CELL_LEVELS[0];
@@ -44,29 +67,70 @@ function monthDay(day: number): string {
   return `${month}-${dd}`;
 }
 
-/** At most 26 weeks are drawn; older cells are dropped from the picture, not the totals. */
+/** At most 26 weeks are loaded; the container then shows as many as fit. */
 const MAX_WEEKS = 26;
+
+type Cell = { day: number; value: number | null };
+
+/**
+ * Which month a week column belongs to, for the month header.
+ *
+ * A column is labelled with the month that starts inside it if there is one,
+ * otherwise with the month of its first in-range day — the same rule a monthly
+ * calendar strip uses, so the label sits over the week the month begins in.
+ */
+function weekMonth(week: Cell[]): number {
+  const firstOfMonth = week.find(
+    (cell) => new Date(cell.day * 86_400_000).getUTCDate() === 1,
+  );
+  const firstReal = week.find((cell) => cell.value !== null) ?? week[0];
+  return new Date((firstOfMonth ?? firstReal).day * 86_400_000).getUTCMonth();
+}
 
 /**
  * Calendar-style activity heatmap beside the trend chart.
  *
  * Daily buckets become weekday rows (Mon..Sun) by week column, GitHub-style
- * with the theme's primary tint; hourly buckets become a 12×2 strip of hours.
- * The three figures underneath (total, peak, active buckets) always cover the
- * full selected range, even when the picture is capped at the latest 26 weeks.
+ * with the theme's primary tint and a month header above the columns; hourly
+ * buckets become a 12×2 strip of hours.
+ *
+ * The number of visible weeks is measured from the container width, counted
+ * backwards from the newest week: whatever fits is shown, whole columns only,
+ * and older weeks are left out rather than clipped mid-cell or scrolled.
  */
 export function UsageHeatmap({
   points,
   grain,
   metric,
   metricLabel,
-  locale,
 }: Props) {
+  const locale = useLocale();
+  const t = useT();
   const values = points.map((point) => metricValue(point, metric));
   const max = Math.max(0, ...values);
   const total = values.reduce((sum, value) => sum + value, 0);
   const peak = max;
   const active = values.filter((value) => value > 0).length;
+
+  const measureRef = useRef<HTMLDivElement | null>(null);
+  const [visibleCount, setVisibleCount] = useState(DEFAULT_WEEKS);
+
+  // Measure the column area so the grid always ends on a whole week column.
+  useEffect(() => {
+    const el = measureRef.current;
+    if (!el) return;
+    const update = () => {
+      const width = el.clientWidth;
+      if (width <= 0) return;
+      const fit = Math.max(1, Math.floor((width + GAP) / STEP));
+      setVisibleCount((prev) => (prev === fit ? prev : fit));
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [grain]);
 
   const dayValues = new Map<number, number>();
   if (grain === "day") {
@@ -81,7 +145,7 @@ export function UsageHeatmap({
       ? ["一", "二", "三", "四", "五", "六", "日"]
       : ["M", "T", "W", "T", "F", "S", "S"];
 
-  let weeks: Array<Array<{ day: number; value: number | null }>> = [];
+  let weeks: Cell[][] = [];
   if (grain === "day" && days.length > 0) {
     const minDay = Math.min(...days);
     const maxDay = Math.max(...days);
@@ -97,6 +161,21 @@ export function UsageHeatmap({
     );
   }
 
+  const visibleWeeks = weeks.slice(-Math.max(1, visibleCount));
+  const monthFormat = (month: number) =>
+    locale === "zh-CN" ? `${month + 1}月` : MONTH_SHORT_EN[month];
+  const monthLabels: Array<{ index: number; label: string }> = [];
+  let lastMonth = -1;
+  visibleWeeks.forEach((week, index) => {
+    const month = weekMonth(week);
+    if (month !== lastMonth) {
+      monthLabels.push({ index, label: monthFormat(month) });
+      lastMonth = month;
+    }
+  });
+  const gridWidth = Math.max(0, visibleWeeks.length * STEP - GAP);
+  const maxLabelLeft = Math.max(0, gridWidth - 28);
+
   const first = points[0];
   const last = points[points.length - 1];
   const range =
@@ -107,7 +186,7 @@ export function UsageHeatmap({
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5">
         <div className="min-w-0">
           <h3 className="text-sm font-semibold tracking-tight text-foreground">
-            {translate(locale, "usage.heat.title")}
+            {t("usage.heat.title")}
           </h3>
         </div>
         {range && (
@@ -116,28 +195,39 @@ export function UsageHeatmap({
       </div>
 
       <div className="mt-2 min-w-0">
-        {grain === "day" && weeks.length > 0 ? (
+        {grain === "day" && visibleWeeks.length > 0 ? (
           <div className="flex gap-1.5">
-            <div className="grid grid-rows-7 gap-1.5 text-xs leading-none text-muted-foreground sm:gap-1">
-              {weekdayLabels.map((label, index) => (
-                <span
-                  key={index}
-                  className="flex h-3.5 w-3.5 items-center justify-center sm:h-3 sm:w-3"
-                >
-                  {label}
-                </span>
-              ))}
+            <div className="flex flex-col">
+              {/* Spacer matching the month header row above the cells. */}
+              <span className="mb-1 h-4" aria-hidden />
+              <div className="grid grid-rows-7 gap-1 text-xs leading-none text-muted-foreground">
+                {weekdayLabels.map((label, index) => (
+                  <span
+                    key={index}
+                    className="flex h-3.5 w-3.5 items-center justify-center"
+                  >
+                    {label}
+                  </span>
+                ))}
+              </div>
             </div>
-            {/*
-              Show as many weeks as fit, counted backwards from today: DOM order
-              is newest→oldest with row-reverse so the newest week is pinned to
-              the right edge; older weeks that do not fit are clipped (overflow
-              hidden) instead of scrolling or squeezing cells.
-            */}
-            <div className="min-w-0 flex-1 overflow-hidden">
-              <div className="flex flex-row-reverse justify-start gap-1.5 sm:gap-1">
-                {[...weeks].reverse().map((week, wi) => (
-                  <div key={wi} className="flex flex-col gap-1.5 sm:gap-1">
+            <div ref={measureRef} className="min-w-0 flex-1">
+              <div className="relative mb-1 h-4 text-xs leading-none text-muted-foreground">
+                {monthLabels.map((item) => (
+                  <span
+                    key={item.index}
+                    className="absolute top-0 whitespace-nowrap"
+                    style={{
+                      left: `${Math.min(item.index * STEP, maxLabelLeft)}px`,
+                    }}
+                  >
+                    {item.label}
+                  </span>
+                ))}
+              </div>
+              <div className="flex justify-end gap-1">
+                {visibleWeeks.map((week, wi) => (
+                  <div key={wi} className="flex flex-col gap-1">
                     {week.map((cell) => (
                       <span
                         key={cell.day}
@@ -152,7 +242,7 @@ export function UsageHeatmap({
                             : `${monthDay(cell.day)} ${metricLabel} ${formatUsageMetric(cell.value, metric, locale)}`
                         }
                         className={cn(
-                          "h-3.5 w-3.5 rounded-[3px] sm:h-3 sm:w-3",
+                          "h-3.5 w-3.5 rounded-[3px]",
                           cell.value === null ? "bg-transparent" : levelClass(cell.value, max),
                         )}
                       />
@@ -182,16 +272,16 @@ export function UsageHeatmap({
       </div>
 
       <div className="mt-2 flex flex-wrap items-center justify-end gap-1.5 text-xs text-muted-foreground">
-        <span>{translate(locale, "usage.heat.less")}</span>
+        <span>{t("usage.heat.less")}</span>
         {CELL_LEVELS.map((cellClass, index) => (
           <span key={index} className={cn("h-2.5 w-2.5 rounded-[2px]", cellClass)} aria-hidden />
         ))}
-        <span>{translate(locale, "usage.heat.more")}</span>
+        <span>{t("usage.heat.more")}</span>
       </div>
       <dl className="mt-1.5 grid grid-cols-3 gap-2 sm:gap-3">
         <div className="flex min-w-0 flex-col">
           <dt className="order-2 mt-0.5 text-xs text-muted-foreground">
-            {translate(locale, "usage.heat.total", { metric: metricLabel })}
+            {t("usage.heat.total", { metric: metricLabel })}
           </dt>
           <dd className="order-1 truncate text-base font-semibold tabular-nums text-foreground sm:text-lg">
             {formatUsageMetric(total, metric, locale)}
@@ -199,7 +289,7 @@ export function UsageHeatmap({
         </div>
         <div className="flex min-w-0 flex-col">
           <dt className="order-2 mt-0.5 text-xs text-muted-foreground">
-            {translate(locale, grain === "hour" ? "usage.heat.peakHour" : "usage.heat.peakDay")}
+            {t(grain === "hour" ? "usage.heat.peakHour" : "usage.heat.peakDay")}
           </dt>
           <dd className="order-1 truncate text-base font-semibold tabular-nums text-foreground sm:text-lg">
             {formatUsageMetric(peak, metric, locale)}
@@ -207,7 +297,7 @@ export function UsageHeatmap({
         </div>
         <div className="flex min-w-0 flex-col">
           <dt className="order-2 mt-0.5 text-xs text-muted-foreground">
-            {translate(locale, grain === "hour" ? "usage.heat.activeHours" : "usage.heat.activeDays")}
+            {t(grain === "hour" ? "usage.heat.activeHours" : "usage.heat.activeDays")}
           </dt>
           <dd className="order-1 truncate text-base font-semibold tabular-nums text-foreground sm:text-lg">
             {active}
