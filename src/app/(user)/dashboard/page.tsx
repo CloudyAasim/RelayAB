@@ -34,6 +34,7 @@ import { UsageFilterReset } from "@/components/usage/UsageFilterControls";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
 import { UsageReportView } from "@/components/usage/UsageReportView";
+import { UsageFilterToggle } from "@/components/usage/UsageFilterToggle";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -471,12 +472,20 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               <Card padded={false} className="p-3 sm:p-4">
                 {/*
                   Four labelled rows, one decision each — the same shape as the
-                  admin usage screen. A label column keeps every strip on the
-                  same left edge and on the same 32px baseline, so the controls
-                  stop wrapping into ragged bands of different widths. The reset
-                  link rides in the top-right corner and drops below the rows
-                  when there is no room for it.
+                  admin usage screen. On phones they fold behind a one-line
+                  summary so the usage numbers stay above the fold.
                 */}
+                <UsageFilterToggle
+                  label={t("usage.filters.title")}
+                  summary={[
+                    scopeLabel,
+                    rangeLabel,
+                    metricLabel,
+                    group === "model"
+                      ? t("usage.breakdown.byModel")
+                      : t("usage.breakdown.byKey"),
+                  ].join(" · ")}
+                >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                   <div className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
                     <UsageScopePicker
@@ -546,6 +555,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </div>
                   <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
                 </div>
+                </UsageFilterToggle>
 
               </Card>
 

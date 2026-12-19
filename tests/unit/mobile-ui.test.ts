@@ -114,3 +114,35 @@ describe("mobile app shell", () => {
     expect(layout).toContain("text-lg font-semibold tracking-tight text-foreground sm:text-xl");
   });
 });
+
+describe("mobile usage filter toggle", () => {
+  const toggle = read("src", "components", "usage", "UsageFilterToggle.tsx");
+  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
+  const dict = read("src", "lib", "i18n", "dict.ts");
+
+  it("folds the filter controls behind a labelled summary row on phones", () => {
+    expect(toggle).toContain('"use client"');
+    expect(toggle).toContain("aria-expanded={open}");
+    expect(toggle).toContain("aria-controls={panelId}");
+    expect(toggle).toContain("sm:hidden");
+    expect(toggle).toContain('open ? "block" : "hidden"');
+    expect(toggle).toContain("sm:block");
+    expect(toggle).toContain("transition-transform");
+    expect(toggle).toContain("rotate-180");
+  });
+
+  it("is used on both usage surfaces with the active slice as its summary", () => {
+    for (const [name, src] of [
+      ["dashboard", dashboard],
+      ["admin usage", admin],
+    ] as const) {
+      expect(src, name).toContain("<UsageFilterToggle");
+      expect(src, name).toContain('label={t("usage.filters.title")}');
+      expect(src, name).toContain("summary={[");
+      expect(src, name).toContain('usage.filters.title');
+    }
+    expect(dict).toContain('"usage.filters.title": "筛选"');
+    expect(dict).toContain('"usage.filters.title": "Filters"');
+  });
+});

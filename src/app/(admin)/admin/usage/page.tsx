@@ -18,6 +18,7 @@ import {
 } from "@/components/usage/UsageAccountSummary";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
 import { UsageReportView } from "@/components/usage/UsageReportView";
+import { UsageFilterToggle } from "@/components/usage/UsageFilterToggle";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -410,6 +411,16 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
               wide screens and drops below the rows when there is no room.
             */}
             <Card padded={false} className="mt-3 p-3 sm:p-4">
+              <UsageFilterToggle
+                label={t("usage.filters.title")}
+                summary={[
+                  billing === "plan" ? t("usage.billing.plan") : t("usage.billing.usage"),
+                  scopeLabel,
+                  rangeLabel,
+                  metricLabel,
+                  groupOptions.find((option) => option.value === group)?.label ?? group,
+                ].join(" · ")}
+              >
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
                 <div className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
                   <UsageScopePicker
@@ -489,6 +500,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                 </div>
                 <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
               </div>
+              </UsageFilterToggle>
             </Card>
           </section>
 
