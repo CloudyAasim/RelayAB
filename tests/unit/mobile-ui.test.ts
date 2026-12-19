@@ -64,12 +64,12 @@ describe("mobile usage visuals", () => {
   });
 
   it("makes the bar chart scroll for long windows and dismisses taps outside", () => {
-    expect(chart).toContain("overflow-x-auto pb-1");
+    expect(chart).toContain("flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto");
     expect(chart).toContain("minWidth: `${points.length * 8}px`");
     expect(chart).toContain('addEventListener("pointerdown"');
     expect(chart).toContain('event.key === "Escape"');
     expect(chart).toContain("max-w-[min(16rem,calc(100vw-2rem))]");
-    expect(chart).toMatch(/const plotHeight = compact \? "h-20" : "h-36 sm:h-40"/);
+    expect(chart).toMatch(/const plotHeight = compact \? "min-h-20" : "min-h-36 sm:min-h-40"/);
   });
 
   it("opens the heatmap on the newest weeks on narrow screens", () => {

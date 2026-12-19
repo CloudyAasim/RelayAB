@@ -112,22 +112,25 @@ export function UsageBarChart({
       ? points.map((_, index) => index)
       : [...new Set([0, 1, 2, 3, 4].map((step) => Math.round((step * (points.length - 1)) / 4)))];
 
-  // Taller plot on phones so bars stay tappable; a long window gets a minimum
-  // width per bar and scrolls horizontally instead of shrinking into hairlines.
-  const plotHeight = compact ? "h-20" : "h-36 sm:h-40";
+  // A minimum height (taller on phones so bars stay tappable) rather than a
+  // fixed one: the chart fills its grid row so it ends level with the heatmap
+  // beside it instead of leaving a blank block under the axis. A long window
+  // also gets a minimum width per bar and scrolls horizontally.
+  const plotHeight = compact ? "min-h-20" : "min-h-36 sm:min-h-40";
   const axisWidth = compact ? "w-9 sm:w-14" : "w-10 sm:w-16";
 
   return (
-    <div ref={rootRef} className="space-y-1.5">
+    <div ref={rootRef} className="flex h-full min-h-0 flex-1 flex-col gap-1.5">
       {paceLabel && (
-        <p className="text-xs tabular-nums text-muted-foreground">{paceLabel}</p>
+        <p className="shrink-0 text-xs tabular-nums text-muted-foreground">{paceLabel}</p>
       )}
 
-      <div className="flex gap-2">
-        {/* Y axis: evenly spaced max..0 ticks. */}
+      <div className="flex min-h-0 flex-1 gap-2">
+        {/* Y axis: evenly spaced max..0 ticks. `mb-5` cancels the x-axis row
+            below the plot so both sides of the axis span the plot itself. */}
         <div
           className={cn(
-            "flex shrink-0 flex-col justify-between text-right text-xs leading-none tabular-nums text-muted-foreground",
+            "mb-5 flex shrink-0 flex-col justify-between text-right text-xs leading-none tabular-nums text-muted-foreground",
             plotHeight,
             axisWidth,
           )}
@@ -139,11 +142,14 @@ export function UsageBarChart({
           ))}
         </div>
 
-        <div className="min-w-0 flex-1 overflow-x-auto pb-1">
-          <div style={{ minWidth: `${points.length * 8}px` }}>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-auto">
+          <div
+            className="flex min-h-0 flex-1 flex-col"
+            style={{ minWidth: `${points.length * 8}px` }}
+          >
           <div
             className={cn(
-              "relative flex items-end border-b border-border",
+              "relative flex min-h-0 flex-1 items-end border-b border-border",
               plotHeight,
               compact ? "gap-px sm:gap-0.5" : "gap-[2px] sm:gap-1",
             )}
@@ -221,7 +227,7 @@ export function UsageBarChart({
               );
             })}
           </div>
-          <div className="relative mt-1 h-4 text-xs leading-none text-muted-foreground">
+          <div className="relative mt-1 h-4 shrink-0 text-xs leading-none text-muted-foreground">
             {points.length <= 8 ? (
               <div
                 className="grid"

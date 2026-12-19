@@ -82,8 +82,8 @@ export function UsageReportView({
         compact && "gap-3 sm:gap-4",
       )}
     >
-      <div className="min-w-0">
-        <div className="mb-2 flex items-baseline justify-between gap-3">
+      <div className="flex min-w-0 flex-col">
+        <div className="mb-2 flex shrink-0 items-baseline justify-between gap-3">
           <h3 className="text-sm font-semibold tracking-tight text-foreground">
             {translate(locale, "usage.chart.title")}
           </h3>

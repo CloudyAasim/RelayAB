@@ -33,9 +33,9 @@ describe("plans page", () => {
   const page = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
   const card = read("src", "app", "(user)", "dashboard", "plans", "PlanCard.tsx");
 
-  it("puts the range switch in the page header instead of a card of its own", () => {
-    expect(page).toMatch(/<SectionPageLayout\.Actions>[\s\S]{0,900}?<UsageViewTabs/);
-    expect(page).not.toMatch(/<Card[^>]*>\s*<UsageViewTabs/);
+  it("puts the range switch inside the plan card's usage block, not in the page header", () => {
+    expect(page).not.toMatch(/<SectionPageLayout\.Actions>[\s\S]{0,900}?<UsageViewTabs/);
+    expect(page).toMatch(/usageSlot=\{[\s\S]{0,900}?<UsageViewTabs[\s\S]{0,900}?<UsageReportView/);
     // The empty state is still the page's own, not hidden behind the picker.
     expect(page).toContain("<EmptyState");
   });
@@ -187,8 +187,12 @@ describe("usage statistics visuals", () => {
   const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
 
   it("uses the reference-style bar chart on usage pages and a compact variant in plan cards", () => {
-    expect(chart).toContain('const plotHeight = compact ? "h-20" : "h-36 sm:h-40";');
+    expect(chart).toContain('const plotHeight = compact ? "min-h-20" : "min-h-36 sm:min-h-40";');
     expect(chart).toContain('const axisWidth = compact ? "w-9 sm:w-14" : "w-10 sm:w-16";');
+    // The chart stretches to the row height so it ends level with the heatmap.
+    expect(chart).toContain("flex h-full min-h-0 flex-1 flex-col gap-1.5");
+    expect(chart).toContain("relative flex min-h-0 flex-1 items-end border-b border-border");
+    expect(reportView).toContain("flex min-w-0 flex-col");
     expect(chart).toMatch(/bg-gradient-to-t from-primary\/60 to-primary/);
     expect(chart).toMatch(/border-t border-dashed border-border\/60/);
     expect(chart).toContain("labelIndexes");

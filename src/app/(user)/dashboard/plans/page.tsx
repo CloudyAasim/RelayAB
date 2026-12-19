@@ -169,26 +169,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   return (
     <SectionPageLayout className="space-y-4">
       <SectionPageLayout.Title>{t("dashboard.plans.title")}</SectionPageLayout.Title>
-      {showRange && (
-        <SectionPageLayout.Actions>
-          {/* The range applies to the usage charts inside the plan cards, so it
-              rides in the page header instead of in a card of its own — one
-              32px control does not need a full-width bordered surface. */}
-          <UsageViewTabs
-            basePath="/dashboard/plans"
-            params={{}}
-            param="range"
-            active={range.key}
-            label={t("usage.range.label")}
-            options={[
-              { value: "today", label: t("usage.range.today") },
-              { value: "7d", label: t("usage.range.7d") },
-              { value: "30d", label: t("usage.range.30d") },
-              { value: "all", label: t("usage.range.all") },
-            ]}
-          />
-        </SectionPageLayout.Actions>
-      )}
       <SectionPageLayout.Content>
         {visible.length === 0 ? (
           <EmptyState
@@ -235,31 +215,52 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                   timeZone={timezoneToIana(sessionUser.timezone)}
                   usageSlot={
                     planReports.get(plan.id) ? (
-                      <UsageReportView
-                        summary={planReports.get(plan.id)!.summary}
-                        points={planReports.get(plan.id)!.series}
-                        grain={range.grain}
-                        metric="tokens"
-                        metricLabel={t("usage.table.tokens")}
-                        locale={locale}
-                        contextLabel={`${plan.name} · ${rangeLabel}`}
-                        rangeLabel={rangeLabel}
-                        shareRows={sortByMetric(
-                          planReports.get(plan.id)!.byKey.map((row) => {
-                            const key = (planKeys.get(plan.id) ?? []).find(
-                              (candidate) => candidate.id === row.id,
-                            );
-                            return {
-                              ...row,
-                              label: key ? key.label : t("usage.table.removedKey"),
-                            };
-                          }),
-                          "tokens",
+                      <div className="space-y-2">
+                        {showRange && (
+                          // The range belongs to the usage numbers in this card,
+                          // not to the page title at the top of the screen.
+                          <div className="flex justify-end">
+                            <UsageViewTabs
+                              basePath="/dashboard/plans"
+                              params={{}}
+                              param="range"
+                              active={range.key}
+                              label={t("usage.range.label")}
+                              options={[
+                                { value: "today", label: t("usage.range.today") },
+                                { value: "7d", label: t("usage.range.7d") },
+                                { value: "30d", label: t("usage.range.30d") },
+                                { value: "all", label: t("usage.range.all") },
+                              ]}
+                            />
+                          </div>
                         )}
-                        hideCredits
-                        compact
-                        embedded
-                      />
+                        <UsageReportView
+                          summary={planReports.get(plan.id)!.summary}
+                          points={planReports.get(plan.id)!.series}
+                          grain={range.grain}
+                          metric="tokens"
+                          metricLabel={t("usage.table.tokens")}
+                          locale={locale}
+                          contextLabel={`${plan.name} · ${rangeLabel}`}
+                          rangeLabel={rangeLabel}
+                          shareRows={sortByMetric(
+                            planReports.get(plan.id)!.byKey.map((row) => {
+                              const key = (planKeys.get(plan.id) ?? []).find(
+                                (candidate) => candidate.id === row.id,
+                              );
+                              return {
+                                ...row,
+                                label: key ? key.label : t("usage.table.removedKey"),
+                              };
+                            }),
+                            "tokens",
+                          )}
+                          hideCredits
+                          compact
+                          embedded
+                        />
+                      </div>
                     ) : null
                   }
                   endpoints={endpoints}
