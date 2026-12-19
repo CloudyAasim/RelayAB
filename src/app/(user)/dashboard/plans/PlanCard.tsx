@@ -226,12 +226,29 @@ export function PlanCard({
           id={bodyId}
           className="space-y-2 border-t border-border px-3 py-2.5 sm:px-4 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0"
         >
-          <QuotaPanel quota={quota} labels={labels} />
-
-          <div className="grid gap-1 border-t border-border pt-2 sm:grid-cols-2">
-            {endpoints.map((endpoint) => (
-              <EndpointBox key={endpoint.url} endpoint={endpoint} labels={labels} />
-            ))}
+          {/* Quota on the left and the two call addresses on the right: they
+              are read together ("how much is left, and where do I point the
+              client"), and stacking them cost a full row of vertical space. */}
+          <div
+            className={cn(
+              "grid gap-2 border-t border-border pt-2",
+              quota
+                ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-4"
+                : "sm:grid-cols-2",
+            )}
+          >
+            <QuotaPanel quota={quota} labels={labels} />
+            <div
+              className={cn(
+                "grid gap-1",
+                quota &&
+                  "border-t border-border pt-2 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0",
+              )}
+            >
+              {endpoints.map((endpoint) => (
+                <EndpointBox key={endpoint.url} endpoint={endpoint} labels={labels} />
+              ))}
+            </div>
           </div>
 
           {usageSlot && <div className="border-t border-border pt-2">{usageSlot}</div>}

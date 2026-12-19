@@ -159,8 +159,11 @@ describe("plans page: simplified and collapsible", () => {
     // Quota windows are two-up on wider cards and one line per bar.
     expect(card).toMatch(/grid gap-x-4 gap-y-1\.5 sm:grid-cols-2/);
     expect(card).toMatch(/flex items-center gap-2 text-xs[\s\S]{0,500}ProgressBar/);
-    // Endpoints are compact rows in a two-column grid with an inline copy icon.
-    expect(card).toMatch(/grid gap-1 border-t border-border pt-2 sm:grid-cols-2/);
+    // Endpoints sit beside the quota block on wide screens (same row, hairline
+    // divider) and fall back to a stacked pair when there is no quota to show.
+    expect(card).toMatch(/lg:grid-cols-\[minmax\(0,1\.15fr\)_minmax\(0,1fr\)\]/);
+    expect(card).toMatch(/<QuotaPanel quota=\{quota\} labels=\{labels\} \/>[\s\S]{0,400}?endpoints\.map/);
+    expect(card).toContain("lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0");
     expect(card).toContain("select-all truncate font-mono text-xs");
     expect(card).not.toContain("endpoint.example");
     // Tight header/body padding.
