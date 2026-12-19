@@ -14,7 +14,14 @@ import type { PlanProviderOption } from "@/lib/plans/types";
  * The label matches the other three provider pages ("add service provider"),
  * while the dialog keeps its own title so it still says what it creates: a plan.
  */
-export function CreatePlanButton({ providers }: { providers: PlanProviderOption[] }) {
+export function CreatePlanButton({
+  providers,
+  localOnly = false,
+}: {
+  providers: PlanProviderOption[];
+  /** The 其它 tab creates only high-concurrency translation services. */
+  localOnly?: boolean;
+}) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -22,16 +29,17 @@ export function CreatePlanButton({ providers }: { providers: PlanProviderOption[
   return (
     <>
       <Button onClick={() => setOpen(true)}>{t("admin.plans.new")}</Button>
-      {/* The button says 「添加服务商」 like the other three provider pages, but
-          the dialog itself still has to say what it creates. */}
+      {/* The button says 「添加服务商」 like the other provider pages, but the
+          dialog itself still has to say what it creates. */}
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title={t("admin.plans.new.title")}
+        title={localOnly ? t("admin.plans.new.otherTitle") : t("admin.plans.new.title")}
         wide
       >
         <PlanForm
           providers={providers}
+          localOnly={localOnly}
           onSaved={() => {
             setOpen(false);
             router.refresh();

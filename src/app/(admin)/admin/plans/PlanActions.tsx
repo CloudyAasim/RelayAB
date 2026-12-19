@@ -22,9 +22,12 @@ import { isLocalPlan, type PlanProviderOption, type PublicPlan } from "@/lib/pla
 export function PlanActions({
   plan,
   providers,
+  localOnly = false,
 }: {
   plan: PublicPlan;
   providers: PlanProviderOption[];
+  /** The 其它 tab edits only high-concurrency translation services. */
+  localOnly?: boolean;
 }) {
   const t = useT();
   const [editOpen, setEditOpen] = useState(false);
@@ -150,12 +153,13 @@ export function PlanActions({
       <Modal
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title={t("admin.plans.edit")}
+        title={localOnly || isLocalPlan(plan) ? t("admin.plans.editOther") : t("admin.plans.edit")}
         wide
       >
         <PlanForm
           plan={plan}
           providers={providers}
+          localOnly={localOnly}
           onSaved={() => {
             setEditOpen(false);
             startTransition(() => window.location.reload());

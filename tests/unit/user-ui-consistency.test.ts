@@ -246,4 +246,67 @@ describe("assistant credential is discoverable and one click away", () => {
       expect(DICTS.en[key], key).toBeTruthy();
     }
   });
+
+  it("marks the assistant row distinctly in the key list", () => {
+    expect(dashboard).toContain('<TR key="assistant" id="assistant-key"');
+    expect(dashboard).toMatch(/<Sparkles className="h-3 w-3" aria-hidden \/>/);
+    expect(dashboard).toMatch(/bg-primary\/\[0\.03\]/);
+    expect(dashboard).toMatch(/rounded-full bg-primary\/10 px-2 py-0\.5/);
+  });
+
+  it("testers and the assistant prompt point at the marked AI assistant key", () => {
+    expect(panel).toContain("assistant.credential.testNeeds");
+    expect(panel).toContain("assistant.credential.viewKeyList");
+    expect(panel).toContain('href="/dashboard#assistant-key"');
+    expect(chat).toContain('href="/dashboard#assistant-key"');
+    expect(settings).toContain('href="/dashboard#assistant-key"');
+    for (const [locale, text] of [
+      ["zh-CN", DICTS["zh-CN"]["assistant.credential.testNeeds"]],
+      ["zh-CN", DICTS["zh-CN"]["assistant.credential.chatBannerMissing"]],
+      ["zh-CN", DICTS["zh-CN"]["assistant.settings.wayAccountOff"]],
+    ] as const) {
+      expect(text, locale).toContain("AI 助手专用");
+      expect(text, locale).toContain("✨");
+    }
+    expect(DICTS.en["assistant.credential.testNeeds"]).toContain("AI assistant only");
+    expect(DICTS["zh-CN"]["dashboard.assistantKey.rowHint"]).toContain("AI 助手凭证");
+  });
+});
+
+describe("high-concurrency translation service moved out of plans", () => {
+  const shell = read("src", "components", "admin", "ProvidersShell.tsx");
+  const other = read("src", "app", "(admin)", "admin", "other-providers", "page.tsx");
+  const plans = read("src", "app", "(admin)", "admin", "plans", "page.tsx");
+  const form = read("src", "app", "(admin)", "admin", "plans", "PlanForm.tsx");
+  const createButton = read("src", "app", "(admin)", "admin", "plans", "CreatePlanButton.tsx");
+  const layout = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
+
+  it("adds the 其它 tab at the same level as 文本 / 媒体 / 搜索 and puts local plans there", () => {
+    expect(DICTS["zh-CN"]["admin.providers.tabs.others"]).toBe("其它");
+    expect(DICTS.en["admin.providers.tabs.others"]).toBe("Other");
+    expect(shell).toMatch(/key: "others", href: "\/admin\/other-providers"/);
+    expect(layout).toContain('"/admin/other-providers"');
+    expect(other).toContain('active="others"');
+    expect(other).toContain("<CreatePlanButton providers={providerOptions} localOnly />");
+    expect(other).toContain("localOnly");
+    expect(other).toContain(".filter(isLocalPlan)");
+  });
+
+  it("renames 本地模型池 to 高并发翻译服务 in both languages", () => {
+    expect(DICTS["zh-CN"]["admin.plans.kind.local"]).toBe("高并发翻译服务");
+    expect(DICTS.en["admin.plans.kind.local"]).toMatch(/High-concurrency translation service/);
+    expect(DICTS["zh-CN"]["admin.plans.new.otherTitle"]).toContain("高并发翻译服务");
+    expect(DICTS["zh-CN"]["admin.plans.editOther"]).toContain("高并发翻译服务");
+    expect(DICTS["zh-CN"]["admin.docs.plans.title"]).toContain("高并发翻译服务");
+    expect(DICTS["zh-CN"]["docs.plans.line1"]).toContain("高并发翻译服务");
+    expect(DICTS["zh-CN"]["docs.plans.desc"]).not.toContain("本地模型池");
+  });
+
+  it("keeps local plans out of the 套餐 tab and its kind picker", () => {
+    expect(plans).toContain(".filter((plan) => !isLocalPlan(plan))");
+    expect(form).toContain('PLAN_KINDS.filter((value) => value !== "local")');
+    expect(form).toContain('localOnly ? t("admin.plans.otherName") : t("admin.plans.name")');
+    expect(form).toContain('kind: local ? "local" : kind');
+    expect(createButton).toContain('localOnly ? t("admin.plans.new.otherTitle")');
+  });
 });

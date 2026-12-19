@@ -56,7 +56,7 @@ import { UserKeyActions } from "./UserKeyActions";
 import { AssistantKeyActions } from "./AssistantKeyActions";
 import { AssistantCredentialPrompt } from "./AssistantCredentialPrompt";
 import { AllocationSummary } from "./AllocationSummary";
-import { Coins, Activity, Database } from "lucide-react";
+import { Coins, Activity, Database, Sparkles } from "lucide-react";
 import {
   cachedGetUserById,
   cachedListApiKeysByUser,
@@ -388,11 +388,18 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       First, not last: it is the account-level credential, the
                       one that outlives every key below it, and it is the row a
                       new account has before it has any key at all. */}
-                  <TR key="assistant">
+                  <TR key="assistant" id="assistant-key" className="bg-primary/[0.03]">
                     <TD className="font-medium">
-                      <div>{assistantRowLabel}</div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {/* A distinct mark: this row is the one credential that
+                            turns the assistant on, not just another key. */}
+                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                          <Sparkles className="h-3 w-3" aria-hidden />
+                          {assistantRowLabel}
+                        </span>
+                      </div>
                       {!assistantCredentialUsable && (
-                        <div className="mt-0.5 text-xs font-normal text-muted-foreground">
+                        <div className="mt-0.5 text-xs font-normal text-amber-700 dark:text-amber-300">
                           {t("dashboard.assistantKey.rowHint")}
                         </div>
                       )}

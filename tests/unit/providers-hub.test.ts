@@ -26,6 +26,7 @@ describe("provider hub", () => {
     ["providers", "models"],
     ["media-providers", "media"],
     ["search", "search"],
+    ["other-providers", "others"],
     ["plans", "plans"],
   ] as const;
 
@@ -40,7 +41,7 @@ describe("provider hub", () => {
     const layout = read("components", "layouts", "AuthenticatedLayout.tsx");
     expect(layout).toContain('href: "/admin/providers"');
     expect(layout).toContain(
-      'altHrefs: ["/admin/media-providers", "/admin/search", "/admin/plans"]',
+      'altHrefs: ["/admin/media-providers", "/admin/search", "/admin/other-providers", "/admin/plans"]',
     );
     expect(layout).not.toContain('href: "/admin/media-providers", labelKey');
     expect(layout).not.toContain('href: "/admin/search", labelKey');
@@ -56,6 +57,7 @@ describe("provider hub", () => {
       "admin.providers.tabs.models",
       "admin.providers.tabs.media",
       "admin.providers.tabs.search",
+      "admin.providers.tabs.others",
       "admin.providers.tabs.plans",
     ]) {
       expect(translate("zh-CN", key)).not.toBe(key);

@@ -362,8 +362,8 @@ export function CredentialChoice({
                 <>
                   <span>{t("assistant.credential.modeAccountLocked")}</span>
                   <CredentialEnableControl />
-                  <a href="/dashboard" className="text-primary underline underline-offset-2">
-                    {t("assistant.credential.openInKeys")}
+                  <a href="/dashboard#assistant-key" className="text-primary underline underline-offset-2">
+                    {t("assistant.credential.viewKeyList")}
                   </a>
                 </>
               )}
@@ -397,8 +397,8 @@ export function CredentialChoice({
                      the radio looking broken rather than unavailable. */
                   <>
                     {t("assistant.credential.modeAccountLocked")}{" "}
-                    <a href="/dashboard" className="text-primary underline underline-offset-2">
-                      {t("assistant.credential.openInKeys")}
+                    <a href="/dashboard#assistant-key" className="text-primary underline underline-offset-2">
+                      {t("assistant.credential.viewKeyList")}
                     </a>
                   </>
                 )}
@@ -442,17 +442,22 @@ export function CredentialChoice({
       )}
 
       {variant === "rows" && !canUseAccount && !blockedReason && (
-        /* One click from the place the reader hit the wall: creating the
-           credential also switches it on (the create endpoint enables it from
-           the start), so they should not have to find the dashboard's key row
-           to complete a setup they started here. */
+        /* One click from the place the reader hit the wall, with the name of
+           the key they are looking for in the dashboard: the prompt has to
+           point at 「AI 助手专用」, not at an unnamed "credential". */
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
           <span className="min-w-0 flex-1">
             {state.created
-              ? t("assistant.credential.status.off")
-              : t("assistant.credential.notCreated")}
+              ? t("assistant.credential.chatBannerOff")
+              : t("assistant.credential.testNeeds")}
           </span>
           <CredentialEnableControl />
+          <a
+            href="/dashboard#assistant-key"
+            className="shrink-0 text-primary underline underline-offset-2"
+          >
+            {t("assistant.credential.viewKeyList")}
+          </a>
         </div>
       )}
 

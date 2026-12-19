@@ -1712,20 +1712,28 @@ export function AssistantChat({
                     : t("assistant.credential.chatBannerMissing")}
                 </p>
               </div>
-              <Button
-                type="button"
-                size="sm"
-                disabled={credentialBusy !== null}
-                onClick={() => void activateCredential()}
-              >
-                {credentialBusy === "create"
-                  ? t("assistant.credential.creating")
-                  : credentialBusy === "enable"
-                    ? t("assistant.credential.enabling")
-                    : credentialState.created
-                      ? t("assistant.credential.enableNow")
-                      : t("dashboard.assistantKey.promptAction")}
-              </Button>
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={credentialBusy !== null}
+                  onClick={() => void activateCredential()}
+                >
+                  {credentialBusy === "create"
+                    ? t("assistant.credential.creating")
+                    : credentialBusy === "enable"
+                      ? t("assistant.credential.enabling")
+                      : credentialState.created
+                        ? t("assistant.credential.enableNow")
+                        : t("dashboard.assistantKey.promptAction")}
+                </Button>
+                <a
+                  href="/dashboard#assistant-key"
+                  className="text-xs underline underline-offset-2"
+                >
+                  {t("assistant.credential.viewKeyList")}
+                </a>
+              </div>
             </div>
           )}
 

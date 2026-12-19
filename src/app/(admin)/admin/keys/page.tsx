@@ -31,7 +31,7 @@ import { AccountsShell } from "@/components/admin/AccountsShell";
 import { CreateKeyButton } from "./CreateKeyButton";
 import { KeyActions } from "./KeyActions";
 import { KeyGroup } from "./KeyGroup";
-import { KeyRound, Package } from "lucide-react";
+import { KeyRound, Package, Sparkles } from "lucide-react";
 
 export default async function KeysPage() {
   const user = await getCurrentUser();
@@ -193,7 +193,14 @@ export default async function KeysPage() {
                     <TBody>
                       {groupKeys.map((k) => (
                         <TR key={k.id}>
-                          <TD className="font-medium">{assistantKeyLabel(k.label, t)}</TD>
+                          <TD className="font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            {k.label === ASSISTANT_KEY_LABEL && (
+                              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
+                            )}
+                            {assistantKeyLabel(k.label, t)}
+                          </span>
+                        </TD>
                           <TD className="hidden xl:table-cell text-muted-foreground">
                             {k.allowedModels.length > 0
                               ? k.allowedModels.join(", ")
@@ -261,7 +268,14 @@ export default async function KeysPage() {
                         <TD className="text-muted-foreground">
                           {userLabelById.get(k.userId) ?? k.userId}
                         </TD>
-                        <TD className="font-medium">{assistantKeyLabel(k.label, t)}</TD>
+                        <TD className="font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            {k.label === ASSISTANT_KEY_LABEL && (
+                              <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
+                            )}
+                            {assistantKeyLabel(k.label, t)}
+                          </span>
+                        </TD>
                         <TD>
                           <KeyStatusBadge apiKey={k} />
                         </TD>

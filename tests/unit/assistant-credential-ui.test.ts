@@ -163,7 +163,7 @@ describe("credential UI: one key field, owned by the panel", () => {
     // settings screen, which no longer carries it.
     const choice = PANEL.slice(PANEL.indexOf("export function CredentialChoice"));
     expect(choice).toContain("assistant.credential.modeAccountLocked");
-    expect(choice).toContain('href="/dashboard"');
+    expect(choice).toContain('href="/dashboard#assistant-key"');
   });
 
   it("lets every capability spend the account, transcription included", () => {

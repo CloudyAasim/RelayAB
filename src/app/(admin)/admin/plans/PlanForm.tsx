@@ -58,6 +58,12 @@ interface Props {
   plan?: PublicPlan;
   /** The providers and their client models the pool editor can pick from. */
   providers: PlanProviderOption[];
+  /**
+   * The 其它 provider tab creates and edits only 高并发翻译服务 (stored as a
+   * local plan). The plan tab no longer offers that kind, so the two pages
+   * cannot create each other's records.
+   */
+  localOnly?: boolean;
   onSaved?: () => void;
 }
 
@@ -130,13 +136,13 @@ const EMPTY_PROBE: RowProbe = { busy: false, result: null, failure: null };
  * provider's client models, so two providers serving the same model name are
  * two distinct rows.
  */
-export function PlanForm({ plan, providers, onSaved }: Props) {
+export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props) {
   const t = useT();
   const router = useRouter();
   const editing = Boolean(plan);
 
   const [name, setName] = useState(plan?.name ?? "");
-  const [kind, setKind] = useState<PlanKind>(plan?.kind ?? "minimax");
+  const [kind, setKind] = useState<PlanKind>(localOnly ? "local" : plan?.kind ?? "minimax");
   const [rows, setRows] = useState<UpstreamRow[]>(() => seedRows(plan));
   const [localModel, setLocalModel] = useState(plan?.localModel ?? "");
   const [poolRows, setPoolRows] = useState<PoolRow[]>(() => seedPool(plan));
@@ -153,7 +159,7 @@ export function PlanForm({ plan, providers, onSaved }: Props) {
   const nextRowKey = useRef(0);
   const nextPoolKey = useRef(0);
 
-  const local = kind === "local";
+  const local = localOnly || kind === "local";
 
   function updateRow(key: string, patch: Partial<UpstreamRow>) {
     setRows((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
@@ -228,7 +234,7 @@ export function PlanForm({ plan, providers, onSaved }: Props) {
 
     const payload: Record<string, unknown> = {
       name,
-      kind,
+      kind: local ? "local" : kind,
       priority: Number(priority) || 1,
       enabled,
     };
@@ -337,26 +343,28 @@ export function PlanForm({ plan, providers, onSaved }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-4">
+      <div className={localOnly ? "" : "grid grid-cols-2 gap-4"}>
         <Input
-          label={t("admin.plans.name")}
+          label={localOnly ? t("admin.plans.otherName") : t("admin.plans.name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
         />
-        <Select
-          id="plan-kind"
-          label={t("admin.plans.kind")}
-          labelHint={t("admin.plans.kind.hint")}
-          value={kind}
-          onChange={(e) => setKind(e.target.value as PlanKind)}
-        >
-          {PLAN_KINDS.map((value) => (
-            <option key={value} value={value}>
-              {t(`admin.plans.kind.${value}`)}
-            </option>
-          ))}
-        </Select>
+        {!localOnly && (
+          <Select
+            id="plan-kind"
+            label={t("admin.plans.kind")}
+            labelHint={t("admin.plans.kind.hint")}
+            value={kind}
+            onChange={(e) => setKind(e.target.value as PlanKind)}
+          >
+            {PLAN_KINDS.filter((value) => value !== "local").map((value) => (
+              <option key={value} value={value}>
+                {t(`admin.plans.kind.${value}`)}
+              </option>
+            ))}
+          </Select>
+        )}
       </div>
 
       {local ? (

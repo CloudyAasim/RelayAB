@@ -127,7 +127,7 @@ export const ADMIN_NAV: NavSection[] = [
         labelKey: "nav.providers",
         titleKey: "admin.providers.hub.title",
         icon: Server,
-        altHrefs: ["/admin/media-providers", "/admin/search", "/admin/plans"],
+        altHrefs: ["/admin/media-providers", "/admin/search", "/admin/other-providers", "/admin/plans"],
       },
       // Its own page, at the same level: it is a list over every model the
       // deployment serves, not another field of the system settings.

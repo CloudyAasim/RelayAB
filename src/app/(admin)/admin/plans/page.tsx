@@ -53,7 +53,9 @@ export default async function PlansPage() {
   if (user.role !== "admin") redirect("/dashboard");
 
   const { t } = await getT();
-  const plans = (await listPlans()).map(toPublicPlan);
+  // High-concurrency translation services (stored as local plans) moved to the
+  // 其它 provider tab: this page lists subscription passthrough plans only.
+  const plans = (await listPlans()).map(toPublicPlan).filter((plan) => !isLocalPlan(plan));
   // Fresh read: the editor must see a provider created moments ago, and the
   // cached list could still be answering with the state before that write.
   const providerOptions: PlanProviderOption[] = (await listProvidersFresh()).map((p) => ({
@@ -62,8 +64,6 @@ export default async function PlansPage() {
     enabled: p.enabled,
     models: Object.keys(p.modelMapping),
   }));
-  const providerNames = new Map(providerOptions.map((p) => [p.id, p.name]));
-  const hasLocal = plans.some(isLocalPlan);
 
   return (
     <ProvidersShell active="plans" actions={<CreatePlanButton providers={providerOptions} />}>
@@ -85,19 +85,14 @@ export default async function PlansPage() {
               <TR>
                 <TH>{t("admin.plans.name")}</TH>
                 <TH>{t("admin.plans.kind")}</TH>
-                <TH>
-                  {hasLocal ? t("admin.plans.modelOrBaseUrl") : t("admin.plans.baseUrl")}
-                </TH>
-                <TH>
-                  {hasLocal ? t("admin.plans.endpointOrPool") : t("admin.plans.endpoint")}
-                </TH>
+                <TH>{t("admin.plans.baseUrl")}</TH>
+                <TH>{t("admin.plans.endpoint")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
                 <TH className="w-40">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {plans.map((p) => {
-                const local = isLocalPlan(p);
                 return (
                   <TR key={p.id}>
                     <TD>
@@ -116,60 +111,35 @@ export default async function PlansPage() {
                       <Badge tone="neutral">{t(`admin.plans.kind.${p.kind}`)}</Badge>
                     </TD>
                     <TD className="text-muted-foreground">
-                      {local ? (
+                      {/* One line per address, in binding order, so the two
+                          columns read as pairs. Truncated like the providers
+                          table: a vendor URL with a version path was setting
+                          the width of the whole list. */}
+                      {upstreamsOf(p).map((u) => (
                         <div
+                          key={u.id}
                           className="max-w-[18rem] truncate font-mono text-xs"
-                          title={p.localModel ?? ""}
+                          title={u.baseUrl}
                         >
-                          {p.localModel}
+                          {u.baseUrl}
                         </div>
-                      ) : (
-                        /* One line per address, in binding order, so the two
-                           columns read as pairs. Truncated like the providers
-                           table: a vendor URL with a version path was setting
-                           the width of the whole list. */
-                        upstreamsOf(p).map((u) => (
-                          <div
-                            key={u.id}
-                            className="max-w-[18rem] truncate font-mono text-xs"
-                            title={u.baseUrl}
-                          >
-                            {u.baseUrl}
-                          </div>
-                        ))
-                      )}
+                      ))}
                     </TD>
                     <TD className="text-muted-foreground">
-                      {local
-                        ? (p.pool ?? []).map((entry) => {
-                            const provider = providerNames.get(entry.providerId) ?? entry.providerId;
-                            const line = `${provider} · ${entry.model}${
-                              entry.weight !== 1 ? ` ×${entry.weight}` : ""
-                            }`;
-                            return (
-                              <div
-                                key={entry.id}
-                                className="max-w-[16rem] truncate font-mono text-xs"
-                                title={line}
-                              >
-                                {line}
-                              </div>
-                            );
-                          })
-                        : upstreamsOf(p).map((u) => {
-                            const endpoint = u.host
-                              ? `https://${u.host}/v1`
-                              : t("admin.plans.upstream.catchAll");
-                            return (
-                              <div
-                                key={u.id}
-                                className="max-w-[16rem] truncate font-mono text-xs"
-                                title={endpoint}
-                              >
-                                {endpoint}
-                              </div>
-                            );
-                          })}
+                      {upstreamsOf(p).map((u) => {
+                        const endpoint = u.host
+                          ? `https://${u.host}/v1`
+                          : t("admin.plans.upstream.catchAll");
+                        return (
+                          <div
+                            key={u.id}
+                            className="max-w-[16rem] truncate font-mono text-xs"
+                            title={endpoint}
+                          >
+                            {endpoint}
+                          </div>
+                        );
+                      })}
                     </TD>
                     <TD>
                       <Badge tone={p.enabled ? "success" : "neutral"}>
