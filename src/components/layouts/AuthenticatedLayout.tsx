@@ -129,16 +129,12 @@ export const ADMIN_NAV: NavSection[] = [
         icon: Server,
         altHrefs: ["/admin/media-providers", "/admin/search", "/admin/other-providers", "/admin/plans"],
       },
-      // Its own page, at the same level: it is a list over every model the
-      // deployment serves, not another field of the system settings.
+      // Its own page, at the same level as the settings.
       { href: "/admin/model-notes", labelKey: "admin.modelNotes.nav", titleKey: "admin.modelNotes.title", icon: FileText },
-      // Publishing, not configuration: a notice has a lifetime of its own, which
-      // is why it stopped being a field on the settings page.
+      // Publishing, not configuration.
       { href: "/admin/announcements", labelKey: "nav.announcements", titleKey: "admin.announcements.title", icon: Megaphone },
-      { href: "/admin/settings", labelKey: "admin.settings.title", icon: Settings },
-      // The operator reference belongs to the admin group, not a separate
-      // "reference" group that duplicated the two documents beside each other.
       { href: "/admin/docs", labelKey: "admin.docs.title", titleKey: "admin.docs.title", icon: BookOpen },
+      { href: "/admin/settings", labelKey: "admin.settings.title", icon: Settings },
     ],
   },
   {
