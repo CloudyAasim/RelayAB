@@ -40,7 +40,7 @@ import { MediaArtifacts, ToolResultCard, AssistantBody, QuestionCard } from "./M
 import type { ArtifactRef } from "@/lib/db/assistant-artifacts";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
-import { Globe, Pencil, Trash2, Paperclip, X } from "lucide-react";
+import { Globe, Pencil, Trash2, Paperclip, X, Copy, Check, Download } from "lucide-react";
 import { useId } from "react";
 
 /**
@@ -465,6 +465,34 @@ export function AssistantChat({
     setTimeout(() => setter(true), 0);
   };
 
+  function copyMessage(id: string, text: string): void {
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 1500);
+    });
+  }
+
+  /** Download the visible conversation as Markdown, reasoning included. */
+  function exportConversation(): void {
+    const lines: string[] = [`# ${currentTitle || t("assistant.history")}`, ""];
+    for (const m of messages) {
+      if (m.role === "user") {
+        if (m.content) lines.push(`## ${t("dashboard.models.test.you")}`, "", m.content, "");
+      } else if (m.role === "assistant") {
+        if (m.reasoning) lines.push(`> ${t("assistant.thinkingBlock")}`, "", m.reasoning, "");
+        if (m.content) lines.push(`## AI`, "", m.content, "");
+      }
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const tagName: string = "a";
+    const anchor = document.createElement(tagName) as HTMLAnchorElement;
+    anchor.href = url;
+    anchor.download = `${(currentTitle || "assistant").replace(/[\\/:*?"<>|]+/g, "-")}.md`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+  }
+
   // History management. A conversation belongs to the person reading it, so
   // the drawer offers the two things every chat product offers: give it a name
   // you can find later, and get rid of one you never want to see again.
@@ -472,6 +500,8 @@ export function AssistantChat({
   const [renameDraft, setRenameDraft] = useState("");
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
+  const [threadQuery, setThreadQuery] = useState("");
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   /**
    * The controller for the *connection* to the current turn — not for the turn
@@ -1568,6 +1598,18 @@ export function AssistantChat({
           type="button"
           variant="ghost"
           size="icon"
+          onClick={exportConversation}
+          disabled={messages.length === 0}
+          title={t("assistant.exportMarkdown")}
+          aria-label={t("assistant.exportMarkdown")}
+        >
+          <Download className="h-4 w-4" aria-hidden />
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
           onClick={openDrawer(setSettingsOpen)}
           title={t("assistant.settings.title")}
         >
@@ -1650,6 +1692,18 @@ export function AssistantChat({
                       {m.content}
                     </div>
                   )}
+                  {m.content && (
+                    <button
+                      type="button"
+                      onClick={() => copyMessage(m.id, m.content)}
+                      title={t("assistant.copyMessage")}
+                      aria-label={t("assistant.copyMessage")}
+                      className="flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      {copiedId === m.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                      {copiedId === m.id ? t("assistant.copied") : t("assistant.copyMessage")}
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div key={m.id} className="flex gap-3">
@@ -1668,6 +1722,18 @@ export function AssistantChat({
                       expandLabel={t("assistant.expand")}
                       collapseLabel={t("assistant.collapse")}
                     />
+                    {m.content && (
+                      <button
+                        type="button"
+                        onClick={() => copyMessage(m.id, m.content)}
+                        title={t("assistant.copyMessage")}
+                        aria-label={t("assistant.copyMessage")}
+                        className="mt-1.5 flex items-center gap-1 rounded px-1.5 py-0.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                      >
+                        {copiedId === m.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                        {copiedId === m.id ? t("assistant.copied") : t("assistant.copyMessage")}
+                      </button>
+                    )}
                     {m.question && (
                       <QuestionCard
                         question={m.question}
@@ -1926,11 +1992,31 @@ export function AssistantChat({
                 {historyError}
               </p>
             )}
-            {threads.length === 0 && (
+            {threads.length > 0 && (
+              <input
+                type="search"
+                value={threadQuery}
+                onChange={(e) => setThreadQuery(e.target.value)}
+                placeholder={t("assistant.searchThreadsPlaceholder")}
+                aria-label={t("assistant.searchThreads")}
+                className="mb-2 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              />
+            )}
+            {(threadQuery.trim()
+              ? threads.filter((th) =>
+                  th.title.toLowerCase().includes(threadQuery.trim().toLowerCase()),
+                )
+              : threads
+            ).length === 0 && (
               <p className="px-1 py-3 text-sm text-muted-foreground">{t("assistant.noHistory")}</p>
             )}
             <div className="space-y-1">
-            {threads.map((th) => {
+            {(threadQuery.trim()
+              ? threads.filter((th) =>
+                  th.title.toLowerCase().includes(threadQuery.trim().toLowerCase()),
+                )
+              : threads
+            ).map((th) => {
               const renaming = renamingId === th.id;
               return (
                 <div

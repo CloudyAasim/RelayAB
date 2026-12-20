@@ -92,6 +92,13 @@ export const ASSISTANT_REASONING_SUGGESTIONS = [
   "xhigh",
 ] as const;
 
+/** Advanced request settings, kept beside the model parameters. */
+export interface AssistantRequestConfig {
+  systemPrompt: string | null;
+  extraHeaders: Record<string, string>;
+  extraParams: Record<string, unknown>;
+}
+
 export interface AssistantConfig {
   mode: AssistantCredentialMode;
   /**
@@ -108,6 +115,7 @@ export interface AssistantConfig {
   /** Whether an upstream key is stored. False on the account path by design. */
   hasApiKey: boolean;
   params: AssistantModelParams;
+  request: AssistantRequestConfig;
 }
 
 /** The subset of a stored row this needs. Passing the whole entity is fine. */
@@ -125,6 +133,9 @@ export interface AssistantConfigRow {
   topP?: number | null;
   reasoningEffort?: AssistantReasoningEffort | null;
   thinkingType?: AssistantThinkingType | null;
+  systemPrompt?: string | null;
+  extraHeaders?: Record<string, string>;
+  extraParams?: Record<string, unknown>;
 }
 
 /** No row at all is a real state: nothing has been configured yet. */
@@ -181,7 +192,12 @@ export function resolveAssistantConfig(row: MaybeRow): AssistantConfig {
       temperature: row?.temperature ?? null,
       topP: row?.topP ?? null,
       reasoningEffort: row?.reasoningEffort ?? null,
-    thinkingType: row?.thinkingType ?? null,
+      thinkingType: row?.thinkingType ?? null,
+    },
+    request: {
+      systemPrompt: row?.systemPrompt ?? null,
+      extraHeaders: row?.extraHeaders ?? {},
+      extraParams: row?.extraParams ?? {},
     },
   };
 }

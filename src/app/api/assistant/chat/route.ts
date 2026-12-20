@@ -628,7 +628,7 @@ export async function POST(req: Request): Promise<Response> {
           // person chose, and the account path's models are this deployment's
           // own — so the form fills those in from the catalogue, and the values
           // still belong to them rather than to the provider that answers.
-          ...(onAccount ? { modelParams: config.params } : {}),
+          ...(onAccount ? { modelParams: config.params, requestConfig: config.request } : {}),
           ...(onAccount
             ? {
                 inProcessUpstream: {

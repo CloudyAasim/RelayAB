@@ -32,6 +32,7 @@ import { OtherMediaProbe, type OtherMediaLabels } from "./OtherMediaProbe";
 import { EndpointLine } from "@/components/ui/EndpointLine";
 import type { RawRequestLabels } from "./RawRequestPanel";
 import { readMediaTestResult } from "@/lib/media/test-result";
+import { CallInspector, type CallRecord } from "./CallInspector";
 import { downloadFileName, saveArtifact } from "@/lib/media/download";
 
 export interface MediaModelOption {
@@ -226,6 +227,10 @@ export function MediaTester({
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  const [extraJson, setExtraJson] = useState("");
+  const [extraError, setExtraError] = useState<string | null>(null);
+  const [call, setCall] = useState<CallRecord | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   /**
    * How long the current run has been going.
@@ -370,14 +375,36 @@ export function MediaTester({
   const base = apiBase || (typeof window !== "undefined" ? window.location.origin : "");
   const auth = { "Content-Type": "application/json", Authorization: `Bearer ${relayKey.trim()}` };
 
+  function stopRun() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setBusy(false);
+  }
+
   async function run() {
     if (!model || busy) return;
     if (credentialMode !== "account" && !relayKey.trim()) return;
     if (capability !== "audio.stt" && !prompt.trim()) return;
     if (capability === "audio.stt" && !file) return;
 
+    let extra: Record<string, unknown> = {};
+    if (extraJson.trim()) {
+      try {
+        const parsed = JSON.parse(extraJson) as unknown;
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          setExtraError(t("dashboard.models.probe.extraParamsJsonObject"));
+          return;
+        }
+        extra = parsed as Record<string, unknown>;
+      } catch {
+        setExtraError(t("dashboard.models.probe.extraParamsInvalidJson"));
+        return;
+      }
+    }
+    setExtraError(null);
     setBusy(true);
     setOutcome(null);
+    setCall(null);
     const started = Date.now();
     // A number input still hands back a string, and `Number("")` is 0. Keep the
     // rate out of the request unless it is a real number, so a half-typed field
@@ -385,9 +412,12 @@ export function MediaTester({
     // would turn NaN into null and the route would refuse the whole request.
     const parsedSpeed = speed.trim() ? Number(speed) : undefined;
     const speedValue = parsedSpeed !== undefined && Number.isFinite(parsedSpeed) ? parsedSpeed : undefined;
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     try {
       let res: Response;
+      let record: CallRecord;
       if (credentialMode === "account") {
         // No bearer token exists on this path, so the call goes through the
         // server. Speech recognition is the one capability that carries a file,
@@ -398,78 +428,125 @@ export function MediaTester({
           form.append("model", model);
           form.append("file", file);
           if (language) form.append("language", language);
-          res = await fetch("/api/assistant/test-media", { method: "POST", body: form });
+          res = await fetch("/api/assistant/test-media", {
+            method: "POST",
+            body: form,
+            signal: controller.signal,
+          });
+          record = {
+            method: "POST",
+            url: "/api/assistant/test-media",
+            body: { model, file: file.name, ...(language ? { language } : {}), ...extra },
+          };
         } else {
+          const body = {
+            capability,
+            model,
+            prompt,
+            ...(size ? { size } : {}),
+            ...(capability === "video.generate"
+              ? {
+                  duration: Number(duration) || DEFAULT_VIDEO_DURATION,
+                  ...(ratio ? { ratio } : {}),
+                }
+              : {}),
+            ...(voice ? { voice } : {}),
+            ...(capability === "audio.tts" && speedValue !== undefined ? { speed: speedValue } : {}),
+            ...(Object.keys(extra).length > 0 ? { extra } : {}),
+          };
           res = await fetch("/api/assistant/test-media", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              capability,
-              model,
-              prompt,
-              ...(size ? { size } : {}),
-              ...(capability === "video.generate"
-                ? {
-                    duration: Number(duration) || DEFAULT_VIDEO_DURATION,
-                    ...(ratio ? { ratio } : {}),
-                  }
-                : {}),
-              ...(voice ? { voice } : {}),
-              ...(capability === "audio.tts" && speedValue !== undefined ? { speed: speedValue } : {}),
-            }),
+            body: JSON.stringify(body),
+            signal: controller.signal,
           });
+          record = {
+            method: "POST",
+            url: "/api/assistant/test-media",
+            headers: { "Content-Type": "application/json" },
+            body,
+          };
         }
       } else if (capability === "image.generate") {
+        const body = { model, prompt, n: 1, size, ...extra };
         res = await fetch(`${base}/v1/images/generations`, {
           method: "POST",
           headers: auth,
-          body: JSON.stringify({ model, prompt, n: 1, size }),
+          body: JSON.stringify(body),
+          signal: controller.signal,
         });
+        record = { method: "POST", url: `${base}/v1/images/generations`, headers: auth, body };
       } else if (capability === "video.generate") {
         // Both video specs require `duration`, and MiniMax's H3 additionally
         // refuses an omitted/adaptive `ratio` with a bare field-path error.
         // Sending neither means the form's first click is always a 400 about a
         // field the user cannot see.
+        const body = {
+          model,
+          prompt,
+          n: 1,
+          duration: Number(duration) || DEFAULT_VIDEO_DURATION,
+          ...(ratio ? { ratio } : {}),
+          ...extra,
+        };
         res = await fetch(`${base}/v1/videos/generations`, {
           method: "POST",
           headers: auth,
-          body: JSON.stringify({
-            model,
-            prompt,
-            n: 1,
-            duration: Number(duration) || DEFAULT_VIDEO_DURATION,
-            ...(ratio ? { ratio } : {}),
-          }),
+          body: JSON.stringify(body),
+          signal: controller.signal,
         });
+        record = { method: "POST", url: `${base}/v1/videos/generations`, headers: auth, body };
       } else if (capability === "audio.tts") {
+        const body = {
+          model,
+          input: prompt,
+          response_format: "mp3",
+          ...(voice ? { voice } : {}),
+          ...(speedValue !== undefined ? { speed: speedValue } : {}),
+          ...extra,
+        };
         res = await fetch(`${base}/v1/audio/speech`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${relayKey.trim()}` },
-          body: JSON.stringify({
-            model,
-            input: prompt,
-            response_format: "mp3",
-            ...(voice ? { voice } : {}),
-            ...(speedValue !== undefined ? { speed: speedValue } : {}),
-          }),
+          body: JSON.stringify(body),
+          signal: controller.signal,
         });
+        record = { method: "POST", url: `${base}/v1/audio/speech`, headers: auth, body };
       } else {
         const form = new FormData();
         form.append("model", model);
         if (file) form.append("file", file);
         if (language) form.append("language", language);
+        for (const [key, value] of Object.entries(extra)) {
+          form.append(key, typeof value === "string" ? value : JSON.stringify(value));
+        }
         res = await fetch(`${base}/v1/audio/transcriptions`, {
           method: "POST",
           headers: { Authorization: `Bearer ${relayKey.trim()}` },
           body: form,
+          signal: controller.signal,
         });
+        record = {
+          method: "POST",
+          url: `${base}/v1/audio/transcriptions`,
+          headers: { Authorization: `Bearer ${relayKey.trim()}` },
+          body: { model, file: file?.name, ...(language ? { language } : {}), ...extra },
+        };
       }
 
       const ms = Date.now() - started;
+      const responseHeaders = Object.fromEntries(res.headers.entries());
 
       if (!res.ok) {
         const text = await res.text().catch(() => "");
         setOutcome({ kind: "error", status: res.status, body: text.slice(0, 1200), ms });
+        setCall({
+          ...record,
+          status: res.status,
+          latencyMs: ms,
+          responseHeaders,
+          responseBody: text,
+        });
         return;
       }
 
@@ -483,10 +560,23 @@ export function MediaTester({
           contentType: blob.type || res.headers.get("content-type") || "audio/mpeg",
           ms,
         });
+        setCall({
+          ...record,
+          status: res.status,
+          latencyMs: ms,
+          responseHeaders,
+          responseBody: `[audio ${blob.size} bytes, ${blob.type || responseHeaders["content-type"] || "audio/mpeg"}]`,
+        });
         return;
       }
 
-      const json: unknown = await res.json().catch(() => null);
+      const raw = await res.text().catch(() => "");
+      let json: unknown = null;
+      try {
+        json = JSON.parse(raw) as unknown;
+      } catch {
+        /* leave null and show the raw text in the inspector */
+      }
       /**
        * One reader for both credential paths.
        *
@@ -505,7 +595,18 @@ export function MediaTester({
       } else {
         setOutcome({ kind: "video", payload: json, urls: result.urls, ms });
       }
+      setCall({
+        ...record,
+        status: res.status,
+        latencyMs: ms,
+        responseHeaders,
+        responseBody: json ?? raw,
+      });
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setOutcome(null);
+        return;
+      }
       setOutcome({
         kind: "error",
         status: 0,
@@ -513,6 +614,7 @@ export function MediaTester({
         ms: Date.now() - started,
       });
     } finally {
+      abortRef.current = null;
       setBusy(false);
     }
   }
@@ -771,14 +873,40 @@ export function MediaTester({
           )}
         </div>
 
+        <details className="rounded-md border border-border px-3 py-2">
+          <summary className="cursor-pointer text-sm font-medium text-foreground">
+            {t("dashboard.models.media.extraParameters")}
+          </summary>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {t("dashboard.models.media.extraHint")}
+          </p>
+          <textarea
+            rows={2}
+            value={extraJson}
+            onChange={(e) => {
+              setExtraJson(e.target.value);
+              setExtraError(null);
+            }}
+            spellCheck={false}
+            placeholder='{"seed":42,"negative_prompt":"blurry"}'
+            className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+          />
+          {extraError && <p className="mt-1 text-xs text-destructive">{extraError}</p>}
+        </details>
+
         {/* The button and its reasons were on one line, so two hints and a
             button ended up shoulder to shoulder reading as one run-on line.
             The reasons belong under the button. */}
         <div className="space-y-2">
-          <div>
+          <div className="flex flex-wrap items-center gap-2">
             <Button onClick={run} disabled={!canRun}>
-              {busy ? labels.running : labels.run}
+              {labels.run}
             </Button>
+            {busy && (
+              <Button variant="outline" onClick={stopRun}>
+                {t("dashboard.models.gateway.stop")}
+              </Button>
+            )}
           </div>
           {/*
             The wait, made visible.
@@ -890,6 +1018,7 @@ export function MediaTester({
             )}
           </div>
         )}
+        {call && <CallInspector call={call} />}
           </>
         )}
     </div>

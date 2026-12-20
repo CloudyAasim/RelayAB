@@ -112,6 +112,12 @@ export interface AssistantSettingsView {
    * "do not think" at all.
    */
   thinkingType?: AssistantThinkingType | null;
+  /** Extra system instructions appended after the built-in prompt. */
+  systemPrompt?: string | null;
+  /** Extra headers sent to the user's own upstream. */
+  extraHeaders?: Record<string, string>;
+  /** Free-form fields merged into every Chat Completions request body. */
+  extraParams?: Record<string, unknown>;
   /** New conversations start with search on/off. Null means the default. */
   webSearchDefault?: boolean | null;
   /** Results per search; null means six. */
@@ -354,6 +360,17 @@ export function AssistantSettingsPanel({
   const [thinkingType, setThinkingType] = useState<AssistantThinkingType | null>(
     initial?.thinkingType ?? null,
   );
+  const [systemPrompt, setSystemPrompt] = useState(initial?.systemPrompt ?? "");
+  const [extraHeadersJson, setExtraHeadersJson] = useState(
+    initial?.extraHeaders && Object.keys(initial.extraHeaders).length > 0
+      ? JSON.stringify(initial.extraHeaders, null, 2)
+      : "",
+  );
+  const [extraParamsJson, setExtraParamsJson] = useState(
+    initial?.extraParams && Object.keys(initial.extraParams).length > 0
+      ? JSON.stringify(initial.extraParams, null, 2)
+      : "",
+  );
   const [webSearchDefault, setWebSearchDefault] = useState<boolean>(
     initial?.webSearchDefault ?? webSearch.defaultOn,
   );
@@ -488,6 +505,17 @@ export function AssistantSettingsPanel({
     setMaxOutputTokens(initial.maxOutputTokens ?? null);
     setTemperature(initial.temperature ?? null);
     setTopP(initial.topP ?? null);
+    setSystemPrompt(initial.systemPrompt ?? "");
+    setExtraHeadersJson(
+      initial.extraHeaders && Object.keys(initial.extraHeaders).length > 0
+        ? JSON.stringify(initial.extraHeaders, null, 2)
+        : "",
+    );
+    setExtraParamsJson(
+      initial.extraParams && Object.keys(initial.extraParams).length > 0
+        ? JSON.stringify(initial.extraParams, null, 2)
+        : "",
+    );
     setWebSearchDefault(initial.webSearchDefault ?? webSearch.defaultOn);
     setWebSearchLimit(initial.webSearchLimit ?? webSearch.limit);
     setSearchBaseUrl(initial.searchBaseUrl ?? webSearch.ownBaseUrl ?? "");
@@ -495,6 +523,40 @@ export function AssistantSettingsPanel({
     // fact, and re-seeding on every object identity would fight the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, seed]);
+
+  /**
+   * Parse one of the advanced JSON boxes. An empty box is `{}`; anything that
+   * is not a JSON object — or a header whose value could inject a line break —
+   * is refused here, before a request goes out.
+   */
+  function parseAdvancedJson(
+    raw: string,
+    kind: "headers" | "params",
+  ): { ok: true; value: Record<string, unknown> } | { ok: false; text: string } {
+    if (!raw.trim()) return { ok: true, value: {} };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return { ok: false, text: t("assistant.settings.jsonObjectInvalid") };
+    }
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return { ok: false, text: t("assistant.settings.jsonObjectInvalid") };
+    }
+    const value = parsed as Record<string, unknown>;
+    if (kind === "headers") {
+      for (const [name, headerValue] of Object.entries(value)) {
+        if (
+          typeof headerValue !== "string" ||
+          !/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(name) ||
+          /[\r\n]/.test(headerValue)
+        ) {
+          return { ok: false, text: t("assistant.settings.jsonHeadersInvalid") };
+        }
+      }
+    }
+    return { ok: true, value };
+  }
 
   /** Everything the form knows, in the shape the route takes. */
   function payload() {
@@ -514,6 +576,15 @@ export function AssistantSettingsPanel({
       topP,
       reasoningEffort,
       thinkingType,
+      systemPrompt: systemPrompt.trim() || null,
+      extraHeaders: (() => {
+        const parsed = parseAdvancedJson(extraHeadersJson, "headers");
+        return parsed.ok ? (parsed.value as Record<string, string>) : {};
+      })(),
+      extraParams: (() => {
+        const parsed = parseAdvancedJson(extraParamsJson, "params");
+        return parsed.ok ? parsed.value : {};
+      })(),
       // Sent explicitly rather than omitted when unchanged: the form is the
       // place the choice is made, and an omitted field means "leave the stored
       // value", which would make unchecking the box a no-op.
@@ -619,13 +690,22 @@ export function AssistantSettingsPanel({
       setMessage({ ok: false, text: t("assistant.settings.probeNeedsKey") });
       return;
     }
+    const headers = parseAdvancedJson(extraHeadersJson, "headers");
+    if (!headers.ok) {
+      setMessage({ ok: false, text: headers.text });
+      return;
+    }
     setBusy("probe");
     setMessage(null);
     try {
       const res = await fetch("/api/assistant/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ baseUrl: baseUrl.trim(), apiKey: apiKey.trim() }),
+        body: JSON.stringify({
+          baseUrl: baseUrl.trim(),
+          apiKey: apiKey.trim(),
+          ...(Object.keys(headers.value).length > 0 ? { extraHeaders: headers.value } : {}),
+        }),
       });
       const json = (await res.json().catch(() => null)) as
         | { data?: { probe?: { ok: boolean; models: string[]; status: number; error?: string } } }
@@ -706,6 +786,16 @@ export function AssistantSettingsPanel({
   }
 
   async function save() {
+    const headers = parseAdvancedJson(extraHeadersJson, "headers");
+    if (!headers.ok) {
+      setMessage({ ok: false, text: headers.text });
+      return;
+    }
+    const params = parseAdvancedJson(extraParamsJson, "params");
+    if (!params.ok) {
+      setMessage({ ok: false, text: params.text });
+      return;
+    }
     setBusy("save");
     setMessage(null);
     try {
@@ -1480,6 +1570,63 @@ export function AssistantSettingsPanel({
           )}
         </div>
 
+      </fieldset>
+
+      <fieldset className="space-y-3 border-t border-border pt-3">
+        <legend className="text-sm font-medium">{t("assistant.settings.requestAdvanced")}</legend>
+        <div className="space-y-1.5">
+          <label htmlFor="assistant-system-prompt" className="block text-sm font-medium text-foreground">
+            {t("assistant.settings.systemPrompt")}
+          </label>
+          <textarea
+            id="assistant-system-prompt"
+            name="systemPrompt"
+            rows={3}
+            value={systemPrompt}
+            onChange={(e) => setSystemPrompt(e.target.value)}
+            placeholder={t("assistant.settings.systemPromptPlaceholder")}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("assistant.settings.systemPromptHint")}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="assistant-extra-headers" className="block text-sm font-medium text-foreground">
+            {t("assistant.settings.extraHeaders")}
+          </label>
+          <textarea
+            id="assistant-extra-headers"
+            name="extraHeaders"
+            rows={2}
+            spellCheck={false}
+            value={extraHeadersJson}
+            onChange={(e) => setExtraHeadersJson(e.target.value)}
+            placeholder={t("assistant.settings.extraHeadersPlaceholder")}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("assistant.settings.extraHeadersHint")}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="assistant-extra-params" className="block text-sm font-medium text-foreground">
+            {t("assistant.settings.extraParams")}
+          </label>
+          <textarea
+            id="assistant-extra-params"
+            name="extraParams"
+            rows={2}
+            spellCheck={false}
+            value={extraParamsJson}
+            onChange={(e) => setExtraParamsJson(e.target.value)}
+            placeholder={t("assistant.settings.extraParamsPlaceholder")}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("assistant.settings.extraParamsHint")}
+          </p>
+        </div>
       </fieldset>
 
       {/*

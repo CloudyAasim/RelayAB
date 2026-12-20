@@ -208,7 +208,14 @@ const HISTORY_BUDGET_TOKENS = 24_000;
  * without being a tool result, so it cannot unpair a call and its answer.
  */
 async function summariseDropped(args: {
-  upstream: { model: string; baseUrl?: string; apiKey?: string; extraHeaders?: Record<string, string>; transport?: UpstreamTransport };
+  upstream: {
+    model: string;
+    baseUrl?: string;
+    apiKey?: string;
+    extraHeaders?: Record<string, string>;
+    extraParams?: Record<string, unknown>;
+    transport?: UpstreamTransport;
+  };
   dropped: Array<{ role: string; content: string }>;
   /** The reader's language: the memo is read by the assistant that continues. */
   locale?: Locale;
@@ -228,6 +235,7 @@ async function summariseDropped(args: {
       ...(args.upstream.baseUrl ? { baseUrl: args.upstream.baseUrl } : {}),
       ...(args.upstream.apiKey ? { apiKey: args.upstream.apiKey } : {}),
       ...(args.upstream.extraHeaders ? { extraHeaders: args.upstream.extraHeaders } : {}),
+      ...(args.upstream.extraParams ? { extraParams: args.upstream.extraParams } : {}),
       ...(args.upstream.transport ? { transport: args.upstream.transport } : {}),
       maxTokens: SUMMARY_MAX_TOKENS,
       // Without this the call has no deadline at all — see SUMMARY_TIMEOUT_MS.
@@ -515,6 +523,8 @@ export interface RunChatOptions {
    * setting.
    */
   modelParams?: AssistantModelParams;
+  /** Advanced request settings on the account path (no stored settings row). */
+  requestConfig?: import("./config").AssistantRequestConfig;
   thread: AssistantThread;
   message: string;
   /**
@@ -633,11 +643,13 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
     apiKey?: string;
     model: string;
     extraHeaders?: Record<string, string>;
+    extraParams?: Record<string, unknown>;
     transport?: UpstreamTransport;
     maxTokens?: number;
     temperature?: number;
     topP?: number;
     reasoningEffort?: AssistantReasoningEffort;
+    systemPrompt?: string;
   } =
     settings
       ? {
@@ -645,6 +657,10 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
           apiKey: decryptSecret(settings.encryptedApiKey),
           model: settings.model,
           ...(settings.extraHeaders ? { extraHeaders: settings.extraHeaders } : {}),
+          ...(settings.systemPrompt?.trim() ? { systemPrompt: settings.systemPrompt.trim() } : {}),
+          ...(settings.extraParams && Object.keys(settings.extraParams).length > 0
+            ? { extraParams: settings.extraParams }
+            : {}),
           // The caller's own model parameters. `!= null` so that a configured 0
           // — a legal temperature — is sent, and an unset one is not.
           ...(settings.maxOutputTokens != null ? { maxTokens: settings.maxOutputTokens } : {}),
@@ -668,6 +684,13 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
             // Same parameters, same rules, on the account path — read from one
             // builder so a 0 survives here exactly as it does above.
             ...modelParamsForRequest(opts.modelParams ?? EMPTY_PARAMS),
+            ...(opts.requestConfig?.systemPrompt?.trim()
+              ? { systemPrompt: opts.requestConfig.systemPrompt.trim() }
+              : {}),
+            ...(opts.requestConfig?.extraParams &&
+            Object.keys(opts.requestConfig.extraParams).length > 0
+              ? { extraParams: opts.requestConfig.extraParams }
+              : {}),
           }
         : { model: "" };
   const isAdmin = user.role === "admin";
@@ -742,6 +765,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
             ...(upstream.baseUrl ? { baseUrl: upstream.baseUrl } : {}),
             ...(upstream.apiKey ? { apiKey: upstream.apiKey } : {}),
             ...(upstream.extraHeaders ? { extraHeaders: upstream.extraHeaders } : {}),
+            ...(upstream.extraParams ? { extraParams: upstream.extraParams } : {}),
             ...(upstream.transport ? { transport: upstream.transport } : {}),
           },
           dropped,
@@ -752,7 +776,12 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
 
   const messages: ChatMessage[] = [
     // The prompt is the reader's language, so the answer is too.
-    { role: "system", content: systemPrompt(isAdmin, { webSearch }, opts.locale) },
+    {
+      role: "system",
+      content:
+        systemPrompt(isAdmin, { webSearch }, opts.locale) +
+        (upstream.systemPrompt ? `\n\n${upstream.systemPrompt}` : ""),
+    },
     ...(summary
       ? [{ role: "system" as const, content: summaryHeader(opts.locale) + summary }]
       : []),
@@ -813,6 +842,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
         ...(upstream.baseUrl ? { baseUrl: upstream.baseUrl } : {}),
         ...(upstream.apiKey ? { apiKey: upstream.apiKey } : {}),
         ...(upstream.extraHeaders ? { extraHeaders: upstream.extraHeaders } : {}),
+        ...(upstream.extraParams ? { extraParams: upstream.extraParams } : {}),
         ...(upstream.transport ? { transport: upstream.transport } : {}),
         messages,
         tools,

@@ -134,6 +134,8 @@ export interface CallModelOptions {
    * wanted. Sent nested, as the vendors that accept it spell it.
    */
   thinkingType?: string;
+  /** Free-form request fields merged into the body before the typed ones. */
+  extraParams?: Record<string, unknown>;
   /**
    * Replaces the HTTP call. `baseUrl` and `apiKey` are then unused, which is why
    * the account path can leave them unset rather than pass a placeholder.
@@ -214,6 +216,7 @@ export async function callAssistantModel(opts: CallModelOptions): Promise<Upstre
   };
 
   const body = {
+    ...(opts.extraParams ?? {}),
     model: opts.model,
     messages: opts.messages,
     stream: true,

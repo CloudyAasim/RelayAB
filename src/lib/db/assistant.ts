@@ -70,6 +70,10 @@ export interface SaveAssistantSettingsInput {
   accountModel?: string | null;
   protocol?: AssistantSettings["protocol"];
   extraHeaders?: Record<string, string>;
+  /** Extra system instructions; `null` clears them. */
+  systemPrompt?: string | null;
+  /** Extra request fields; `null` clears them back to `{}`. */
+  extraParams?: Record<string, unknown> | null;
   /**
    * The model's own parameters. `null` clears a stored value; `undefined`
    * leaves it alone.
@@ -186,6 +190,18 @@ export async function saveAssistantSettings(
     accountModel: input.accountModel === undefined ? (existing?.accountModel ?? null) : input.accountModel,
     protocol: input.protocol ?? existing?.protocol ?? "openai",
     extraHeaders: input.extraHeaders ?? existing?.extraHeaders ?? {},
+    systemPrompt:
+      input.systemPrompt === undefined
+        ? (existing?.systemPrompt ?? null)
+        : input.systemPrompt === null
+          ? null
+          : input.systemPrompt.trim() || null,
+    extraParams:
+      input.extraParams === undefined
+        ? (existing?.extraParams ?? {})
+        : input.extraParams === null
+          ? {}
+          : input.extraParams,
     // `??` and not `||`: 0 is a legal temperature, and `||` would turn it
     // into the previous value.
     contextLength: pick(input.contextLength, existing?.contextLength),
@@ -240,11 +256,12 @@ export async function saveAssistantSettings(
   run(
     `INSERT INTO assistant_settings
        (user_id, base_url, encrypted_api_key, model, credential_mode, account_model,
-        protocol, extra_headers, context_length, max_output_tokens, temperature, top_p,
+        protocol, extra_headers, system_prompt, extra_params,
+        context_length, max_output_tokens, temperature, top_p,
         reasoning_effort, thinking_type, web_search_default, web_search_limit,
         search_base_url, encrypted_search_api_key, search_source, search_service_id,
         created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(user_id) DO UPDATE SET
        base_url = excluded.base_url,
        encrypted_api_key = excluded.encrypted_api_key,
@@ -253,6 +270,8 @@ export async function saveAssistantSettings(
        account_model = excluded.account_model,
        protocol = excluded.protocol,
        extra_headers = excluded.extra_headers,
+       system_prompt = excluded.system_prompt,
+       extra_params = excluded.extra_params,
        context_length = excluded.context_length,
        max_output_tokens = excluded.max_output_tokens,
        temperature = excluded.temperature,
@@ -275,6 +294,8 @@ export async function saveAssistantSettings(
       row.accountModel,
       row.protocol,
       JSON.stringify(row.extraHeaders),
+      row.systemPrompt ?? null,
+      JSON.stringify(row.extraParams ?? {}),
       row.contextLength ?? null,
       row.maxOutputTokens ?? null,
       row.temperature ?? null,

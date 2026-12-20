@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { CallInspector, type CallRecord } from "./CallInspector";
 
 export interface SearchTestLabels {
   title: string;
@@ -149,6 +150,7 @@ export function SearchTester({
   const [view, setView] = useState<"list" | "markdown">("list");
   const [copied, setCopied] = useState(false);
   const [latency, setLatency] = useState<number | null>(null);
+  const [call, setCall] = useState<CallRecord | null>(null);
 
   const available = Boolean(backendName);
 
@@ -157,15 +159,30 @@ export function SearchTester({
     setTesting(true);
     setError(null);
     setTest(null);
+    setCall(null);
+    const body = { query, limit: Number(limit) || 6, ...(service ? { service } : {}) };
+    const headers = { "Content-Type": "application/json" };
+    const started = Date.now();
     try {
       const res = await fetch("/api/admin/search/test", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, limit: Number(limit) || 6, ...(service ? { service } : {}) }),
+        headers,
+        body: JSON.stringify(body),
       });
+      const responseHeaders = Object.fromEntries(res.headers.entries());
       const data = (await res.json().catch(() => null)) as
         | { ok: boolean; data?: TestResult; error?: { code?: string; message?: string } }
         | null;
+      setCall({
+        method: "POST",
+        url: "/api/admin/search/test",
+        headers,
+        body,
+        status: res.status,
+        latencyMs: data?.data?.latencyMs ?? Date.now() - started,
+        responseHeaders,
+        responseBody: data,
+      });
       if (!data?.ok || !data.data) {
         setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? labels.failed));
         return;
@@ -185,20 +202,40 @@ export function SearchTester({
     setError(null);
     setRaw(null);
     setLatency(null);
+    setCall(null);
+    const body = { query, limit: Math.min(Number(limit) || 6, OWN_SEARCH_MAX) };
+    const headers = {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${relayKey.trim()}`,
+    };
     const started = Date.now();
     try {
       const res = await fetch("/v1/search", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${relayKey.trim()}`,
-        },
-        body: JSON.stringify({ query, limit: Math.min(Number(limit) || 6, OWN_SEARCH_MAX) }),
+        headers,
+        body: JSON.stringify(body),
       });
-      const body = await res.json().catch(() => null);
+      const responseHeaders = Object.fromEntries(res.headers.entries());
+      const rawText = await res.text().catch(() => "");
+      let responseBody: unknown = rawText;
+      try {
+        responseBody = JSON.parse(rawText);
+      } catch {
+        /* non-JSON failure body */
+      }
       setLatency(Date.now() - started);
+      setCall({
+        method: "POST",
+        url: "/v1/search",
+        headers,
+        body,
+        status: res.status,
+        latencyMs: Date.now() - started,
+        responseHeaders,
+        responseBody,
+      });
       if (!res.ok) {
-        const err = (body as { error?: { code?: string; message?: string } } | null)?.error;
+        const err = (responseBody as { error?: { code?: string; message?: string } } | null)?.error;
         // `rate_limited` here is the search backend throttling us, not someone
         // guessing a password: the sign-in sentence ("too many failed attempts")
         // would accuse the operator of something they did not do, so the
@@ -210,7 +247,7 @@ export function SearchTester({
         );
         return;
       }
-      setRaw(body);
+      setRaw(responseBody);
     } catch {
       setError(t("common.networkError"));
     } finally {
@@ -415,6 +452,8 @@ export function SearchTester({
           </pre>
         </div>
       )}
+
+      {call && <CallInspector call={call} />}
     </div>
   );
 

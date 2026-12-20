@@ -44,6 +44,10 @@ export const AssistantSettingsSchema = z.object({
   protocol: AssistantProtocolSchema.default("openai"),
   /** Extra headers some gateways require (e.g. an OpenAI org id). Never the key. */
   extraHeaders: z.record(z.string(), z.string()).default({}),
+  /** Extra system instructions appended after the built-in prompt. */
+  systemPrompt: z.string().max(8000).nullable().optional(),
+  /** Free-form request fields merged into every Chat Completions body. */
+  extraParams: z.record(z.string(), z.unknown()).optional(),
   /**
    * The model's own parameters, all optional.
    *
@@ -283,6 +287,8 @@ export function rowToAssistantSettings(row: Record<string, unknown>): AssistantS
     accountModel: (row.account_model as string | null) ?? null,
     protocol: row.protocol,
     extraHeaders: parseJson(row.extra_headers, {}),
+    systemPrompt: (row.system_prompt as string | null) ?? null,
+    extraParams: parseJson(row.extra_params, {}),
     // Passed through as null rather than coerced: absent and 0 are different
     // for `temperature`, and only one of them is a number the upstream wants.
     contextLength: (row.context_length as number | null) ?? null,

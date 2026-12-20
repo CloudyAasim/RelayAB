@@ -37,6 +37,8 @@ const BodySchema = z.object({
    */
   parameters: z.record(z.string(), z.unknown()).optional(),
   maxTokens: z.number().int().positive().max(100_000).optional(),
+  /** Read the answer as an SSE stream instead of one buffered JSON response. */
+  stream: z.boolean().optional(),
   /**
    * The conversation to send, when the page is testing a multi-turn chat.
    *
@@ -47,8 +49,10 @@ const BodySchema = z.object({
   messages: z
     .array(
       z.object({
-        role: z.enum(["system", "user", "assistant"]),
+        role: z.enum(["system", "user", "assistant", "tool"]),
         content: z.string().max(20_000),
+        name: z.string().max(200).optional(),
+        tool_call_id: z.string().max(200).optional(),
       }),
     )
     .max(50)
@@ -72,6 +76,22 @@ const BodySchema = z.object({
  * Completions and Responses, the tester explained the answer with the *other*
  * interface's rule, reporting drops and clamps that had not happened.
  */
+
+/**
+ * Add the tester's default output cap only when the request did not already
+ * choose one. Overwriting an explicit `max_tokens` / `max_completion_tokens`
+ * with the default made the panel report a value the caller never asked for.
+ */
+function withDefaultMaxTokens(
+  parameters: Record<string, unknown>,
+  maxTokens: number,
+): Record<string, unknown> {
+  if (parameters.max_tokens !== undefined || parameters.max_completion_tokens !== undefined) {
+    return { ...parameters };
+  }
+  return { ...parameters, max_tokens: maxTokens };
+}
+
 async function explainParameters(
   model: string,
   parameters: Record<string, unknown>,
@@ -93,7 +113,7 @@ async function explainParameters(
   if (openai.length === 0) {
     const all = await findProvidersForModel(model);
     return {
-      applied: { ...parameters, max_tokens: maxTokens },
+      applied: withDefaultMaxTokens(parameters, maxTokens),
       decisions: [],
       governedBy: null,
       unavailable: {
@@ -106,7 +126,7 @@ async function explainParameters(
   const provider = openai[0];
   const spec = specForSurface(readTextSpecs(provider), "openai-chat");
   const { body, decisions } = applyParameterPolicy(
-    { ...parameters, max_tokens: maxTokens },
+    withDefaultMaxTokens(parameters, maxTokens),
     spec ?? undefined,
   );
   return {
@@ -213,23 +233,25 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  const wantsStream = parsed.data.stream === true;
+  const messages =
+    parsed.data.messages && parsed.data.messages.length > 0
+      ? parsed.data.messages
+      : [
+          {
+            role: "user" as const,
+            content:
+              parsed.data.prompt && parsed.data.prompt.trim()
+                ? parsed.data.prompt
+                : "用一句话介绍你自己。",
+          },
+        ];
   const result = await proxyChatCompletion({
     req: {
       ...explained.applied,
       model: parsed.data.model,
-      messages:
-        parsed.data.messages && parsed.data.messages.length > 0
-          ? parsed.data.messages
-          : [
-              {
-                role: "user",
-                content:
-                  parsed.data.prompt && parsed.data.prompt.trim()
-                    ? parsed.data.prompt
-                    : "用一句话介绍你自己。",
-              },
-            ],
-      stream: false,
+      messages,
+      stream: wantsStream,
     } as never,
     apiKey: credential.account.apiKey,
     user: credential.account.user,
@@ -248,23 +270,81 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  const meta = {
+    type: "meta" as const,
+    via: "account" as const,
+    httpStatus: result.status,
+    // The parameters, before and after, so a tester can see the difference
+    // the operator's protocol made rather than inferring it from the answer.
+    // `governedBy` names the rule that decided: a provider can carry one per
+    // interface, and without this the panel cannot say which one it is showing.
+    parametersAsked: asked,
+    parametersSent: explained.applied,
+    parameterDecisions: explained.decisions,
+    governedBy: explained.governedBy,
+  };
+
+  if (wantsStream && result.body) {
+    const upstream = result.body;
+    const encoder = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        controller.enqueue(encoder.encode(`event: meta\ndata: ${JSON.stringify(meta)}\n\n`));
+        const reader = upstream.getReader();
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) {
+              controller.close();
+              return;
+            }
+            if (value) controller.enqueue(value);
+          }
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+    });
+    return new Response(body, {
+      status: 200,
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
+  }
+
   const data = result.data as {
-    choices?: Array<{ message?: { content?: string }; finish_reason?: string }>;
-    usage?: { total_tokens?: number };
+    choices?: Array<{
+      message?: {
+        content?: string;
+        reasoning_content?: string;
+        reasoning?: string;
+        tool_calls?: unknown[];
+      };
+      finish_reason?: string;
+    }>;
+    usage?: {
+      prompt_tokens?: number;
+      completion_tokens?: number;
+      total_tokens?: number;
+    };
   };
   return NextResponse.json({
     ok: true,
     data: {
-      via: "account",
-      httpStatus: result.status,
+      ...meta,
       latencyMs,
       finishReason: data.choices?.[0]?.finish_reason ?? null,
       totalTokens: data.usage?.total_tokens ?? null,
-      answer: (data.choices?.[0]?.message?.content ?? "").slice(0, 4000),
-      // The parameters, before and after, so a tester can see the difference
-      // the operator's protocol made rather than inferring it from the answer.
-      // `governedBy` names the rule that decided: a provider can carry one per
-      // interface, and without this the panel cannot say which one it is showing.
+      usage: data.usage ?? null,
+      answer: (data.choices?.[0]?.message?.content ?? "").slice(0, 20_000),
+      reasoning:
+        data.choices?.[0]?.message?.reasoning_content ??
+        data.choices?.[0]?.message?.reasoning ??
+        null,
+      toolCalls: data.choices?.[0]?.message?.tool_calls ?? null,
       parametersAsked: asked,
       parametersSent: explained.applied,
       parameterDecisions: explained.decisions,

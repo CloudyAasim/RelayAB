@@ -61,6 +61,8 @@ const BodySchema = z.object({
   // A string here would be silently dropped by the spec's `$.speed` lookup, so
   // it is refused up front rather than synthesised at the wrong rate.
   speed: z.number().min(0.25).max(4).optional(),
+  /** Free-form fields merged into the spec's `extra` slot (negative_prompt, seed, …). */
+  extra: z.record(z.string(), z.unknown()).optional(),
 });
 
 /** The fields a multipart transcription carries, read the way the public route reads them. */
@@ -287,7 +289,7 @@ async function runJsonMedia(
     ...(data.size ? { size: data.size } : {}),
     // The vendor-mandated extras are carried through as the routes do, so the
     // same spec decides what they mean rather than this route guessing.
-    extra: data,
+    extra: { ...(data.extra ?? {}), ...data },
   };
   return executeMediaRequest({
     capability: capability as MediaCapability,

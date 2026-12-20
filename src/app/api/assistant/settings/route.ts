@@ -50,6 +50,10 @@ const PutSchema = z.object({
   accountModel: z.string().max(200).nullable().optional(),
   protocol: z.enum(["openai"]).optional(),
   extraHeaders: z.record(z.string(), z.string()).optional(),
+  /** Extra system instructions appended after the built-in prompt. */
+  systemPrompt: z.string().max(8000).nullable().optional(),
+  /** Free-form request fields merged into every Chat Completions body. */
+  extraParams: z.record(z.string(), z.unknown()).nullable().optional(),
   // Nullable, not optional-and-defaulted: an empty box sends `null` and has
   // to mean "stop sending this". Optional alone would make clearing the box
   // a no-op, and a stored temperature would outlive the form that set it.
@@ -153,6 +157,30 @@ export async function PUT(req: Request): Promise<Response> {
   }
 
   const data = parsed.data;
+  // Header values go on the wire verbatim; a newline would let one header
+  // inject another, and a non-token name is refused by every HTTP client.
+  if (data.extraHeaders) {
+    for (const [name, value] of Object.entries(data.extraHeaders)) {
+      if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(name) || /[\r\n]/.test(value)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: {
+              code: "bad_headers",
+              message: "请求头名称不合法，或值包含换行。",
+            },
+          },
+          { status: 400 },
+        );
+      }
+    }
+  }
+  if (data.extraParams && JSON.stringify(data.extraParams).length > 16_000) {
+    return NextResponse.json(
+      { ok: false, error: { code: "bad_params", message: "额外请求参数过大（上限 16KB）。" } },
+      { status: 400 },
+    );
+  }
   const existing = await getAssistantSettings(me.id);
   const mode = data.credentialMode === undefined ? (existing?.credentialMode ?? null) : data.credentialMode;
 

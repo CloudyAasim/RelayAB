@@ -31,6 +31,7 @@ import { EndpointLine } from "@/components/ui/EndpointLine";
 import { CredentialChoice, type Mode } from "@/lib/assistant/CredentialPanel";
 import { CustomModelProbe } from "./CustomModelProbe";
 import type { RawRequestLabels } from "./RawRequestPanel";
+import { CallInspector, type CallRecord } from "./CallInspector";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import type { TFunction } from "@/lib/i18n/types";
@@ -99,6 +100,58 @@ interface Props {
 
 type ConfigMode = "account" | "key" | "other";
 
+interface UsageMetrics {
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  total_tokens?: number;
+  prompt?: number;
+  completion?: number;
+  total?: number;
+}
+
+interface Turn {
+  role: "user" | "assistant";
+  content: string;
+  reasoning?: string;
+}
+
+interface AccountTestResponse {
+  ok?: boolean;
+  data?: {
+    answer?: string;
+    reasoning?: string | null;
+    toolCalls?: unknown;
+    latencyMs?: number;
+    totalTokens?: number | null;
+    usage?: UsageMetrics | null;
+    finishReason?: string | null;
+    parameterDecisions?: Array<{ name: string; action: string; note?: string }>;
+    governedBy?: string | null;
+  };
+  error?: { code?: string; message?: string };
+}
+
+interface ChatCompletionResponse {
+  choices?: Array<{
+    message?: {
+      content?: string | null;
+      reasoning_content?: string | null;
+      reasoning?: string | null;
+      tool_calls?: unknown;
+    };
+    finish_reason?: string | null;
+  }>;
+  usage?: UsageMetrics;
+  error?: { code?: string; message?: string };
+}
+
+interface ToolCallDelta {
+  index?: number;
+  id?: string;
+  type?: string;
+  function?: { name?: string; arguments?: string };
+}
+
 /**
  * A gateway refusal, in a sentence.
  *
@@ -124,6 +177,28 @@ function readableError(t: TFunction, status: number, body: string): string {
   return `${status} ${body.slice(0, 400)}`;
 }
 
+function mergeToolCalls(current: ToolCallDelta[], incoming: ToolCallDelta[]): ToolCallDelta[] {
+  const next = current.map((call) => ({ ...call, function: { ...(call.function ?? {}) } }));
+  for (const delta of incoming) {
+    const index = delta.index ?? next.length;
+    const existing = next[index] ?? { index, function: {} };
+    const fn = existing.function ?? {};
+    next[index] = {
+      ...existing,
+      ...(delta.id ? { id: delta.id } : {}),
+      ...(delta.type ? { type: delta.type } : {}),
+      function: {
+        ...fn,
+        ...(delta.function?.name ? { name: delta.function.name } : {}),
+        ...(delta.function?.arguments
+          ? { arguments: (fn.arguments ?? "") + delta.function.arguments }
+          : {}),
+      },
+    };
+  }
+  return next;
+}
+
 export function ModelTester({
   apiBase,
   chatModels,
@@ -139,19 +214,31 @@ export function ModelTester({
   const [model, setModel] = useState(chatModels[0] ?? "");
   const [prompt, setPrompt] = useState("");
   const [system, setSystem] = useState("");
-  const [turns, setTurns] = useState<Array<{ role: "user" | "assistant"; content: string }>>([]);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [answer, setAnswer] = useState("");
+  const [reasoning, setReasoning] = useState("");
+  const [toolCalls, setToolCalls] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [latency, setLatency] = useState<number | null>(null);
+  const [ttft, setTtft] = useState<number | null>(null);
+  const [usage, setUsage] = useState<UsageMetrics | null>(null);
+  const [finishReason, setFinishReason] = useState<string | null>(null);
   const [paramsOpen, setParamsOpen] = useState(false);
   const [effort, setEffort] = useState<"" | "low" | "medium" | "high">("");
   const [thinking, setThinking] = useState<"" | "enabled" | "disabled">("");
   const [params, setParams] = useState<Record<string, string>>({});
   const [extraJson, setExtraJson] = useState("");
   const [extraError, setExtraError] = useState<string | null>(null);
+  const [stream, setStream] = useState(true);
+  const [responseFormat, setResponseFormat] = useState<"" | "json_object" | "text">("");
+  const [messagesJson, setMessagesJson] = useState("");
+  const [messagesJsonError, setMessagesJsonError] = useState<string | null>(null);
   const [decisions, setDecisions] = useState<Array<{ name: string; action: string; note?: string }>>([]);
   const [governedBy, setGovernedBy] = useState<string | null>(null);
+  const [call, setCall] = useState<CallRecord | null>(null);
+  const [modelsBusy, setModelsBusy] = useState(false);
+  const [modelsNote, setModelsNote] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   const setParam = (key: string, value: string) =>
@@ -163,7 +250,11 @@ export function ModelTester({
     });
 
   const paramCount =
-    Object.keys(params).length + (extraJson.trim() ? 1 : 0) + (effort ? 1 : 0) + (thinking ? 1 : 0);
+    Object.keys(params).length +
+    (extraJson.trim() ? 1 : 0) +
+    (effort ? 1 : 0) +
+    (thinking ? 1 : 0) +
+    (responseFormat ? 1 : 0);
 
   /**
    * Numbers go as numbers.
@@ -187,8 +278,26 @@ export function ModelTester({
       const trimmed = v.trim();
       value[k] = NUMERIC.has(k) && trimmed !== "" && Number.isFinite(Number(trimmed)) ? Number(trimmed) : trimmed;
     }
+    if (params.stop !== undefined) {
+      const rawStop = params.stop.trim();
+      if (/^\[/.test(rawStop)) {
+        try {
+          const parsed = JSON.parse(rawStop) as unknown;
+          if (Array.isArray(parsed) && parsed.every((item) => typeof item === "string")) {
+            value.stop = parsed;
+          } else {
+            return { ok: false, message: t("dashboard.models.tester.stopParseError") };
+          }
+        } catch {
+          return { ok: false, message: t("dashboard.models.tester.stopParseError") };
+        }
+      } else {
+        value.stop = rawStop;
+      }
+    }
     if (effort) value.reasoning_effort = effort;
     if (thinking) value.thinking = { type: thinking };
+    if (responseFormat) value.response_format = { type: responseFormat };
     if (extraJson.trim()) {
       let parsed: unknown;
       try {
@@ -215,9 +324,9 @@ export function ModelTester({
 
   const canSend = Boolean(
     model &&
-      prompt.trim() &&
       !busy &&
-      (configMode === "account" || (configMode === "key" && relayKey.trim())),
+      (configMode === "account" || (configMode === "key" && relayKey.trim())) &&
+      (prompt.trim() || messagesJson.trim()),
   );
 
   const stop = useCallback(() => {
@@ -225,6 +334,38 @@ export function ModelTester({
     abortRef.current = null;
     setBusy(false);
   }, []);
+
+  async function fetchModels() {
+    if (!relayKey.trim() || modelsBusy) return;
+    setModelsBusy(true);
+    setModelsNote(null);
+    try {
+      const res = await fetch(`${base}/v1/models`, {
+        headers: { Authorization: `Bearer ${relayKey.trim()}` },
+      });
+      const text = await res.text().catch(() => "");
+      if (!res.ok) {
+        setModelsNote(
+          t("dashboard.models.tester.fetchModelsFailed", {
+            reason: readableError(t, res.status, text),
+          }),
+        );
+        return;
+      }
+      const json = JSON.parse(text) as { data?: Array<{ id?: string }> };
+      const ids = (json.data ?? []).map((row) => row.id).filter((id): id is string => Boolean(id));
+      onFetched?.(ids);
+      setModelsNote(t("dashboard.models.tester.modelsFetched", { n: String(ids.length) }));
+    } catch (err) {
+      setModelsNote(
+        t("dashboard.models.tester.fetchModelsFailed", {
+          reason: err instanceof Error ? err.message : String(err),
+        }),
+      );
+    } finally {
+      setModelsBusy(false);
+    }
+  }
 
   async function send() {
     if (!canSend) return;
@@ -234,20 +375,53 @@ export function ModelTester({
       setParamsOpen(true);
       return;
     }
+    let overrideMessages: Array<Record<string, unknown>> | null = null;
+    if (messagesJson.trim()) {
+      try {
+        const parsed = JSON.parse(messagesJson) as unknown;
+        if (
+          !Array.isArray(parsed) ||
+          parsed.length === 0 ||
+          !parsed.every(
+            (row) =>
+              typeof row === "object" &&
+              row !== null &&
+              typeof (row as { role?: unknown }).role === "string" &&
+              "content" in row,
+          )
+        ) {
+          throw new Error("invalid");
+        }
+        overrideMessages = parsed as Array<Record<string, unknown>>;
+      } catch {
+        setMessagesJsonError(t("dashboard.models.tester.messagesJsonInvalid"));
+        return;
+      }
+    }
+    setMessagesJsonError(null);
     setExtraError(null);
     setBusy(true);
     setError(null);
     setAnswer("");
+    setReasoning("");
+    setToolCalls(null);
     setLatency(null);
+    setTtft(null);
+    setUsage(null);
+    setFinishReason(null);
     setDecisions([]);
+    setGovernedBy(null);
+    setCall(null);
     const started = Date.now();
 
     const userMessage = { role: "user" as const, content: prompt.trim() };
-    const history = [
-      ...(system.trim() ? [{ role: "system" as const, content: system.trim() }] : []),
-      ...turns,
-      userMessage,
-    ];
+    const history = overrideMessages
+      ? overrideMessages
+      : [
+          ...(system.trim() ? [{ role: "system" as const, content: system.trim() }] : []),
+          ...turns.map(({ role, content }) => ({ role, content })),
+          ...(prompt.trim() ? [userMessage] : []),
+        ];
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -257,56 +431,210 @@ export function ModelTester({
       // server. Key path: the browser calls the public route itself, which is
       // what makes it evidence that the route works.
       if (configMode === "account") {
+        const requestBody = { model, messages: history, parameters: built.value, stream };
+        const requestHeaders = { "Content-Type": "application/json" };
         const res = await fetch("/api/assistant/test-model", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ model, messages: history, parameters: built.value }),
+          headers: requestHeaders,
+          body: JSON.stringify(requestBody),
           signal: controller.signal,
         });
-        const json = (await res.json().catch(() => null)) as {
-          ok?: boolean;
-          data?: {
-            answer?: string;
-            latencyMs?: number;
-            totalTokens?: number | null;
-            parameterDecisions?: Array<{ name: string; action: string; note?: string }>;
-            governedBy?: string | null;
-          };
-          error?: { code?: string; message?: string };
-        } | null;
-        if (!res.ok || !json?.ok) {
-          setError(
-            apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
-          );
+
+        if (!res.ok || !res.headers.get("content-type")?.includes("text/event-stream")) {
+          const text = await res.text().catch(() => "");
+          let json: AccountTestResponse | null = null;
+          try {
+            json = JSON.parse(text) as AccountTestResponse;
+          } catch {
+            /* non-JSON failure body */
+          }
+          const responseHeaders = Object.fromEntries(res.headers.entries());
+          if (!res.ok || !json?.ok) {
+            setError(
+              apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+            );
+            setCall({
+              method: "POST",
+              url: "/api/assistant/test-model",
+              headers: requestHeaders,
+              body: requestBody,
+              status: res.status,
+              responseHeaders,
+              responseBody: json ?? text,
+            });
+            return;
+          }
+          const accountAnswer = json.data?.answer ?? "";
+          const accountReasoning = json.data?.reasoning ?? "";
+          setAnswer(accountAnswer);
+          setReasoning(accountReasoning);
+          setToolCalls(json.data?.toolCalls ?? null);
+          if (accountAnswer || accountReasoning) {
+            setTurns((prev) => [
+              ...prev,
+              ...(overrideMessages
+                ? []
+                : prompt.trim()
+                  ? [userMessage]
+                  : []),
+              {
+                role: "assistant",
+                content: accountAnswer,
+                ...(accountReasoning ? { reasoning: accountReasoning } : {}),
+              },
+            ]);
+          }
+          if (!overrideMessages) {
+            setPrompt("");
+            setAnswer("");
+            setReasoning("");
+          }
+          setLatency(json.data?.latencyMs ?? Date.now() - started);
+          setUsage(json.data?.usage ?? null);
+          setFinishReason(json.data?.finishReason ?? null);
+          setDecisions(json.data?.parameterDecisions ?? []);
+          // Which interface's rule explained the request. A provider carries one
+          // rule per interface, and the test goes out through Chat Completions —
+          // without this the panel cannot say which rule it is reporting.
+          setGovernedBy(json.data?.governedBy ?? null);
+          setCall({
+            method: "POST",
+            url: "/api/assistant/test-model",
+            headers: requestHeaders,
+            body: requestBody,
+            status: res.status,
+            latencyMs: json.data?.latencyMs ?? Date.now() - started,
+            responseHeaders,
+            responseBody: json,
+          });
           return;
         }
-        const accountAnswer = json.data?.answer ?? "";
-        setAnswer(accountAnswer);
-        setTurns((prev) => [...prev, userMessage, { role: "assistant", content: accountAnswer }]);
-        setPrompt("");
-        setLatency(json.data?.latencyMs ?? Date.now() - started);
-        setDecisions(json.data?.parameterDecisions ?? []);
-        // Which interface's rule explained the request. A provider carries one
-        // rule per interface, and the test goes out through Chat Completions —
-        // without this the panel cannot say which rule it is reporting.
-        setGovernedBy(json.data?.governedBy ?? null);
+
+        // Streaming account path: a `meta` event carries the protocol's
+        // decisions, then ordinary Chat Completions SSE chunks follow.
+        const responseHeaders = Object.fromEntries(res.headers.entries());
+        const reader = res.body!.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let text = "";
+        let thought = "";
+        let calls: ToolCallDelta[] = [];
+        let firstTokenAt: number | null = null;
+        let raw = "";
+        let streamUsage: UsageMetrics | null = null;
+        let streamFinish: string | null = null;
+
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const piece = decoder.decode(value, { stream: true });
+          raw += piece;
+          buffer += piece;
+          let at = buffer.indexOf("\n");
+          while (at !== -1) {
+            const line = buffer.slice(0, at).trim();
+            buffer = buffer.slice(at + 1);
+            at = buffer.indexOf("\n");
+            if (!line.startsWith("data:")) continue;
+            const data = line.slice(5).trim();
+            if (!data || data === "[DONE]") continue;
+            try {
+              const chunk = JSON.parse(data) as {
+                type?: string;
+                parameterDecisions?: Array<{ name: string; action: string; note?: string }>;
+                governedBy?: string | null;
+                usage?: UsageMetrics;
+                choices?: Array<{
+                  delta?: {
+                    content?: string | null;
+                    reasoning_content?: string | null;
+                    reasoning?: string | null;
+                    tool_calls?: ToolCallDelta[];
+                  };
+                  finish_reason?: string | null;
+                }>;
+              };
+              if (chunk.type === "meta") {
+                setDecisions(chunk.parameterDecisions ?? []);
+                setGovernedBy(chunk.governedBy ?? null);
+                continue;
+              }
+              const choice = chunk.choices?.[0];
+              const delta = choice?.delta;
+              const contentDelta = delta?.content;
+              const reasoningDelta = delta?.reasoning_content ?? delta?.reasoning;
+              if ((contentDelta || reasoningDelta) && firstTokenAt === null) {
+                firstTokenAt = Date.now();
+                setTtft(firstTokenAt - started);
+              }
+              if (contentDelta) {
+                text += contentDelta;
+                setAnswer(text);
+              }
+              if (reasoningDelta) {
+                thought += reasoningDelta;
+                setReasoning(thought);
+              }
+              if (delta?.tool_calls) {
+                calls = mergeToolCalls(calls, delta.tool_calls);
+                setToolCalls(calls);
+              }
+              if (choice?.finish_reason) {
+                streamFinish = choice.finish_reason;
+                setFinishReason(streamFinish);
+              }
+              if (chunk.usage) {
+                streamUsage = chunk.usage;
+                setUsage(streamUsage);
+              }
+            } catch {
+              // A keep-alive or partial line is not a failure; the next chunk
+              // carries the real payload.
+            }
+          }
+        }
+        const elapsed = Date.now() - started;
+        setLatency(elapsed);
+        if (!overrideMessages && (text || thought)) {
+          setTurns((prev) => [
+            ...prev,
+            ...(prompt.trim() ? [userMessage] : []),
+            { role: "assistant", content: text, ...(thought ? { reasoning: thought } : {}) },
+          ]);
+          setPrompt("");
+          setAnswer("");
+          setReasoning("");
+        }
+        setCall({
+          method: "POST",
+          url: "/api/assistant/test-model",
+          headers: requestHeaders,
+          body: requestBody,
+          status: res.status,
+          latencyMs: elapsed,
+          responseHeaders,
+          responseBody: raw,
+        });
         return;
       }
 
+      const requestBody = {
+        ...built.value,
+        model,
+        messages: history,
+        stream,
+      };
+      const requestHeaders = {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${relayKey.trim()}`,
+      };
       const res = await fetch(`${base}/v1/chat/completions`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${relayKey.trim()}`,
-        },
-        body: JSON.stringify({
-          ...built.value,
-          model,
-          messages: history,
-          stream: true,
-        }),
+        headers: requestHeaders,
+        body: JSON.stringify(requestBody),
         signal: controller.signal,
       });
+      const responseHeaders = Object.fromEntries(res.headers.entries());
 
       if (!res.ok || !res.body) {
         // A typed model makes `403 model_not_allowed` a reachable outcome, and
@@ -314,6 +642,62 @@ export function ModelTester({
         // is the answer, just not phrased for whoever is reading it.
         const text = await res.text().catch(() => "");
         setError(readableError(t, res.status, text));
+        setCall({
+          method: "POST",
+          url: `${base}/v1/chat/completions`,
+          headers: requestHeaders,
+          body: requestBody,
+          status: res.status,
+          responseHeaders,
+          responseBody: text,
+        });
+        return;
+      }
+
+      if (!stream) {
+        const raw = await res.text().catch(() => "");
+        let json: ChatCompletionResponse | null = null;
+        try {
+          json = JSON.parse(raw) as ChatCompletionResponse;
+        } catch {
+          setError(raw.slice(0, 400));
+          return;
+        }
+        if (json?.error) {
+          setError(readableError(t, res.status, raw));
+        }
+        const message = json?.choices?.[0]?.message;
+        const text = message?.content ?? "";
+        const thought = message?.reasoning_content ?? message?.reasoning ?? "";
+        const elapsed = Date.now() - started;
+        setLatency(elapsed);
+        setAnswer(text);
+        setReasoning(thought);
+        setToolCalls(message?.tool_calls ?? null);
+        setUsage(json?.usage ?? null);
+        setFinishReason(json?.choices?.[0]?.finish_reason ?? null);
+        if (!json?.error) {
+          setTurns((prev) => [
+            ...prev,
+            ...(overrideMessages ? [] : prompt.trim() ? [userMessage] : []),
+            { role: "assistant", content: text, ...(thought ? { reasoning: thought } : {}) },
+          ]);
+          if (!overrideMessages) {
+            setPrompt("");
+            setAnswer("");
+            setReasoning("");
+          }
+        }
+        setCall({
+          method: "POST",
+          url: `${base}/v1/chat/completions`,
+          headers: requestHeaders,
+          body: requestBody,
+          status: res.status,
+          latencyMs: elapsed,
+          responseHeaders,
+          responseBody: raw,
+        });
         return;
       }
 
@@ -321,11 +705,17 @@ export function ModelTester({
       const decoder = new TextDecoder();
       let buffer = "";
       let text = "";
+      let thought = "";
+      let calls: ToolCallDelta[] = [];
+      let raw = "";
+      let firstTokenAt: number | null = null;
 
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
-        buffer += decoder.decode(value, { stream: true });
+        const piece = decoder.decode(value, { stream: true });
+        raw += piece;
+        buffer += piece;
 
         let at = buffer.indexOf("\n");
         while (at !== -1) {
@@ -337,23 +727,67 @@ export function ModelTester({
           if (!data || data === "[DONE]") continue;
           try {
             const chunk = JSON.parse(data) as {
-              choices?: Array<{ delta?: { content?: string | null } }>;
+              choices?: Array<{
+                delta?: {
+                  content?: string | null;
+                  reasoning_content?: string | null;
+                  reasoning?: string | null;
+                  tool_calls?: ToolCallDelta[];
+                };
+                finish_reason?: string | null;
+              }>;
+              usage?: UsageMetrics;
             };
-            const delta = chunk.choices?.[0]?.delta?.content;
-            if (delta) {
-              text += delta;
+            const choice = chunk.choices?.[0];
+            const delta = choice?.delta;
+            const contentDelta = delta?.content;
+            const reasoningDelta = delta?.reasoning_content ?? delta?.reasoning;
+            if ((contentDelta || reasoningDelta) && firstTokenAt === null) {
+              firstTokenAt = Date.now();
+              setTtft(firstTokenAt - started);
+            }
+            if (contentDelta) {
+              text += contentDelta;
               setAnswer(text);
             }
+            if (reasoningDelta) {
+              thought += reasoningDelta;
+              setReasoning(thought);
+            }
+            if (delta?.tool_calls) {
+              calls = mergeToolCalls(calls, delta.tool_calls);
+              setToolCalls(calls);
+            }
+            if (choice?.finish_reason) setFinishReason(choice.finish_reason);
+            if (chunk.usage) setUsage(chunk.usage);
           } catch {
             // A keep-alive or partial line is not a failure; the next chunk
             // carries the real payload.
           }
         }
       }
-      setLatency(Date.now() - started);
-      setTurns((prev) => [...prev, userMessage, { role: "assistant", content: text }]);
-      setPrompt("");
-      setAnswer("");
+      const elapsed = Date.now() - started;
+      setLatency(elapsed);
+      if (!overrideMessages) {
+        setTurns((prev) => [
+          ...prev,
+          ...(prompt.trim() ? [userMessage] : []),
+          { role: "assistant", content: text, ...(thought ? { reasoning: thought } : {}) },
+        ]);
+        setPrompt("");
+        setAnswer("");
+        setReasoning("");
+      }
+      setCall({
+        method: "POST",
+        url: `${base}/v1/chat/completions`,
+        headers: requestHeaders,
+        body: requestBody,
+        status: res.status,
+        latencyMs: elapsed,
+        responseHeaders,
+        responseBody: raw,
+      });
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
         setLatency(Date.now() - started);
@@ -415,6 +849,22 @@ export function ModelTester({
               options={chatModels}
               onChange={setModel}
             />
+            {configMode === "key" && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void fetchModels()}
+                  disabled={!relayKey.trim() || modelsBusy}
+                >
+                  {modelsBusy
+                    ? t("dashboard.models.tester.fetchingModels")
+                    : t("dashboard.models.tester.fetchModels")}
+                </Button>
+                {modelsNote && <span className="text-xs text-muted-foreground">{modelsNote}</span>}
+              </div>
+            )}
           </div>
 
           <details className="rounded-md border border-border px-3 py-2">
@@ -426,6 +876,27 @@ export function ModelTester({
               placeholder="You are a helpful assistant."
               className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
             />
+          </details>
+
+          <details className="rounded-md border border-border px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium text-foreground">
+              {t("dashboard.models.tester.messagesJson")}
+            </summary>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {t("dashboard.models.tester.messagesJsonHint")}
+            </p>
+            <textarea
+              rows={4}
+              value={messagesJson}
+              onChange={(e) => {
+                setMessagesJson(e.target.value);
+                setMessagesJsonError(null);
+              }}
+              spellCheck={false}
+              placeholder={'[{"role":"user","content":"Say PONG"}]'}
+              className="mt-2 w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+            />
+            {messagesJsonError && <p className="mt-1 text-xs text-destructive">{messagesJsonError}</p>}
           </details>
 
           <div className="space-y-1.5">
@@ -509,6 +980,33 @@ export function ModelTester({
                   </div>
                 </div>
 
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="tester-response-format" className="mb-1.5 block text-sm font-medium text-foreground">
+                      {t("dashboard.models.tester.responseFormat")}
+                    </label>
+                    <select
+                      id="tester-response-format"
+                      value={responseFormat}
+                      onChange={(e) => setResponseFormat(e.target.value as typeof responseFormat)}
+                      className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                    >
+                      <option value="">{t("dashboard.models.tester.responseFormatDefault")}</option>
+                      <option value="json_object">{t("dashboard.models.tester.responseFormatJson")}</option>
+                      <option value="text">{t("dashboard.models.tester.responseFormatText")}</option>
+                    </select>
+                  </div>
+                  <label className="flex items-center gap-2 self-end pb-2 text-sm text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={stream}
+                      onChange={(e) => setStream(e.target.checked)}
+                      className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
+                    />
+                    {t("dashboard.models.tester.stream")}
+                  </label>
+                </div>
+
                 <details className="rounded-md border border-border px-3 py-2">
                   <summary className="cursor-pointer text-sm font-medium text-foreground">{labels.sampling}</summary>
                   <div className="grid gap-2 pt-2 sm:grid-cols-2">
@@ -550,7 +1048,7 @@ export function ModelTester({
                     />
                     <Input
                       label="stop"
-                      placeholder='["\\n"]'
+                      placeholder='["\\n"] 或 END'
                       value={params.stop ?? ""}
                       onChange={(e) => setParam("stop", e.target.value)}
                     />
@@ -592,9 +1090,9 @@ export function ModelTester({
             </ul>
           )}
 
-          <div className="flex items-center gap-2">
-            <Button onClick={send} disabled={!canSend}>
-              {busy ? labels.stop : labels.send}
+          <div className="flex flex-wrap items-center gap-2">
+            <Button onClick={send} disabled={!canSend || busy}>
+              {labels.send}
             </Button>
             {busy && (
               <Button variant="outline" onClick={stop}>
@@ -607,15 +1105,39 @@ export function ModelTester({
                 onClick={() => {
                   setTurns([]);
                   setAnswer("");
+                  setReasoning("");
+                  setToolCalls(null);
                 }}
               >
                 {labels.clear}
               </Button>
             )}
-            {latency !== null && !busy && (
-              <span className="text-xs text-muted-foreground">{latency} ms</span>
-            )}
           </div>
+
+          {(latency !== null || ttft !== null || usage || finishReason) && !busy && (
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+              {latency !== null && <span>{latency} ms</span>}
+              {ttft !== null && (
+                <span>
+                  {t("dashboard.models.tester.ttft")} {ttft} ms
+                </span>
+              )}
+              {usage && (
+                <span>
+                  {t("dashboard.models.tester.usage", {
+                    prompt: String(usage.prompt_tokens ?? usage.prompt ?? 0),
+                    completion: String(usage.completion_tokens ?? usage.completion ?? 0),
+                    total: String(usage.total_tokens ?? usage.total ?? 0),
+                  })}
+                </span>
+              )}
+              {finishReason && (
+                <span>
+                  {t("dashboard.models.tester.finishReason")} {finishReason}
+                </span>
+              )}
+            </div>
+          )}
 
           {configMode === "key" && !relayKey.trim() && (
             <p className="text-xs text-muted-foreground">{labels.needsKey}</p>
@@ -639,21 +1161,53 @@ export function ModelTester({
                 <p className="mb-1 text-xs font-medium text-muted-foreground">
                   {turn.role === "user" ? labels.you : labels.assistantRole}
                 </p>
+                {turn.reasoning && (
+                  <details className="mb-2 rounded border border-border bg-background/60 px-2 py-1.5">
+                    <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                      {t("dashboard.models.tester.reasoning")}
+                    </summary>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                      {turn.reasoning}
+                    </p>
+                  </details>
+                )}
                 <p className="whitespace-pre-wrap break-words text-sm">{turn.content}</p>
               </div>
             ))}
             {answer && (
               <div className="rounded-md border border-border bg-muted/30 p-3">
                 <p className="mb-1 text-xs font-medium text-muted-foreground">{labels.assistantRole}</p>
+                {reasoning && (
+                  <details className="mb-2 rounded border border-border bg-background/60 px-2 py-1.5">
+                    <summary className="cursor-pointer text-xs font-medium text-muted-foreground">
+                      {t("dashboard.models.tester.reasoning")}
+                    </summary>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                      {reasoning}
+                    </p>
+                  </details>
+                )}
                 <p className="whitespace-pre-wrap break-words text-sm">{answer}</p>
               </div>
             )}
-            {turns.length === 0 && !answer && (
+            {toolCalls !== null && (
+              <div className="rounded-md border border-border bg-muted/30 p-3">
+                <p className="mb-1 text-xs font-medium text-muted-foreground">
+                  {t("dashboard.models.tester.toolCalls")}
+                </p>
+                <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-xs">
+                  {JSON.stringify(toolCalls, null, 2)}
+                </pre>
+              </div>
+            )}
+            {turns.length === 0 && !answer && !toolCalls && (
               <p className="rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
                 {labels.empty}
               </p>
             )}
           </div>
+
+          {call && <CallInspector call={call} />}
         </>
       )}
     </div>

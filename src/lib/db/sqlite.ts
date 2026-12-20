@@ -374,6 +374,10 @@ CREATE TABLE IF NOT EXISTS assistant_settings (
   -- means the vendor decides, which on one of these models is its deepest and
   -- most expensive level rather than "off".
   thinking_type      TEXT,
+  -- User-authored extra instructions appended after the built-in system prompt.
+  system_prompt      TEXT,
+  -- Free-form JSON merged into every Chat Completions request body.
+  extra_params       TEXT NOT NULL DEFAULT '{}',
   -- Which credential the next turn spends, and the model the account path
   -- uses. Nullable on purpose: a row written before these existed has a key, a
   -- base URL and a model in it, which is exactly what "key" means, so NULL is
@@ -1031,6 +1035,10 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // them into one value would have to invent a vocabulary the vendors do not
   // share.
   { table: "assistant_settings", column: "thinking_type", type: "TEXT" },
+  // Advanced request configuration: a custom system prompt appended after the
+  // built-in one, and free-form JSON merged into the Chat Completions body.
+  { table: "assistant_settings", column: "system_prompt", type: "TEXT" },
+  { table: "assistant_settings", column: "extra_params", type: "TEXT NOT NULL DEFAULT '{}'" },
   // Which credential the assistant spends, and the model it spends it on for
   // the account path. Both nullable so that upgrading cannot move anybody: NULL
   // reads as the key path, which is what every existing row is.
