@@ -41,7 +41,7 @@ export async function AccountsShell({
   const { t } = await getT();
 
   return (
-    <SectionPageLayout>
+    <SectionPageLayout headerInline>
       <SectionPageLayout.Title>{t("admin.accounts.hub.title")}</SectionPageLayout.Title>
       {description != null && (
         <SectionPageLayout.Description>{description}</SectionPageLayout.Description>

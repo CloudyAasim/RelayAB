@@ -43,7 +43,7 @@ export async function ProvidersShell({
   const { t } = await getT();
 
   return (
-    <SectionPageLayout>
+    <SectionPageLayout headerInline>
       <SectionPageLayout.Title>{t("admin.providers.hub.title")}</SectionPageLayout.Title>
       {description != null && (
         <SectionPageLayout.Description>{description}</SectionPageLayout.Description>

@@ -246,3 +246,30 @@ describe("dashboard and usage density controls", () => {
     expect(plans).not.toContain('className="flex justify-end"');
   });
 });
+
+
+describe("mobile admin headers and assistant credential prompt", () => {
+  it("keeps provider and account hub titles and actions on one row", () => {
+    for (const file of [
+      ["src", "components", "admin", "ProvidersShell.tsx"],
+      ["src", "components", "admin", "AccountsShell.tsx"],
+    ] as const) {
+      const src = read(...file);
+      expect(src, file.join("/")).toContain("<SectionPageLayout headerInline>");
+    }
+  });
+
+  it("stacks the credential prompt copy above its actions on phones", () => {
+    const prompt = read("src", "app", "(user)", "dashboard", "AssistantCredentialPrompt.tsx");
+    expect(prompt).toContain("flex flex-col gap-2.5 rounded-lg");
+    expect(prompt).toContain("sm:flex-row sm:items-center sm:p-3");
+    expect(prompt).toContain("flex min-w-0 items-start gap-2.5 sm:flex-1 sm:items-center");
+    expect(prompt).toContain('className="flex shrink-0 flex-wrap items-center gap-2"');
+  });
+
+  it("keeps the assistant key row labels on one line on phones", () => {
+    const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+    expect(dashboard).toContain("whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5");
+    expect(dashboard).toContain("mt-0.5 whitespace-nowrap text-xs font-normal text-amber-700");
+  });
+});

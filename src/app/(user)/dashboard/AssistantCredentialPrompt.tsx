@@ -49,27 +49,31 @@ export function AssistantCredentialPrompt({
   return (
     <section
       className={[
-        "flex flex-wrap items-center gap-2.5 rounded-lg border border-primary/40 bg-primary/5 p-2.5 shadow-paper sm:p-3",
+        "flex flex-col gap-2.5 rounded-lg border border-primary/40 bg-primary/5 p-2.5 shadow-paper sm:flex-row sm:items-center sm:p-3",
         className ?? "",
       ]
         .join(" ")
         .trim()}
     >
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Sparkles className="h-4 w-4" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-semibold text-foreground">
-          {t("dashboard.assistantKey.promptTitle")}
-        </h2>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-          {t("dashboard.assistantKey.promptDesc")}
-        </p>
-        {error && (
-          <p role="alert" className="mt-1 text-xs text-destructive">
-            {apiErrorMessage(t, error.code, error.message)}
+      {/* Icon and copy share the first row on a phone, with the actions below;
+          on wide screens all three sit in one row. */}
+      <div className="flex min-w-0 items-start gap-2.5 sm:flex-1 sm:items-center">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <Sparkles className="h-4 w-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-semibold text-foreground">
+            {t("dashboard.assistantKey.promptTitle")}
+          </h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+            {t("dashboard.assistantKey.promptDesc")}
           </p>
-        )}
+          {error && (
+            <p role="alert" className="mt-1 text-xs text-destructive">
+              {apiErrorMessage(t, error.code, error.message)}
+            </p>
+          )}
+        </div>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         <Button

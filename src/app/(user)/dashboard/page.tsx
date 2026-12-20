@@ -361,13 +361,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       <div className="flex flex-wrap items-center gap-1.5">
                         {/* A distinct mark: this row is the one credential that
                             turns the assistant on, not just another key. */}
-                        <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                           <Sparkles className="h-3 w-3" aria-hidden />
                           {assistantRowLabel}
                         </span>
                       </div>
                       {!assistantCredentialUsable && (
-                        <div className="mt-0.5 text-xs font-normal text-amber-700 dark:text-amber-300">
+                        <div className="mt-0.5 whitespace-nowrap text-xs font-normal text-amber-700 dark:text-amber-300">
                           {t("dashboard.assistantKey.rowHint")}
                         </div>
                       )}
