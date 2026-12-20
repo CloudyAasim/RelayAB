@@ -62,6 +62,34 @@ export interface AssistantCredential {
   key: ApiKey;
 }
 
+export interface AssistantPromptPrefs {
+  /** Account-level "don't show this prompt again". */
+  muted: boolean;
+  /** Closed with the close button; cleared when the credential is next enabled. */
+  closed: boolean;
+}
+
+/** Dismissal state for the dashboard callout that asks to enable the key. */
+export async function getAssistantPromptPrefs(userId: string): Promise<AssistantPromptPrefs> {
+  if (!userId) return { muted: false, closed: false };
+  const row = getOne<{ assistant_prompt_muted: number; assistant_prompt_closed: number }>(
+    "SELECT assistant_prompt_muted, assistant_prompt_closed FROM users WHERE id = ?",
+    [userId],
+  );
+  return {
+    muted: fromDbBool(row?.assistant_prompt_muted ?? 0),
+    closed: fromDbBool(row?.assistant_prompt_closed ?? 0),
+  };
+}
+
+export async function setAssistantPromptMuted(userId: string, muted = true): Promise<void> {
+  run("UPDATE users SET assistant_prompt_muted = ? WHERE id = ?", [muted ? 1 : 0, userId]);
+}
+
+export async function setAssistantPromptClosed(userId: string, closed = true): Promise<void> {
+  run("UPDATE users SET assistant_prompt_closed = ? WHERE id = ?", [closed ? 1 : 0, userId]);
+}
+
 /**
  * The caller's credential, or null when they never created one.
  *
@@ -133,6 +161,9 @@ export async function createAssistantCredential(userId: string): Promise<Assista
        VALUES (?, ?, 1, ?)`,
       [userId, key.id, createdAt],
     );
+    // A new credential starts on; clear a temporary close so the next disable
+    // brings the reminder back once.
+    run("UPDATE users SET assistant_prompt_closed = 0 WHERE id = ?", [userId]);
     return {
       userId,
       apiKeyId: key.id,
@@ -156,6 +187,11 @@ export async function setAssistantCredentialEnabled(
   if (!current) return null;
   await updateApiKey(current.apiKeyId, { enabled });
   run("UPDATE assistant_keys SET enabled = ? WHERE user_id = ?", [enabled ? 1 : 0, userId]);
+  if (enabled) {
+    // The close button only lasts until the key is switched on once more;
+    // the next switch-off is allowed to remind the user again.
+    run("UPDATE users SET assistant_prompt_closed = 0 WHERE id = ?", [userId]);
+  }
   return { ...current, enabled };
 }
 

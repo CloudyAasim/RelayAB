@@ -18,7 +18,7 @@ import { listProviders } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
 import { groupModelsByKind, type ModelGroup } from "@/lib/admin/model-groups";
 import { listApiKeyIdsForUsage } from "@/lib/db/keys";
-import { getAssistantCredential } from "@/lib/db/assistant-keys";
+import { getAssistantCredential, getAssistantPromptPrefs } from "@/lib/db/assistant-keys";
 import { ASSISTANT_KEY_LABEL, assistantKeyLabel } from "@/lib/assistant-key-label";
 import { SectionPageLayout } from "@/components/layouts";
 import { UsageScopePicker } from "@/components/usage/UsageScopePicker";
@@ -100,18 +100,25 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const scope: Scope =
     requestedScope === "key" || requestedScope === "model" ? requestedScope : "all";
 
-  const [{ t, locale }, fullUser, keyPage, usageKeyIds, assistantCredential] = await Promise.all([
-    getT(),
-    cachedGetUserById(sessionUser.id),
-    cachedListApiKeysByUser(sessionUser.id, 200),
-    listApiKeyIdsForUsage(sessionUser.id),
-    getAssistantCredential(sessionUser.id),
-  ]);
+  const [{ t, locale }, fullUser, keyPage, usageKeyIds, assistantCredential, assistantPromptPrefs] =
+    await Promise.all([
+      getT(),
+      cachedGetUserById(sessionUser.id),
+      cachedListApiKeysByUser(sessionUser.id, 200),
+      listApiKeyIdsForUsage(sessionUser.id),
+      getAssistantCredential(sessionUser.id),
+      getAssistantPromptPrefs(sessionUser.id),
+    ]);
   const keys = keyPage.keys;
   const assistantKeyId = assistantCredential?.apiKeyId;
   const assistantCredentialUsable = Boolean(
     assistantCredential?.enabled && assistantCredential.key.enabled,
   );
+  // The top callout and the amber row hint respect both dismissals: "never
+  // show again" (account-level) and the close button (until the key is next
+  // enabled and disabled again).
+  const assistantPromptSuppressed =
+    assistantPromptPrefs.muted || assistantPromptPrefs.closed;
 
   // The whitelist is shown grouped by kind, which needs the catalogue. An
   // account on "every model" has no list to group, so it skips the query
@@ -295,7 +302,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               cannot find from inside the key table, so it is said in words at
               the top of the page until it is switched on. */}
           {!assistantCredentialUsable && (
-            <AssistantCredentialPrompt initialNeeds />
+            <AssistantCredentialPrompt
+              initialNeeds
+              initialMuted={assistantPromptPrefs.muted}
+              initialClosed={assistantPromptPrefs.closed}
+            />
           )}
 
           {/*
@@ -366,7 +377,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                           {assistantRowLabel}
                         </span>
                       </div>
-                      {!assistantCredentialUsable && (
+                      {!assistantCredentialUsable && !assistantPromptSuppressed && (
                         <div className="mt-0.5 whitespace-nowrap text-xs font-normal text-amber-700 dark:text-amber-300">
                           {t("dashboard.assistantKey.rowHint")}
                         </div>

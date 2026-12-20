@@ -1107,6 +1107,12 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // SQLite cannot add one to an existing table, so `deleteGroup` unbinds its
   // members in the repository instead.
   { table: "users", column: "group_id", type: "TEXT" },
+  // Dismissal state for the dashboard's "enable the AI assistant key" callout.
+  // `muted` is the account-level "don't show again"; `closed` is the close
+  // button, cleared when the credential is next enabled so a later disable
+  // brings the reminder back once.
+  { table: "users", column: "assistant_prompt_muted", type: "INTEGER NOT NULL DEFAULT 0" },
+  { table: "users", column: "assistant_prompt_closed", type: "INTEGER NOT NULL DEFAULT 0" },
 ];
 
 function addColumnIfMissing(

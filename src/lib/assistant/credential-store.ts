@@ -26,6 +26,10 @@ export interface CredentialState {
   enabled: boolean;
   createdAt: string | null;
   usable: boolean;
+  /** Account-level "don't show the enable prompt again". */
+  promptMuted: boolean;
+  /** Closed with the close button until the key is enabled again. */
+  promptClosed: boolean;
 }
 
 export const EMPTY_CREDENTIAL: CredentialState = {
@@ -33,6 +37,8 @@ export const EMPTY_CREDENTIAL: CredentialState = {
   enabled: false,
   createdAt: null,
   usable: false,
+  promptMuted: false,
+  promptClosed: false,
 };
 
 type Snapshot = {
@@ -114,7 +120,14 @@ function ensureLoaded(): void {
   });
 }
 
-export type CredentialAction = "create" | "enable" | "disable" | "rotate" | "remove";
+export type CredentialAction =
+  | "create"
+  | "enable"
+  | "disable"
+  | "rotate"
+  | "remove"
+  | "mute_prompt"
+  | "close_prompt";
 
 /**
  * Apply a change and tell every mounted panel about it.

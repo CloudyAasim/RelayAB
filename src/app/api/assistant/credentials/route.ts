@@ -21,10 +21,14 @@ import { getCurrentUser } from "@/lib/auth/session";
 import {
   createAssistantCredential,
   getAssistantCredential,
+  getAssistantPromptPrefs,
   removeAssistantCredential,
   rotateAssistantCredential,
   setAssistantCredentialEnabled,
+  setAssistantPromptClosed,
+  setAssistantPromptMuted,
 } from "@/lib/db/assistant-keys";
+import type { AssistantPromptPrefs } from "@/lib/db/assistant-keys";
 
 export const dynamic = "force-dynamic";
 
@@ -33,13 +37,18 @@ export const dynamic = "force-dynamic";
  * secret material, but this response is read by a client store that outlives
  * the page, so it still gets its own projection rather than the row.
  */
-function publicState(credential: Awaited<ReturnType<typeof getAssistantCredential>>) {
+function publicState(
+  credential: Awaited<ReturnType<typeof getAssistantCredential>>,
+  prefs: AssistantPromptPrefs,
+) {
   return {
     created: credential !== null,
     enabled: credential?.enabled ?? false,
     createdAt: credential?.createdAt ?? null,
     /** Whether the underlying key would actually pass the proxy's own checks. */
     usable: credential !== null && credential.enabled && credential.key.enabled,
+    promptMuted: prefs.muted,
+    promptClosed: prefs.closed,
   };
 }
 
@@ -51,12 +60,23 @@ export async function GET(): Promise<Response> {
       { status: 401 },
     );
   }
-  const credential = await getAssistantCredential(me.id);
-  return NextResponse.json({ ok: true, data: publicState(credential) });
+  const [credential, prefs] = await Promise.all([
+    getAssistantCredential(me.id),
+    getAssistantPromptPrefs(me.id),
+  ]);
+  return NextResponse.json({ ok: true, data: publicState(credential, prefs) });
 }
 
 const PostSchema = z.object({
-  action: z.enum(["create", "enable", "disable", "rotate", "remove"]),
+  action: z.enum([
+    "create",
+    "enable",
+    "disable",
+    "rotate",
+    "remove",
+    "mute_prompt",
+    "close_prompt",
+  ]),
 });
 
 export async function POST(req: Request): Promise<Response> {
@@ -87,9 +107,20 @@ export async function POST(req: Request): Promise<Response> {
 
   const { action } = parsed.data;
 
+  if (action === "mute_prompt" || action === "close_prompt") {
+    if (action === "mute_prompt") await setAssistantPromptMuted(me.id, true);
+    else await setAssistantPromptClosed(me.id, true);
+    const [credential, prefs] = await Promise.all([
+      getAssistantCredential(me.id),
+      getAssistantPromptPrefs(me.id),
+    ]);
+    return NextResponse.json({ ok: true, data: publicState(credential, prefs) });
+  }
+
   if (action === "create") {
     const credential = await createAssistantCredential(me.id);
-    return NextResponse.json({ ok: true, data: publicState(credential) });
+    const prefs = await getAssistantPromptPrefs(me.id);
+    return NextResponse.json({ ok: true, data: publicState(credential, prefs) });
   }
 
   if (action === "enable" || action === "disable") {
@@ -103,7 +134,8 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
     const credential = await setAssistantCredentialEnabled(me.id, action === "enable");
-    return NextResponse.json({ ok: true, data: publicState(credential) });
+    const prefs = await getAssistantPromptPrefs(me.id);
+    return NextResponse.json({ ok: true, data: publicState(credential, prefs) });
   }
 
   if (action === "rotate") {
@@ -114,7 +146,8 @@ export async function POST(req: Request): Promise<Response> {
         { status: 409 },
       );
     }
-    return NextResponse.json({ ok: true, data: publicState(rotated) });
+    const prefs = await getAssistantPromptPrefs(me.id);
+    return NextResponse.json({ ok: true, data: publicState(rotated, prefs) });
   }
 
   const removed = await removeAssistantCredential(me.id);
@@ -124,5 +157,6 @@ export async function POST(req: Request): Promise<Response> {
       { status: 404 },
     );
   }
-  return NextResponse.json({ ok: true, data: publicState(null) });
+  const prefs = await getAssistantPromptPrefs(me.id);
+  return NextResponse.json({ ok: true, data: publicState(null, prefs) });
 }

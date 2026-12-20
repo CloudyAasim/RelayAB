@@ -16,7 +16,7 @@
  */
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
@@ -24,9 +24,13 @@ import { useCredentialStore } from "@/lib/assistant/credential-store";
 
 export function AssistantCredentialPrompt({
   initialNeeds,
+  initialMuted = false,
+  initialClosed = false,
   className,
 }: {
   initialNeeds: boolean;
+  initialMuted?: boolean;
+  initialClosed?: boolean;
   className?: string;
 }) {
   const t = useT();
@@ -34,7 +38,9 @@ export function AssistantCredentialPrompt({
   const { data: state, loaded, busy, error, mutate } = useCredentialStore();
 
   const needs = loaded ? !(state.created && state.enabled) : initialNeeds;
-  if (!needs) return null;
+  const muted = loaded ? state.promptMuted : initialMuted;
+  const closed = loaded ? state.promptClosed : initialClosed;
+  if (!needs || muted || closed) return null;
 
   const action = state.created ? "enable" : "create";
   const label =
@@ -45,6 +51,11 @@ export function AssistantCredentialPrompt({
         : state.created
           ? t("assistant.credential.enableNow")
           : t("dashboard.assistantKey.promptAction");
+
+  async function dismissPrompt(action: "mute_prompt" | "close_prompt"): Promise<void> {
+    const ok = await mutate(action);
+    if (ok) router.refresh();
+  }
 
   return (
     <section
@@ -62,9 +73,21 @@ export function AssistantCredentialPrompt({
           <Sparkles className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-semibold text-foreground">
-            {t("dashboard.assistantKey.promptTitle")}
-          </h2>
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-sm font-semibold text-foreground">
+              {t("dashboard.assistantKey.promptTitle")}
+            </h2>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void dismissPrompt("close_prompt")}
+              aria-label={t("dashboard.assistantKey.promptClose")}
+              title={t("dashboard.assistantKey.promptClose")}
+              className="-mr-1 -mt-1 shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </div>
           <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
             {t("dashboard.assistantKey.promptDesc")}
           </p>
@@ -93,6 +116,14 @@ export function AssistantCredentialPrompt({
         >
           {t("dashboard.assistantKey.goAssistant")}
         </Link>
+        <button
+          type="button"
+          disabled={busy !== null}
+          onClick={() => void dismissPrompt("mute_prompt")}
+          className="text-xs text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline disabled:opacity-40"
+        >
+          {t("dashboard.assistantKey.promptNever")}
+        </button>
       </div>
     </section>
   );
