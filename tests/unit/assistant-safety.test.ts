@@ -1019,7 +1019,14 @@ describe("assistant: /api/assistant/credentials", () => {
     expect(createdBody.data.enabled).toBe(true);
     // State and nothing else: the response has no field that could carry a
     // secret, so there is nothing here to mask at render time either.
-    expect(Object.keys(createdBody.data).sort()).toEqual(["created", "createdAt", "enabled", "usable"]);
+    expect(Object.keys(createdBody.data).sort()).toEqual([
+      "created",
+      "createdAt",
+      "enabled",
+      "promptClosed",
+      "promptMuted",
+      "usable",
+    ]);
 
     const enabled = (await (await POST(post("enable"))).json()) as { data: { enabled: boolean; usable: boolean } };
     expect(enabled.data).toMatchObject({ enabled: true, usable: true });
