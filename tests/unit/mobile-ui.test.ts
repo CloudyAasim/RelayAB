@@ -57,8 +57,9 @@ describe("mobile usage visuals", () => {
   const table = read("src", "components", "usage", "UsageBreakdownTable.tsx");
   const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
 
-  it("wraps hero statistics into two columns and keeps mobile padding tight", () => {
-    expect(hero).toContain("grid grid-cols-2 gap-x-3 gap-y-1");
+  it("keeps mobile padding tight and drops the secondary totals strip", () => {
+    expect(hero).not.toContain("secondary");
+    expect(hero).not.toContain("usage.table.requests");
     expect(hero).toContain("p-2.5 shadow-paper sm:p-4");
     expect(hero).toContain("gap-2.5 sm:gap-3");
   });
@@ -71,9 +72,11 @@ describe("mobile usage visuals", () => {
     expect(chart).toContain('addEventListener("pointerdown"');
     expect(chart).toContain('event.key === "Escape"');
     expect(chart).toContain("w-max max-w-[min(17rem,calc(100vw-2rem))]");
-    expect(chart).toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
-    expect(chart).toContain('className="whitespace-nowrap"');
-    expect(chart).not.toContain("break-words rounded-md");
+    // The detail card only names the bucket and the selected metric; the
+    // duplicate credits/tokens/requests line is gone.
+    expect(chart).not.toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
+    expect(chart).not.toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
+    expect(chart).toContain("whitespace-nowrap font-medium");
     expect(chart).toMatch(/const plotHeight = compact \? "min-h-20" : "min-h-36 sm:min-h-40"/);
   });
 
@@ -139,15 +142,16 @@ describe("mobile usage filter toggle", () => {
   const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
   const dict = read("src", "lib", "i18n", "dict.ts");
 
-  it("folds the filter controls behind a labelled summary row on phones", () => {
+  it("folds the filter controls behind a labelled summary row at every width", () => {
     expect(toggle).toContain('"use client"');
     expect(toggle).toContain("aria-expanded={open}");
     expect(toggle).toContain("aria-controls={panelId}");
-    expect(toggle).toContain("sm:hidden");
+    expect(toggle).not.toContain("sm:hidden");
+    expect(toggle).not.toContain("sm:block");
     expect(toggle).toContain('open ? "block" : "hidden"');
-    expect(toggle).toContain("sm:block");
     expect(toggle).toContain("transition-transform");
     expect(toggle).toContain("rotate-180");
+    expect(toggle).toContain("useState(false)");
   });
 
   it("is used on both usage surfaces with the active slice as its summary", () => {
@@ -173,5 +177,54 @@ describe("web search card stays side-by-side on phones", () => {
     expect(card).toContain('className="grid grid-cols-3 gap-2 sm:gap-3"');
     expect(card).not.toContain("sm:grid-cols-3");
     expect(card).toContain("truncate text-xs text-muted-foreground");
+  });
+});
+
+
+describe("dashboard and usage density controls", () => {
+  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
+  const hero = read("src", "components", "usage", "UsageHeroPanel.tsx");
+  const chart = read("src", "components", "usage", "UsageBarChart.tsx");
+  const allocation = read("src", "app", "(user)", "dashboard", "AllocationSummary.tsx");
+  const expandable = read("src", "app", "(user)", "dashboard", "ExpandableTableRows.tsx");
+  const panel = read("src", "components", "usage", "UsageCollapsiblePanel.tsx");
+
+  it("collapses the breakdown by default on both usage surfaces", () => {
+    expect(panel).toContain("defaultOpen = false");
+    expect(panel).toContain("aria-expanded={open}");
+    expect(dashboard).toContain("<UsageCollapsiblePanel title={t(\"usage.breakdown.title\")} meta={rangeLabel}>");
+    expect(admin).toContain("<UsageCollapsiblePanel title={t(\"usage.breakdown.title\")} meta={rangeLabel}>");
+    expect(dashboard).not.toContain("<CardHeader title={t(\"usage.breakdown.title\")}");
+    expect(admin).not.toContain("<CardHeader title={t(\"usage.breakdown.title\")}");
+  });
+
+  it("shows the assistant row plus two keys, folding the rest", () => {
+    expect(dashboard).toContain("<ExpandableTableRows");
+    expect(dashboard).toContain("initial={2}");
+    expect(dashboard).toContain('moreLabel={t("dashboard.apiKeys.showMore"');
+    expect(expandable).toContain("rows.slice(0, initial)");
+    expect(expandable).toContain("aria-expanded={open}");
+    expect(expandable).toContain("colSpan={colSpan}");
+  });
+
+  it("removes the lifetime stat tiles and simplifies the hero context", () => {
+    expect(dashboard).not.toContain("StatCard");
+    expect(dashboard).not.toContain("dashboard.stat.tokensUsed");
+    expect(dashboard).not.toContain("dashboard.stat.creditsUsed");
+    expect(dashboard).toContain('contextLabel={scope === "all" ? rangeLabel : `${scopeLabel} · ${rangeLabel}`}');
+    expect(admin).toContain('contextLabel={scope === "all" ? rangeLabel : `${scopeLabel} · ${rangeLabel}`}');
+    expect(hero).not.toContain("secondary");
+  });
+
+  it("drops the duplicate detail line from the bar tooltip", () => {
+    expect(chart).not.toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
+    expect(chart).toContain('className="whitespace-nowrap font-medium"');
+  });
+
+  it("left-aligns the allowed-models meta", () => {
+    expect(allocation).toContain("justify-start gap-x-4 gap-y-1.5 text-left");
+    expect(allocation).toContain("min-w-0 text-left");
+    expect(allocation).toContain("break-words text-left text-sm font-medium text-foreground");
   });
 });

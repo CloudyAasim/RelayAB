@@ -210,26 +210,6 @@ export function UsageBarChart({
                     <div className="whitespace-nowrap font-semibold text-primary">
                       {metricLabel} {formatMetric(value, metric, locale)}
                     </div>
-                    {/* Each "label value" is one unbreakable chunk; wrapping
-                        happens only between chunks. */}
-                    <div className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground">
-                      {!hideCredits && (
-                        <span className="whitespace-nowrap">
-                          {labels.credits} {formatCredits(point.creditsUsed, locale)}
-                        </span>
-                      )}
-                      <span className="whitespace-nowrap">
-                        {labels.tokens} {formatNumber(point.totalTokens, locale)}
-                      </span>
-                      <span className="whitespace-nowrap">
-                        {labels.requests} {formatNumber(point.requests, locale)}
-                      </span>
-                      {point.images > 0 && (
-                        <span className="whitespace-nowrap">
-                          {labels.images} {formatNumber(point.images, locale)}
-                        </span>
-                      )}
-                    </div>
                   </div>
                 </div>
               );

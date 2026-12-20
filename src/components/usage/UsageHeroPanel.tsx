@@ -1,4 +1,4 @@
-import { cn, formatCredits, formatNumber } from "@/lib/utils";
+import { cn, formatNumber } from "@/lib/utils";
 import { translate, type Locale } from "@/lib/i18n/dict";
 import {
   cacheHitRate,
@@ -18,7 +18,6 @@ interface Props {
   contextLabel: string;
   /** Already sorted by the selected metric (desc). */
   shareRows: UsageBreakdownRow[];
-  hideCredits?: boolean;
   /** Shorter type and tighter padding for the plan cards. */
   compact?: boolean;
   /** Drop the outer border/shadow when the caller already is a card. */
@@ -43,7 +42,6 @@ export function UsageHeroPanel({
   locale,
   contextLabel,
   shareRows,
-  hideCredits = false,
   compact = false,
   embedded = false,
 }: Props) {
@@ -70,29 +68,6 @@ export function UsageHeroPanel({
             label: translate(locale, "usage.share.other"),
             value: rest,
             color: SERIES_BG[4],
-          },
-        ]
-      : []),
-  ];
-
-  const secondary = [
-    { key: "requests", label: translate(locale, "usage.table.requests"), value: formatNumber(summary.requests, locale) },
-    { key: "tokens", label: translate(locale, "usage.table.tokens"), value: formatNumber(summary.totalTokens, locale) },
-    ...(hideCredits
-      ? []
-      : [
-          {
-            key: "credits",
-            label: translate(locale, "usage.table.credits"),
-            value: formatCredits(summary.creditsUsed, locale),
-          },
-        ]),
-    ...(summary.images > 0
-      ? [
-          {
-            key: "images",
-            label: translate(locale, "usage.table.images"),
-            value: formatNumber(summary.images, locale),
           },
         ]
       : []),
@@ -135,13 +110,6 @@ export function UsageHeroPanel({
           </span>
           <span className="text-sm text-muted-foreground">{metricLabel}</span>
         </p>
-        <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs text-muted-foreground sm:flex sm:flex-wrap sm:gap-x-3">
-          {secondary.map((item) => (
-            <span key={item.key}>
-              {item.label} <span className="tabular-nums text-foreground">{item.value}</span>
-            </span>
-          ))}
-        </div>
       </div>
 
       {/* ---- where the metric went ---- */}

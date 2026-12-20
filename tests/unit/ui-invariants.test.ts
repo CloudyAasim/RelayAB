@@ -51,14 +51,10 @@ describe("responsive UI: landing page invariants", () => {
 describe("responsive UI: dashboard invariants", () => {
   const dashboard = read("app/(user)/dashboard/page.tsx");
 
-  it("stats grid is two up on a phone and stays two up", () => {
-    // It used to start at one column, so on a phone the tiles stood in a
-    // stack — 84 pixels each — and the balance panel, the policy panels and
-    // the key list were all below them. Two up is the difference between
-    // scrolling to the keys and scrolling past them. Two tiles do not divide
-    // into a third column, so there is no `lg:grid-cols-3` to reach for.
-    expect(dashboard).toMatch(/grid grid-cols-2[^"]*gap-3/);
-    expect(dashboard).not.toMatch(/lg:grid-cols-3/);
+  it("the dashboard has no lifetime stat tiles above the key list", () => {
+    // They duplicated the balance band and pushed the keys down a row.
+    expect(dashboard).not.toContain("StatCard");
+    expect(dashboard).not.toContain("dashboard.stat.tokensUsed");
   });
 
   it("hides low-priority table columns on small screens", () => {

@@ -129,7 +129,6 @@ export function UsageReportView({
         locale={locale}
         contextLabel={contextLabel}
         shareRows={shareRows}
-        hideCredits={hideCredits}
         compact={compact}
         embedded={embedded}
       />

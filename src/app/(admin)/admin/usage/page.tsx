@@ -5,7 +5,7 @@ import { listAllApiKeys, listAllApiKeyIdsForUsage } from "@/lib/db/keys";
 import { listPlans } from "@/lib/db/plans";
 import { listUsers } from "@/lib/db/users";
 import { getT } from "@/lib/i18n/server";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/Table";
 import { SectionPageLayout } from "@/components/layouts";
 import { UsageScopePicker } from "@/components/usage/UsageScopePicker";
@@ -19,6 +19,7 @@ import {
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
 import { UsageReportView } from "@/components/usage/UsageReportView";
 import { UsageFilterToggle } from "@/components/usage/UsageFilterToggle";
+import { UsageCollapsiblePanel } from "@/components/usage/UsageCollapsiblePanel";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -537,7 +538,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                       metric={metric}
                       metricLabel={metricLabel}
                       locale={locale}
-                      contextLabel={`${scopeLabel} · ${rangeLabel}`}
+                      contextLabel={scope === "all" ? rangeLabel : `${scopeLabel} · ${rangeLabel}`}
                       rangeLabel={rangeLabel}
                       shareRows={rows}
                       heatmapPoints={heatmapPoints}
@@ -573,8 +574,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                   )}
 
                   {rows.length > 0 && (
-                    <Card>
-                      <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
+                    <UsageCollapsiblePanel title={t("usage.breakdown.title")} meta={rangeLabel}>
                       <UsageBreakdownTable
                         rows={rows}
                         locale={locale}
@@ -585,7 +585,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
                         emptyLabel={emptyLabel}
                         hideCredits={hideCredits}
                       />
-                    </Card>
+                    </UsageCollapsiblePanel>
                   )}
                 </>
               )}

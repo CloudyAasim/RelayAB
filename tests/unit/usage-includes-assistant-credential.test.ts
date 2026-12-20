@@ -192,10 +192,10 @@ describe("both user-facing entry points ask the right question", () => {
     expect(src).toMatch(/listApiKeyIdsForUsage\(sessionUser\.id\)/);
     expect(src).toMatch(/const universeIds = usageKeyIds;/);
     expect(src).not.toMatch(/const universeIds = keys\.map/);
-    // The lifetime tiles at the top of the same page read the same universe; a
-    // `keys.map` there reported less spending than the balance beside it.
-    expect(src).toMatch(/cachedAggregateByUser\(usageKeyIds\)/);
+    // The lifetime tiles that used to read this aggregate were removed; the
+    // dashboard no longer aggregates a second set of totals over `keys`.
     expect(src).not.toMatch(/cachedAggregateByUser\(keys\.map/);
+    expect(src).not.toContain("dashboard.stat.tokensUsed");
     // Every row gets a name: the assistant credential through its label, and a
     // deleted key through translated copy instead of its uuid.
     expect(src).toMatch(/assistantKeyLabel\(ASSISTANT_KEY_LABEL, t\)/);

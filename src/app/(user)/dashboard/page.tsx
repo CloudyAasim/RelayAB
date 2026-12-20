@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/session";
-import { Card, StatCard, CardHeader } from "@/components/ui/Card";
+import { Card, CardHeader } from "@/components/ui/Card";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
 import {
   Table,
@@ -11,14 +11,7 @@ import {
   TH,
   TD,
 } from "@/components/ui/Table";
-import {
-  formatCredits,
-  formatCreditsExact,
-  formatNumber,
-  formatNumberExact,
-  formatDate,
-  cn,
-} from "@/lib/utils";
+import { formatNumber, formatDate, cn } from "@/lib/utils";
 import { timezoneToIana, timezoneOffsetMinutes } from "@/lib/timezone";
 import { getT } from "@/lib/i18n/server";
 import { listProviders } from "@/lib/db/providers";
@@ -35,6 +28,8 @@ import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { UsageWebSearchCard } from "@/components/usage/UsageWebSearchCard";
 import { UsageReportView } from "@/components/usage/UsageReportView";
 import { UsageFilterToggle } from "@/components/usage/UsageFilterToggle";
+import { UsageCollapsiblePanel } from "@/components/usage/UsageCollapsiblePanel";
+import { ExpandableTableRows } from "./ExpandableTableRows";
 import {
   UsageBreakdownTable,
   type UsageBreakdownRow,
@@ -54,12 +49,8 @@ import { UserKeyActions } from "./UserKeyActions";
 import { AssistantKeyActions } from "./AssistantKeyActions";
 import { AssistantCredentialPrompt } from "./AssistantCredentialPrompt";
 import { AllocationSummary } from "./AllocationSummary";
-import { Coins, Activity, Sparkles } from "lucide-react";
-import {
-  cachedGetUserById,
-  cachedListApiKeysByUser,
-  cachedAggregateByUser,
-} from "@/lib/db/data-cache";
+import { Sparkles } from "lucide-react";
+import { cachedGetUserById, cachedListApiKeysByUser } from "@/lib/db/data-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -117,13 +108,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     getAssistantCredential(sessionUser.id),
   ]);
   const keys = keyPage.keys;
-  // Lifetime totals are reported over the same universe as the usage section
-  // below, not over `keys`. That list is the management view and deliberately
-  // omits the assistant credential, so aggregating it put two figures on one
-  // screen that disagreed about the same account: the panel showed a balance
-  // the assistant had already spent, and the "used" tile beside it did not
-  // include the spending that lowered it.
-  const agg = await cachedAggregateByUser(usageKeyIds);
   const assistantKeyId = assistantCredential?.apiKeyId;
   const assistantCredentialUsable = Boolean(
     assistantCredential?.enabled && assistantCredential.key.enabled,
@@ -330,32 +314,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             />
           )}
 
-          {/*
-            Lifetime totals only: the balance above is the quota figure, so a
-            "keys" tile and a second "used" tile would restate the panel.
-          */}
-          <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
-            {/* The tile shows the compact form; `exact` carries the full
-                figure, because a total that reads 「4.62亿」 must still be
-                inspectable down to the digit. */}
-            <StatCard
-              label={t("dashboard.stat.tokensUsed")}
-              value={formatNumber(agg.totalTokens, locale)}
-              exact={formatNumberExact(agg.totalTokens)}
-              icon={<Activity className="h-4 w-4" />}
-              tone="info"
-              className="p-2.5 sm:p-3"
-            />
-            <StatCard
-              label={t("dashboard.stat.creditsUsed")}
-              value={formatCredits(agg.creditsUsed, locale)}
-              exact={formatCreditsExact(agg.creditsUsed)}
-              icon={<Coins className="h-4 w-4" />}
-              tone="orange"
-              className="p-2.5 sm:p-3"
-            />
-          </div>
-
           {/* API Keys list */}
           <Card padded={false} className="space-y-2 p-2.5 sm:p-3">
             <CardHeader title={t("dashboard.apiKeys.title")} />
@@ -439,8 +397,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                     </TD>
                   </TR>
 
-                  {keys.map((k) => (
-                    <TR key={k.id}>
+                  <ExpandableTableRows
+                    rows={keys.map((k) => (
+                      <TR key={k.id}>
                       <TD className="font-medium">{k.label}</TD>
                       <TD className="hidden md:table-cell text-muted-foreground">
                         {k.allowedModels.length > 0
@@ -460,11 +419,18 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                             key that was switched off or forced off. */}
                         <KeyStatusBadge apiKey={k} />
                       </TD>
-                      <TD>
-                        <UserKeyActions apiKey={k} timeZone={timeZone} />
-                      </TD>
-                    </TR>
-                  ))}
+                        <TD>
+                          <UserKeyActions apiKey={k} timeZone={timeZone} />
+                        </TD>
+                      </TR>
+                    ))}
+                    initial={2}
+                    colSpan={6}
+                    moreLabel={t("dashboard.apiKeys.showMore", {
+                      count: Math.max(0, keys.length - 2),
+                    })}
+                    lessLabel={t("dashboard.apiKeys.showLess")}
+                  />
                 </TBody>
               </Table>
             </div>
@@ -581,7 +547,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   metric={metric}
                   metricLabel={metricLabel}
                   locale={locale}
-                  contextLabel={`${scopeLabel} · ${rangeLabel}`}
+                  contextLabel={scope === "all" ? rangeLabel : `${scopeLabel} · ${rangeLabel}`}
                   rangeLabel={rangeLabel}
                   shareRows={rows}
                   heatmapPoints={heatmapPoints}
@@ -616,8 +582,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 just said the same sentence.
               */}
               {rows.length > 0 && (
-                <Card padded={false} className="p-3 sm:p-4">
-                  <CardHeader title={t("usage.breakdown.title")} description={rangeLabel} />
+                <UsageCollapsiblePanel title={t("usage.breakdown.title")} meta={rangeLabel}>
                   <UsageBreakdownTable
                     rows={rows}
                     locale={locale}
@@ -627,7 +592,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                     totalLabel={t("usage.table.total")}
                     emptyLabel={t("usage.empty")}
                   />
-                </Card>
+                </UsageCollapsiblePanel>
               )}
             </div>
           </section>

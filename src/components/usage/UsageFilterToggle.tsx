@@ -5,12 +5,10 @@ import { ChevronDown, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Collapsible filter card on phones.
+ * Collapsible filter card, folded by default on every screen size.
  *
- * A phone has to scroll past four labelled rows of controls before it reaches
- * the usage numbers it opened the page for, so below `sm` the controls fold
- * behind one row that names the active slice. From `sm` up everything is shown
- * as before; the toggle itself is mobile-only.
+ * Four labelled rows of controls push the usage numbers off the fold, so the
+ * controls sit behind one row that names the active slice and open on click.
  */
 export function UsageFilterToggle({
   label,
@@ -32,7 +30,7 @@ export function UsageFilterToggle({
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
         aria-controls={panelId}
-        className="flex w-full items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-left transition-colors hover:bg-muted/60 sm:hidden"
+        className="flex w-full items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-left transition-colors hover:bg-muted/60"
       >
         <SlidersHorizontal className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         <span className="shrink-0 text-sm font-medium text-foreground">{label}</span>
@@ -47,7 +45,7 @@ export function UsageFilterToggle({
           aria-hidden
         />
       </button>
-      <div id={panelId} className={cn("mt-2 sm:mt-0 sm:block", open ? "block" : "hidden")}>
+      <div id={panelId} className={cn("mt-2", open ? "block" : "hidden")}>
         {children}
       </div>
     </div>
