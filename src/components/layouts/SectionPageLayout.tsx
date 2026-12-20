@@ -34,6 +34,8 @@ Breadcrumb.displayName = "SectionPageLayout.Breadcrumb";
 export interface SectionPageLayoutProps {
   children: ReactNode;
   scrollContent?: boolean;
+  /** Keep the title and its actions on one row on phones as well. */
+  headerInline?: boolean;
   /** Applied to the centred column — for the rare page that needs a wider one. */
   className?: string;
 }
@@ -41,6 +43,7 @@ export interface SectionPageLayoutProps {
 export function SectionPageLayout({
   children,
   scrollContent = true,
+  headerInline = false,
   className,
 }: SectionPageLayoutProps) {
   let title: ReactNode = null;
@@ -106,7 +109,13 @@ export function SectionPageLayout({
           // assertable — an empty div is easy to bring back by accident.
           <div data-page-header>
             {breadcrumb != null && <div className="mb-2">{breadcrumb}</div>}
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:gap-x-4">
+            <div
+              className={cn(
+                headerInline
+                  ? "flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2"
+                  : "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:gap-x-4",
+              )}
+            >
               <div className="min-w-0">
                 <h2 className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
                   {title}
@@ -118,7 +127,7 @@ export function SectionPageLayout({
                 )}
               </div>
               {actions != null && (
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {actions}
                 </div>
               )}

@@ -61,8 +61,8 @@ export function AllocationSummary({
 
   return (
     <div className="rounded-lg border border-border bg-card p-2.5 shadow-paper sm:p-3">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+      <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
             <Wallet className="h-4 w-4" />
           </span>
@@ -98,7 +98,7 @@ export function AllocationSummary({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1.5 text-left">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <Meta
             icon={<ListChecks className="h-3.5 w-3.5" />}
             label={t("dashboard.allocation.modelWhitelist")}
@@ -123,12 +123,12 @@ export function AllocationSummary({
 
 function Meta({ icon, label, value }: { icon?: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
-    <div className="min-w-0 text-left">
-      <div className="flex items-center justify-start gap-1.5 text-left text-xs uppercase tracking-wider text-muted-foreground">
+    <div className="min-w-0">
+      <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
         {icon}
         {label}
       </div>
-      <div className="mt-0.5 break-words text-left text-sm font-medium text-foreground">{value}</div>
+      <div className="mt-0.5 text-sm font-medium text-foreground break-words">{value}</div>
     </div>
   );
 }

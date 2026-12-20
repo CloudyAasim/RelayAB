@@ -277,7 +277,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const rangeParams = range.key === "custom" ? { from: fromParam, to: toParam } : {};
 
   return (
-    <SectionPageLayout>
+    <SectionPageLayout headerInline>
       <SectionPageLayout.Title>
         {t("dashboard.welcome", { name: fullUser?.displayName ?? sessionUser.username })}
       </SectionPageLayout.Title>

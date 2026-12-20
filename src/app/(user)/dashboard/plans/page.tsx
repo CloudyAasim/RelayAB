@@ -181,7 +181,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   const showRange = visible.some((plan) => planReports.has(plan.id));
 
   return (
-    <SectionPageLayout className="space-y-4">
+    <SectionPageLayout headerInline className="space-y-4">
       <SectionPageLayout.Title>{t("dashboard.plans.title")}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         {visible.length === 0 ? (
@@ -233,7 +233,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                         {showRange && (
                           // The range belongs to the usage numbers in this card,
                           // not to the page title at the top of the screen.
-                          <div className="flex justify-end">
+                          <div className="flex justify-start">
                             <UsageViewTabs
                               basePath="/dashboard/plans"
                               params={{}}

@@ -173,7 +173,7 @@ describe("plans page: simplified and collapsible", () => {
     expect(card).toMatch(/border-t border-border px-2\.5 py-2 sm:px-3/);
     // The plan page itself keeps tight vertical rhythm and hides the always-zero
     // credits figure from the chart.
-    expect(page).toContain('<SectionPageLayout className="space-y-4">');
+    expect(page).toContain('<SectionPageLayout headerInline className="space-y-4">');
     expect(page).toContain('<div className="space-y-2">');
     expect(page).toContain("hideCredits");
   });

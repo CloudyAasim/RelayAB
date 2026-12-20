@@ -220,9 +220,29 @@ describe("dashboard and usage density controls", () => {
     expect(chart).toContain('className="whitespace-nowrap font-medium"');
   });
 
-  it("left-aligns the allowed-models meta", () => {
-    expect(allocation).toContain("justify-start gap-x-4 gap-y-1.5 text-left");
-    expect(allocation).toContain("min-w-0 text-left");
-    expect(allocation).toContain("break-words text-left text-sm font-medium text-foreground");
+  it("keeps the allowed-models meta internally as it was, but aligns the whole block left", () => {
+    // Internal alignment restored to the original markup.
+    expect(allocation).toContain('function Meta({ icon, label, value }');
+    expect(allocation).toContain('className="min-w-0"');
+    expect(allocation).toContain('className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground"');
+    expect(allocation).toContain('className="mt-0.5 text-sm font-medium text-foreground break-words"');
+    // The whole balance + allowed-models row starts from the left edge.
+    expect(allocation).toContain('className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1.5"');
+    expect(allocation).not.toContain("flex min-w-0 flex-1 items-center gap-2.5");
+  });
+
+  it("keeps the page title and action on one row on phones", () => {
+    const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
+    expect(layout).toContain("headerInline?: boolean");
+    expect(layout).toContain("headerInline");
+    expect(layout).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
+    expect(dashboard).toContain("<SectionPageLayout headerInline>");
+    expect(read("src", "app", "(user)", "dashboard", "plans", "page.tsx")).toContain("<SectionPageLayout headerInline className=\"space-y-4\">");
+  });
+
+  it("left-aligns the plan range selector", () => {
+    const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
+    expect(plans).toContain('className="flex justify-start"');
+    expect(plans).not.toContain('className="flex justify-end"');
   });
 });
