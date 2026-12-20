@@ -404,7 +404,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       )}
                     </TD>
                     <TD>
-                      <AssistantKeyActions initialNeeds={!assistantCredentialUsable} />
+                      <AssistantKeyActions
+                        initialNeeds={!assistantCredentialUsable}
+                        initialSuppressed={assistantPromptSuppressed}
+                      />
                     </TD>
                   </TR>
 

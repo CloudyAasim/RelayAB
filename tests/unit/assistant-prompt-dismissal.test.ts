@@ -76,6 +76,7 @@ describe("the prompt surfaces both dismiss actions", () => {
   const route = read("src", "app", "api", "assistant", "credentials", "route.ts");
   const store = read("src", "lib", "assistant", "credential-store.ts");
   const dict = read("src", "lib", "i18n", "dict.ts");
+  const actions = read("src", "app", "(user)", "dashboard", "AssistantKeyActions.tsx");
 
   it("offers a close button and a don't-show-again action", () => {
     expect(prompt).toContain('dismissPrompt("close_prompt")');
@@ -102,6 +103,13 @@ describe("the prompt surfaces both dismiss actions", () => {
     expect(dashboard).toContain("initialClosed={assistantPromptPrefs.closed}");
     expect(dashboard).toContain("assistantPromptSuppressed");
     expect(dashboard).toContain("!assistantCredentialUsable && !assistantPromptSuppressed");
+  });
+
+  it("hides the row's enable button when the prompt is suppressed", () => {
+    expect(actions).toContain("initialSuppressed");
+    expect(actions).toContain("credentialState.promptMuted || credentialState.promptClosed");
+    expect(actions).toContain("needsCredential && !promptSuppressed");
+    expect(dashboard).toContain("initialSuppressed={assistantPromptSuppressed}");
   });
 
   it("has labels in both languages", () => {

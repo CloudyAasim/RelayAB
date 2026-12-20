@@ -23,9 +23,12 @@ import { MoreHorizontal } from "lucide-react";
 
 export function AssistantKeyActions({
   initialNeeds = false,
+  initialSuppressed = false,
 }: {
   /** Server-rendered answer, so the button is there on the first paint. */
   initialNeeds?: boolean;
+  /** Server-rendered dismissal state for the enable prompt. */
+  initialSuppressed?: boolean;
 } = {}) {
   const t = useT();
   const router = useRouter();
@@ -54,6 +57,9 @@ export function AssistantKeyActions({
   const needsCredential = credentialLoaded
     ? !(credentialState.created && credentialState.enabled)
     : initialNeeds;
+  const promptSuppressed = credentialLoaded
+    ? credentialState.promptMuted || credentialState.promptClosed
+    : initialSuppressed;
 
   return (
     // Same wrapper as `UserKeyActions`, left-aligned for the same reason: the
@@ -61,7 +67,7 @@ export function AssistantKeyActions({
     // the cells to the right edge put that word above the ⋮ while the primary
     // button sat at the far left of the same cell.
     <div className="flex items-center gap-2">
-      {needsCredential && (
+      {needsCredential && !promptSuppressed && (
         <Button
           size="sm"
           className="whitespace-nowrap"
