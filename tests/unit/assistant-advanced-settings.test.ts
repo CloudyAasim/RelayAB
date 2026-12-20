@@ -128,6 +128,9 @@ describe("advanced settings reach the upstream request", () => {
 
   it("the panel edits, validates and sends all three fields", () => {
     expect(PANEL).toContain("assistant.settings.requestAdvanced");
+    expect(PANEL).toContain("useState(false)");
+    expect(PANEL).toContain("open={advancedOpen}");
+    expect(PANEL).toContain("<summary className=\"cursor-pointer text-sm font-medium text-foreground\">");
     expect(PANEL).toContain("assistant-system-prompt");
     expect(PANEL).toContain("assistant-extra-headers");
     expect(PANEL).toContain("assistant-extra-params");

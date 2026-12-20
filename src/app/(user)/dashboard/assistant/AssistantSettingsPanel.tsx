@@ -467,6 +467,8 @@ export function AssistantSettingsPanel({
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  /** Advanced request settings start folded; a validation failure opens them. */
+  const [advancedOpen, setAdvancedOpen] = useState(false);
 
   /**
    * What the upstream last said it serves, as suggestions for the model field.
@@ -692,6 +694,7 @@ export function AssistantSettingsPanel({
     }
     const headers = parseAdvancedJson(extraHeadersJson, "headers");
     if (!headers.ok) {
+      setAdvancedOpen(true);
       setMessage({ ok: false, text: headers.text });
       return;
     }
@@ -788,11 +791,13 @@ export function AssistantSettingsPanel({
   async function save() {
     const headers = parseAdvancedJson(extraHeadersJson, "headers");
     if (!headers.ok) {
+      setAdvancedOpen(true);
       setMessage({ ok: false, text: headers.text });
       return;
     }
     const params = parseAdvancedJson(extraParamsJson, "params");
     if (!params.ok) {
+      setAdvancedOpen(true);
       setMessage({ ok: false, text: params.text });
       return;
     }
@@ -1572,8 +1577,15 @@ export function AssistantSettingsPanel({
 
       </fieldset>
 
-      <fieldset className="space-y-3 border-t border-border pt-3">
-        <legend className="text-sm font-medium">{t("assistant.settings.requestAdvanced")}</legend>
+      <details
+        open={advancedOpen}
+        onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+        className="border-t border-border pt-3"
+      >
+        <summary className="cursor-pointer text-sm font-medium text-foreground">
+          {t("assistant.settings.requestAdvanced")}
+        </summary>
+        <div className="space-y-3 pt-3">
         <div className="space-y-1.5">
           <label htmlFor="assistant-system-prompt" className="block text-sm font-medium text-foreground">
             {t("assistant.settings.systemPrompt")}
@@ -1627,7 +1639,8 @@ export function AssistantSettingsPanel({
             {t("assistant.settings.extraParamsHint")}
           </p>
         </div>
-      </fieldset>
+        </div>
+      </details>
 
       {/*
         Update this deployment's own model configuration.
