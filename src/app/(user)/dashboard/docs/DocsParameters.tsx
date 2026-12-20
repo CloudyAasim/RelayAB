@@ -67,8 +67,8 @@ export function DocsParameters({
   const next = at < pages.length - 1 ? pages[at + 1] : null;
 
   return (
-    <div className="space-y-4">
-      <article id={page.id} className="scroll-mt-24 space-y-3">
+    <div className="space-y-3">
+      <article id={page.id} className="scroll-mt-20 space-y-2">
         <h2 className="text-base font-semibold tracking-tight text-foreground">{page.title}</h2>
         <div
           className={PROSE}
@@ -81,7 +81,7 @@ export function DocsParameters({
         know the name of; these are for reading through, and they are the only
         affordance that says how much is left.
       */}
-      <div className="flex items-center justify-between gap-3 border-t pt-3">
+      <div className="flex items-center justify-between gap-3 border-t pt-2.5">
         <Button
           type="button"
           size="sm"

@@ -52,8 +52,8 @@ export function DocsContent({
 
   if (section === "start") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={t("docs.basics.title")}
             description={t("docs.basics.desc")}
@@ -70,7 +70,7 @@ export function DocsContent({
             </div>
           </div>
         </Card>
-      <Card>
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -88,7 +88,7 @@ export function DocsContent({
       </Card>
 
       <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader title={t("docs.python.title")} description={t("docs.python.desc")} />
           <CodeBlock
             label={t("docs.python.openai")}
@@ -98,7 +98,7 @@ resp = client.chat.completions.create(model="YOUR_MODEL_ID", messages=[{"role": 
 print(resp.choices[0].message.content)`}
           />
         </Card>
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader title={t("docs.node.title")} description={t("docs.node.desc")} />
           <CodeBlock
             label={t("docs.node.openai")}
@@ -115,8 +115,8 @@ console.log(resp.choices[0].message.content);`}
 
   if (section === "search") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -220,7 +220,7 @@ x-ratelimit-unit: credits`}
           the public surface is written down in both languages — so it has to
           be here, and not only in the repository's own API reference.
         */}
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -256,7 +256,7 @@ x-ratelimit-unit: credits`}
           </div>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -300,7 +300,7 @@ x-ratelimit-unit: credits`}
           down where a client author looking for "how do I make the model look
           things up" will find it.
         */}
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -328,7 +328,7 @@ x-ratelimit-unit: credits`}
           </div>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={t("docs.search.errorsTitle")}
             description={t("docs.search.errorsBody")}
@@ -354,8 +354,8 @@ x-ratelimit-unit: credits`}
 
   if (section === "protocols") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-      <Card>
+      <div className="space-y-3">
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -409,7 +409,7 @@ x-ratelimit-unit: credits`}
         </div>
       </Card>
 
-      <Card>
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -478,7 +478,7 @@ console.log(msg.content);`}
         </div>
       </Card>
 
-      <Card>
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -538,7 +538,7 @@ POST /v1beta/models/{model}:streamGenerateContent`}
         </div>
       </Card>
 
-      <Card>
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -575,7 +575,7 @@ POST /v1beta/models/{model}:streamGenerateContent`}
 
   if (section === "credits") {
     return (
-      <Card>
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -656,7 +656,7 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
 
   if (section === "realtime") {
     return (
-      <Card>
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -704,7 +704,7 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
 
   if (section === "models") {
     return (
-      <Card>
+      <Card className="p-3 sm:p-4">
         <CardHeader
           title={
             <span className="flex items-center gap-2">
@@ -741,8 +741,8 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
 
   if (section === "media") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -843,8 +843,8 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
 
   if (section === "plans") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -890,8 +890,8 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
 
   if (section === "vectors") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <span className="flex items-center gap-2">
@@ -967,7 +967,7 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
    * that lies about which page it is is worse.
    */
   return (
-    <Card>
+    <Card className="p-3 sm:p-4">
       <CardHeader title={t("docs.unknown.title")} description={t("docs.unknown.desc")} />
       <p className="font-mono text-xs text-muted-foreground">{section}</p>
     </Card>

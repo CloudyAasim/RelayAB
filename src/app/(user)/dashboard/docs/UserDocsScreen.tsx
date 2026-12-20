@@ -43,7 +43,7 @@ export async function UserDocsScreen({
   const catalog = await buildModelCatalog({ visible: modelVisibility(null, owner) });
 
   return (
-    <SectionPageLayout className="space-y-4">
+    <SectionPageLayout className="space-y-3">
       <SectionPageLayout.Title>{t("docs.title")}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
         <IntegrationDocs

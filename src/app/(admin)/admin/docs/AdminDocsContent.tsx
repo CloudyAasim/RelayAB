@@ -11,7 +11,6 @@
  */
 import Link from "next/link";
 import {
-  BookOpen,
   Bot,
   Coins,
   CreditCard,
@@ -38,20 +37,10 @@ import type { AdminDocId, TFn } from "@/lib/docs/sections";
 export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }) {
   if (section === "overview") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <BookOpen className="h-5 w-5" />
-            </span>
-            <div className="min-w-0 space-y-2">
-              <p className="text-sm text-muted-foreground">{t("admin.docs.subtitle")}</p>
-              <p className="text-sm text-muted-foreground">{t("admin.docs.overview.hint")}</p>
-            </div>
-          </div>
-        </Card>
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground">{t("admin.docs.overview.hint")}</p>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<Settings className="h-4 w-4" />}>
@@ -90,7 +79,7 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
           </p>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={<CardTitle icon={<Wrench className="h-4 w-4" />}>{t("admin.docs.ops.title")}</CardTitle>}
             description={t("admin.docs.ops.desc")}
@@ -113,8 +102,8 @@ pnpm list-usage [--user <name>] [--days N]`}
 
   if (section === "providers") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={<CardTitle icon={<Server className="h-4 w-4" />}>{t("admin.docs.provider.title")}</CardTitle>}
             description={t("admin.docs.provider.desc")}
@@ -131,7 +120,7 @@ pnpm list-usage [--user <name>] [--days N]`}
           </ul>
         </Card>
 
-        <Card className="border-primary/20 bg-primary/[0.03]">
+        <Card className="border-primary/20 bg-primary/[0.03] p-3 sm:p-4">
           <CardHeader
             title={<CardTitle icon={<Split className="h-4 w-4" />}>{t("admin.docs.add.title")}</CardTitle>}
             description={t("admin.docs.add.desc")}
@@ -153,7 +142,7 @@ pnpm list-usage [--user <name>] [--days N]`}
           </p>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={<CardTitle icon={<Route className="h-4 w-4" />}>{t("admin.docs.routes.title")}</CardTitle>}
             description={t("admin.docs.routes.desc")}
@@ -205,7 +194,7 @@ pnpm list-usage [--user <name>] [--days N]`}
           </div>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={<CardTitle icon={<Tags className="h-4 w-4" />}>{t("admin.docs.mapping.title")}</CardTitle>}
             description={t("admin.docs.mapping.desc")}
@@ -217,7 +206,7 @@ pnpm list-usage [--user <name>] [--days N]`}
           </ul>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={<CardTitle icon={<LifeBuoy className="h-4 w-4" />}>{t("admin.docs.trouble.title")}</CardTitle>}
             description={t("admin.docs.trouble.desc")}
@@ -239,7 +228,7 @@ pnpm list-usage [--user <name>] [--days N]`}
           know what `clamp` meant, or which modes existed, had to go and read
           the repository.
         */}
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<FileCode className="h-4 w-4" />}>
@@ -256,8 +245,8 @@ pnpm list-usage [--user <name>] [--days N]`}
 
   if (section === "plans") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<CreditCard className="h-4 w-4" />}>{t("admin.docs.plans.title")}</CardTitle>
@@ -284,7 +273,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             It is the only adapter protocol whose rules are 401s rather than
             translations, so it is the one an operator reads before the first
             request rather than after the first failure. */}
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<FileCode className="h-4 w-4" />}>
@@ -301,8 +290,8 @@ pnpm list-usage [--user <name>] [--days N]`}
 
   if (section === "media") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<ImageIcon className="h-4 w-4" />}>
@@ -324,7 +313,7 @@ pnpm list-usage [--user <name>] [--days N]`}
         </Card>
 
         {/* The full protocol, rendered from the repository file itself. */}
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<FileCode className="h-4 w-4" />}>
@@ -338,7 +327,7 @@ pnpm list-usage [--user <name>] [--days N]`}
 
         {/* The judge checks the protocol above, so it lives in the same
             chapter instead of on a short page of its own. */}
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<FileCode className="h-4 w-4" />}>
@@ -363,7 +352,7 @@ pnpm list-usage [--user <name>] [--days N]`}
           </p>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<FileCode className="h-4 w-4" />}>
@@ -380,8 +369,8 @@ pnpm list-usage [--user <name>] [--days N]`}
 
   if (section === "search") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<Search className="h-4 w-4" />}>{t("admin.docs.search.title")}</CardTitle>
@@ -409,7 +398,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             </li>
           </ul>
         </Card>
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<Wrench className="h-4 w-4" />}>
@@ -422,7 +411,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             /admin/search
           </Link>
         </Card>
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<FileCode className="h-4 w-4" />}>
@@ -439,8 +428,8 @@ pnpm list-usage [--user <name>] [--days N]`}
 
   if (section === "usage") {
     return (
-      <div className="space-y-4 sm:space-y-6">
-        <Card>
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={<CardTitle icon={<Coins className="h-4 w-4" />}>{t("admin.docs.quota.title")}</CardTitle>}
             description={t("admin.docs.quota.desc")}
@@ -452,7 +441,7 @@ pnpm list-usage [--user <name>] [--days N]`}
           </ul>
         </Card>
 
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<BarChart3 className="h-4 w-4" />}>
@@ -481,7 +470,7 @@ pnpm list-usage [--user <name>] [--days N]`}
   if (section === "assistant") {
     return (
       <>
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<Bot className="h-4 w-4" />}>{t("admin.docs.assistant.title")}</CardTitle>
@@ -494,7 +483,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.assistant.docs")}</li>
           </ul>
         </Card>
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<ShieldAlert className="h-4 w-4" />}>{t("admin.docs.assistant.limits.title")}</CardTitle>
@@ -508,7 +497,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.assistant.limits.budget")}</li>
           </ul>
         </Card>
-        <Card>
+        <Card className="p-3 sm:p-4">
           <CardHeader
             title={
               <CardTitle icon={<MessageSquare className="h-4 w-4" />}>{t("admin.docs.assistant.ask.title")}</CardTitle>

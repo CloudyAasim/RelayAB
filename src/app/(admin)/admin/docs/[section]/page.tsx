@@ -24,7 +24,7 @@ export default async function AdminDocsSectionPage({
   const { t } = await getT();
 
   return (
-    <SectionPageLayout className="space-y-4">
+    <SectionPageLayout className="space-y-3">
       <SectionPageLayout.Title>{t("admin.docs.title")}</SectionPageLayout.Title>
       <SectionPageLayout.Description>{t("admin.docs.subtitle")}</SectionPageLayout.Description>
       <SectionPageLayout.Content>
