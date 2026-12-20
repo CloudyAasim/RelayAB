@@ -53,6 +53,8 @@ export async function AdminDocsScreen({
       copyFailedLabel={t("docs.copy.failed")}
       searchLabel={t("docs.search")}
       searchPlaceholder={t("docs.searchPlaceholder")}
+      pageTitle={t("admin.docs.title")}
+      pageDescription={t("admin.docs.subtitle")}
     />
   );
 }

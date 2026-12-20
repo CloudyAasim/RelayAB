@@ -48,6 +48,8 @@ export function UserDocsApp({
   searchLabel,
   searchPlaceholder,
   supportContact,
+  pageTitle,
+  pageDescription,
 }: {
   guides: DocGuide[];
   /** From the route, so a deep link opens the right guide and chapter. */
@@ -90,6 +92,10 @@ export function UserDocsApp({
   searchPlaceholder?: string;
   /** 站点信息 → 问题反馈方式, shown at the bottom of the outline panel. */
   supportContact?: string;
+  /** Page heading rendered inside the docs shell, next to the copy action. */
+  pageTitle?: string;
+  /** Static subtitle; when absent the active chapter's answer is used. */
+  pageDescription?: string;
 }) {
   const integration = guides.find((g) => g.id === INTEGRATION_GUIDE) ?? guides[0];
 
@@ -195,38 +201,49 @@ export function UserDocsApp({
   const nextChapter = at >= 0 && at < chapters.length - 1 ? chapters[at + 1] : null;
   const answer = chapterAnswers[chapter] ?? null;
 
-  return (
-    <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:items-start">
-      <div className="min-w-0 space-y-2.5">
-        {/*
-          The chapter's own question and the copy action share one row: a
-          standalone button row left a blank strip at the top of every page.
-        */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {!onParameters && answer && (
-            <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">{answer}</p>
-          )}
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={copyPage}
-            className="ml-auto shrink-0"
-          >
-            {copied ? (
-              <>
-                <Check className="mr-1 h-3.5 w-3.5" />
-                {copiedLabel}
-              </>
-            ) : (
-              <>
-                <Copy className="mr-1 h-3.5 w-3.5" />
-                {copyPageLabel}
-              </>
-            )}
-          </Button>
-        </div>
+  const subtitle = pageDescription ?? (!onParameters ? answer : null);
 
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
+      {/*
+        One compact header: title, one-line description (the chapter's own
+        question when there is no fixed subtitle) and the copy action share a
+        row, so there is no blank strip between the page title and its content.
+      */}
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="min-w-0 flex-1">
+          {pageTitle && (
+            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              {pageTitle}
+            </h1>
+          )}
+          {subtitle && (
+            <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{subtitle}</p>
+          )}
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          onClick={copyPage}
+          className="shrink-0"
+        >
+          {copied ? (
+            <>
+              <Check className="mr-1 h-3.5 w-3.5" />
+              {copiedLabel}
+            </>
+          ) : (
+            <>
+              <Copy className="mr-1 h-3.5 w-3.5" />
+              {copyPageLabel}
+            </>
+          )}
+        </Button>
+      </header>
+
+      <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:items-start">
+      <div className="min-w-0 space-y-2.5">
         <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 space-y-3">
           {/*
             The catalogue is a chapter, so it is rendered only when its entry is
@@ -414,6 +431,7 @@ export function UserDocsApp({
           </p>
         )}
       </aside>
+      </div>
     </div>
   );
 }

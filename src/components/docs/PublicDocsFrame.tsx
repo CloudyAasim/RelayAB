@@ -91,19 +91,15 @@ export async function PublicDocsFrame({
 
       <main className="flex-1 px-4 pb-8 pt-3 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("docs.title")}</h1>
-          {brand.description ? (
-            <p className="mt-1 text-sm text-muted-foreground">{brand.description}</p>
-          ) : null}
-          <div className="mt-2.5">
-            <IntegrationDocs
-              basePath={basePath}
-              section={section}
-              initialPage={initialPage}
-              docPages={docPages}
-              catalogue={catalogue}
-            />
-          </div>
+          <IntegrationDocs
+            basePath={basePath}
+            section={section}
+            initialPage={initialPage}
+            docPages={docPages}
+            catalogue={catalogue}
+            pageTitle={t("docs.title")}
+            pageDescription={brand.description || undefined}
+          />
         </div>
       </main>
     </div>

@@ -326,7 +326,7 @@ describe("the integration guide renders what it says it renders", () => {
   it("and neither of them appears in the parameters guide", () => {
     // It has its own paging and no chapters. Inheriting either would put a
     // chapter's question above a page of voices.
-    expect(APP).toMatch(/\{!onParameters && answer && \(/);
+    expect(APP).toMatch(/!onParameters \? answer : null/);
   });
 
   it("and the navigation is below the chapter, not above it", () => {
@@ -334,7 +334,7 @@ describe("the integration guide renders what it says it renders", () => {
     // pressed against the top of the prose and read as a control belonging to
     // it. Order is the whole claim, so it is asserted as order — a regex
     // cannot tell which of two siblings comes first.
-    const answer = APP.indexOf("{answer}");
+    const answer = APP.indexOf("{subtitle}");
     const panel = APP.indexOf('role="tabpanel"');
     const nav = APP.indexOf("{!onParameters && (prevChapter || nextChapter) && (");
     expect(answer).toBeGreaterThan(-1);

@@ -57,6 +57,11 @@ import type { PublicAnnouncement } from "@/lib/announcements/types";
  */
 const EDGE_TO_EDGE_ROUTES = new Set(["/dashboard/assistant"]);
 
+/** Docs pages already own a compact header, so they need less outer padding. */
+function isDocsRoute(pathname: string): boolean {
+  return pathname.startsWith("/admin/docs") || pathname.startsWith("/dashboard/docs");
+}
+
 interface NavItem {
   href: string;
   labelKey: string;
@@ -362,7 +367,11 @@ function SidebarShell({
         */}
         <main
           className={
-            EDGE_TO_EDGE_ROUTES.has(pathname) ? "flex-1" : "flex-1 p-4 sm:p-6 lg:p-8"
+            EDGE_TO_EDGE_ROUTES.has(pathname)
+              ? "flex-1"
+              : isDocsRoute(pathname)
+                ? "flex-1 p-3 sm:p-4 lg:p-6"
+                : "flex-1 p-4 sm:p-6 lg:p-8"
           }
         >
           {children}

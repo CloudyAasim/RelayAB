@@ -6,7 +6,6 @@ import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { buildModelCatalog } from "@/lib/docs/catalog";
 import { getSettings } from "@/lib/db/settings";
-import { SectionPageLayout } from "@/components/layouts";
 import { IntegrationDocs } from "@/components/docs/IntegrationDocs";
 import { ModelCatalog } from "@/components/docs/ModelCatalog";
 
@@ -43,24 +42,20 @@ export async function UserDocsScreen({
   const catalog = await buildModelCatalog({ visible: modelVisibility(null, owner) });
 
   return (
-    <SectionPageLayout className="space-y-3">
-      <SectionPageLayout.Title>{t("docs.title")}</SectionPageLayout.Title>
-      <SectionPageLayout.Content>
-        <IntegrationDocs
-          basePath={basePath}
-          section={section}
-          initialPage={initialPage}
-          docPages={docPages}
-          catalogue={
-            <ModelCatalog
-              models={catalog.models}
-              providers={catalog.providers}
-              site={catalog.site}
-              publicUrl={publicUrl}
-            />
-          }
+    <IntegrationDocs
+      basePath={basePath}
+      section={section}
+      initialPage={initialPage}
+      docPages={docPages}
+      pageTitle={t("docs.title")}
+      catalogue={
+        <ModelCatalog
+          models={catalog.models}
+          providers={catalog.providers}
+          site={catalog.site}
+          publicUrl={publicUrl}
         />
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+      }
+    />
   );
 }
