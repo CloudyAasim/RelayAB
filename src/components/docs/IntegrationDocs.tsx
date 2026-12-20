@@ -27,6 +27,7 @@ export async function IntegrationDocs({
   catalogue,
   pageTitle,
   pageDescription,
+  pageHint,
 }: {
   basePath: string;
   section: string;
@@ -36,6 +37,7 @@ export async function IntegrationDocs({
   catalogue?: ReactNode;
   pageTitle?: string;
   pageDescription?: string;
+  pageHint?: string;
 }) {
   const { t } = await getT();
   const base = await resolvePublicUrl();
@@ -74,6 +76,7 @@ export async function IntegrationDocs({
       supportContact={supportContact}
       pageTitle={pageTitle}
       pageDescription={pageDescription}
+      pageHint={pageHint}
     />
   );
 }

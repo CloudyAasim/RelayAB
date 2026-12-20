@@ -50,6 +50,7 @@ export function UserDocsApp({
   supportContact,
   pageTitle,
   pageDescription,
+  pageHint,
 }: {
   guides: DocGuide[];
   /** From the route, so a deep link opens the right guide and chapter. */
@@ -96,6 +97,8 @@ export function UserDocsApp({
   pageTitle?: string;
   /** Static subtitle; when absent the active chapter's answer is used. */
   pageDescription?: string;
+  /** Static hint shown beside the copy action (e.g. the admin overview line). */
+  pageHint?: string;
 }) {
   const integration = guides.find((g) => g.id === INTEGRATION_GUIDE) ?? guides[0];
 
@@ -201,49 +204,51 @@ export function UserDocsApp({
   const nextChapter = at >= 0 && at < chapters.length - 1 ? chapters[at + 1] : null;
   const answer = chapterAnswers[chapter] ?? null;
 
-  const subtitle = pageDescription ?? (!onParameters ? answer : null);
+  const subtitle = pageDescription;
+  const hint = pageHint ?? (!onParameters ? answer : null);
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
-      {/*
-        One compact header: title, one-line description (the chapter's own
-        question when there is no fixed subtitle) and the copy action share a
-        row, so there is no blank strip between the page title and its content.
-      */}
-      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
-        <div className="min-w-0 flex-1">
-          {pageTitle && (
-            <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
-              {pageTitle}
-            </h1>
-          )}
+      {pageTitle && (
+        <header className="min-w-0">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {pageTitle}
+          </h1>
           {subtitle && (
             <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{subtitle}</p>
           )}
-        </div>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          onClick={copyPage}
-          className="shrink-0"
-        >
-          {copied ? (
-            <>
-              <Check className="mr-1 h-3.5 w-3.5" />
-              {copiedLabel}
-            </>
-          ) : (
-            <>
-              <Copy className="mr-1 h-3.5 w-3.5" />
-              {copyPageLabel}
-            </>
-          )}
-        </Button>
-      </header>
+        </header>
+      )}
 
       <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:items-start">
-      <div className="min-w-0 space-y-2.5">
+      <div className="min-w-0 space-y-2">
+        {/*
+          The chapter hint and the copy action sit on one row at the top of the
+          content column, so the button lines up with the prose rather than the
+          page edge and never leaves an empty strip above the first card.
+        */}
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 flex-1 text-xs leading-snug text-muted-foreground">{hint ?? ""}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={copyPage}
+            className="shrink-0"
+          >
+            {copied ? (
+              <>
+                <Check className="mr-1 h-3.5 w-3.5" />
+                {copiedLabel}
+              </>
+            ) : (
+              <>
+                <Copy className="mr-1 h-3.5 w-3.5" />
+                {copyPageLabel}
+              </>
+            )}
+          </Button>
+        </div>
         <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 space-y-3">
           {/*
             The catalogue is a chapter, so it is rendered only when its entry is

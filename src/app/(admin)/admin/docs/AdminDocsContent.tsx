@@ -38,8 +38,6 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
   if (section === "overview") {
     return (
       <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">{t("admin.docs.overview.hint")}</p>
-
         <Card className="p-3 sm:p-4">
           <CardHeader
             title={
