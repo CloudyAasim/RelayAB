@@ -157,7 +157,9 @@ describe("plans page: simplified and collapsible", () => {
 
   it("packs quota, endpoints and keys densely instead of stacking tall blocks", () => {
     // Quota windows are two-up on wider cards and one line per bar.
-    expect(card).toMatch(/grid gap-x-3 gap-y-1 sm:grid-cols-2/);
+    expect(card).toContain('"grid gap-x-3 gap-y-1"');
+    // A single quota window fills the whole pane instead of half of a 2-col grid.
+    expect(card).toContain("quota.windows.length > 1 && \"sm:grid-cols-2\"");
     expect(card).toMatch(/flex items-center gap-1\.5 text-xs[\s\S]{0,500}ProgressBar/);
     // Endpoints sit beside the quota block on wide screens (same row, hairline
     // divider) and fall back to a stacked pair when there is no quota to show.
@@ -247,7 +249,10 @@ describe("usage statistics visuals", () => {
   it("keeps the chart's detail card and tap/focus accessibility", () => {
     expect(chart).toContain("tabIndex={0}");
     expect(chart).toContain("aria-pressed={isActive}");
-    expect(chart).toMatch(/isActive \? "block" : "hidden group-hover:block group-focus:block"/);
+    expect(chart).toContain("onMouseEnter={() => setHover(index)}");
+    expect(chart).toContain("onFocus={() => setHover(index)}");
+    expect(chart).toContain("pointer-events-none absolute inset-x-0 top-1 z-20 flex");
+    expect(chart).toContain("w-max max-w-full");
   });
 });
 

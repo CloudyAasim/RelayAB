@@ -61,8 +61,10 @@ export function UsageBarChart({
   compact = false,
 }: Props) {
   const [active, setActive] = useState<number | null>(null);
+  const [hover, setHover] = useState<number | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const locale = useLocale();
+  const shownIndex = active ?? hover;
 
   // A tapped bar keeps its detail card open; tapping anywhere else (or Escape)
   // dismisses it so the card never blocks the chart on a phone.
@@ -174,7 +176,6 @@ export function UsageBarChart({
               ];
               const detail = `${bucket} · ${detailParts.join(" · ")}`;
               const isActive = active === index;
-              const align = edge(index);
               return (
                 <div
                   key={point.bucket}
@@ -182,7 +183,10 @@ export function UsageBarChart({
                   tabIndex={0}
                   aria-label={detail}
                   aria-pressed={isActive}
-                  title={detail}
+                  onMouseEnter={() => setHover(index)}
+                  onMouseLeave={() => setHover((current) => (current === index ? null : current))}
+                  onFocus={() => setHover(index)}
+                  onBlur={() => setHover((current) => (current === index ? null : current))}
                   onClick={() =>
                     setActive((prev) => (prev === index ? null : index))
                   }
@@ -194,26 +198,33 @@ export function UsageBarChart({
                     )}
                     style={{ height: `${height}%` }}
                   />
-                  <div
-                    className={cn(
-                      // `w-max`: an absolutely positioned card shrink-wraps to
-                      // its narrow bar column otherwise, one or two characters
-                      // per line. It grows to fit the text, capped to the viewport.
-                      "pointer-events-none absolute top-1 z-20 w-max max-w-[min(17rem,calc(100vw-2rem))] whitespace-normal break-normal rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md",
-                      align === "start" && "left-0",
-                      align === "center" && "left-1/2 -translate-x-1/2",
-                      align === "end" && "right-0",
-                      isActive ? "block" : "hidden group-hover:block group-focus:block",
-                    )}
-                  >
-                    <div className="whitespace-nowrap font-medium">{bucket}</div>
-                    <div className="whitespace-nowrap font-semibold text-primary">
-                      {metricLabel} {formatMetric(value, metric, locale)}
-                    </div>
-                  </div>
                 </div>
               );
             })}
+            {shownIndex !== null && (
+              <div
+                className={cn(
+                  "pointer-events-none absolute inset-x-0 top-1 z-20 flex",
+                  edge(shownIndex) === "start" && "justify-start",
+                  edge(shownIndex) === "center" && "justify-center",
+                  edge(shownIndex) === "end" && "justify-end",
+                )}
+              >
+                <div className="w-max max-w-full rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md">
+                  <div className="whitespace-nowrap font-medium">
+                    {bucketLabel(points[shownIndex].bucket, grain)}
+                  </div>
+                  <div className="whitespace-nowrap font-semibold text-primary">
+                    {metricLabel}{" "}
+                    {formatMetric(
+                      metricValue(points[shownIndex], metric),
+                      metric,
+                      locale,
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
           <div className="relative mt-1 h-4 shrink-0 text-xs leading-none text-muted-foreground">
             {points.length <= 8 ? (

@@ -71,12 +71,10 @@ describe("mobile usage visuals", () => {
     expect(chart).toContain("whitespace-nowrap tabular-nums");
     expect(chart).toContain('addEventListener("pointerdown"');
     expect(chart).toContain('event.key === "Escape"');
-    expect(chart).toContain("w-max max-w-[min(17rem,calc(100vw-2rem))]");
-    // The detail card only names the bucket and the selected metric; the
-    // duplicate credits/tokens/requests line is gone.
-    expect(chart).not.toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
-    expect(chart).not.toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
+    expect(chart).toContain("pointer-events-none absolute inset-x-0 top-1 z-20 flex");
+    expect(chart).toContain("w-max max-w-full");
     expect(chart).toContain("whitespace-nowrap font-medium");
+    expect(chart).not.toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');
     expect(chart).toMatch(/const plotHeight = compact \? "min-h-20" : "min-h-36 sm:min-h-40"/);
   });
 

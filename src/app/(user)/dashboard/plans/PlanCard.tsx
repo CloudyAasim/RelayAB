@@ -371,7 +371,12 @@ function QuotaPanel({ quota, labels }: { quota: PlanQuotaView | null; labels: Pl
       <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
         {labels.quotaTitle}
       </p>
-      <div className="grid gap-x-3 gap-y-1 sm:grid-cols-2">
+      <div
+        className={cn(
+          "grid gap-x-3 gap-y-1",
+          quota.windows.length > 1 && "sm:grid-cols-2",
+        )}
+      >
         {quota.windows.map((w) => (
           <QuotaRow key={w.model} window={w} labels={labels} />
         ))}
