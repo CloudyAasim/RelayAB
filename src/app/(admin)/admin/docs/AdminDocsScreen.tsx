@@ -11,6 +11,7 @@ import { getT } from "@/lib/i18n/server";
 import { UserDocsApp } from "@/components/docs/UserDocsApp";
 import { ADMIN_GUIDE_CHAPTERS, adminDocSections, type AdminDocId, type GuideId } from "@/lib/docs/sections";
 import { AdminDocsContent } from "./AdminDocsContent";
+import { AdminDocsContentConcise } from "./AdminDocsContentConcise";
 
 export async function AdminDocsScreen({
   section,
@@ -23,6 +24,7 @@ export async function AdminDocsScreen({
   const chapters = adminDocSections(t).map((entry) => ({
     ...entry,
     content: <AdminDocsContent section={entry.id as AdminDocId} t={t} />,
+    conciseContent: <AdminDocsContentConcise section={entry.id as AdminDocId} t={t} />,
   }));
   const guideLabels: Record<GuideId, string> = {
     tutorials: t("docs.guide.tutorials"),

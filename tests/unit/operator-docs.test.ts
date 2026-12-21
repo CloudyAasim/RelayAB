@@ -838,6 +838,121 @@ describe("a client hook needs a client component", () => {
   });
 });
 
+describe("concise and full reading modes", () => {
+  const CONCISE_USER = readFileSync(
+    join(ROOT, "src", "app", "(user)", "dashboard", "docs", "DocsContentConcise.tsx"),
+    "utf-8",
+  );
+  const CONCISE_ADMIN = readFileSync(
+    join(ROOT, "src", "app", "(admin)", "admin", "docs", "AdminDocsContentConcise.tsx"),
+    "utf-8",
+  );
+  const MODE = readFileSync(join(ROOT, "src", "lib", "docs", "mode.ts"), "utf-8");
+  const ADMIN_SCREEN = readFileSync(
+    join(ROOT, "src", "app", "(admin)", "admin", "docs", "AdminDocsScreen.tsx"),
+    "utf-8",
+  );
+
+  it("defaults to concise and remembers the reader's choice", () => {
+    expect(MODE).toContain('DOCS_MODE_DEFAULT: DocsMode = "concise"');
+    expect(APP).toContain("useState<DocsMode>(DOCS_MODE_DEFAULT)");
+    expect(APP).toContain("window.localStorage.getItem(DOCS_MODE_STORAGE_KEY)");
+    expect(APP).toContain("window.localStorage.setItem(DOCS_MODE_STORAGE_KEY, next)");
+    expect(APP).toContain("aria-pressed={on}");
+    expect(APP).toContain('t("docs.mode.concise")');
+    expect(APP).toContain('t("docs.mode.full")');
+    // The switch sits beside the copy action in both surfaces, because both
+    // render this reader.
+    expect(APP.indexOf('role="group"')).toBeGreaterThan(-1);
+    expect(APP.indexOf("onClick={copyPage}")).toBeGreaterThan(-1);
+  });
+
+  it("renders concise content by default and swaps to full content on demand", () => {
+    expect(APP).toContain("mode={mode}");
+    expect(APP).toContain('mode === "concise" && activeChapter.conciseContent');
+    expect(CONTENT).toContain('if (mode === "concise")');
+    expect(CONTENT).toContain("DocsContentConcise");
+    expect(ADMIN_SCREEN).toContain("AdminDocsContentConcise");
+    expect(ADMIN_SCREEN).toContain("conciseContent:");
+    // Concise admin pages do not embed the long protocol/spec references.
+    expect(CONCISE_ADMIN).not.toContain("ProtocolReference");
+    expect(CONCISE_ADMIN).not.toContain("SpecCheckReference");
+  });
+
+  it("the user concise pages cover every section and drop the long explanations", () => {
+    for (const id of [
+      "start",
+      "concepts",
+      "search",
+      "protocols",
+      "realtime",
+      "models",
+      "credits",
+      "media",
+      "plans",
+      "vectors",
+    ]) {
+      expect(CONCISE_USER, `concise "${id}" missing`).toMatch(
+        new RegExp(`if \\(section === "${id}"\\) \\{`),
+      );
+    }
+    for (const dropped of [
+      "docs.openai.errors",
+      "docs.anthropic.sdk",
+      "docs.gemini.modelsTitle",
+      "docs.credits.ccswitch",
+      "docs.credits.headersTitle",
+      "docs.search.servicesTitle",
+      "docs.search.hostedTitle",
+      "docs.search.errorsTitle",
+      "docs.fetch.title",
+      "docs.media.voicesNote",
+      "docs.media.voicePicker",
+      "docs.vectors.moderationsNote",
+    ]) {
+      expect(CONCISE_USER, `concise user docs should not carry ${dropped}`).not.toContain(dropped);
+    }
+  });
+
+  it("the admin concise pages cover every section and drop the long checklists", () => {
+    for (const id of [
+      "quickstart",
+      "concepts",
+      "overview",
+      "providers",
+      "plans",
+      "media",
+      "search",
+      "usage",
+      "assistant",
+    ]) {
+      expect(CONCISE_ADMIN, `concise "${id}" missing`).toMatch(
+        new RegExp(`if \\(section === "${id}"\\) \\{`),
+      );
+    }
+    for (const dropped of [
+      "admin.docs.routes",
+      "admin.docs.mapping",
+      "admin.docs.trouble",
+      "admin.docs.specCheck",
+      "admin.docs.search.security",
+      "admin.docs.search.trouble",
+      "admin.docs.usage.rule",
+      "admin.docs.assistant.budget",
+      "admin.docs.assistant.ask",
+    ]) {
+      expect(CONCISE_ADMIN, `concise admin docs should not carry ${dropped}`).not.toContain(dropped);
+    }
+  });
+
+  it("labels the mode switch in both languages", () => {
+    for (const key of ["docs.mode.label", "docs.mode.concise", "docs.mode.full"]) {
+      expect(DICTS["zh-CN"][key], `${key} missing in zh-CN`).toBeTruthy();
+      expect(DICTS.en[key], `${key} missing in en`).toBeTruthy();
+    }
+  });
+});
+
 describe("reading order", () => {
   const pages = [
     { id: "b", title: "B", body: "", order: 1 },

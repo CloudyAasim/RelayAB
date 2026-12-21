@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import type { ProseUserDocId } from "@/lib/docs/sections";
+import type { DocsMode } from "@/lib/docs/mode";
+import { DocsContentConcise } from "./DocsContentConcise";
 import {
   Link2,
   Server,
@@ -29,6 +31,7 @@ interface Props {
    * media prose under the wrong heading rather than fail to compile.
    */
   section: ProseUserDocId;
+  mode?: DocsMode;
   baseUrl: string;
   openaiBase: string;
   anthropicBase: string;
@@ -44,11 +47,23 @@ interface Props {
 /** One page of the integration docs. The shell handles navigation. */
 export function DocsContent({
   section,
+  mode = "concise",
   baseUrl,
   openaiBase,
   anthropicBase,
 }: Props) {
   const t = useT();
+
+  if (mode === "concise") {
+    return (
+      <DocsContentConcise
+        section={section}
+        baseUrl={baseUrl}
+        openaiBase={openaiBase}
+        anthropicBase={anthropicBase}
+      />
+    );
+  }
 
   if (section === "start") {
     return (

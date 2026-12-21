@@ -33,6 +33,8 @@ export interface DocSection {
    * same reader instead of the admin keeping a second one.
    */
   content?: ReactNode;
+  /** Condensed body for the reader's concise mode. */
+  conciseContent?: ReactNode;
   /**
    * The operator's own pages filed under this chapter.
    *

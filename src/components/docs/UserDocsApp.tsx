@@ -7,9 +7,16 @@ import { Check, ChevronLeft, ChevronRight, Copy, ListTree, X } from "lucide-reac
 import { DocsContent } from "@/app/(user)/dashboard/docs/DocsContent";
 import { Input } from "@/components/ui/Input";
 import { DocsParameters } from "@/app/(user)/dashboard/docs/DocsParameters";
+import { useT } from "@/components/i18n/I18nProvider";
 import type { DocSection, GuideId, ProseUserDocId } from "@/lib/docs/sections";
 import { PARAMETERS_SECTION } from "@/lib/docs/custom";
 import type { DocGuide } from "@/lib/docs/custom";
+import {
+  DOCS_MODE_DEFAULT,
+  DOCS_MODE_STORAGE_KEY,
+  isDocsMode,
+  type DocsMode,
+} from "@/lib/docs/mode";
 
 /**
  * The reader-facing documentation, organised by the Diátaxis four forms:
@@ -73,6 +80,7 @@ export function UserDocsApp({
 }) {
   const findGuideForChapter = (id: string): GuideId =>
     guides.find((g) => g.chapters.some((c) => c.id === id))?.id ?? guides[0].id;
+  const t = useT();
 
   const [guide, setGuide] = useState<GuideId>(() => {
     if (initial === PARAMETERS_SECTION) return findGuideForChapter("protocols");
@@ -88,6 +96,7 @@ export function UserDocsApp({
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
+  const [mode, setMode] = useState<DocsMode>(DOCS_MODE_DEFAULT);
   const bodyRef = useRef<HTMLDivElement | null>(null);
 
   const currentGuide = guides.find((g) => g.id === guide) ?? guides[0];
@@ -97,7 +106,26 @@ export function UserDocsApp({
   );
   const pages = currentGuide.pages;
   const onParameters = chapter === PARAMETERS_SECTION && pages.length > 0;
+  const activeChapter = chapters.find((c) => c.id === chapter);
   const activePage = pages.find((p) => p.id === pageId) ?? pages[0] ?? null;
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(DOCS_MODE_STORAGE_KEY);
+      if (isDocsMode(saved)) setMode(saved);
+    } catch {
+      // Storage unavailable: keep the concise default for this view.
+    }
+  }, []);
+
+  function chooseMode(next: DocsMode) {
+    setMode(next);
+    try {
+      window.localStorage.setItem(DOCS_MODE_STORAGE_KEY, next);
+    } catch {
+      // The in-memory choice still applies to the current page view.
+    }
+  }
   const visibleChapters = query.trim()
     ? chapters.filter((c) => c.label.toLowerCase().includes(query.trim().toLowerCase()))
     : chapters;
@@ -186,7 +214,32 @@ export function UserDocsApp({
 
       <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:items-start">
         <div className="min-w-0 space-y-2">
-          <div className="flex justify-end gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <div
+              role="group"
+              aria-label={t("docs.mode.label")}
+              className="inline-flex rounded-lg bg-muted p-1"
+            >
+              {(["concise", "full"] as const).map((value) => {
+                const on = mode === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => chooseMode(value)}
+                    className={cn(
+                      "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                      on
+                        ? "bg-card text-foreground shadow-sm"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {value === "concise" ? t("docs.mode.concise") : t("docs.mode.full")}
+                  </button>
+                );
+              })}
+            </div>
             <Button
               type="button"
               size="sm"
@@ -214,13 +267,16 @@ export function UserDocsApp({
                 activeId={activePage?.id ?? null}
                 onSelect={toParameters}
               />
-            ) : chapters.find((c) => c.id === chapter)?.content ? (
-              chapters.find((c) => c.id === chapter)!.content
+            ) : activeChapter?.content ? (
+              mode === "concise" && activeChapter.conciseContent
+                ? activeChapter.conciseContent
+                : activeChapter.content
             ) : chapter === "catalog" ? (
               catalogue ?? null
             ) : (
               <DocsContent
                 section={chapter as ProseUserDocId}
+                mode={mode}
                 baseUrl={base}
                 openaiBase={openaiBase}
                 anthropicBase={anthropicBase}
