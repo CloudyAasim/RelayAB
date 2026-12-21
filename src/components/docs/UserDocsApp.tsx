@@ -50,6 +50,8 @@ export function UserDocsApp({
   pageTitle,
   pageDescription,
   pageHint,
+  supportContact,
+  supportLabel,
 }: {
   guides: DocGuide[];
   /** From the route, so a deep link opens the right guide and chapter. */
@@ -96,6 +98,9 @@ export function UserDocsApp({
   pageDescription?: string;
   /** Static hint shown beside the copy action (e.g. the admin overview line). */
   pageHint?: string;
+  /** Site support contact, shown once at the bottom of the user docs page. */
+  supportContact?: string;
+  supportLabel?: string;
 }) {
   const integration = guides.find((g) => g.id === INTEGRATION_GUIDE) ?? guides[0];
 
@@ -300,6 +305,12 @@ export function UserDocsApp({
               <ChevronRight className="ml-1 h-3.5 w-3.5" />
             </Button>
           </div>
+        )}
+        {supportContact && (
+          <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+            {supportLabel ? `${supportLabel}: ` : ""}
+            {supportContact}
+          </p>
         )}
       </div>
 

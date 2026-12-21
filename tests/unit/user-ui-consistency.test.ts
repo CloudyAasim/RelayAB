@@ -25,7 +25,8 @@ describe("user dashboard settings", () => {
   it("keeps the site information card that surfaces the operator's brand", () => {
     expect(page).toContain('t("settings.site.title")');
     expect(page).toContain("brand.description");
-    expect(page).toContain("brand.supportContact");
+    // Support contact lives once in the user docs, not in account settings.
+    expect(page).not.toContain("brand.supportContact");
   });
 });
 

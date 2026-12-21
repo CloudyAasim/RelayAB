@@ -130,7 +130,6 @@ export default async function RootLayout({
               <Footer
                 siteName={brand.name}
                 siteDescription={brand.description}
-                supportContact={brand.supportContact}
               />
             </Toaster>
           </I18nProvider>

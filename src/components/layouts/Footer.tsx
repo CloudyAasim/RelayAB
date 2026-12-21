@@ -3,9 +3,8 @@
 /**
  * Site-wide footer.
  *
- * - Shows the site's own introduction and support contact (系统设置 → 站点信息),
- *   so ordinary visitors and signed-in users can find them without opening the
- *   docs.
+ * - Shows the site's own introduction (系统设置 → 站点信息). Support contact is
+ *   shown once inside the user documentation instead of on every page.
  * - Single source of truth for project license attribution.
  * - Includes the locale switcher so users can toggle zh-CN ⇄ en.
  * - Uses the design tokens so it follows light/dark mode.
@@ -15,7 +14,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
 import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
-import { supportContactHref } from "@/lib/site-brand";
 
 /**
  * Routes that own the full viewport (sidebar + header app shell).
@@ -31,11 +29,9 @@ const APP_ROUTE_PREFIXES = ["/dashboard", "/admin"];
 export function Footer({
   siteName,
   siteDescription,
-  supportContact,
 }: {
   siteName?: string;
   siteDescription?: string;
-  supportContact?: string;
 } = {}) {
   const pathname = usePathname();
   const year = new Date().getFullYear();
@@ -46,36 +42,11 @@ export function Footer({
     return null;
   }
 
-  const supportHref = supportContact ? supportContactHref(supportContact) : null;
-
   return (
     <footer className="mt-auto border-t border-border bg-background">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 text-xs text-muted-foreground sm:px-6 lg:px-8">
-        {(siteDescription || supportContact) && (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            {siteDescription ? (
-              <p className="max-w-2xl leading-relaxed">{siteDescription}</p>
-            ) : (
-              <span />
-            )}
-            {supportContact ? (
-              <p className="shrink-0">
-                <span>{t("footer.support")}: </span>
-                {supportHref ? (
-                  <a
-                    href={supportHref}
-                    target={supportHref.startsWith("http") ? "_blank" : undefined}
-                    rel={supportHref.startsWith("http") ? "noreferrer noopener" : undefined}
-                    className="font-medium text-foreground underline-offset-2 hover:underline"
-                  >
-                    {supportContact}
-                  </a>
-                ) : (
-                  <span className="text-foreground">{supportContact}</span>
-                )}
-              </p>
-            ) : null}
-          </div>
+        {siteDescription && (
+          <p className="max-w-2xl leading-relaxed">{siteDescription}</p>
         )}
         <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
           <div>
