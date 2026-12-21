@@ -54,7 +54,6 @@ export async function AdminDocsScreen({
       searchLabel={t("docs.search")}
       searchPlaceholder={t("docs.searchPlaceholder")}
       pageTitle={t("admin.docs.title")}
-      pageDescription={t("admin.docs.subtitle")}
       pageHint={section === "overview" ? t("admin.docs.overview.hint") : undefined}
     />
   );

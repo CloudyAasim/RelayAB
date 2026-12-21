@@ -1213,7 +1213,6 @@ const zhCN: Dict = {
 
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "管理员文档",
-  "admin.docs.subtitle": "本页只对管理员开放，是日常运维的速查。",
   "admin.docs.settings.title": "系统设置页面",
   "admin.docs.settings.desc": "系统设置分三块：标准 API 域名、控制面板域名、站点信息。",
   "admin.docs.settings.siteFields": "站点名称用于标题、品牌和首页；简介显示在页脚，反馈方式显示在用户文档底部；图标支持 SVG 等，按列表顺序决定优先级。",
@@ -3296,7 +3295,6 @@ const en: Dict = {
 
   // ===== Admin docs (admin-only) =====
   "admin.docs.title": "Admin Docs",
-  "admin.docs.subtitle": "Visible to admins only. A working reference for day-to-day operations.",
   "admin.docs.settings.title": "The system settings page",
   "admin.docs.settings.desc": "System settings has three sections: API domain, console domain and site info.",
   "admin.docs.settings.siteFields": "The site name feeds the title, brand and landing page; the description appears in the footer and the support contact at the bottom of the user docs; icons accept SVG and are ordered by list priority.",
