@@ -41,7 +41,6 @@ export async function IntegrationDocs({
 }) {
   const { t } = await getT();
   const base = await resolvePublicUrl();
-  const { supportContact } = await getSettings().catch(() => ({ supportContact: undefined }));
 
   const guides = userDocGuides(t, docPages);
   // Both counts are known here, so both labels resolve here. The alternative
@@ -73,7 +72,6 @@ export async function IntegrationDocs({
       copyFailedLabel={t("docs.copy.failed")}
       searchLabel={t("docs.search")}
       searchPlaceholder={t("docs.searchPlaceholder")}
-      supportContact={supportContact}
       pageTitle={pageTitle}
       pageDescription={pageDescription}
       pageHint={pageHint}

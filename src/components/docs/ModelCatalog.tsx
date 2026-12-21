@@ -179,11 +179,6 @@ export function ModelCatalog({
           </div>
         </dl>
 
-        {site.supportContact && (
-          <p className="mt-3 text-sm text-muted-foreground">
-            {t("docs.catalog.support")}: {site.supportContact}
-          </p>
-        )}
       </div>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">

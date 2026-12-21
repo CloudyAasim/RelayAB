@@ -2,7 +2,6 @@ import Link from "next/link";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
 import { getT } from "@/lib/i18n/server";
 import { getSiteBrand } from "@/lib/site";
-import { supportContactHref } from "@/lib/site-brand";
 import { Server, Home } from "lucide-react";
 import { LoginForm } from "./LoginForm";
 
@@ -15,7 +14,6 @@ export async function generateMetadata() {
 
 export default async function LoginPage() {
   const [{ t }, brand] = await Promise.all([getT(), getSiteBrand()]);
-  const supportHref = brand.supportContact ? supportContactHref(brand.supportContact) : null;
 
   return (
     /*
@@ -68,23 +66,6 @@ export default async function LoginPage() {
 
           <LoginForm />
 
-          {brand.supportContact && (
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              {t("footer.support")}:{" "}
-              {supportHref ? (
-                <a
-                  href={supportHref}
-                  target={supportHref.startsWith("http") ? "_blank" : undefined}
-                  rel={supportHref.startsWith("http") ? "noreferrer noopener" : undefined}
-                  className="font-medium text-foreground underline-offset-2 hover:underline"
-                >
-                  {brand.supportContact}
-                </a>
-              ) : (
-                <span className="text-foreground">{brand.supportContact}</span>
-              )}
-            </p>
-          )}
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
             {t("login.footnote")}

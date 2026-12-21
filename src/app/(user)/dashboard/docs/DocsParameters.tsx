@@ -66,15 +66,23 @@ export function DocsParameters({
   const prev = at > 0 ? pages[at - 1] : null;
   const next = at < pages.length - 1 ? pages[at + 1] : null;
 
+  // Operator pages usually start with their own H1; drop it so the page title
+  // is rendered once in the same card surface the other docs modules use.
+  const body = page.body.replace(/^\s*#\s+[^\n]*\n+/, "");
+
   return (
     <div className="space-y-3">
-      <article id={page.id} className="scroll-mt-20 space-y-2">
-        <h2 className="text-base font-semibold tracking-tight text-foreground">{page.title}</h2>
-        <div
-          className={PROSE}
-          dangerouslySetInnerHTML={{ __html: markdownToHtml(page.body) }}
-        />
-      </article>
+      <Card className="p-3 sm:p-4">
+        <article id={page.id} className="scroll-mt-20 space-y-2">
+          <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
+            {page.title}
+          </h2>
+          <div
+            className={PROSE}
+            dangerouslySetInnerHTML={{ __html: markdownToHtml(body) }}
+          />
+        </article>
+      </Card>
 
       {/*
         Prev/next as well as the list. The list is for arriving at a page you

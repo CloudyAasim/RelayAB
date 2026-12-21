@@ -47,7 +47,6 @@ export function UserDocsApp({
   copyFailedLabel,
   searchLabel,
   searchPlaceholder,
-  supportContact,
   pageTitle,
   pageDescription,
   pageHint,
@@ -91,8 +90,6 @@ export function UserDocsApp({
   /** Optional: filter the chapter list. */
   searchLabel?: string;
   searchPlaceholder?: string;
-  /** 站点信息 → 问题反馈方式, shown at the bottom of the outline panel. */
-  supportContact?: string;
   /** Page heading rendered inside the docs shell, next to the copy action. */
   pageTitle?: string;
   /** Static subtitle; when absent the active chapter's answer is used. */
@@ -430,11 +427,6 @@ export function UserDocsApp({
           </nav>
         )}
 
-        {supportContact && (
-          <p className="mt-3 border-t border-border pt-2.5 text-xs leading-relaxed text-muted-foreground">
-            {supportContact}
-          </p>
-        )}
       </aside>
       </div>
     </div>

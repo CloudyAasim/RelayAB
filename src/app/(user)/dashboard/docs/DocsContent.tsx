@@ -834,9 +834,6 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
         </div>
       </Card>
 
-      <p className="py-2 text-center text-xs text-muted-foreground">
-        {t("docs.help.contactAdmin")}
-      </p>
     </div>
     );
   }
@@ -881,9 +878,6 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
           </div>
         </Card>
 
-        <p className="py-2 text-center text-xs text-muted-foreground">
-          {t("docs.help.contactAdmin")}
-        </p>
       </div>
     );
   }
@@ -945,9 +939,6 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
           </div>
         </Card>
 
-        <p className="py-2 text-center text-xs text-muted-foreground">
-          {t("docs.help.contactAdmin")}
-        </p>
       </div>
     );
   }

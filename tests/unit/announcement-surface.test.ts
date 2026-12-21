@@ -170,7 +170,7 @@ describe("the notice body is rendered, not escaped into prose", () => {
     // The other callers pass no options: their sources are wrapped at 80
     // columns, so a kept newline would break every sentence mid-clause.
     expect(PROTOCOL_REFERENCE).toContain("markdownToHtml(source)");
-    expect(DOCS_PARAMETERS).toContain("markdownToHtml(page.body)");
+    expect(DOCS_PARAMETERS).toContain("markdownToHtml(body)");
   });
 
   it("stays usable from a server component", () => {

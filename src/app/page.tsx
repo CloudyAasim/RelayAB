@@ -3,7 +3,6 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { getSiteBrand } from "@/lib/site";
-import { supportContactHref } from "@/lib/site-brand";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
@@ -60,7 +59,6 @@ export default async function WelcomePage() {
     origin = "";
   }
   const openaiBase = origin ? `${origin}/v1` : "";
-  const supportHref = brand.supportContact ? supportContactHref(brand.supportContact) : null;
 
   const user = await getCurrentUser().catch(() => null);
   const consoleHref = user?.role === "admin" ? "/admin" : "/dashboard";
@@ -112,23 +110,6 @@ export default async function WelcomePage() {
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:mt-3 sm:text-base">
             {brand.description || t("welcome.subtitle")}
           </p>
-          {brand.supportContact ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {t("footer.support")}:{" "}
-              {supportHref ? (
-                <a
-                  href={supportHref}
-                  target={supportHref.startsWith("http") ? "_blank" : undefined}
-                  rel={supportHref.startsWith("http") ? "noreferrer noopener" : undefined}
-                  className="font-medium text-foreground underline-offset-2 hover:underline"
-                >
-                  {brand.supportContact}
-                </a>
-              ) : (
-                <span className="text-foreground">{brand.supportContact}</span>
-              )}
-            </p>
-          ) : null}
 
           {/* Buttons - stacked on mobile, row on desktop */}
           <div className="mt-6 flex w-full flex-col items-center gap-2 sm:mt-7 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-3">
