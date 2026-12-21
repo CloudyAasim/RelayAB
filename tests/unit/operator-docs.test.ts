@@ -28,7 +28,6 @@ import {
   userDocGuides,
   PARAMETERS_SECTION,
 } from "@/lib/docs/custom";
-import { INTEGRATION_GUIDE, userChapterAnswers } from "@/lib/docs/sections";
 import { DICTS } from "@/lib/i18n/dict";
 import { ASSISTANT_PAGE_READ_LIMIT } from "@/lib/assistant/docs-reader";
 import { renderDocPagesDiff } from "@/lib/assistant/diff";
@@ -236,6 +235,7 @@ describe("the integration guide renders what it says it renders", () => {
     // and the next chapter added without a branch would land there silently.
     for (const id of [
       "start",
+      "concepts",
       "search",
       // The four protocol chapters were merged into one page; the old slugs
       // resolve to it in `sections.ts`.
@@ -265,10 +265,23 @@ describe("the integration guide renders what it says it renders", () => {
     // start absorbed the endpoint table and the SDK samples.
     const start = CONTENT.slice(
       CONTENT.indexOf('if (section === "start") {'),
-      CONTENT.indexOf('if (section === "search") {'),
+      CONTENT.indexOf('if (section === "concepts") {'),
     );
     expect(start).toContain("docs.url.title");
     expect(start).toContain("docs.python.title");
+    // concepts is the Explanation page that gives the four moving parts names.
+    const concepts = CONTENT.slice(
+      CONTENT.indexOf('if (section === "concepts") {'),
+      CONTENT.indexOf('if (section === "search") {'),
+    );
+    for (const key of [
+      "docs.concepts.routingTitle",
+      "docs.concepts.protocolsTitle",
+      "docs.concepts.billingTitle",
+      "docs.concepts.securityTitle",
+    ]) {
+      expect(concepts, `concepts page lost ${key}`).toContain(key);
+    }
     // And the fallthrough says so, rather than rendering something plausible.
     expect(CONTENT).not.toMatch(/^\s*\/\/ media\s*$/m);
     expect(CONTENT).toMatch(/docs\.unknown\.title/);
@@ -289,59 +302,61 @@ describe("the integration guide renders what it says it renders", () => {
     // claim is findable from either side.
     expect(CONTENT).toMatch(/t\("docs\.openai\.sharesBase"\)/);
   });
-  it("each chapter says what it answers, and offers a way on", () => {
-    // A tab title says which chapter. It does not say why this is the one you
-    // want, and a reader who lands in the wrong chapter cannot tell from the
-    // title alone — so the chapter carries its own question, one line, above
-    // the prose.
-    const answers = userChapterAnswers(t);
-    for (const id of [
-      "start",
-      "search",
-      "protocols",
-      "realtime",
-      "models",
-      "credits",
-      "media",
-      "plans",
-      "vectors",
-    ]) {
-      expect(answers[id], `the "${id}" chapter has no question`).toBeTruthy();
+  it("no longer opens a chapter with a question about what it answers", () => {
+    // The per-chapter "this chapter answers…" line was removed: a Diátaxis
+    // outline already says what kind of page you are opening, and the repeated
+    // question was noise above every chapter's prose.
+    expect(SECTIONS_SRC).not.toMatch(/userChapterAnswers|CHAPTER_ANSWER_KEYS|chapter\.answers/);
+    for (const lang of ["zh-CN", "en"] as const) {
+      expect(
+        Object.keys(DICTS[lang]).filter((key) => key.startsWith("docs.chapter.answers.")),
+        `${lang} still carries chapter answer copy`,
+      ).toEqual([]);
     }
-    // Keys are literals rather than a template, so the strings stay greppable
-    // and a dictionary key nothing resolves is findable.
-    expect(SECTIONS_SRC).toMatch(/start: "docs\.chapter\.answers\.start"/);
-    // …and the catalogue is not a chapter with prose, so it gets no question.
-    expect(answers.catalog).toBeUndefined();
-    expect(answers.parameters).toBeUndefined();
+    expect(APP).not.toContain("{subtitle}");
+    expect(APP).not.toMatch(/const answer =/);
+  });
 
-    // Prev/next read the same filtered array the tabs read, so they cannot
-    // disagree with the order on screen — including when the catalogue tab is
-    // absent because this deployment does not publish one.
-    expect(APP).toMatch(/const prevChapter = at > 0 \? chapters\[at - 1\] : null;/);
-    expect(APP).toMatch(/const nextChapter = at >= 0 && at < chapters\.length - 1 \? chapters\[at \+ 1\] : null;/);
+  it("groups the chapters by the Diátaxis four forms", () => {
+    // Two flat guides became four purposeful ones: tutorials teach a first run,
+    // how-to guides answer a task, reference is for lookup, explanation
+    // describes how the pieces fit.
+    expect(SECTIONS_SRC).toContain(
+      'export type GuideId = "tutorials" | "how-to" | "reference" | "explanation";',
+    );
+    expect(SECTIONS_SRC).toMatch(/export const USER_GUIDE_CHAPTERS/);
+    expect(SECTIONS_SRC).toMatch(/export const ADMIN_GUIDE_CHAPTERS/);
+    expect(SECTIONS_SRC).toMatch(/tutorials: \["start"\]/);
+    expect(SECTIONS_SRC).toMatch(/tutorials: \["quickstart"\]/);
+    expect(SECTIONS_SRC).toMatch(/"how-to": \["search"/);
+    expect(SECTIONS_SRC).toMatch(/reference: \["protocols"/);
+    expect(SECTIONS_SRC).toMatch(/explanation: \["concepts"\]/);
+  });
+
+  it("offers prev/next over the same filtered chapters the outline renders", () => {
+    expect(APP).toMatch(/const prevChapter = chapterIndex > 0 \? chapters\[chapterIndex - 1\] : null;/);
+    expect(APP).toMatch(
+      /chapterIndex >= 0 && chapterIndex < chapters\.length - 1 \? chapters\[chapterIndex \+ 1\] : null;/,
+    );
     expect(APP).toMatch(/onClick=\{\(\) => prevChapter && toIntegration\(prevChapter\.id\)\}/);
+    expect(APP).toMatch(/onClick=\{\(\) => nextChapter && toIntegration\(nextChapter\.id\)\}/);
   });
 
-  it("and neither of them appears in the parameters guide", () => {
-    // It has its own paging and no chapters. Inheriting either would put a
-    // chapter's question above a page of voices.
-    expect(APP).toMatch(/!onParameters \? answer : null/);
+  it("and the previous/next bar is hidden while a parameters page is open", () => {
+    expect(APP).toMatch(/const onParameters = chapter === PARAMETERS_SECTION && pages\.length > 0;/);
+    expect(APP).toMatch(/\{!onParameters && \(prevChapter \|\| nextChapter\) && \(/);
   });
 
-  it("and the navigation is below the chapter, not above it", () => {
-    // It sat between the chapter's question and its body, where the two buttons
-    // pressed against the top of the prose and read as a control belonging to
-    // it. Order is the whole claim, so it is asserted as order — a regex
-    // cannot tell which of two siblings comes first.
-    const answer = APP.indexOf("{subtitle}");
+  it("and the copy button sits above the prose while the navigation is below it", () => {
+    // Order is the whole claim: the button belongs to the page you are reading,
+    // and prev/next close the page rather than opening it.
+    const copy = APP.indexOf("onClick={copyPage}");
     const panel = APP.indexOf('role="tabpanel"');
     const nav = APP.indexOf("{!onParameters && (prevChapter || nextChapter) && (");
-    expect(answer).toBeGreaterThan(-1);
+    expect(copy).toBeGreaterThan(-1);
     expect(panel).toBeGreaterThan(-1);
     expect(nav).toBeGreaterThan(-1);
-    // Question above the prose, the way on below it.
-    expect(answer).toBeLessThan(panel);
+    expect(copy).toBeLessThan(panel);
     expect(nav).toBeGreaterThan(panel);
   });
 });
@@ -408,83 +423,74 @@ describe("the web-search chapter", () => {
 });
 
 describe("the outline", () => {
-  it("is two guides, and the second one is there even when it is empty", () => {
+  it("is the four Diátaxis guides, always offered", () => {
     // The document was ten tabs in a row, with the chapter that explains how to
     // call this sitting next to the chapter holding a 327-row voice table. The
-    // two are read for different reasons at different moments, and a reader
-    // arriving for either picked from a list where nothing was relevant.
+    // Diátaxis split gives each kind of reading its own home: tutorials teach
+    // the first run, how-to guides answer a task, reference is lookup, and
+    // explanation is how the pieces fit.
     const withPages = userDocGuides(t, pages);
-    expect(withPages.map((g) => g.id)).toEqual([INTEGRATION_GUIDE, PARAMETERS_SECTION]);
-    // One half of a guide, never both: a guide carrying chapters *and* pages is
-    // the single long list this split exists to end.
+    expect(withPages.map((g) => g.id)).toEqual(["tutorials", "how-to", "reference", "explanation"]);
+    // Only reference carries the operator's pages; the other guides are
+    // built-in chapters and nothing else.
     for (const g of withPages) {
-      expect(
-        g.id === INTEGRATION_GUIDE ? g.pages.length : g.chapters.length,
-        `${g.id} carries both halves`,
-      ).toBe(0);
+      if (g.id === "reference") {
+        expect(g.pages).toHaveLength(2);
+        expect(g.chapters.length).toBeGreaterThan(0);
+      } else {
+        expect(g.pages).toHaveLength(0);
+        expect(g.chapters.length).toBeGreaterThan(0);
+      }
+      expect(g.countLabel, `${g.id} has no count label`).toBeTruthy();
     }
-    // **Both, always.** The parameters guide used to be absent until something
-    // was written in it, on the reasoning that an empty chapter should not sit
-    // in the outline. That was true of a chapter and false of the split: the
-    // switch *is* the structure, so hiding it left every reader whose guide was
-    // still empty looking at exactly the one-document page the split was meant
-    // to end — and "not separated" is what that looks like from the outside.
+    // Tutorials is the first run, explanation is the concepts page: both are
+    // single-chapter guides, which is what a Diátaxis tutorial should be.
+    expect(withPages[0].chapters.map((c) => c.id)).toEqual(["start"]);
+    expect(withPages[3].chapters.map((c) => c.id)).toEqual(["concepts"]);
+    // **All four, always.** Hiding an empty guide left readers looking at the
+    // old flat list, so the switch itself is the structure.
     for (const nothing of [undefined, [], [{ id: "x", title: "X", body: "…", hidden: true }]]) {
       const guides = userDocGuides(t, nothing as never);
-      expect(guides.map((g) => g.id)).toEqual([INTEGRATION_GUIDE, PARAMETERS_SECTION]);
+      expect(guides.map((g) => g.id)).toEqual(["tutorials", "how-to", "reference", "explanation"]);
       // The empty one is offered, not filled in: nothing written means no pages.
-      expect(guides[1].pages).toHaveLength(0);
+      expect(guides[2].pages).toHaveLength(0);
     }
   });
 
   it("the switch is unconditional, and says what is on each side", () => {
-    // It was `{guides.length > 1 && …}` — one option is not a switch, so it
-    // hid itself. Which meant the split was invisible to exactly the readers
-    // who had not filled the second half in yet, and a reader cannot see a
-    // split they are never shown.
-    // Anchored on the JSX conditional, not on the words: the comment above the
-    // switch names the old `guides.length > 1` because that is the mistake
-    // being explained, and a bare substring matches the explanation too.
-    // One guide (the admin reference) has nothing to switch between; the user\n    // guide always has two, so its switch is always drawn.\n    expect(APP).toMatch(/guides\\.length > 1 &&/);\n
-    // …and on adjacency, which no comment can fake: the guide list is the
-    // switch's first child, so nothing can wrap it in a condition.
+    // The four guides are drawn as a tablist before the chapter list, and each
+    // carries its own count label so a reader sees how much sits behind it.
     expect(APP).toMatch(
       /role="tablist"[\s\S]{0,240}?grid-cols-2 gap-1 rounded-lg bg-muted p-1[\s\S]{0,120}?\{guides\.map\(/,
     );
-    // Two words would be two labels; the count is what tells a reader which
-    // question they are opening the other half to ask.
-    expect(APP).toMatch(/\{g\.id === INTEGRATION_GUIDE \? guideCountLabel : guidePagesLabel\}/);
-    // **Strings, resolved on the server.** Both counts are known there, so both
-    // labels are finished there. This prop first arrived as an arrow function,
-    // and a function cannot be serialised into a client component's props:
-    // `/docs` answered 500 on every request while `/healthz` stayed green, the
-    // build passed, and 1743 tests passed. Only opening the page found it.
+    expect(APP).toMatch(/\{g\.label\}/);
+    expect(APP).toMatch(/\{g\.countLabel\}/);
+    // **Strings, resolved on the server.** The counts and labels are finished
+    // in `userDocGuides`; passing functions into a client component's props
+    // would make `/docs` answer 500 while the build and tests stayed green.
     expect(APP, "a function is being passed to a client component").not.toMatch(
       /guide\w*Label:\s*\(/,
     );
     expect(INTEGRATION, "a function is being passed to a client component").not.toMatch(
       /guide\w*Label=\{\(/,
     );
-    // …and resolved with its placeholder, so the substitution stays on the side
-    // that holds the dictionary.
-    expect(INTEGRATION).toMatch(
-      /guideCountLabel=\{t\("docs\.guide\.chapters", \{ n: integrationChapters \}\)\}/,
-    );
-    expect(INTEGRATION).toMatch(
-      /guidePagesLabel=\{t\("docs\.guide\.pages", \{ n: parametersPages \}\)\}/,
-    );
+    expect(CUSTOM).toMatch(/t\("docs\.guide\.mixed", \{ chapters: chapters\.length, pages: guidePages\.length \}\)/);
+    expect(CUSTOM).toMatch(/t\("docs\.guide\.chapters", \{ n: chapters\.length \}\)/);
   });
 
-  it("and the chapter tabs do not render while the parameters guide is open", () => {
-    // The whole point of the split. The long list came back the moment the
-    // chapters' tabs and the parameters guide's page list shared a screen.
-    expect(APP).toMatch(/\{!onParameters && \(/);
-    expect(APP).toMatch(/const onParameters = guide === PARAMETERS_SECTION && parameters;/);
+  it("keeps chapter tabs and reference pages in the same panel", () => {
+    // Reference is where lookup lives, so the operator's parameter pages sit
+    // in that guide next to the built-in reference chapters instead of being a
+    // second mini-document with its own switch.
+    expect(APP).toMatch(/const onParameters = chapter === PARAMETERS_SECTION && pages\.length > 0;/);
+    expect(APP).toMatch(/\{pages\.length > 0 && \(/);
+    expect(APP).toMatch(/\{parametersLabel\}/);
   });
 
-  it("and a deep link names a guide, not a chapter inside either one", () => {
-    expect(APP).toMatch(/guides\.some\(\(g\) => g\.id === initial\)/);
-    // The page within the parameters guide travels in the query, because the
+  it("and a deep link resolves to the owning guide and chapter", () => {
+    expect(APP).toMatch(/const findGuideForChapter = \(id: string\): GuideId =>/);
+    expect(APP).toMatch(/guides\.find\(\(g\) => g\.chapters\.some\(\(c\) => c\.id === id\)\)\?\.id \?\? guides\[0\]\.id/);
+    // The page within the reference guide travels in the query, because the
     // route is one segment deep and a second segment would mean a second route.
     expect(APP).toMatch(/\$\{basePath\}\/\$\{PARAMETERS_SECTION\}\?p=\$\{encodeURIComponent\(id\)\}/);
   });
@@ -497,6 +503,7 @@ describe("the outline", () => {
     const ids = userDocOutline(t, pages).map((s) => s.id);
     expect(ids).toEqual([
       "start",
+      "concepts",
       "search",
       "protocols",
       // The realtime surface has its own chapter, right after the protocol
@@ -546,11 +553,12 @@ describe("the outline", () => {
     expect(ids.filter((id) => id === PARAMETERS_SECTION)).toHaveLength(1);
   });
 
-  it("and the pages render only in that chapter, never inside a built-in one", () => {
+  it("and the pages render only through the parameters reader, never inside a built-in one", () => {
     // The version that let a page name its own chapter rendered the operator's
     // prose at the bottom of a built-in chapter, which is how it came to look
     // like it had vanished when the reader moved tab. One chapter, or none.
-    expect(APP).toMatch(/const pages = onParameters \? parameters\.pages : \[\];/);
+    expect(APP).toMatch(/const pages = currentGuide\.pages;/);
+    expect(APP).toMatch(/onParameters \? \([\s\S]{0,120}<DocsParameters/);
     // There is no branch that renders them alongside `<DocsContent>`.
     expect(APP).not.toMatch(/<DocsContent[\s\S]{0,400}<DocsParameters/);
   });
@@ -589,7 +597,7 @@ describe("the document is one page, not one route per chapter", () => {
     // Against the offered tabs, not the configured ones: a deep link to the
     // catalogue on a deployment that does not publish it has to land somewhere.
     expect(APP).toMatch(
-      /chapters\.some\(\(s\) => s\.id === initial\) \? initial : \(chapters\[0\]\?\.id \?\? "start"\)/,
+      /guides\.some\(\(g\) => g\.chapters\.some\(\(c\) => c\.id === initial\)\)\s*\n\s*\? initial\s*\n\s*: \(guides\[0\]\?\.chapters\[0\]\?\.id \?\? "start"\)/,
     );
   });
 
@@ -613,8 +621,8 @@ describe("the document is one page, not one route per chapter", () => {
     // that opens onto an empty panel is worse than no tab at all, and this was
     // shipped once: the chapter was in the outline unconditionally and the
     // public surface had nothing to put in it.
-    expect(APP).toMatch(/integration\.chapters\.filter\(\(s\) => s\.id !== "catalog" \|\| catalogue\)/);
-    expect(APP).toMatch(/chapters\.some\(\(s\) => s\.id === initial\)/);
+    expect(APP).toMatch(/currentGuide\.chapters\.filter\(\(s\) => s\.id !== "catalog" \|\| catalogue\)/);
+    expect(APP).toMatch(/guides\.some\(\(g\) => g\.chapters\.some\(\(c\) => c\.id === initial\)\)/);
   });
 
   it("and the chapter slug is still a real route, so old links are not dead", () => {

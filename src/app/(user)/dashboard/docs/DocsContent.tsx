@@ -113,6 +113,43 @@ console.log(resp.choices[0].message.content);`}
     );
   }
 
+  if (section === "concepts") {
+    return (
+      <Card className="p-3 sm:p-4">
+        <CardHeader
+          title={t("docs.concepts.title")}
+          description={t("docs.concepts.desc")}
+        />
+        <div className="grid gap-3 text-sm sm:grid-cols-2">
+          <div className="rounded-md border border-border p-3">
+            <h3 className="font-medium text-foreground">{t("docs.concepts.routingTitle")}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {t("docs.concepts.routing")}
+            </p>
+          </div>
+          <div className="rounded-md border border-border p-3">
+            <h3 className="font-medium text-foreground">{t("docs.concepts.protocolsTitle")}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {t("docs.concepts.protocols")}
+            </p>
+          </div>
+          <div className="rounded-md border border-border p-3">
+            <h3 className="font-medium text-foreground">{t("docs.concepts.billingTitle")}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {t("docs.concepts.billing")}
+            </p>
+          </div>
+          <div className="rounded-md border border-border p-3">
+            <h3 className="font-medium text-foreground">{t("docs.concepts.securityTitle")}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {t("docs.concepts.security")}
+            </p>
+          </div>
+        </div>
+      </Card>
+    );
+  }
+
   if (section === "search") {
     return (
       <div className="space-y-3">

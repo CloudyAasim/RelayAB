@@ -288,6 +288,7 @@ if (dropped.length > 0) {
 /** The one-line description a reader sees in the index. */
 const TITLES = {
   "user:start": "快速开始：这是什么、对外地址（/v1 与 /anthropic）、第一个请求和 Python / Node 示例",
+  "user:concepts": "工作原理：请求路由、协议转换、计费与余额、密钥权限",
   "user:protocols":
     "四种对话协议合一页：OpenAI Chat Completions、Anthropic Messages、Gemini、Responses API 的地址、鉴权与示例",
   "user:realtime":
@@ -301,6 +302,8 @@ const TITLES = {
   "user:search": "网页搜索接口 /v1/search：怎么调、按次计费、失败不扣费",
   "user:catalog": "本部署的模型目录：实时读取服务商表，分对话与媒体两张表",
   "user:parameters": "管理员自己写的参数参考（如果管理员写了的话）",
+  "admin:quickstart": "快速上手：系统设置、添加服务商、账号授权、测试模型、查看用量",
+  "admin:concepts": "系统架构：服务商路由、模型映射、余额与套餐账本、AI 助手提案机制",
   "admin:overview":
     "管理员文档概览与系统设置：标准 API 域名、控制面板域名、站点信息（站点名称、简介、反馈方式、图标）及运维命令（建管理员、改密码、换密钥、查用量）",
   "admin:assistant":

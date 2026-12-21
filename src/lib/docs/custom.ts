@@ -20,7 +20,7 @@ import type { DocPage } from "@/lib/db/settings";
 import { compareText } from "@/lib/utils";
 import {
   userDocSections,
-  INTEGRATION_GUIDE,
+  USER_GUIDE_CHAPTERS,
   type DocSection,
   type GuideId,
   type TFn,
@@ -96,52 +96,57 @@ export function hasVisibleDocPages(pages: readonly DocPage[] | undefined): boole
   return visibleDocPages(pages).length > 0;
 }
 
-/**
- * One of the two guides the reader picks between.
- *
- * Only one of `chapters` and `pages` is ever populated, which is the point: the
- * integration guide is a handful of built-in chapters, and the parameters guide
- * is a list of operator pages long enough to need its own paging. A guide with
- * both would be the single long list this split exists to end.
- */
+/** One of the four Diátaxis guides the reader picks between. */
 export interface DocGuide {
   id: GuideId;
   label: string;
-  /** Built-in chapters. Empty for the parameters guide. */
+  /** Localized count shown under the guide tab ("4 chapters", "4 chapters · 7 pages"). */
+  countLabel: string;
+  /** Built-in chapters in this Diátaxis group. */
   chapters: DocSection[];
-  /** Operator pages, in reading order. Empty for the integration guide. */
+  /** Operator pages, attached to the Reference guide. */
   pages: DocPage[];
 }
 
 /**
- * The document, as two guides.
+ * The document, organised by the Diátaxis four forms.
  *
- * **Both, always.** The parameters guide used to be absent until the operator
- * wrote something in it, on the reasoning that a deployment with nothing
- * written should read exactly as it did before custom docs existed. That was
- * true of a chapter in an outline and false of the split itself: the switch
- * *is* the structure, so hiding it when there is nothing to switch to means a
- * reader never learns the document has two halves — and the complaint that
- * produced the split is "these are not separated", which is exactly what a
- * missing switch looks like.
+ * All four are always offered, even before the operator has written any
+ * parameter pages: the guide switch is the structure, and hiding an empty
+ * guide leaves readers back at the flat list the split exists to replace.
+ */
+const GUIDE_LABEL_KEYS: Record<GuideId, string> = {
+  tutorials: "docs.guide.tutorials",
+  "how-to": "docs.guide.howto",
+  reference: "docs.guide.reference",
+  explanation: "docs.guide.explanation",
+};
+
+/**
+ * The document, organised by the Diátaxis four forms.
  *
- * So the guide is always offered, and an empty one says it is empty.
+ * Tutorials teach a first run, how-to guides answer a task, reference is for
+ * lookup, and explanation describes how the pieces fit. The operator's pages
+ * belong to reference: they are lookup material, so they live beside the
+ * built-in reference chapters instead of being a second mini-document.
  */
 export function userDocGuides(t: TFn, pages: readonly DocPage[] | undefined): DocGuide[] {
-  return [
-    {
-      id: INTEGRATION_GUIDE,
-      label: t("docs.guide.integration"),
-      chapters: userDocSections(t).filter((s) => s.id !== PARAMETERS_SECTION),
-      pages: [],
-    },
-    {
-      id: PARAMETERS_SECTION,
-      label: t("docs.guide.parameters"),
-      chapters: [],
-      pages: visibleDocPages(pages),
-    },
-  ];
+  const sections = userDocSections(t);
+  const visible = visibleDocPages(pages);
+  const order: GuideId[] = ["tutorials", "how-to", "reference", "explanation"];
+  return order.map((id) => {
+    const chapters = USER_GUIDE_CHAPTERS[id]
+      .map((chapterId) => sections.find((s) => s.id === chapterId))
+      .filter((s): s is DocSection => Boolean(s));
+    const guidePages = id === "reference" ? visible : [];
+    const countLabel =
+      chapters.length > 0 && guidePages.length > 0
+        ? t("docs.guide.mixed", { chapters: chapters.length, pages: guidePages.length })
+        : chapters.length > 0
+          ? t("docs.guide.chapters", { n: chapters.length })
+          : t("docs.guide.pages", { n: guidePages.length });
+    return { id, label: t(GUIDE_LABEL_KEYS[id]), countLabel, chapters, pages: guidePages };
+  });
 }
 
 /**

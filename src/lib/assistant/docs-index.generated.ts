@@ -42,6 +42,12 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   },
   {
     surface: "user",
+    id: "concepts",
+    summary: "工作原理：请求路由、协议转换、计费与余额、密钥权限",
+    keys: ["docs.concepts.title","docs.concepts.desc","docs.concepts.routingTitle","docs.concepts.routing","docs.concepts.protocolsTitle","docs.concepts.protocols","docs.concepts.billingTitle","docs.concepts.billing","docs.concepts.securityTitle","docs.concepts.security"],
+  },
+  {
+    surface: "user",
     id: "search",
     summary: "网页搜索接口 /v1/search：怎么调、按次计费、失败不扣费",
     keys: ["docs.search.title","docs.search.desc","docs.search.line1","docs.search.sharesBase","docs.search.baseUrl","docs.search.aliasDesc","docs.search.header","docs.search.examplePost","docs.search.exampleGet","docs.search.requestTitle","docs.search.requestBody","docs.search.requestHint","docs.search.countHint","docs.search.needContentHint","docs.search.serviceHint","docs.search.responseTitle","docs.search.responseBody","docs.search.responseHint","docs.search.fieldsDesc","docs.search.balanceHeader","docs.search.balanceHint","docs.search.billing","docs.search.emptyFree","docs.search.note","docs.search.assistant","docs.search.ownServiceNote","docs.search.servicesTitle","docs.search.servicesDesc","docs.search.servicesExample","docs.search.servicesResponse","docs.search.servicesHint","docs.fetch.title","docs.fetch.desc","docs.fetch.aliasDesc","docs.fetch.requestTitle","docs.fetch.requestHint","docs.fetch.responseTitle","docs.fetch.responseHint","docs.fetch.billing","docs.fetch.note","docs.search.hostedTitle","docs.search.hostedDesc","docs.search.hostedNote","docs.search.errorsTitle","docs.search.errorsBody","docs.search.errorsShape","docs.search.errorsTypeHint","docs.search.errorsQuotaTip"],
@@ -107,6 +113,12 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   },
   {
     surface: "admin",
+    id: "quickstart",
+    summary: "快速上手：系统设置、添加服务商、账号授权、测试模型、查看用量",
+    keys: ["admin.docs.quickstart.title","admin.docs.quickstart.desc","admin.docs.quickstart.step1","admin.docs.quickstart.step2","admin.docs.quickstart.step3","admin.docs.quickstart.step4","admin.docs.quickstart.step5"],
+  },
+  {
+    surface: "admin",
     id: "overview",
     summary: "管理员文档概览与系统设置：标准 API 域名、控制面板域名、站点信息（站点名称、简介、反馈方式、图标）及运维命令（建管理员、改密码、换密钥、查用量）",
     keys: ["admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.settings.title","admin.docs.ops.title","admin.docs.ops.desc","docs.title"],
@@ -149,5 +161,11 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     id: "assistant",
     summary: "怎么用 AI 助手：它能体检和批量改配置、能核对厂商文档，以及它做不到什么（改动都要你确认、撤不回已生效的提案、看不到密钥）",
     keys: ["admin.docs.assistant.title","admin.docs.assistant.desc","admin.docs.assistant.audit","admin.docs.assistant.bulk","admin.docs.assistant.docs","admin.docs.assistant.limits.title","admin.docs.assistant.limits.desc","admin.docs.assistant.limits.approval","admin.docs.assistant.limits.withdraw","admin.docs.assistant.limits.keys","admin.docs.assistant.limits.budget","admin.docs.assistant.ask.title","admin.docs.assistant.ask.desc","admin.docs.assistant.ask.oneShot","admin.docs.assistant.ask.verify","admin.docs.assistant.ask.source"],
+  },
+  {
+    surface: "admin",
+    id: "concepts",
+    summary: "系统架构：服务商路由、模型映射、余额与套餐账本、AI 助手提案机制",
+    keys: ["admin.docs.concepts.title","admin.docs.concepts.desc","admin.docs.concepts.point1","admin.docs.concepts.point2","admin.docs.concepts.point3","admin.docs.concepts.point4"],
   },
 ];

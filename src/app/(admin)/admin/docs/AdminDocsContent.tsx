@@ -35,6 +35,45 @@ import { SpecCheckReference } from "@/components/docs/SpecCheckReference";
 import type { AdminDocId, TFn } from "@/lib/docs/sections";
 
 export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }) {
+  if (section === "quickstart") {
+    return (
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
+          <CardHeader
+            title={t("admin.docs.quickstart.title")}
+            description={t("admin.docs.quickstart.desc")}
+          />
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+            <li>{t("admin.docs.quickstart.step1")}</li>
+            <li>{t("admin.docs.quickstart.step2")}</li>
+            <li>{t("admin.docs.quickstart.step3")}</li>
+            <li>{t("admin.docs.quickstart.step4")}</li>
+            <li>{t("admin.docs.quickstart.step5")}</li>
+          </ol>
+        </Card>
+      </div>
+    );
+  }
+
+  if (section === "concepts") {
+    return (
+      <div className="space-y-3">
+        <Card className="p-3 sm:p-4">
+          <CardHeader
+            title={t("admin.docs.concepts.title")}
+            description={t("admin.docs.concepts.desc")}
+          />
+          <ul className="list-disc space-y-2 pl-5 text-sm text-muted-foreground">
+            <li>{t("admin.docs.concepts.point1")}</li>
+            <li>{t("admin.docs.concepts.point2")}</li>
+            <li>{t("admin.docs.concepts.point3")}</li>
+            <li>{t("admin.docs.concepts.point4")}</li>
+          </ul>
+        </Card>
+      </div>
+    );
+  }
+
   if (section === "overview") {
     return (
       <div className="space-y-3">

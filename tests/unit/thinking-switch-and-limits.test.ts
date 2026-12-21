@@ -113,8 +113,8 @@ describe("the administrator's page about the assistant is a real page", () => {
     // documentation would answer it for people who cannot act on it.
     expect(SECTIONS).toMatch(/export const ADMIN_SECTION_IDS = \[[\s\S]*"assistant"/);
     const userBlock = SECTIONS.slice(
-      SECTIONS.indexOf("USER_SECTION_IDS"),
-      SECTIONS.indexOf("ADMIN_SECTION_IDS"),
+      SECTIONS.indexOf("const USER_SECTION_IDS"),
+      SECTIONS.indexOf("export type UserDocId"),
     );
     expect(userBlock).not.toContain('"assistant"');
   });

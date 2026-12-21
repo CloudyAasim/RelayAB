@@ -9,7 +9,7 @@
  */
 import { getT } from "@/lib/i18n/server";
 import { UserDocsApp } from "@/components/docs/UserDocsApp";
-import { adminDocSections, type AdminDocId } from "@/lib/docs/sections";
+import { ADMIN_GUIDE_CHAPTERS, adminDocSections, type AdminDocId, type GuideId } from "@/lib/docs/sections";
 import { AdminDocsContent } from "./AdminDocsContent";
 
 export async function AdminDocsScreen({
@@ -24,17 +24,29 @@ export async function AdminDocsScreen({
     ...entry,
     content: <AdminDocsContent section={entry.id as AdminDocId} t={t} />,
   }));
+  const guideLabels: Record<GuideId, string> = {
+    tutorials: t("docs.guide.tutorials"),
+    "how-to": t("docs.guide.howto"),
+    reference: t("docs.guide.reference"),
+    explanation: t("docs.guide.explanation"),
+  };
+  const guideOrder: GuideId[] = ["tutorials", "how-to", "reference", "explanation"];
+  const guides = guideOrder.map((id) => {
+    const guideChapters = ADMIN_GUIDE_CHAPTERS[id]
+      .map((chapterId) => chapters.find((c) => c.id === chapterId))
+      .filter((c): c is (typeof chapters)[number] => Boolean(c));
+    return {
+      id,
+      label: guideLabels[id],
+      countLabel: t("docs.guide.chapters", { n: guideChapters.length }),
+      chapters: guideChapters,
+      pages: [],
+    };
+  });
 
   return (
     <UserDocsApp
-      guides={[
-        {
-          id: "admin",
-          label: t("admin.docs.title"),
-          chapters,
-          pages: [],
-        },
-      ]}
+      guides={guides}
       initial={section}
       initialPage={null}
       basePath={basePath}
@@ -42,9 +54,6 @@ export async function AdminDocsScreen({
       openaiBase=""
       anthropicBase=""
       catalogue={null}
-      chapterAnswers={{}}
-      guideCountLabel=""
-      guidePagesLabel=""
       prevChapterLabel={t("docs.chapter.prev")}
       nextChapterLabel={t("docs.chapter.next")}
       outlineLabel={t("docs.sections")}
@@ -54,7 +63,6 @@ export async function AdminDocsScreen({
       searchLabel={t("docs.search")}
       searchPlaceholder={t("docs.searchPlaceholder")}
       pageTitle={t("admin.docs.title")}
-      pageHint={section === "overview" ? t("admin.docs.overview.hint") : undefined}
     />
   );
 }

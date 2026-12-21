@@ -1,7 +1,5 @@
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
-import { INTEGRATION_GUIDE, userChapterAnswers } from "@/lib/docs/sections";
-import { PARAMETERS_SECTION } from "@/lib/docs/custom";
 import { UserDocsApp } from "./UserDocsApp";
 import { userDocGuides } from "@/lib/docs/custom";
 import { getSettings } from "@/lib/db/settings";
@@ -27,7 +25,6 @@ export async function IntegrationDocs({
   catalogue,
   pageTitle,
   pageDescription,
-  pageHint,
 }: {
   basePath: string;
   section: string;
@@ -37,20 +34,12 @@ export async function IntegrationDocs({
   catalogue?: ReactNode;
   pageTitle?: string;
   pageDescription?: string;
-  pageHint?: string;
 }) {
   const { t } = await getT();
   const base = await resolvePublicUrl();
   const { supportContact } = await getSettings().catch(() => ({ supportContact: undefined }));
 
   const guides = userDocGuides(t, docPages);
-  // Both counts are known here, so both labels resolve here. The alternative
-  // — shipping a template, or a function that fills it in, across the
-  // server/client boundary — is what made /docs answer 500 on every request.
-  const integrationChapters =
-    guides.find((g) => g.id === INTEGRATION_GUIDE)?.chapters.length ?? 0;
-  const parametersPages =
-    guides.find((g) => g.id === PARAMETERS_SECTION)?.pages.length ?? 0;
 
   return (
     <UserDocsApp
@@ -62,9 +51,7 @@ export async function IntegrationDocs({
       openaiBase={`${base}/v1`}
       anthropicBase={`${base}/anthropic`}
       catalogue={catalogue}
-      chapterAnswers={userChapterAnswers(t)}
-      guideCountLabel={t("docs.guide.chapters", { n: integrationChapters })}
-      guidePagesLabel={t("docs.guide.pages", { n: parametersPages })}
+      parametersLabel={t("docs.guide.parameters")}
       prevChapterLabel={t("docs.chapter.prev")}
       nextChapterLabel={t("docs.chapter.next")}
       outlineLabel={t("docs.sections")}
@@ -75,7 +62,6 @@ export async function IntegrationDocs({
       searchPlaceholder={t("docs.searchPlaceholder")}
       pageTitle={pageTitle}
       pageDescription={pageDescription}
-      pageHint={pageHint}
       supportContact={supportContact}
       supportLabel={t("footer.support")}
     />

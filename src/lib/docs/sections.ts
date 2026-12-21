@@ -47,6 +47,8 @@ export type TFn = (key: string, vars?: Record<string, string | number>) => strin
 
 const USER_SECTION_IDS = [
   "start",
+  // Explanation: how the pieces fit together, separate from the tutorial steps.
+  "concepts",
   // Search is its own endpoint and its own billing unit. Filing it under
   // "start" would leave the price and the errors nowhere to live; filing it
   // under "media" would be wrong in both directions.
@@ -118,24 +120,35 @@ const LEGACY_USER_DOC_IDS: Readonly<Record<string, UserDocId>> = {
 export type ProseUserDocId = Exclude<UserDocId, "catalog" | "parameters">;
 
 /**
- * The document is two guides, and a reader picks one.
+ * The four Diátaxis forms, and the guide the reader picks first.
  *
- * It used to be one list of ten tabs, and that is the shape the complaint came
- * from: the chapters that answer "how do I call this" sat shoulder to shoulder
- * with the chapter holding a 327-row voice table, so opening the document meant
- * choosing from a list that had nothing to do with each other.
- *
- * Splitting them is not a cosmetic grouping. The two halves are read for
- * different reasons and at different moments — the integration guide once, while
- * wiring something up; the parameters guide repeatedly, while choosing a value —
- * and only the second one is long enough to need paging.
+ * A tutorial teaches the first run, how-to guides answer a concrete task,
+ * reference is for looking up a value, and explanation describes how the
+ * pieces fit. The split keeps a 327-row voice table out of the list a reader
+ * scans while wiring up their first request.
  */
-export type GuideId = "integration" | "parameters" | "admin";
+export type GuideId = "tutorials" | "how-to" | "reference" | "explanation";
 
-export const INTEGRATION_GUIDE = "integration" satisfies GuideId;
+/** Diátaxis groups for the user guide, in reading order. */
+export const USER_GUIDE_CHAPTERS: Readonly<Record<GuideId, readonly UserDocId[]>> = {
+  tutorials: ["start"],
+  "how-to": ["search", "realtime", "media", "plans", "vectors"],
+  reference: ["protocols", "models", "credits", "catalog"],
+  explanation: ["concepts"],
+};
+
+/** Diátaxis groups for the admin guide, in reading order. */
+export const ADMIN_GUIDE_CHAPTERS: Readonly<Record<GuideId, readonly AdminDocId[]>> = {
+  tutorials: ["quickstart"],
+  "how-to": ["providers", "plans", "media", "search", "assistant"],
+  reference: ["overview", "usage"],
+  explanation: ["concepts"],
+};
 
 /** Exported for tests: the exact slugs the admin docs outline accepts. */
 export const ADMIN_SECTION_IDS = [
+  // Tutorial: the first setup, read once in order.
+  "quickstart",
   // Overview folds in the system settings and the CLI cheat sheet: all three
   // are "where do I set things up / run things", and as separate pages they
   // were three of the shortest chapters in the outline.
@@ -156,6 +169,8 @@ export const ADMIN_SECTION_IDS = [
   // what the assistant can change, and what it cannot, is a question only the
   // person standing behind the relay has.
   "assistant",
+  // Explanation: how the modules fit together.
+  "concepts",
 ] as const;
 export type AdminDocId = (typeof ADMIN_SECTION_IDS)[number];
 
@@ -205,6 +220,7 @@ export const USER_SECTION_ID_LIST: readonly string[] = USER_SECTION_IDS;
 /** The i18n key each built-in chapter's label comes from, in outline order. */
 const USER_LABEL_KEYS = [
   "docs.nav.start",
+  "docs.nav.concepts",
   "docs.nav.search",
   "docs.nav.protocols",
   "docs.nav.realtime",
@@ -214,10 +230,9 @@ const USER_LABEL_KEYS = [
   "docs.nav.plans",
   "docs.nav.vectors",
   "docs.nav.catalog",
-  // The operator's guide is not a chapter among these any more — it is one of
-  // the two guides the document is split into, and it carries its own paging.
-  // The id stays in the list so `/docs/parameters` is a real route and the
-  // generated index has an id to compare against.
+  // The operator's pages live in the Reference guide and carry their own
+  // paging. The id stays in the list so `/docs/parameters` is a real route and
+  // the generated index has an id to compare against.
   "docs.guide.parameters",
 ] as const;
 
@@ -231,37 +246,9 @@ export function userDocSections(t: TFn): Omit<DocSection, "children">[] {
   return USER_LABEL_KEYS.map((key, i) => ({ id: USER_SECTION_IDS[i], label: t(key) }));
 }
 
-/**
- * The question each chapter answers, keyed by chapter id.
- *
- * A tab title says *which* chapter; it does not say *why this is the one you
- * want*, and a reader who lands in the wrong chapter cannot tell from the title
- * alone. So each chapter carries its own question, and a missing one is absent
- * from the map rather than rendered as an empty line.
- *
- * Written as literal keys rather than a template, so the strings are greppable
- * and the dictionary can be checked for keys nothing resolves.
- */
-const CHAPTER_ANSWER_KEYS: Readonly<Record<string, string>> = {
-  start: "docs.chapter.answers.start",
-  search: "docs.chapter.answers.search",
-  protocols: "docs.chapter.answers.protocols",
-  realtime: "docs.chapter.answers.realtime",
-  models: "docs.chapter.answers.models",
-  credits: "docs.chapter.answers.credits",
-  media: "docs.chapter.answers.media",
-  plans: "docs.chapter.answers.plans",
-  vectors: "docs.chapter.answers.vectors",
-};
-
-export function userChapterAnswers(t: TFn): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [id, key] of Object.entries(CHAPTER_ANSWER_KEYS)) out[id] = t(key);
-  return out;
-}
-
 export function adminDocSections(t: TFn): DocSection[] {
   return [
+    { id: "quickstart", label: t("admin.docs.nav.quickstart") },
     { id: "overview", label: t("admin.docs.nav.overview") },
     { id: "providers", label: t("admin.docs.nav.providers") },
     { id: "plans", label: t("admin.docs.nav.plans") },
@@ -269,6 +256,7 @@ export function adminDocSections(t: TFn): DocSection[] {
     { id: "search", label: t("admin.docs.nav.search") },
     { id: "usage", label: t("admin.docs.nav.usage") },
     { id: "assistant", label: t("admin.docs.nav.assistant") },
+    { id: "concepts", label: t("admin.docs.nav.concepts") },
   ];
 }
 
