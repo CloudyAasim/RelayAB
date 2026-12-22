@@ -122,29 +122,26 @@ const LEGACY_USER_DOC_IDS: Readonly<Record<string, UserDocId>> = {
 export type ProseUserDocId = Exclude<UserDocId, "catalog" | "parameters">;
 
 /**
- * The four Diátaxis forms, and the guide the reader picks first.
+ * The document is two guides: how to use it, and what to look up.
  *
- * A tutorial teaches the first run, how-to guides answer a concrete task,
- * reference is for looking up a value, and explanation describes how the
- * pieces fit. The split keeps a 327-row voice table out of the list a reader
- * scans while wiring up their first request.
+ * Four Diátaxis buckets split the material so thin that some groups held a
+ * single short chapter and the difference between neighbours was hard to see.
+ * A usage guide (first run, concepts and task chapters) and a reference
+ * (protocols, models, limits and operator pages) is enough separation without
+ * fragments.
  */
-export type GuideId = "tutorials" | "how-to" | "reference" | "explanation";
+export type GuideId = "guide" | "reference";
 
-/** Diátaxis groups for the user guide, in reading order. */
+/** Reading order for the user guide's two halves. */
 export const USER_GUIDE_CHAPTERS: Readonly<Record<GuideId, readonly UserDocId[]>> = {
-  tutorials: ["start"],
-  "how-to": ["search", "realtime", "media", "plans", "vectors"],
+  guide: ["start", "concepts", "search", "realtime", "media", "plans", "vectors"],
   reference: ["protocols", "models", "credits", "catalog"],
-  explanation: ["concepts"],
 };
 
-/** Diátaxis groups for the admin guide, in reading order. */
+/** Reading order for the admin guide's two halves. */
 export const ADMIN_GUIDE_CHAPTERS: Readonly<Record<GuideId, readonly AdminDocId[]>> = {
-  tutorials: ["quickstart"],
-  "how-to": ["providers", "plans", "media", "search", "assistant"],
+  guide: ["quickstart", "concepts", "providers", "plans", "media", "search", "assistant"],
   reference: ["overview", "usage"],
-  explanation: ["concepts"],
 };
 
 /** Exported for tests: the exact slugs the admin docs outline accepts. */

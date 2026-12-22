@@ -19,10 +19,9 @@ import {
 } from "@/lib/docs/mode";
 
 /**
- * The reader-facing documentation, organised by the Diátaxis four forms:
- * tutorials, how-to guides, reference (including the operator's parameter
- * pages) and explanation. One floating outline carries the form switch, the
- * chapter list and the filter; switching does not navigate.
+ * The reader-facing documentation, split into a usage guide and a reference
+ * (including the operator's parameter pages). One floating outline carries the
+ * switch, the chapter list and the filter; switching does not navigate.
  */
 export function UserDocsApp({
   guides,

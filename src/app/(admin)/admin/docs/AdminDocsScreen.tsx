@@ -27,12 +27,10 @@ export async function AdminDocsScreen({
     conciseContent: <AdminDocsContentConcise section={entry.id as AdminDocId} t={t} />,
   }));
   const guideLabels: Record<GuideId, string> = {
-    tutorials: t("docs.guide.tutorials"),
-    "how-to": t("docs.guide.howto"),
+    guide: t("docs.guide.guide"),
     reference: t("docs.guide.reference"),
-    explanation: t("docs.guide.explanation"),
   };
-  const guideOrder: GuideId[] = ["tutorials", "how-to", "reference", "explanation"];
+  const guideOrder: GuideId[] = ["guide", "reference"];
   const guides = guideOrder.map((id) => {
     const guideChapters = ADMIN_GUIDE_CHAPTERS[id]
       .map((chapterId) => chapters.find((c) => c.id === chapterId))

@@ -108,32 +108,26 @@ export interface DocGuide {
   pages: DocPage[];
 }
 
-/**
- * The document, organised by the Diátaxis four forms.
- *
- * All four are always offered, even before the operator has written any
- * parameter pages: the guide switch is the structure, and hiding an empty
- * guide leaves readers back at the flat list the split exists to replace.
- */
 const GUIDE_LABEL_KEYS: Record<GuideId, string> = {
-  tutorials: "docs.guide.tutorials",
-  "how-to": "docs.guide.howto",
+  guide: "docs.guide.guide",
   reference: "docs.guide.reference",
-  explanation: "docs.guide.explanation",
 };
 
 /**
- * The document, organised by the Diátaxis four forms.
+ * The document, as two guides: the usage guide and the reference.
  *
- * Tutorials teach a first run, how-to guides answer a task, reference is for
- * lookup, and explanation describes how the pieces fit. The operator's pages
- * belong to reference: they are lookup material, so they live beside the
- * built-in reference chapters instead of being a second mini-document.
+ * Both are always offered, even before the operator has written any parameter
+ * pages: the guide switch is the structure, and hiding a side leaves readers
+ * back at the flat list the split exists to replace.
+ *
+ * The operator's pages belong to reference: they are lookup material, so they
+ * live beside the built-in reference chapters instead of being a second
+ * mini-document.
  */
 export function userDocGuides(t: TFn, pages: readonly DocPage[] | undefined): DocGuide[] {
   const sections = userDocSections(t);
   const visible = visibleDocPages(pages);
-  const order: GuideId[] = ["tutorials", "how-to", "reference", "explanation"];
+  const order: GuideId[] = ["guide", "reference"];
   return order.map((id) => {
     const chapters = USER_GUIDE_CHAPTERS[id]
       .map((chapterId) => sections.find((s) => s.id === chapterId))

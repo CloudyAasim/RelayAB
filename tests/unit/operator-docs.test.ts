@@ -317,20 +317,20 @@ describe("the integration guide renders what it says it renders", () => {
     expect(APP).not.toMatch(/const answer =/);
   });
 
-  it("groups the chapters by the Diátaxis four forms", () => {
-    // Two flat guides became four purposeful ones: tutorials teach a first run,
-    // how-to guides answer a task, reference is for lookup, explanation
-    // describes how the pieces fit.
-    expect(SECTIONS_SRC).toContain(
-      'export type GuideId = "tutorials" | "how-to" | "reference" | "explanation";',
-    );
+  it("merges the chapters into a guide and a reference", () => {
+    // Four Diátaxis buckets split the material too thin; the merged split is
+    // the usage guide (first run, concepts, task chapters) and the reference.
+    expect(SECTIONS_SRC).toContain('export type GuideId = "guide" | "reference";');
     expect(SECTIONS_SRC).toMatch(/export const USER_GUIDE_CHAPTERS/);
     expect(SECTIONS_SRC).toMatch(/export const ADMIN_GUIDE_CHAPTERS/);
-    expect(SECTIONS_SRC).toMatch(/tutorials: \["start"\]/);
-    expect(SECTIONS_SRC).toMatch(/tutorials: \["quickstart"\]/);
-    expect(SECTIONS_SRC).toMatch(/"how-to": \["search"/);
-    expect(SECTIONS_SRC).toMatch(/reference: \["protocols"/);
-    expect(SECTIONS_SRC).toMatch(/explanation: \["concepts"\]/);
+    expect(SECTIONS_SRC).toMatch(
+      /guide: \["start", "concepts", "search", "realtime", "media", "plans", "vectors"\]/,
+    );
+    expect(SECTIONS_SRC).toMatch(
+      /guide: \["quickstart", "concepts", "providers", "plans", "media", "search", "assistant"\]/,
+    );
+    expect(SECTIONS_SRC).toMatch(/reference: \["protocols", "models", "credits", "catalog"\]/);
+    expect(SECTIONS_SRC).toMatch(/reference: \["overview", "usage"\]/);
   });
 
   it("offers prev/next over the same filtered chapters the outline renders", () => {
@@ -423,16 +423,15 @@ describe("the web-search chapter", () => {
 });
 
 describe("the outline", () => {
-  it("is the four Diátaxis guides, always offered", () => {
+  it("is the two merged guides, always offered", () => {
     // The document was ten tabs in a row, with the chapter that explains how to
     // call this sitting next to the chapter holding a 327-row voice table. The
-    // Diátaxis split gives each kind of reading its own home: tutorials teach
-    // the first run, how-to guides answer a task, reference is lookup, and
-    // explanation is how the pieces fit.
+    // merged split gives the usage guide and the reference each their own home,
+    // without four thin buckets.
     const withPages = userDocGuides(t, pages);
-    expect(withPages.map((g) => g.id)).toEqual(["tutorials", "how-to", "reference", "explanation"]);
-    // Only reference carries the operator's pages; the other guides are
-    // built-in chapters and nothing else.
+    expect(withPages.map((g) => g.id)).toEqual(["guide", "reference"]);
+    // Only reference carries the operator's pages; the guide is built-in
+    // chapters and nothing else.
     for (const g of withPages) {
       if (g.id === "reference") {
         expect(g.pages).toHaveLength(2);
@@ -443,22 +442,33 @@ describe("the outline", () => {
       }
       expect(g.countLabel, `${g.id} has no count label`).toBeTruthy();
     }
-    // Tutorials is the first run, explanation is the concepts page: both are
-    // single-chapter guides, which is what a Diátaxis tutorial should be.
-    expect(withPages[0].chapters.map((c) => c.id)).toEqual(["start"]);
-    expect(withPages[3].chapters.map((c) => c.id)).toEqual(["concepts"]);
-    // **All four, always.** Hiding an empty guide left readers looking at the
-    // old flat list, so the switch itself is the structure.
+    expect(withPages[0].chapters.map((c) => c.id)).toEqual([
+      "start",
+      "concepts",
+      "search",
+      "realtime",
+      "media",
+      "plans",
+      "vectors",
+    ]);
+    expect(withPages[1].chapters.map((c) => c.id)).toEqual([
+      "protocols",
+      "models",
+      "credits",
+      "catalog",
+    ]);
+    // **Both, always.** Hiding an empty side left readers looking at the old
+    // flat list, so the switch itself is the structure.
     for (const nothing of [undefined, [], [{ id: "x", title: "X", body: "…", hidden: true }]]) {
       const guides = userDocGuides(t, nothing as never);
-      expect(guides.map((g) => g.id)).toEqual(["tutorials", "how-to", "reference", "explanation"]);
+      expect(guides.map((g) => g.id)).toEqual(["guide", "reference"]);
       // The empty one is offered, not filled in: nothing written means no pages.
-      expect(guides[2].pages).toHaveLength(0);
+      expect(guides[1].pages).toHaveLength(0);
     }
   });
 
   it("the switch is unconditional, and says what is on each side", () => {
-    // The four guides are drawn as a tablist before the chapter list, and each
+    // The two guides are drawn as a tablist before the chapter list, and each
     // carries its own count label so a reader sees how much sits behind it.
     expect(APP).toMatch(
       /role="tablist"[\s\S]{0,240}?grid-cols-2 gap-1 rounded-lg bg-muted p-1[\s\S]{0,120}?\{guides\.map\(/,
