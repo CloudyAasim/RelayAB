@@ -115,6 +115,10 @@ export async function createMediaAudioIo(args: {
           image: dataUrl,
           extra: {
             audio: dataUrl,
+            // Older stored copies of media specs map the upload at `$.file`
+            // (the template uses `$.image`); expose both so deployments whose
+            // specs predate the template fix still upload a real file part.
+            file: dataUrl,
             filename: "input.wav",
             ...(language ? { language } : {}),
           },

@@ -204,13 +204,25 @@ export function RealtimeVoicePanel({
       const hasOutput = Boolean(data.answer || data.audioBase64);
       const failed = data.status === "failed" || !hasOutput;
       if (failed) {
+        const code = data.error?.code ?? "";
         const detail = data.error?.message?.trim();
+        const audioSetupCodes = new Set([
+          "unsupported_event",
+          "unsupported_modality",
+          "unsupported_turn_detection",
+          "audio_stt_unavailable",
+          "audio_tts_unavailable",
+        ]);
         setError(
-          detail
-            ? t("assistant.realtime.failedDetail", { reason: detail })
-            : args.audio && !data.inputTranscript
-              ? t("assistant.realtime.noTranscript")
-              : t("assistant.realtime.failed"),
+          code === "no_speech" || code === "input_audio_buffer_empty"
+            ? t("assistant.realtime.noTranscript")
+            : audioSetupCodes.has(code)
+              ? t("assistant.realtime.audioUnavailable")
+              : detail
+                ? t("assistant.realtime.failedDetail", { reason: detail })
+                : args.audio && !data.inputTranscript
+                  ? t("assistant.realtime.noTranscript")
+                  : t("assistant.realtime.failed"),
         );
         // Nothing was recognised or answered: keep the failed attempt out of
         // the saved history and let the error message stand on its own.

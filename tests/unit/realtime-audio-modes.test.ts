@@ -425,4 +425,47 @@ describe("bridge selects passthrough or the gateway audio pipeline", () => {
     }
     expect(sawTts).toBe(true);
   });
+
+  it("uploads a file for stored STT specs that still map the upload at $.file", async () => {
+    const { keyRow, user } = await seed();
+    // A stored spec from before the template switched from $.file to $.image.
+    const legacyStt = {
+      ...MINIMAX_STT_SPEC,
+      request: {
+        model: "$.model",
+        file: { $file: { path: "$.file", filename: "$.filename" } },
+        response_format: { $const: "json" },
+      },
+    };
+    await createMediaProvider({
+      name: "Media-legacy-" + Math.random().toString(36).slice(2, 6),
+      baseUrl: "https://media.example.test",
+      apiKey: "sk-media",
+      models: {
+        "asr-1.0": { upstreamId: "asr-1.0", pricePerItem: 0, enabled: true },
+        "speech-2.8-hd": { upstreamId: "speech-2.8-hd", pricePerItem: 0, enabled: true },
+      },
+      specs: [legacyStt, MINIMAX_TTS_SPEC],
+    });
+    let uploadedName = "";
+    let uploadedType = "";
+    const fetchImpl = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = init?.body;
+      expect(body instanceof FormData).toBe(true);
+      const file = (body as FormData).get("file");
+      expect(file instanceof Blob).toBe(true);
+      uploadedName = (file as File).name;
+      uploadedType = (file as File).type;
+      return new Response(
+        JSON.stringify({ text: "hello", trace_id: "t1", base_resp: { status_code: 0, status_msg: "ok" } }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    const io = await createMediaAudioIo({ apiKey: keyRow, user, fetchImpl });
+    const outcome = await io.transcribe({ pcm: Buffer.from([0, 1, 0, 2]) });
+    expect(outcome).toEqual({ ok: true, value: "hello" });
+    expect(uploadedName).toBe("input.wav");
+    expect(uploadedType).toBe("audio/wav");
+  });
 });

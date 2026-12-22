@@ -117,6 +117,15 @@ export class RealtimeSession {
   private streamMs = 0;
   private speechStarted = false;
   private silenceMs = 0;
+  /**
+   * Outcome of the most recently committed input audio, consumed by the next
+   * `response.create`. When the audio could not be turned into text there is
+   * nothing to send upstream; calling the text model with an empty input is
+   * rejected by providers as an empty message instead of telling the user what
+   * actually failed.
+   */
+  private audioTurnStatus: "ok" | "empty" | "failed" | null = null;
+  private audioTurnError: { code: string; message: string } | null = null;
 
   constructor(options: RealtimeSessionOptions) {
     this.options = options;
@@ -160,6 +169,12 @@ export class RealtimeSession {
           id: event.item.id || randomId("item"),
         };
         this.state.items.push(item);
+        // A client-supplied text turn is fresh input; an earlier failed audio
+        // commit must not block its response.
+        if (item.role === "user" && item.text.trim()) {
+          this.audioTurnStatus = null;
+          this.audioTurnError = null;
+        }
         this.options.send(conversationItemCreated(item));
         return;
       }
@@ -237,6 +252,12 @@ export class RealtimeSession {
 
   private appendAudio(base64: string): void {
     if (!this.options.audio?.available) {
+      this.audioTurnStatus = "failed";
+      this.audioTurnError = {
+        code: "unsupported_event",
+        message:
+          "No realtime audio pipeline is configured (speech-to-text and text-to-speech models are required)",
+      };
       this.options.send(
         errorEvent(
           "invalid_request_error",
@@ -298,16 +319,16 @@ export class RealtimeSession {
 
   private commitAudio(opts: { autoRespond: boolean }): void {
     if (!this.options.audio?.available) {
-      this.options.send(
-        errorEvent(
-          "invalid_request_error",
-          "unsupported_event",
-          "No realtime audio pipeline is configured (speech-to-text and text-to-speech models are required)",
-        ),
-      );
+      const message =
+        "No realtime audio pipeline is configured (speech-to-text and text-to-speech models are required)";
+      this.audioTurnStatus = "failed";
+      this.audioTurnError = { code: "unsupported_event", message };
+      this.options.send(errorEvent("invalid_request_error", "unsupported_event", message));
       return;
     }
     if (this.audioBytes === 0) {
+      this.audioTurnStatus = "failed";
+      this.audioTurnError = { code: "input_audio_buffer_empty", message: "input audio buffer is empty" };
       this.options.send(
         errorEvent("invalid_request_error", "input_audio_buffer_empty", "input audio buffer is empty"),
       );
@@ -340,6 +361,8 @@ export class RealtimeSession {
       ...(language ? { language } : {}),
     });
     if (!result.ok) {
+      this.audioTurnStatus = "failed";
+      this.audioTurnError = result.error;
       this.options.send(
         conversationItemInputAudioTranscriptionFailed(
           itemId,
@@ -350,11 +373,29 @@ export class RealtimeSession {
       this.options.send(errorEvent("server_error", result.error.code, result.error.message));
       return;
     }
-    const transcript = result.value;
-    this.options.send(conversationItemInputAudioTranscriptionCompleted(itemId, transcript));
-    if (transcript) {
-      this.state.items.push({ id: itemId, role: "user", text: transcript });
+    const transcript = result.value.trim();
+    if (!transcript) {
+      this.audioTurnStatus = "empty";
+      this.audioTurnError = {
+        code: "no_speech",
+        message: "No speech was recognized; please try again.",
+      };
+      this.options.send(conversationItemInputAudioTranscriptionCompleted(itemId, ""));
+      if (opts.autoRespond) {
+        // No explicit response.create will arrive in VAD mode, so report the
+        // empty transcription here instead of leaving the client waiting.
+        this.audioTurnStatus = null;
+        this.audioTurnError = null;
+        this.options.send(
+          errorEvent("invalid_request_error", "no_speech", "No speech was recognized; please try again."),
+        );
+      }
+      return;
     }
+    this.audioTurnStatus = "ok";
+    this.audioTurnError = null;
+    this.options.send(conversationItemInputAudioTranscriptionCompleted(itemId, transcript));
+    this.state.items.push({ id: itemId, role: "user", text: transcript });
     if (opts.autoRespond) {
       this.turn = this.runResponse({}, false);
       await this.turn;
@@ -469,9 +510,29 @@ export class RealtimeSession {
     const wantText = this.state.modalities.includes("text") || !wantAudio;
     const audioIndex = 0;
     const textIndex = wantAudio ? 1 : 0;
+    const audioOutcome = this.audioTurnStatus;
+    const audioError = this.audioTurnError;
+    this.audioTurnStatus = null;
+    this.audioTurnError = null;
+    const hasOverrideInput = Boolean(overrides?.input && overrides.input.trim());
+    const blockedByAudio =
+      !hasOverrideInput && (audioOutcome === "empty" || audioOutcome === "failed");
 
     try {
       this.options.send(responseCreated(responseId, this.state.model));
+      if (blockedByAudio) {
+        if (audioOutcome === "empty") {
+          this.options.send(
+            errorEvent(
+              "invalid_request_error",
+              audioError?.code ?? "no_speech",
+              audioError?.message ?? "No speech was recognized; please try again.",
+            ),
+          );
+        }
+        this.options.send(responseDone(responseId, this.state.model, null, "failed"));
+        return;
+      }
       this.options.send(outputItemAdded(responseId, itemId));
       if (wantAudio) {
         this.options.send(audioContentPartAdded(responseId, itemId, audioIndex));

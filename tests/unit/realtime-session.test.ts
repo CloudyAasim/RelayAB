@@ -372,6 +372,61 @@ describe("a realtime audio session over the gateway pipeline", () => {
     expect(types).not.toContain("response.output_text.delta");
   });
 
+  it("does not call the text model when speech recognition fails", async () => {
+    const { key, user, provider } = await setup();
+    const events: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async () => sseResponse());
+    const audio = fakeAudio({
+      transcribe: vi.fn(async () => ({
+        ok: false as const,
+        error: { code: "stt_down", message: "STT failed" },
+      })),
+    });
+    const session = makeSession(key, user, provider, (e) => events.push(e), fetchMock as never, audio);
+
+    await session.handleRaw(
+      JSON.stringify({ type: "session.update", session: { modalities: ["audio", "text"] } }),
+    );
+    await session.handleRaw(
+      JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.from([0, 1]).toString("base64") }),
+    );
+    await session.handleRaw(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    await session.handleRaw(JSON.stringify({ type: "response.create" }));
+    await session.drain();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(events.some((e) => e.type === "error" && (e.error as { code?: string }).code === "stt_down")).toBe(true);
+    expect(events.find((e) => e.type === "response.done")).toMatchObject({
+      response: { status: "failed" },
+    });
+  });
+
+  it("does not call the text model when speech recognition returns nothing", async () => {
+    const { key, user, provider } = await setup();
+    const events: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async () => sseResponse());
+    const audio = fakeAudio({
+      transcribe: vi.fn(async () => ({ ok: true as const, value: "   " })),
+    });
+    const session = makeSession(key, user, provider, (e) => events.push(e), fetchMock as never, audio);
+
+    await session.handleRaw(
+      JSON.stringify({ type: "session.update", session: { modalities: ["audio", "text"] } }),
+    );
+    await session.handleRaw(
+      JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.from([0, 1]).toString("base64") }),
+    );
+    await session.handleRaw(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    await session.handleRaw(JSON.stringify({ type: "response.create" }));
+    await session.drain();
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(events.some((e) => e.type === "error" && (e.error as { code?: string }).code === "no_speech")).toBe(true);
+    expect(events.find((e) => e.type === "response.done")).toMatchObject({
+      response: { status: "failed" },
+    });
+  });
+
   it("reports a TTS failure and ends the response failed", async () => {
     const { key, user, provider } = await setup();
     const events: Array<Record<string, unknown>> = [];
