@@ -43,6 +43,8 @@ export const AssistantMediaProviderStoredSchema = z.object({
   name: z.string().trim().min(1).max(120),
   /** account: gateway account identity; gateway: sk-relay key; key: own vendor. */
   authMode: z.enum(ASSISTANT_MEDIA_AUTH_MODES).default("key"),
+  /** Gateway modes: mirror every gateway media model and enable them all. */
+  autoSelectAll: z.boolean().default(false),
   templateId: z.string().trim().max(80).default(""),
   baseUrl: z.string().trim().max(500),
   encryptedApiKey: z.string().default(""),
@@ -58,6 +60,7 @@ export const AssistantMediaProviderInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
   /** Omitted = key (the pre-existing shape). */
   authMode: z.enum(ASSISTANT_MEDIA_AUTH_MODES).optional(),
+  autoSelectAll: z.boolean().optional(),
   templateId: z.string().trim().max(80).default(""),
   baseUrl: z.string().trim().max(500).default(""),
   /** Blank or omitted keeps the stored key when editing the same auth mode. */
@@ -72,6 +75,7 @@ export interface AssistantMediaProviderPublic {
   id: string;
   name: string;
   authMode: AssistantMediaAuthMode;
+  autoSelectAll: boolean;
   templateId: string;
   baseUrl: string;
   hasApiKey: boolean;
@@ -195,7 +199,7 @@ export function mediaProvidersProblem(
     } else {
       capabilities = new Set<MediaCapability>(ASSISTANT_MEDIA_CAPABILITIES);
     }
-    if (provider.models.length === 0) {
+    if (provider.models.length === 0 && !(authMode !== "key" && provider.autoSelectAll)) {
       return `媒体服务商「${provider.name}」至少需要一个模型。`;
     }
     for (const model of provider.models) {

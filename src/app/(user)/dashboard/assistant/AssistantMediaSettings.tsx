@@ -38,6 +38,8 @@ export interface MediaProviderDraft {
   id: string;
   name: string;
   authMode: AssistantMediaAuthMode;
+  /** Gateway modes: mirror all gateway media models and keep them enabled. */
+  autoSelectAll: boolean;
   templateId: string;
   baseUrl: string;
   apiKey: string;
@@ -105,35 +107,81 @@ function templateModelsFor(
   });
 }
 
+function gatewayModelOptions(
+  gatewayMediaModels: readonly GatewayMediaModelOption[],
+): GatewayMediaModelOption[] {
+  const seen = new Map<string, GatewayMediaModelOption>();
+  for (const model of gatewayMediaModels) {
+    if (!GATEWAY_CAPABILITIES.has(model.capability)) continue;
+    if (!seen.has(model.id)) seen.set(model.id, model);
+  }
+  return [...seen.values()];
+}
+
 function gatewayModelsFor(
   providerName: string,
   gatewayMediaModels: readonly GatewayMediaModelOption[],
   used: Set<string>,
+  existing: readonly AssistantMediaModel[] = [],
 ): AssistantMediaModel[] {
-  const rows = gatewayMediaModels
-    .filter((model) => GATEWAY_CAPABILITIES.has(model.capability))
-    .map((model) => {
-      const name = uniqueModelName(model.id, used);
-      used.add(name.toLowerCase());
-      return {
-        id: uniqueRowId(model.id),
-        name,
-        upstreamId: model.id,
-        capability: model.capability as MediaCapability,
-        enabled: true,
-      };
-    });
-  if (rows.length > 0) return rows;
-  const name = uniqueModelName(providerName || "model", used);
-  return [
-    {
-      id: uniqueRowId("gateway"),
+  const byUpstream = new Map(
+    existing.map((model) => [`${model.upstreamId}::${model.capability}`, model]),
+  );
+  return gatewayModelOptions(gatewayMediaModels).map((model) => {
+    const match = byUpstream.get(`${model.id}::${model.capability}`);
+    const name = match
+      ? (() => {
+          const kept = uniqueModelName(match.name, used);
+          used.add(kept.toLowerCase());
+          return kept;
+        })()
+      : (() => {
+          const created = uniqueModelName(model.id, used);
+          used.add(created.toLowerCase());
+          return created;
+        })();
+    return {
+      id: match?.id ?? uniqueRowId(model.id),
       name,
-      upstreamId: "",
-      capability: "image.generate",
+      upstreamId: model.id,
+      capability: model.capability as MediaCapability,
       enabled: true,
-    },
-  ];
+    };
+  });
+}
+
+/** The provider every account starts with: this gateway, all media models on. */
+export function defaultGatewayMediaProviderDraft(
+  gatewayName: string,
+  gatewayMediaModels: readonly GatewayMediaModelOption[],
+): MediaProviderDraft {
+  const name = gatewayName.trim() || "RelayAB";
+  return {
+    id: "gateway-default",
+    name,
+    authMode: "account",
+    autoSelectAll: true,
+    templateId: "",
+    baseUrl: "",
+    apiKey: "",
+    hasApiKey: false,
+    models: gatewayModelsFor(name, gatewayMediaModels, new Set()),
+  };
+}
+
+/** Refresh every auto-select provider against the gateway's current model list. */
+export function syncAutoMediaProviders(
+  providers: readonly MediaProviderDraft[],
+  gatewayMediaModels: readonly GatewayMediaModelOption[],
+): MediaProviderDraft[] {
+  return providers.map((provider) => {
+    if (provider.authMode === "key" || !provider.autoSelectAll) return provider;
+    const used = usedModelNames(providers.filter((entry) => entry.id !== provider.id));
+    return {
+      ...provider,
+      models: gatewayModelsFor(provider.name, gatewayMediaModels, used, provider.models),
+    };
+  });
 }
 
 export function MediaProvidersEditor({
@@ -186,6 +234,7 @@ export function MediaProvidersEditor({
       id,
       name: DEFAULT_TEMPLATE.name,
       authMode: "key",
+      autoSelectAll: false,
       templateId: DEFAULT_TEMPLATE.id,
       baseUrl: DEFAULT_TEMPLATE.baseUrl,
       apiKey: "",
@@ -222,7 +271,8 @@ export function MediaProvidersEditor({
       hasApiKey: false,
       ...(authMode !== "key" && gatewayName.trim() ? { name: gatewayName.trim() } : {}),
     };
-    if (authMode === "key" && provider.authMode !== "key") {
+    if (authMode === "key") {
+      patch.autoSelectAll = false;
       const template =
         TEMPLATES.find((entry) => entry.id === provider.templateId) ?? DEFAULT_TEMPLATE;
       if (template) {
@@ -230,12 +280,35 @@ export function MediaProvidersEditor({
         patch.baseUrl = template.baseUrl;
         patch.models = templateModelsFor(template.id, patch.name ?? provider.name, used, true);
       }
-    } else if (authMode !== "key" && provider.authMode === "key") {
+    } else {
+      patch.autoSelectAll = true;
       patch.templateId = "";
       patch.baseUrl = "";
-      patch.models = gatewayModelsFor(patch.name ?? provider.name, gatewayMediaModels, used);
+      patch.models = gatewayModelsFor(
+        patch.name ?? provider.name,
+        gatewayMediaModels,
+        used,
+        provider.authMode !== "key" ? provider.models : [],
+      );
     }
     updateProvider(provider.id, patch);
+  }
+
+  function toggleAutoSelectAll(provider: MediaProviderDraft, checked: boolean) {
+    if (!checked) {
+      updateProvider(provider.id, { autoSelectAll: false });
+      return;
+    }
+    const used = usedModelNames(value.filter((entry) => entry.id !== provider.id));
+    updateProvider(provider.id, {
+      autoSelectAll: true,
+      models: gatewayModelsFor(
+        provider.name,
+        gatewayMediaModels,
+        used,
+        provider.models,
+      ),
+    });
   }
 
   function updateModel(providerId: string, modelId: string, patch: Partial<AssistantMediaModel>) {
@@ -306,6 +379,9 @@ export function MediaProvidersEditor({
         const enabledCount = provider.models.filter((model) => model.enabled).length;
         const summary = [
           authModeLabel(provider.authMode),
+          ...(provider.authMode !== "key" && provider.autoSelectAll
+            ? [t("assistant.settings.media.autoSelectAllSummary")]
+            : []),
           t("assistant.settings.media.modelCount", { n: provider.models.length }),
           ...(provider.authMode === "key" && template ? [template.name] : []),
           ...(provider.models.length > 0 && enabledCount !== provider.models.length
@@ -344,23 +420,25 @@ export function MediaProvidersEditor({
                   </span>
                 </span>
               </button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 shrink-0 px-2 text-muted-foreground hover:text-destructive"
-                onClick={() => {
-                  setExpanded((current) => {
-                    const next = new Set(current);
-                    next.delete(provider.id);
-                    return next;
-                  });
-                  onChange(value.filter((entry) => entry.id !== provider.id));
-                }}
-                title={t("assistant.settings.media.removeProvider")}
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </Button>
+              {provider.id !== "gateway-default" && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 shrink-0 px-2 text-muted-foreground hover:text-destructive"
+                  onClick={() => {
+                    setExpanded((current) => {
+                      const next = new Set(current);
+                      next.delete(provider.id);
+                      return next;
+                    });
+                    onChange(value.filter((entry) => entry.id !== provider.id));
+                  }}
+                  title={t("assistant.settings.media.removeProvider")}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </Button>
+              )}
             </div>
 
             <div
@@ -395,6 +473,18 @@ export function MediaProvidersEditor({
                   </option>
                 ))}
               </Select>
+
+              {provider.authMode !== "key" && (
+                <label className="flex items-center gap-2 text-sm text-foreground">
+                  <input
+                    type="checkbox"
+                    checked={provider.autoSelectAll}
+                    onChange={(e) => toggleAutoSelectAll(provider, e.target.checked)}
+                    className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
+                  />
+                  {t("assistant.settings.media.autoSelectAll")}
+                </label>
+              )}
 
               {provider.authMode === "account" ? (
                 accountUsable ? null : (
@@ -481,15 +571,17 @@ export function MediaProvidersEditor({
                   <p className="text-xs font-medium text-muted-foreground">
                     {t("assistant.settings.media.models")}
                   </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 px-2 text-xs"
-                    onClick={() => addModel(provider)}
-                  >
-                    {t("assistant.settings.media.addModel")}
-                  </Button>
+                  {!provider.autoSelectAll && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-7 px-2 text-xs"
+                      onClick={() => addModel(provider)}
+                    >
+                      {t("assistant.settings.media.addModel")}
+                    </Button>
+                  )}
                 </div>
                 {provider.models.map((model) => {
                   const suggestions = gatewayMediaModels
@@ -505,12 +597,13 @@ export function MediaProvidersEditor({
                           <input
                             type="checkbox"
                             checked={model.enabled}
+                            disabled={provider.autoSelectAll}
                             onChange={(e) =>
                               updateModel(provider.id, model.id, {
                                 enabled: e.target.checked,
                               })
                             }
-                            className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+                            className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring disabled:opacity-60"
                           />
                           <span className="truncate font-mono" title={model.upstreamId}>
                             {model.upstreamId ||
@@ -520,15 +613,17 @@ export function MediaProvidersEditor({
                         <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {model.capability}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => removeModel(provider, model.id)}
-                          aria-label={t("assistant.settings.media.removeModel")}
-                          title={t("assistant.settings.media.removeModel")}
-                          className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
+                        {!provider.autoSelectAll && (
+                          <button
+                            type="button"
+                            onClick={() => removeModel(provider, model.id)}
+                            aria-label={t("assistant.settings.media.removeModel")}
+                            title={t("assistant.settings.media.removeModel")}
+                            className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="h-3 w-3" />
+                          </button>
+                        )}
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
                         <Input
@@ -554,7 +649,7 @@ export function MediaProvidersEditor({
                           />
                         )}
                       </div>
-                      {provider.authMode !== "key" && (
+                      {provider.authMode !== "key" && !provider.autoSelectAll && (
                         <ModelCombobox
                           id={`${baseId}-${provider.id}-${model.id}-upstream`}
                           label={t("assistant.settings.media.upstreamId")}
@@ -570,6 +665,7 @@ export function MediaProvidersEditor({
                       <Select
                         className="h-8 text-xs"
                         aria-label={t("assistant.settings.media.capability")}
+                        disabled={provider.autoSelectAll}
                         value={model.capability}
                         onChange={(e) =>
                           updateModel(provider.id, model.id, {
@@ -606,6 +702,7 @@ export function mediaProvidersPayload(
     id: provider.id,
     name: provider.name.trim(),
     authMode: provider.authMode,
+    autoSelectAll: provider.autoSelectAll,
     templateId: provider.templateId,
     baseUrl: provider.baseUrl.trim(),
     ...(provider.apiKey.trim() ? { apiKey: provider.apiKey.trim() } : {}),

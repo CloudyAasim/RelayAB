@@ -588,8 +588,9 @@ describe("the two credential notices are one notice", () => {
       },
     });
 
-    // Two notices are on the page: the call mode's and the search service's.
-    expect(noticeBoxes(html).length, "the two notices are not both boxes").toBe(2);
+    // Three notices are on the page now: the call mode's, the default gateway
+    // media provider's, and the search service's.
+    expect(noticeBoxes(html).length, "the notices are not all boxes").toBe(3);
     // And they are the same box: the search one used to be a bare line of
     // amber text, which is why it did not match. The class list is compared
     // rather than the whole paragraph, because the two say different things.
@@ -599,7 +600,7 @@ describe("the two credential notices are one notice", () => {
     // Both send the reader to the assistant key row, where it is fixed. The
     // search one used to have no link at all.
     const links = html.match(/href="\/dashboard#assistant-key"/g) ?? [];
-    expect(links.length, "one of the notices has nowhere to send the reader").toBe(2);
+    expect(links.length, "one of the notices has nowhere to send the reader").toBe(3);
   });
 
   it("— and they read the same way while the state is still being read", () => {
@@ -642,5 +643,23 @@ describe("the two credential notices are one notice", () => {
     expect(html, "the search notice says nothing about where to go").toContain(
       "站点的搜索服务也要「用我的账号身份」",
     );
+  });
+});
+
+describe("the assistant starts with the gateway's media service", () => {
+  it("— a new account gets a default gateway provider with auto-select-all on", () => {
+    const html = render({
+      initial: null,
+      gatewayName: "测试网关",
+      gatewayMediaModels: [
+        { id: "image-01", capability: "image.generate" },
+        { id: "speech-2.8-hd", capability: "audio.tts" },
+      ],
+    });
+    expect(html).toContain("测试网关");
+    expect(html).toContain("image-01");
+    expect(html).toContain("speech-2.8-hd");
+    expect(html).toContain("自动全选本站模型");
+    expect(html).toContain("自动全选");
   });
 });

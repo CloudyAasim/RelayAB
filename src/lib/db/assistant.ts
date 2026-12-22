@@ -161,6 +161,9 @@ function mergeMediaProviders(
   return input.map((provider) => {
     const previous = existingById.get(provider.id);
     const authMode = provider.authMode ?? previous?.authMode ?? "key";
+    const autoSelectAll =
+      authMode !== "key" &&
+      (provider.autoSelectAll ?? previous?.autoSelectAll ?? true);
     // A key belongs to the mode it was entered for; switching a provider from
     // a vendor key to a gateway key must not silently reuse the vendor secret.
     const encryptedApiKey =
@@ -175,6 +178,7 @@ function mergeMediaProviders(
       id: provider.id.trim(),
       name: provider.name.trim(),
       authMode,
+      autoSelectAll,
       templateId: provider.templateId.trim(),
       baseUrl: provider.baseUrl.trim(),
       encryptedApiKey,

@@ -35,7 +35,9 @@ import { EndpointLine } from "@/components/ui/EndpointLine";
 import { cn } from "@/lib/utils";
 import {
   MediaProvidersEditor,
+  defaultGatewayMediaProviderDraft,
   mediaProvidersPayload,
+  syncAutoMediaProviders,
   type GatewayMediaModelOption,
   type MediaProviderDraft,
 } from "./AssistantMediaSettings";
@@ -165,17 +167,26 @@ export interface AssistantSettingsView {
   realtime?: AssistantRealtimePublic | null;
 }
 
-function mediaDraftsFromPublic(providers: AssistantMediaProviderPublic[] | undefined): MediaProviderDraft[] {
-  return (providers ?? []).map((provider) => ({
-    id: provider.id,
-    name: provider.name,
-    authMode: provider.authMode ?? "key",
-    templateId: provider.templateId,
-    baseUrl: provider.baseUrl,
-    apiKey: "",
-    hasApiKey: provider.hasApiKey,
-    models: provider.models.map((model) => ({ ...model })),
-  }));
+function mediaDraftsFromPublic(
+  providers: AssistantMediaProviderPublic[] | undefined,
+  gatewayName: string,
+  gatewayMediaModels: readonly GatewayMediaModelOption[],
+): MediaProviderDraft[] {
+  const list = providers && providers.length > 0 ? providers : null;
+  const drafts: MediaProviderDraft[] = list
+    ? list.map((provider) => ({
+        id: provider.id,
+        name: provider.name,
+        authMode: provider.authMode ?? "key",
+        autoSelectAll: provider.autoSelectAll ?? false,
+        templateId: provider.templateId,
+        baseUrl: provider.baseUrl,
+        apiKey: "",
+        hasApiKey: provider.hasApiKey,
+        models: provider.models.map((model) => ({ ...model })),
+      }))
+    : [defaultGatewayMediaProviderDraft(gatewayName, gatewayMediaModels)];
+  return syncAutoMediaProviders(drafts, gatewayMediaModels);
 }
 
 function realtimeDraftFromPublic(config: AssistantRealtimePublic | null | undefined): RealtimeDraft {
@@ -517,7 +528,7 @@ export function AssistantSettingsPanel({
   const [searchProbe, setSearchProbe] = useState<{ ok: boolean; text: string } | null>(null);
   const [searchBusy, setSearchBusy] = useState(false);
   const [mediaProviders, setMediaProviders] = useState<MediaProviderDraft[]>(() =>
-    mediaDraftsFromPublic(initial?.mediaProviders),
+    mediaDraftsFromPublic(initial?.mediaProviders, gatewayName, gatewayMediaModels),
   );
   const [realtime, setRealtime] = useState<RealtimeDraft>(() =>
     realtimeDraftFromPublic(initial?.realtime),
@@ -593,7 +604,9 @@ export function AssistantSettingsPanel({
     setWebSearchDefault(initial.webSearchDefault ?? webSearch.defaultOn);
     setWebSearchLimit(initial.webSearchLimit ?? webSearch.limit);
     setSearchBaseUrl(initial.searchBaseUrl ?? webSearch.ownBaseUrl ?? "");
-    setMediaProviders(mediaDraftsFromPublic(initial.mediaProviders));
+    setMediaProviders(
+      mediaDraftsFromPublic(initial.mediaProviders, gatewayName, gatewayMediaModels),
+    );
     setRealtime(realtimeDraftFromPublic(initial.realtime));
     // `webSearch` is intentionally not a dependency: it is a server-rendered
     // fact, and re-seeding on every object identity would fight the form.

@@ -355,8 +355,17 @@ export async function PUT(req: Request): Promise<Response> {
     }
   }
 
+  let normalizedProviders = data.mediaProviders;
   if (data.mediaProviders !== undefined) {
-    const problem = mediaProvidersProblem(data.mediaProviders);
+    normalizedProviders = data.mediaProviders.map((provider) => {
+      const authMode = provider.authMode ?? "key";
+      return {
+        ...provider,
+        authMode,
+        autoSelectAll: authMode !== "key" && provider.autoSelectAll !== false,
+      };
+    });
+    const problem = mediaProvidersProblem(normalizedProviders!);
     if (problem) {
       return NextResponse.json(
         { ok: false, error: { code: "bad_media_config", message: problem } },
@@ -366,8 +375,8 @@ export async function PUT(req: Request): Promise<Response> {
     const existingById = new Map(
       (existing?.mediaProviders ?? []).map((provider) => [provider.id, provider]),
     );
-    for (const provider of data.mediaProviders) {
-      const authMode = provider.authMode ?? "key";
+    for (const provider of normalizedProviders!) {
+      const authMode = provider.authMode;
       if (authMode === "account") continue;
       if (authMode === "key" && isPrivateSearchAddress(provider.baseUrl)) {
         return NextResponse.json(
@@ -444,7 +453,7 @@ export async function PUT(req: Request): Promise<Response> {
   try {
     await saveAssistantSettings(me.id, {
       ...data,
-      ...(data.mediaProviders !== undefined ? { mediaProviders: data.mediaProviders } : {}),
+      ...(normalizedProviders !== undefined ? { mediaProviders: normalizedProviders } : {}),
       ...(realtimeInput !== undefined ? { realtime: realtimeInput } : {}),
     });
   } catch (err) {

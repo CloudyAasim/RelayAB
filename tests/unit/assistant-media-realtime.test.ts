@@ -235,6 +235,7 @@ describe("assistant media provider config", () => {
     };
     expect(accountJson.data.settings.mediaProviders[0]).toMatchObject({
       authMode: "account",
+      autoSelectAll: true,
       hasApiKey: false,
     });
 
@@ -261,6 +262,7 @@ describe("assistant media provider config", () => {
     };
     expect(gatewayJson.data.settings.mediaProviders[0]).toMatchObject({
       authMode: "gateway",
+      autoSelectAll: true,
       hasApiKey: true,
     });
     expect(JSON.stringify(gatewayJson.data.settings)).not.toContain("sk-relay-test");
@@ -275,6 +277,44 @@ describe("assistant media provider config", () => {
     );
     expect(vendorNoKey.status).toBe(400);
     expect((await vendorNoKey.json()).error.code).toBe("media_key_missing");
+  });
+
+  it("allows an empty model list only for auto-select gateway providers", async () => {
+    await login();
+    const auto = await put(
+      base({
+        mediaProviders: [
+          {
+            id: "p-auto",
+            name: "自动全选",
+            authMode: "account",
+            autoSelectAll: true,
+            models: [],
+          },
+        ],
+      }),
+    );
+    expect(auto.status).toBe(200);
+    const autoJson = (await auto.json()) as {
+      data: { settings: { mediaProviders: Array<{ autoSelectAll: boolean }> } };
+    };
+    expect(autoJson.data.settings.mediaProviders[0].autoSelectAll).toBe(true);
+
+    const manual = await put(
+      base({
+        mediaProviders: [
+          {
+            id: "p-manual",
+            name: "手动",
+            authMode: "account",
+            autoSelectAll: false,
+            models: [],
+          },
+        ],
+      }),
+    );
+    expect(manual.status).toBe(400);
+    expect((await manual.json()).error.code).toBe("bad_media_config");
   });
 
   it("rejects a duplicate display name through the API", async () => {
@@ -296,6 +336,7 @@ describe("assistant media provider config", () => {
       id: "p-image",
       name: "我的 MiniMax 图片",
       authMode: "key",
+      autoSelectAll: false,
       templateId: "minimax-image",
       baseUrl: "https://vendor.test",
       encryptedApiKey: encryptSecret("vendor-key"),
@@ -342,6 +383,7 @@ describe("assistant media provider config", () => {
       id: "p-gateway",
       name: "网关图片",
       authMode: "gateway",
+      autoSelectAll: false,
       templateId: "",
       baseUrl: "",
       encryptedApiKey: encryptSecret("sk-relay-provider"),
@@ -387,6 +429,7 @@ describe("assistant media provider config", () => {
       id: "p-edit",
       name: "网关修图",
       authMode: "gateway",
+      autoSelectAll: false,
       templateId: "",
       baseUrl: "",
       encryptedApiKey: encryptSecret("sk-relay-edit"),
@@ -448,6 +491,7 @@ describe("assistant media provider config", () => {
       id: "p-account",
       name: "本站图片",
       authMode: "account",
+      autoSelectAll: false,
       templateId: "",
       baseUrl: "",
       encryptedApiKey: "",
@@ -512,6 +556,11 @@ describe("assistant media provider config", () => {
     expect(editor).toContain("hidden={!isOpen}");
     expect(editor).toContain("ASSISTANT_MEDIA_AUTH_MODES.map");
     expect(editor).toContain("assistant.settings.media.authMode");
+    expect(editor).toContain("autoSelectAll");
+    expect(editor).toContain("defaultGatewayMediaProviderDraft");
+    expect(editor).toContain("syncAutoMediaProviders");
+    expect(panel).toContain("defaultGatewayMediaProviderDraft");
+    expect(panel).toContain("syncAutoMediaProviders");
     // Gateway modes take the gateway name and use the house model picker, not
     // a native datalist popup.
     expect(editor).toContain("gatewayName");
