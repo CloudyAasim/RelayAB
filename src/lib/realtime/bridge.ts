@@ -87,13 +87,20 @@ export function installRealtimeBridge(): void {
  */
 export async function openRealtimeSession(
   request: RealtimeOpenRequest,
+  deps?: {
+    connect?: import("./passthrough").UpstreamConnector;
+    createAudioIo?: typeof import("./pipeline").createMediaAudioIo;
+  },
 ): Promise<RealtimeOpenResult> {
-  const [{ authenticateBearer, reasonToHttp }, { findOpenAIProvidersForModelUncached }, { getUserById }, { RealtimeSession }] =
+  const [{ authenticateBearer, reasonToHttp }, { findOpenAIProvidersForModelUncached }, { getUserById }, { RealtimeSession }, passthrough, pipeline, urlHelper] =
     await Promise.all([
       import("../auth/apikey"),
       import("../db/providers"),
       import("../db/users"),
       import("./session"),
+      import("./passthrough"),
+      import("./pipeline"),
+      import("./url"),
     ]);
 
   // 1. The handshake needs the client's key; without it there is nothing to
@@ -135,6 +142,43 @@ export async function openRealtimeSession(
     return httpError(400, "model_not_mapped", `No provider configured for model '${model}'`);
   }
 
+  const extraHeaders: Record<string, string> = {};
+  const subprotocol = headerValue(request.headers["sec-websocket-protocol"]);
+  if (subprotocol) extraHeaders["Sec-WebSocket-Protocol"] = subprotocol;
+
+  // 4a. WebSocket passthrough when the provider names an upstream realtime
+  //     address. Frames are relayed verbatim and usage is observed in passing.
+  if (urlHelper.normalizeRealtimeUrl(provider.realtimeUrl)) {
+    const opened = await passthrough.openPassthrough({
+      provider,
+      apiKey: auth.key,
+      user,
+      clientModel: model,
+      clientUrl: url,
+      requestHeaders: request.headers,
+      ...(deps?.connect ? { connect: deps.connect } : {}),
+    });
+    if (!opened.ok) return httpError(opened.status, opened.code, opened.message);
+    return { ok: true, head: buildHandshakeResponse(secKey, extraHeaders), frames: opened.frames };
+  }
+
+  // 4b. Otherwise the gateway serves the session itself. When media STT/TTS
+  //     models exist, audio modality is available through the pipeline.
+  let audio: import("./pipeline").RealtimeAudioIo | null = null;
+  try {
+    const createIo = deps?.createAudioIo ?? pipeline.createMediaAudioIo;
+    audio = await createIo({
+      apiKey: auth.key,
+      user,
+      sttModel: url.searchParams.get("stt_model"),
+      ttsModel: url.searchParams.get("tts_model"),
+      voice: url.searchParams.get("voice"),
+    });
+  } catch (err) {
+    console.error("[relayab] realtime audio pipeline setup failed:", err);
+    audio = null;
+  }
+
   // 5. The stream. Everything the client says arrives as bytes; everything the
   //    session says leaves as bytes.
   let session: InstanceType<typeof RealtimeSession>;
@@ -158,6 +202,7 @@ export async function openRealtimeSession(
   });
 
   const parser = new FrameParser();
+  let queue: Promise<void> = Promise.resolve();
 
   const send = (event: Record<string, unknown>): void => {
     const payload = Buffer.from(JSON.stringify(event), "utf8");
@@ -171,7 +216,10 @@ export async function openRealtimeSession(
 
   const handleFrame = (frame: ParsedFrame): void => {
     if (frame.opcode === OPCODE.TEXT) {
-      void session.handleRaw(frame.payload.toString("utf8"));
+      const raw = frame.payload.toString("utf8");
+      queue = queue
+        .then(() => session.handleRaw(raw))
+        .catch((err) => console.error("[relayab] realtime event failed:", err));
       return;
     }
     if (frame.opcode === OPCODE.PING) {
@@ -192,6 +240,7 @@ export async function openRealtimeSession(
     model,
     sessionId: `rt_${Math.random().toString(36).slice(2, 12)}`,
     send,
+    audio,
     resolve: async (nextModel) => {
       // A model is not a provider: the row is looked up again, and the key is
       // checked again, because the key may not be allowed to use the new one.
@@ -219,10 +268,6 @@ export async function openRealtimeSession(
   // 6. The handshake head. A subprotocol the client asked for is echoed back,
   //    because a client that asked for one and did not get it treats the
   //    handshake as failed.
-  const extraHeaders: Record<string, string> = {};
-  const subprotocol = headerValue(request.headers["sec-websocket-protocol"]);
-  if (subprotocol) extraHeaders["Sec-WebSocket-Protocol"] = subprotocol;
-
   return { ok: true, head: buildHandshakeResponse(secKey, extraHeaders), frames };
 }
 

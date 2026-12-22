@@ -147,6 +147,7 @@ CREATE TABLE IF NOT EXISTS providers (
   surface_routes     TEXT,
   protocol_mode      TEXT,
   upstream_dialects  TEXT,
+  realtime_url       TEXT,
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL
 );
@@ -1003,6 +1004,9 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // The dialects the vendor's own API speaks — the upstream, declared apart
   // from the downstream. Only advanced mode reads it.
   { table: "providers", column: "upstream_dialects", type: "TEXT" },
+  // Optional OpenAI Realtime WebSocket address for transparent passthrough.
+  // NULL means the gateway serves /v1/realtime with its text / audio pipeline.
+  { table: "providers", column: "realtime_url", type: "TEXT" },
   // What the upstream served from, and wrote into, its own prompt cache. Two
   // columns rather than one because they are opposite events that look alike in
   // a usage table, and because only the read is a discount. Nullable so "this
@@ -1438,6 +1442,10 @@ export function rowToProvider(row: Record<string, unknown>): Provider {
     // what it was doing before the column existed.
     anthropicMode:
       row.anthropic_mode === "translated" ? "translated" : ("native" as const),
+    realtimeUrl:
+      typeof row.realtime_url === "string" && row.realtime_url.trim()
+        ? row.realtime_url.trim()
+        : null,
     // The route table: one entry per client surface. Null on a row written
     // before it existed, and the columns that came before it are read instead —
     // so a provider's traffic does not change because a column was added.

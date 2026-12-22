@@ -153,6 +153,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.provider.routesTrap")}</li>
             <li>{t("admin.docs.provider.modes")}</li>
             <li>{t("admin.docs.provider.specs")}</li>
+            <li>{t("admin.docs.provider.realtime")}</li>
             <li>{t("admin.docs.provider.textProtocol")}</li>
           </ul>
         </Card>

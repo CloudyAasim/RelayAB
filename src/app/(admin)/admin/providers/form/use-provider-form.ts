@@ -61,6 +61,7 @@ export function emptyFormValues(): ProviderFormValues {
     },
     protocolMode: "simple",
     upstreamDialects: ["responses"],
+    realtimeUrl: "",
   };
 }
 
@@ -91,6 +92,7 @@ export function formValuesFromProvider(provider: ProviderRecord): ProviderFormVa
       (d): d is Dialect =>
         d === "chat" || d === "responses" || d === "anthropic" || d === "gemini",
     ),
+    realtimeUrl: provider.realtimeUrl ?? "",
   };
 }
 

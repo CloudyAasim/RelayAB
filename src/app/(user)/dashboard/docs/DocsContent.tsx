@@ -725,6 +725,31 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
             value={`${openaiBase.replace(/^http/, "ws")}/realtime?model=YOUR_MODEL_ID`}
           />
           <p className="text-xs text-muted-foreground">{t("docs.realtime.auth")}</p>
+          <p className="text-sm font-medium">{t("docs.realtime.modesTitle")}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-md border border-border p-3">
+              <p className="font-medium text-foreground">{t("docs.realtime.modePassthroughTitle")}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {t("docs.realtime.modePassthrough")}
+              </p>
+            </div>
+            <div className="rounded-md border border-border p-3">
+              <p className="font-medium text-foreground">{t("docs.realtime.modePipelineTitle")}</p>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {t("docs.realtime.modePipeline")}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">{t("docs.realtime.pipelineHint")}</p>
+            </div>
+          </div>
+          <p className="text-sm font-medium">{t("docs.realtime.audioTitle")}</p>
+          <p className="text-xs text-muted-foreground">{t("docs.realtime.audioSession")}</p>
+          <CodeBlock
+            label={t("docs.realtime.audioEventsLabel")}
+            value={`{"type":"session.update","session":{"modalities":["audio","text"],"voice":"YOUR_VOICE"}}
+{"type":"input_audio_buffer.append","audio":"<base64 pcm16>"}
+{"type":"input_audio_buffer.commit"}
+{"type":"response.create"}`}
+          />
           <p className="text-sm font-medium">{t("docs.realtime.eventsTitle")}</p>
           <p className="text-xs text-muted-foreground">{t("docs.realtime.events")}</p>
           <CodeBlock
@@ -738,6 +763,7 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
           <CodeBlock
             label={t("docs.realtime.answersTitle")}
             value={`{"type":"response.output_text.delta","delta":"Hi"}
+{"type":"response.audio.delta","delta":"<base64 pcm16>"}
 {"type":"response.done","response":{"usage":{"input_tokens":11,"output_tokens":22,"total_tokens":33}}}`}
           />
           <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">

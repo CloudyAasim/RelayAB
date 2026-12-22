@@ -77,6 +77,7 @@ const values: ProviderFormValues = {
   },
   protocolMode: "advanced",
   upstreamDialects: ["chat", "anthropic"],
+  realtimeUrl: "wss://api.example.test/v1/realtime",
 };
 
 /** How the two call sites actually invoke the builder. */

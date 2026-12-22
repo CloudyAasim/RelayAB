@@ -1,59 +1,58 @@
 /**
  * src/lib/realtime/session.ts
  *
- * One Realtime session: the conversation, the events, and the one place where
- * a Realtime turn becomes a Responses request.
- *
- * ## Why a session and not a handler
- *
- * The Realtime protocol is a conversation, not a call. The client sends items
- * over time, asks for a response, cancels it, changes the session's
- * instructions — and all of that has to survive between the events that carry
- * it. So the state lives here, in an object with a lifetime, rather than in the
- * route that happens to be handling the socket.
- *
- * ## The turn
- *
- * `response.create` is the only event that costs anything. It turns the
- * conversation into a Responses request, hands it to the pivot
- * ({@link proxyResponsesViaDialect}), and reads the answer back as the pivot's
- * frames — which are Responses frames whatever the upstream spoke. Each frame
- * becomes the Realtime event the client is waiting for, and the closing frame
- * carries the usage.
- *
- * The settlement is not this module's business: the proxy's own stream tap
- * settles the usage when the upstream's stream ends, whether that is because
- * the answer was complete, because the client went away, or because the turn
- * was aborted. This module only reads.
- *
- * ## Audio
- *
- * The bridge speaks text. The events that exist only for audio are answered
- * with an explicit error, because a client that sent audio and heard nothing
- * back cannot tell a silent model from a broken gateway.
+ * One Realtime session: the conversation, the events, and the place where a
+ * Realtime turn becomes a Responses request (and, when audio is requested, an
+ * STT → text → TTS pipeline).
  */
 
 import { proxyResponsesViaDialect } from "../proxy/pivot";
 import type { ProxyDeps, ProxyResult } from "../proxy/types";
 import type { ApiKey, Provider, User } from "../db/types";
 import {
+  audioBase64Chunks,
+  decodeBase64,
+  pcm16DurationMs,
+  pcm16Rms,
+  REALTIME_SAMPLE_RATE,
+} from "./audio";
+import type { RealtimeAudioIo } from "./pipeline";
+import {
+  audioContentPartAdded,
+  audioContentPartDone,
+  audioDelta,
+  audioDone,
+  audioTranscriptDelta,
+  audioTranscriptDone,
   contentPartAdded,
   contentPartDone,
+  conversationItemAudioCreated,
   conversationItemCreated,
   conversationItemDeleted,
+  conversationItemInputAudioTranscriptionCompleted,
+  conversationItemInputAudioTranscriptionFailed,
   conversationItemTruncated,
   errorEvent,
+  inputAudioBufferCleared,
+  inputAudioBufferCommitted,
+  inputAudioBufferSpeechStarted,
+  inputAudioBufferSpeechStopped,
   outputItemAdded,
   outputItemDone,
+  outputItemWithContentDone,
   outputTextDelta,
   outputTextDone,
   parseClientEvent,
   pong,
   responseCreated,
   responseDone,
+  responseTextDelta,
+  responseTextDone,
   responsesRequestFrom,
   sessionCreated,
   sessionUpdated,
+  textContentPartAdded,
+  textContentPartDone,
   usageFromResponsesEvent,
   type ParsedClientEvent,
   type RealtimeItem,
@@ -88,7 +87,12 @@ export interface RealtimeSessionOptions {
   resolve?: (model: string) => Promise<RealtimeResolution>;
   /** Overrides for the upstream call. Tests use it; production does not. */
   deps?: ProxyDeps;
+  /** Media-backed STT/TTS pipeline. Absent means text-only realtime. */
+  audio?: RealtimeAudioIo | null;
 }
+
+/** Largest input audio buffer accepted, matching the 25 MB STT upload limit. */
+const MAX_AUDIO_BYTES = 25 * 1024 * 1024;
 
 function randomId(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
@@ -100,24 +104,19 @@ function asRecord(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
-/**
- * One Realtime session.
- *
- * The class is deliberately small and holds no I/O of its own: everything that
- * leaves the session goes through `send`, and everything that enters it goes
- * through {@link handleEvent}. That is what makes it testable without a
- * socket.
- */
 export class RealtimeSession {
   private readonly options: RealtimeSessionOptions;
   private state: RealtimeSessionState;
   private provider: Provider;
-  /** The turn in flight, if any. */
   private inFlight: AbortController | null = null;
-  /** The promise of the turn in flight, so a caller can wait for it. */
   private turn: Promise<void> | null = null;
-  /** Set when the client asked for the turn to stop. */
+  private transcribing: Promise<void> | null = null;
   private cancelled = false;
+  private audioChunks: Buffer[] = [];
+  private audioBytes = 0;
+  private streamMs = 0;
+  private speechStarted = false;
+  private silenceMs = 0;
 
   constructor(options: RealtimeSessionOptions) {
     this.options = options;
@@ -126,12 +125,13 @@ export class RealtimeSession {
       id: options.sessionId,
       model: options.model,
       instructions: "",
-      // Text is what this bridge serves, so it is what the session says it
-      // serves. A client that asked for audio gets an error and still sees
-      // this.
       modalities: ["text"],
       voice: null,
       items: [],
+      inputAudioFormat: "pcm16",
+      outputAudioFormat: "pcm16",
+      inputAudioTranscription: null,
+      turnDetection: null,
     };
   }
 
@@ -140,21 +140,15 @@ export class RealtimeSession {
     return this.state;
   }
 
-  /** The `session.created` event, sent once the session is established. */
+  /** The `session.created` event, sent once when the session is established. */
   greet(): void {
     this.options.send(sessionCreated(this.state));
   }
 
-  /**
-   * Read one client event and act on it.
-   *
-   * `raw` is the text of one WebSocket text frame.
-   */
   async handleRaw(raw: string): Promise<void> {
     await this.handleEvent(parseClientEvent(raw));
   }
 
-  /** Act on one already-read client event. */
   async handleEvent(event: ParsedClientEvent): Promise<void> {
     switch (event.kind) {
       case "session.update":
@@ -175,23 +169,27 @@ export class RealtimeSession {
         return;
       }
       case "conversation.item.truncate": {
-        // The truncation point is given in milliseconds of audio, and there is
-        // no audio here — so the text is kept whole and the event is
-        // acknowledged. Cutting the text at an unknown character would be a
-        // guess, and a guess that silently removes half an answer is worse
-        // than keeping it.
         this.options.send(conversationItemTruncated(event.itemId, event.contentIndex));
         return;
       }
+      case "input_audio_buffer.append":
+        this.appendAudio(event.audio);
+        return;
+      case "input_audio_buffer.commit":
+        this.commitAudio({ autoRespond: false });
+        return;
+      case "input_audio_buffer.clear":
+        this.clearAudioBuffer();
+        this.options.send(inputAudioBufferCleared());
+        return;
       case "response.create":
-        // The turn is started, not awaited: the client stays free to send
-        // `response.cancel` (or another event) while the answer is still being
-        // produced, and a cancel that had to wait for the answer to finish
-        // would be a cancel that never cancels anything.
-        this.turn = this.runResponse({
-          ...(event.instructions !== undefined ? { instructions: event.instructions } : {}),
-          ...(event.input !== undefined ? { input: event.input } : {}),
-        });
+        this.turn = this.runResponse(
+          {
+            ...(event.instructions !== undefined ? { instructions: event.instructions } : {}),
+            ...(event.input !== undefined ? { input: event.input } : {}),
+          },
+          true,
+        );
         return;
       case "response.cancel":
         this.cancelled = true;
@@ -209,26 +207,158 @@ export class RealtimeSession {
     }
   }
 
-  /** Whether a turn is being produced right now. */
+  /** Whether a response is being produced right now. */
   get busy(): boolean {
     return this.inFlight !== null;
   }
 
-  /**
-   * Wait for the turn in flight to finish.
-   *
-   * The turn runs on its own so that a cancel can arrive while it is running;
-   * this is how a caller (a test, or the route shutting the session down)
-   * waits for it to be over.
-   */
+  /** Wait until any in-flight transcription and response have finished. */
   async drain(): Promise<void> {
-    await this.turn;
+    for (;;) {
+      const transcription = this.transcribing;
+      const turn = this.turn;
+      if (!transcription && !turn) break;
+      await Promise.allSettled([transcription, turn]);
+      if (this.transcribing === transcription && this.turn === turn) break;
+    }
   }
 
-  /** Stop the turn in flight, if any. */
   abort(): void {
     this.cancelled = true;
     this.inFlight?.abort();
+  }
+
+  private clearAudioBuffer(): void {
+    this.audioChunks = [];
+    this.audioBytes = 0;
+    this.speechStarted = false;
+    this.silenceMs = 0;
+  }
+
+  private appendAudio(base64: string): void {
+    if (!this.options.audio?.available) {
+      this.options.send(
+        errorEvent(
+          "invalid_request_error",
+          "unsupported_event",
+          "No realtime audio pipeline is configured (speech-to-text and text-to-speech models are required)",
+        ),
+      );
+      return;
+    }
+    const pcm = decodeBase64(base64);
+    if (!pcm || pcm.length === 0) {
+      this.options.send(
+        errorEvent("invalid_request_error", "invalid_audio", "audio must be base64 pcm16"),
+      );
+      return;
+    }
+    if (this.audioBytes + pcm.length > MAX_AUDIO_BYTES) {
+      this.options.send(
+        errorEvent("invalid_request_error", "audio_too_large", "input audio buffer exceeds 25MB"),
+      );
+      return;
+    }
+    this.audioChunks.push(pcm);
+    this.audioBytes += pcm.length;
+    this.streamMs += pcm16DurationMs(pcm);
+    this.runVad(pcm);
+  }
+
+  private runVad(chunk: Buffer): void {
+    const vd = this.state.turnDetection;
+    if (!vd || vd.type !== "server_vad") return;
+    const threshold = typeof vd.threshold === "number" ? vd.threshold : 0.5;
+    const rms = pcm16Rms(chunk);
+    const durationMs = pcm16DurationMs(chunk);
+    if (rms >= threshold) {
+      if (!this.speechStarted) {
+        this.speechStarted = true;
+        this.silenceMs = 0;
+        this.options.send(inputAudioBufferSpeechStarted(this.streamMs - durationMs));
+        if (vd.interruptResponse && this.inFlight) {
+          this.cancelled = true;
+          this.inFlight.abort();
+        }
+      } else {
+        this.silenceMs = 0;
+      }
+      return;
+    }
+    if (!this.speechStarted) return;
+    this.silenceMs += durationMs;
+    const silenceLimit = typeof vd.silenceDurationMs === "number" ? vd.silenceDurationMs : 500;
+    if (this.silenceMs >= silenceLimit) {
+      this.options.send(inputAudioBufferSpeechStopped(this.streamMs));
+      this.speechStarted = false;
+      this.silenceMs = 0;
+      this.commitAudio({ autoRespond: vd.createResponse !== false });
+    }
+  }
+
+  private commitAudio(opts: { autoRespond: boolean }): void {
+    if (!this.options.audio?.available) {
+      this.options.send(
+        errorEvent(
+          "invalid_request_error",
+          "unsupported_event",
+          "No realtime audio pipeline is configured (speech-to-text and text-to-speech models are required)",
+        ),
+      );
+      return;
+    }
+    if (this.audioBytes === 0) {
+      this.options.send(
+        errorEvent("invalid_request_error", "input_audio_buffer_empty", "input audio buffer is empty"),
+      );
+      return;
+    }
+    const pcm = Buffer.concat(this.audioChunks);
+    this.audioChunks = [];
+    this.audioBytes = 0;
+    const itemId = randomId("item");
+    const previousItemId =
+      this.state.items.length > 0 ? this.state.items[this.state.items.length - 1].id : null;
+    this.options.send(inputAudioBufferCommitted(itemId, previousItemId));
+    this.options.send(conversationItemAudioCreated(itemId));
+    const task = this.transcribeItem(itemId, pcm, opts).finally(() => {
+      if (this.transcribing === task) this.transcribing = null;
+    });
+    this.transcribing = task;
+  }
+
+  private async transcribeItem(
+    itemId: string,
+    pcm: Buffer,
+    opts: { autoRespond: boolean },
+  ): Promise<void> {
+    const audio = this.options.audio;
+    if (!audio) return;
+    const language = this.state.inputAudioTranscription?.language;
+    const result = await audio.transcribe({
+      pcm,
+      ...(language ? { language } : {}),
+    });
+    if (!result.ok) {
+      this.options.send(
+        conversationItemInputAudioTranscriptionFailed(
+          itemId,
+          result.error.code,
+          result.error.message,
+        ),
+      );
+      this.options.send(errorEvent("server_error", result.error.code, result.error.message));
+      return;
+    }
+    const transcript = result.value;
+    this.options.send(conversationItemInputAudioTranscriptionCompleted(itemId, transcript));
+    if (transcript) {
+      this.state.items.push({ id: itemId, role: "user", text: transcript });
+    }
+    if (opts.autoRespond) {
+      this.turn = this.runResponse({}, false);
+      await this.turn;
+    }
   }
 
   private async applySessionUpdate(
@@ -253,32 +383,71 @@ export class RealtimeSession {
     if (event.instructions !== undefined) this.state.instructions = event.instructions;
     if (event.voice !== undefined) this.state.voice = event.voice;
 
+    for (const [label, value, field] of [
+      ["input_audio_format", event.inputAudioFormat, "inputAudioFormat"],
+      ["output_audio_format", event.outputAudioFormat, "outputAudioFormat"],
+    ] as const) {
+      if (value === undefined) continue;
+      if (value !== "pcm16") {
+        this.options.send(
+          errorEvent(
+            "invalid_request_error",
+            "unsupported_audio_format",
+            `${label} must be pcm16 (24kHz mono PCM16); '${value}' is not served`,
+          ),
+        );
+        continue;
+      }
+      this.state[field] = value;
+    }
+
+    if (event.inputAudioTranscription !== undefined) {
+      this.state.inputAudioTranscription = event.inputAudioTranscription;
+    }
+
     if (event.modalities !== undefined) {
       const wantsAudio = event.modalities.some((m) => m === "audio");
-      if (wantsAudio) {
+      if (wantsAudio && !this.options.audio?.available) {
         this.options.send(
           errorEvent(
             "invalid_request_error",
             "unsupported_modality",
-            "This gateway's realtime bridge speaks text only; the audio modality is not served",
+            "Audio modality is not available: configure speech-to-text and text-to-speech media models",
           ),
         );
+        this.state.modalities = ["text"];
+      } else {
+        const filtered = event.modalities.filter((m) => m === "audio" || m === "text");
+        this.state.modalities = filtered.length > 0 ? [...new Set(filtered)] : ["text"];
       }
-      this.state.modalities = ["text"];
+    }
+
+    if (event.turnDetection !== undefined) {
+      if (event.turnDetection && !this.options.audio?.available) {
+        this.options.send(
+          errorEvent(
+            "invalid_request_error",
+            "unsupported_turn_detection",
+            "server_vad requires the audio pipeline (speech-to-text and text-to-speech models)",
+          ),
+        );
+      } else {
+        this.state.turnDetection = event.turnDetection;
+        this.speechStarted = false;
+        this.silenceMs = 0;
+      }
     }
 
     this.options.send(sessionUpdated(this.state));
   }
 
-  /**
-   * Produce one response.
-   *
-   * The events are sent in the order a Realtime client expects them: the
-   * response exists, then the item, then the part, then the text as it
-   * arrives, then the part and the item are closed, and finally the response
-   * itself — which is the event that carries the usage.
-   */
-  private async runResponse(overrides?: { instructions?: string; input?: string }): Promise<void> {
+  private async runResponse(
+    overrides?: { instructions?: string; input?: string },
+    waitForTranscription = true,
+  ): Promise<void> {
+    if (waitForTranscription && this.transcribing) {
+      await this.transcribing;
+    }
     if (this.inFlight) {
       this.options.send(
         errorEvent(
@@ -293,15 +462,23 @@ export class RealtimeSession {
     const controller = new AbortController();
     this.inFlight = controller;
     this.cancelled = false;
-
     const responseId = randomId("resp");
     const itemId = randomId("item");
     let text = "";
+    const wantAudio = this.state.modalities.includes("audio") && Boolean(this.options.audio?.available);
+    const wantText = this.state.modalities.includes("text") || !wantAudio;
+    const audioIndex = 0;
+    const textIndex = wantAudio ? 1 : 0;
 
     try {
       this.options.send(responseCreated(responseId, this.state.model));
       this.options.send(outputItemAdded(responseId, itemId));
-      this.options.send(contentPartAdded(responseId, itemId));
+      if (wantAudio) {
+        this.options.send(audioContentPartAdded(responseId, itemId, audioIndex));
+        if (wantText) this.options.send(textContentPartAdded(responseId, itemId, textIndex));
+      } else {
+        this.options.send(contentPartAdded(responseId, itemId));
+      }
 
       const req = responsesRequestFrom(this.state, overrides);
       const result = await proxyResponsesViaDialect({
@@ -327,24 +504,75 @@ export class RealtimeSession {
 
       const usage = await this.pump(result, responseId, itemId, (chunk) => {
         text += chunk;
+        if (wantAudio) {
+          this.options.send(audioTranscriptDelta(responseId, itemId, chunk, audioIndex));
+          if (wantText) {
+            this.options.send(responseTextDelta(responseId, itemId, chunk, textIndex));
+          }
+        } else {
+          this.options.send(outputTextDelta(responseId, itemId, chunk));
+        }
       });
 
-      this.options.send(outputTextDone(responseId, itemId, text));
-      this.options.send(contentPartDone(responseId, itemId, text));
-      this.options.send(outputItemDone(responseId, itemId, text));
-      this.options.send(
-        responseDone(
-          responseId,
-          this.state.model,
-          usage,
-          this.cancelled ? "cancelled" : "completed",
-        ),
-      );
-
-      // The answer joins the conversation, so the next turn has the context.
-      if (text) {
-        this.state.items.push({ id: itemId, role: "assistant", text });
+      if (wantAudio) {
+        let audioStatus: "ok" | "failed" = "ok";
+        if (text && this.options.audio) {
+          const synthesized = await this.options.audio.synthesize({
+            text,
+            voice: this.state.voice,
+            signal: controller.signal,
+          });
+          if (synthesized.ok) {
+            for (const chunk of audioBase64Chunks(synthesized.value)) {
+              this.options.send(audioDelta(responseId, itemId, chunk, audioIndex));
+            }
+          } else if (!this.cancelled) {
+            audioStatus = "failed";
+            this.options.send(
+              errorEvent("server_error", synthesized.error.code, synthesized.error.message),
+            );
+          }
+        }
+        this.options.send(audioTranscriptDone(responseId, itemId, text, audioIndex));
+        this.options.send(audioDone(responseId, itemId, audioIndex));
+        this.options.send(audioContentPartDone(responseId, itemId, text, audioIndex));
+        if (wantText) {
+          this.options.send(responseTextDone(responseId, itemId, text, textIndex));
+          this.options.send(textContentPartDone(responseId, itemId, text, textIndex));
+        }
+        const content: unknown[] = [{ type: "audio", transcript: text }];
+        if (wantText) content.push({ type: "text", text });
+        this.options.send(outputItemWithContentDone(responseId, itemId, content));
+        const status = this.cancelled ? "cancelled" : audioStatus === "failed" ? "failed" : "completed";
+        this.options.send(
+          responseDone(responseId, this.state.model, usage, status, [
+            {
+              id: itemId,
+              type: "message",
+              status,
+              role: "assistant",
+              content,
+            },
+          ]),
+        );
+        if (audioStatus === "failed") {
+          // The response already carries status "failed" in response.done.
+        }
+      } else {
+        this.options.send(outputTextDone(responseId, itemId, text));
+        this.options.send(contentPartDone(responseId, itemId, text));
+        this.options.send(outputItemDone(responseId, itemId, text));
+        this.options.send(
+          responseDone(
+            responseId,
+            this.state.model,
+            usage,
+            this.cancelled ? "cancelled" : "completed",
+          ),
+        );
       }
+
+      if (text) this.state.items.push({ id: itemId, role: "assistant", text });
     } catch (err) {
       if (this.cancelled) {
         this.options.send(responseDone(responseId, this.state.model, null, "cancelled"));
@@ -359,9 +587,6 @@ export class RealtimeSession {
 
   /**
    * Read the pivot's frames and turn them into Realtime events.
-   *
-   * The pivot speaks Responses frames whatever the upstream spoke, so there is
-   * one shape to read: a text delta and a closing frame with the usage.
    */
   private async pump(
     result: ProxyResult,
@@ -369,14 +594,12 @@ export class RealtimeSession {
     itemId: string,
     onText: (chunk: string) => void,
   ): Promise<RealtimeUsage | null> {
+    void responseId;
+    void itemId;
     if (!result.body) {
-      // A buffered answer: one delta with the whole text.
       const data = asRecord(result.data);
       const text = typeof data?.output_text === "string" ? data.output_text : "";
-      if (text) {
-        this.options.send(outputTextDelta(responseId, itemId, text));
-        onText(text);
-      }
+      if (text) onText(text);
       return usageFromResponsesEvent({ response: data });
     }
 
@@ -400,10 +623,7 @@ export class RealtimeSession {
       const type = typeof record?.type === "string" ? record.type : "";
       if (type === "response.output_text.delta") {
         const delta = record?.delta;
-        if (typeof delta === "string" && delta) {
-          this.options.send(outputTextDelta(responseId, itemId, delta));
-          onText(delta);
-        }
+        if (typeof delta === "string" && delta) onText(delta);
         return;
       }
       if (type === "response.completed") {
@@ -426,8 +646,6 @@ export class RealtimeSession {
       pending += decoder.decode();
       if (pending.trim()) consume(pending);
     } finally {
-      // The stream is read to the end, so the proxy's tap settles the usage.
-      // A cancelled read settles it too — either way it happens once.
       try {
         await reader.cancel();
       } catch {
@@ -438,3 +656,6 @@ export class RealtimeSession {
     return usage;
   }
 }
+
+// Keep the constant referenced for readers of this module.
+void REALTIME_SAMPLE_RATE;

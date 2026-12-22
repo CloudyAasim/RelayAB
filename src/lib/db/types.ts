@@ -535,6 +535,13 @@ export const ProviderSchema = z.object({
    */
   anthropicMode: z.enum(["native", "translated"]).default("native"),
   /**
+   * Optional WebSocket address for OpenAI Realtime passthrough, e.g.
+   * `wss://api.openai.com/v1/realtime`. When set, `/v1/realtime` frames for a
+   * model on this provider are forwarded to that upstream verbatim; when empty,
+   * the gateway runs its STT → text → TTS pipeline instead.
+   */
+  realtimeUrl: z.string().nullable().optional(),
+  /**
    * The provider's wire protocols, one entry per compatibility interface it
    * serves.
    *

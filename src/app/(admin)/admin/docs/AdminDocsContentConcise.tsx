@@ -86,6 +86,7 @@ export function AdminDocsContentConcise({ section, t }: { section: AdminDocId; t
           <li>{t("admin.docs.add.step3")}</li>
           <li>{t("admin.docs.add.step4")}</li>
         </ol>
+        <p className="mt-3 text-xs text-muted-foreground">{t("admin.docs.provider.realtime")}</p>
         <p className="mt-3 text-xs text-muted-foreground">
           <Link href="/admin/providers" className="underline underline-offset-2">
             {t("admin.docs.nav.providers")}

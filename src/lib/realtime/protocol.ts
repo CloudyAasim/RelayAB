@@ -55,6 +55,21 @@ export interface RealtimeItem {
   text: string;
 }
 
+/** Server-side voice activity detection settings from `session.update`. */
+export interface RealtimeTurnDetection {
+  type: "server_vad";
+  threshold?: number;
+  prefixPaddingMs?: number;
+  silenceDurationMs?: number;
+  createResponse?: boolean;
+  interruptResponse?: boolean;
+}
+
+export interface RealtimeInputAudioTranscription {
+  model?: string;
+  language?: string;
+}
+
 /** Everything the gateway remembers about one Realtime session. */
 export interface RealtimeSessionState {
   /** The session id the client sees. */
@@ -66,14 +81,19 @@ export interface RealtimeSessionState {
   /**
    * What the client wants back.
    *
-   * Only `text` is served. A session that asks for `audio` gets an error
-   * rather than a text answer dressed up as an audio one.
+   * `text` is always available. `audio` is accepted when the gateway's
+   * STT/TTS pipeline is configured; otherwise an audio-only request is
+   * answered with an explicit error and remains text.
    */
   modalities: string[];
-  /** The voice the client picked. Carried, never used — there is no audio. */
+  /** The voice the client picked for audio output. */
   voice: string | null;
   /** The conversation so far. */
   items: RealtimeItem[];
+  inputAudioFormat?: string;
+  outputAudioFormat?: string;
+  inputAudioTranscription?: RealtimeInputAudioTranscription | null;
+  turnDetection?: RealtimeTurnDetection | null;
 }
 
 /** A client event, read. */
@@ -84,14 +104,21 @@ export type ParsedClientEvent =
       modalities?: string[];
       voice?: string | null;
       model?: string;
+      inputAudioFormat?: string;
+      outputAudioFormat?: string;
+      inputAudioTranscription?: RealtimeInputAudioTranscription | null;
+      turnDetection?: RealtimeTurnDetection | null;
     }
   | { kind: "conversation.item.create"; item: RealtimeItem }
   | { kind: "conversation.item.delete"; itemId: string }
   | { kind: "conversation.item.truncate"; itemId: string; contentIndex: number }
+  | { kind: "input_audio_buffer.append"; audio: string }
+  | { kind: "input_audio_buffer.commit" }
+  | { kind: "input_audio_buffer.clear" }
   | { kind: "response.create"; instructions?: string; input?: string }
   | { kind: "response.cancel" }
   | { kind: "ping"; eventId?: string }
-  /** A known event this gateway does not serve (the audio ones). */
+  /** A known event this gateway does not serve. */
   | { kind: "unsupported"; type: string; message: string }
   /** Something that is not a Realtime event at all. */
   | { kind: "invalid"; code: string; message: string };
@@ -100,6 +127,33 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
+}
+
+function parseTurnDetection(
+  value: unknown,
+): RealtimeTurnDetection | null | undefined | "invalid" {
+  if (value === undefined) return undefined;
+  if (value === null) return null;
+  const record = asRecord(value);
+  if (!record) return "invalid";
+  const type = str(record.type);
+  if (type !== "server_vad") return "invalid";
+  const num = (v: unknown): number | undefined =>
+    typeof v === "number" && Number.isFinite(v) ? v : undefined;
+  const bool = (v: unknown): boolean | undefined =>
+    typeof v === "boolean" ? v : undefined;
+  const out: RealtimeTurnDetection = { type: "server_vad" };
+  const threshold = num(record.threshold);
+  const prefixPaddingMs = num(record.prefix_padding_ms);
+  const silenceDurationMs = num(record.silence_duration_ms);
+  const createResponse = bool(record.create_response);
+  const interruptResponse = bool(record.interrupt_response);
+  if (threshold !== undefined) out.threshold = threshold;
+  if (prefixPaddingMs !== undefined) out.prefixPaddingMs = prefixPaddingMs;
+  if (silenceDurationMs !== undefined) out.silenceDurationMs = silenceDurationMs;
+  if (createResponse !== undefined) out.createResponse = createResponse;
+  if (interruptResponse !== undefined) out.interruptResponse = interruptResponse;
+  return out;
 }
 
 function str(value: unknown): string | undefined {
@@ -154,18 +208,73 @@ export function parseClientEvent(raw: string): ParsedClientEvent {
   switch (type) {
     case "session.update": {
       const session = asRecord(event.session) ?? {};
+      const audio = asRecord(session.audio);
+      const inputAudio = asRecord(audio?.input);
+      const outputAudio = asRecord(audio?.output);
       const instructions = str(session.instructions);
       const model = str(session.model);
-      const voice = str(session.voice);
+      const voice = str(session.voice) ?? str(outputAudio?.voice);
       const modalities = Array.isArray(session.modalities)
         ? session.modalities.filter((m): m is string => typeof m === "string")
         : undefined;
+      const inputAudioFormat =
+        str(session.input_audio_format) ?? str(inputAudio?.format);
+      const outputAudioFormat =
+        str(session.output_audio_format) ?? str(outputAudio?.format);
+      const hasTurnDetection =
+        Object.prototype.hasOwnProperty.call(session, "turn_detection") ||
+        (inputAudio !== null &&
+          Object.prototype.hasOwnProperty.call(inputAudio, "turn_detection"));
+      const turnRaw = hasTurnDetection
+        ? session.turn_detection !== undefined
+          ? session.turn_detection
+          : inputAudio?.turn_detection
+        : undefined;
+      const turnDetection = parseTurnDetection(turnRaw);
+      if (turnDetection === "invalid") {
+        return {
+          kind: "invalid",
+          code: "unsupported_turn_detection",
+          message: "Only turn_detection: null or {type:'server_vad'} is supported",
+        };
+      }
+      const hasTranscription =
+        Object.prototype.hasOwnProperty.call(session, "input_audio_transcription") ||
+        (inputAudio !== null &&
+          Object.prototype.hasOwnProperty.call(inputAudio, "transcription"));
+      const transcriptionRaw =
+        session.input_audio_transcription !== undefined
+          ? session.input_audio_transcription
+          : inputAudio?.transcription;
+      let inputAudioTranscription: RealtimeInputAudioTranscription | null | undefined;
+      if (hasTranscription) {
+        if (transcriptionRaw === null) {
+          inputAudioTranscription = null;
+        } else {
+          const record = asRecord(transcriptionRaw);
+          if (!record) {
+            return {
+              kind: "invalid",
+              code: "invalid_input_audio_transcription",
+              message: "input_audio_transcription must be an object or null",
+            };
+          }
+          inputAudioTranscription = {
+            ...(str(record.model) !== undefined ? { model: str(record.model) } : {}),
+            ...(str(record.language) !== undefined ? { language: str(record.language) } : {}),
+          };
+        }
+      }
       return {
         kind: "session.update",
         ...(instructions !== undefined ? { instructions } : {}),
         ...(modalities !== undefined ? { modalities } : {}),
         ...(voice !== undefined ? { voice } : {}),
         ...(model !== undefined ? { model } : {}),
+        ...(inputAudioFormat !== undefined ? { inputAudioFormat } : {}),
+        ...(outputAudioFormat !== undefined ? { outputAudioFormat } : {}),
+        ...(inputAudioTranscription !== undefined ? { inputAudioTranscription } : {}),
+        ...(turnDetection !== undefined ? { turnDetection } : {}),
       };
     }
 
@@ -246,15 +355,23 @@ export function parseClientEvent(raw: string): ParsedClientEvent {
     case "ping":
       return { kind: "ping", ...(str(event.event_id) ? { eventId: str(event.event_id) } : {}) };
 
-    case "input_audio_buffer.append":
+    case "input_audio_buffer.append": {
+      const audio = str(event.audio);
+      if (!audio) {
+        return {
+          kind: "invalid",
+          code: "missing_audio",
+          message: "input_audio_buffer.append needs base64 `audio`",
+        };
+      }
+      return { kind: "input_audio_buffer.append", audio };
+    }
+
     case "input_audio_buffer.commit":
+      return { kind: "input_audio_buffer.commit" };
+
     case "input_audio_buffer.clear":
-      return {
-        kind: "unsupported",
-        type,
-        message:
-          "This gateway's realtime bridge speaks text only; the audio buffer is not served",
-      };
+      return { kind: "input_audio_buffer.clear" };
 
     default:
       return {
@@ -281,8 +398,10 @@ export function sessionPayload(state: RealtimeSessionState): Record<string, unkn
     modalities: state.modalities,
     instructions: state.instructions,
     voice: state.voice,
-    input_audio_transcription: null,
-    turn_detection: null,
+    input_audio_format: state.inputAudioFormat ?? "pcm16",
+    output_audio_format: state.outputAudioFormat ?? "pcm16",
+    input_audio_transcription: state.inputAudioTranscription ?? null,
+    turn_detection: state.turnDetection ?? null,
     tools: [],
     tool_choice: "none",
     temperature: 1,
@@ -514,6 +633,247 @@ export function outputItemDone(
   };
 }
 
+/** `input_audio_buffer.committed` — a recorded buffer became a conversation item. */
+export function inputAudioBufferCommitted(
+  itemId: string,
+  previousItemId: string | null,
+): Record<string, unknown> {
+  return {
+    type: "input_audio_buffer.committed",
+    previous_item_id: previousItemId,
+    item_id: itemId,
+  };
+}
+
+export function inputAudioBufferCleared(): Record<string, unknown> {
+  return { type: "input_audio_buffer.cleared" };
+}
+
+export function inputAudioBufferSpeechStarted(audioStartMs: number): Record<string, unknown> {
+  return { type: "input_audio_buffer.speech_started", audio_start_ms: audioStartMs, item_id: null };
+}
+
+export function inputAudioBufferSpeechStopped(audioEndMs: number): Record<string, unknown> {
+  return { type: "input_audio_buffer.speech_stopped", audio_end_ms: audioEndMs, item_id: null };
+}
+
+export function conversationItemInputAudioTranscriptionCompleted(
+  itemId: string,
+  transcript: string,
+): Record<string, unknown> {
+  return {
+    type: "conversation.item.input_audio_transcription.completed",
+    item_id: itemId,
+    content_index: 0,
+    transcript,
+  };
+}
+
+export function conversationItemInputAudioTranscriptionFailed(
+  itemId: string,
+  code: string,
+  message: string,
+): Record<string, unknown> {
+  return {
+    type: "conversation.item.input_audio_transcription.failed",
+    item_id: itemId,
+    content_index: 0,
+    error: { code, message, type: "server_error" },
+  };
+}
+
+export function conversationItemAudioCreated(
+  itemId: string,
+  transcript = "",
+): Record<string, unknown> {
+  return {
+    type: "conversation.item.created",
+    previous_item_id: null,
+    item: {
+      id: itemId,
+      type: "message",
+      status: "completed",
+      role: "user",
+      content: [{ type: "input_audio", transcript }],
+    },
+  };
+}
+
+export function audioContentPartAdded(
+  responseId: string,
+  itemId: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.content_part.added",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    part: { type: "audio", transcript: "" },
+  };
+}
+
+export function textContentPartAdded(
+  responseId: string,
+  itemId: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.content_part.added",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    part: { type: "text", text: "" },
+  };
+}
+
+export function audioTranscriptDelta(
+  responseId: string,
+  itemId: string,
+  delta: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.audio_transcript.delta",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    delta,
+  };
+}
+
+export function audioTranscriptDone(
+  responseId: string,
+  itemId: string,
+  transcript: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.audio_transcript.done",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    transcript,
+  };
+}
+
+export function audioDelta(
+  responseId: string,
+  itemId: string,
+  delta: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.audio.delta",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    delta,
+  };
+}
+
+export function audioDone(
+  responseId: string,
+  itemId: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.audio.done",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+  };
+}
+
+export function responseTextDelta(
+  responseId: string,
+  itemId: string,
+  delta: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.text.delta",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    delta,
+  };
+}
+
+export function responseTextDone(
+  responseId: string,
+  itemId: string,
+  text: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.text.done",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    text,
+  };
+}
+
+export function audioContentPartDone(
+  responseId: string,
+  itemId: string,
+  transcript: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.content_part.done",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    part: { type: "audio", transcript },
+  };
+}
+
+export function textContentPartDone(
+  responseId: string,
+  itemId: string,
+  text: string,
+  contentIndex = 0,
+): Record<string, unknown> {
+  return {
+    type: "response.content_part.done",
+    response_id: responseId,
+    item_id: itemId,
+    output_index: 0,
+    content_index: contentIndex,
+    part: { type: "text", text },
+  };
+}
+
+export function outputItemWithContentDone(
+  responseId: string,
+  itemId: string,
+  content: unknown[],
+): Record<string, unknown> {
+  return {
+    type: "response.output_item.done",
+    response_id: responseId,
+    output_index: 0,
+    item: {
+      id: itemId,
+      type: "message",
+      status: "completed",
+      role: "assistant",
+      content,
+    },
+  };
+}
+
 /**
  * `response.done` — the response is over.
  *
@@ -526,6 +886,7 @@ export function responseDone(
   model: string,
   usage: RealtimeUsage | null,
   status: "completed" | "cancelled" | "failed" = "completed",
+  output: unknown[] = [],
 ): Record<string, unknown> {
   return {
     type: "response.done",
@@ -534,7 +895,7 @@ export function responseDone(
       object: "realtime.response",
       status,
       model,
-      output: [],
+      output,
       usage: usage
         ? {
             input_tokens: usage.inputTokens,

@@ -122,6 +122,8 @@ export interface CreateProviderInput {
   protocolMode?: "simple" | "advanced" | "passthrough" | null;
   /** The dialects the vendor's own API speaks. Advanced mode reads it. */
   upstreamDialects?: string[];
+  /** Optional WebSocket address for OpenAI Realtime passthrough. */
+  realtimeUrl?: string | null;
 }
 
 export interface UpdateProviderInput {
@@ -166,6 +168,8 @@ export interface UpdateProviderInput {
   protocolMode?: "simple" | "advanced" | "passthrough" | null;
   /** The dialects the vendor's own API speaks. Advanced mode reads it. */
   upstreamDialects?: string[];
+  /** Optional WebSocket address for OpenAI Realtime passthrough. */
+  realtimeUrl?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -266,6 +270,7 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
     surfaceRoutes: serializeRoutes(routing.routes),
     protocolMode: input.protocolMode ?? null,
     upstreamDialects: input.upstreamDialects ?? [],
+    realtimeUrl: input.realtimeUrl?.trim() || null,
     createdAt: now,
     updatedAt: now,
   });
@@ -280,8 +285,8 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
         model_configs, enabled, priority, headers, upstream_format,
         openai_enabled, anthropic_enabled, anthropic_base_url, anthropic_mode,
         text_specs, active_mode, surface_routes, protocol_mode,
-        upstream_dialects, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        upstream_dialects, realtime_url, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       provider.id,
       provider.name,
@@ -307,6 +312,7 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
       JSON.stringify(provider.surfaceRoutes ?? []),
       provider.protocolMode ?? null,
       JSON.stringify(provider.upstreamDialects ?? []),
+      provider.realtimeUrl ?? null,
       provider.createdAt,
       provider.updatedAt,
     ],
@@ -543,6 +549,10 @@ export async function updateProvider(
         patch.upstreamDialects === undefined
           ? existing.upstreamDialects ?? []
           : patch.upstreamDialects,
+      realtimeUrl:
+        patch.realtimeUrl === undefined
+          ? existing.realtimeUrl ?? null
+          : patch.realtimeUrl?.trim() || null,
       updatedAt: new Date().toISOString(),
     });
 
@@ -556,7 +566,7 @@ export async function updateProvider(
          headers = ?, upstream_format = ?, openai_enabled = ?,
          anthropic_enabled = ?, anthropic_base_url = ?, anthropic_mode = ?,
          text_specs = ?, active_mode = ?, surface_routes = ?, protocol_mode = ?,
-         upstream_dialects = ?, updated_at = ?
+         upstream_dialects = ?, realtime_url = ?, updated_at = ?
        WHERE id = ?`,
       [
         merged.name,
@@ -578,6 +588,7 @@ export async function updateProvider(
         JSON.stringify(merged.surfaceRoutes ?? []),
         merged.protocolMode ?? null,
         JSON.stringify(merged.upstreamDialects ?? []),
+        merged.realtimeUrl ?? null,
         merged.updatedAt,
         id,
       ],

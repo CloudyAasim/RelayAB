@@ -76,6 +76,8 @@ export interface ProviderRecord {
   protocolMode?: string | null;
   /** The dialects the vendor's own API speaks. */
   upstreamDialects?: string[];
+  /** Optional OpenAI Realtime WebSocket address for passthrough. */
+  realtimeUrl?: string | null;
 }
 
 /** Everything the form holds, as strings where the inputs are strings. */
@@ -112,6 +114,8 @@ export interface ProviderFormValues {
   protocolMode: "simple" | "advanced" | "passthrough";
   /** The dialects the vendor's own API speaks. Advanced mode reads it. */
   upstreamDialects: Dialect[];
+  /** Optional OpenAI Realtime WebSocket address for passthrough. */
+  realtimeUrl: string;
 }
 
 export interface ProviderPayload {
@@ -158,6 +162,8 @@ export interface ProviderPayload {
   protocolMode: "simple" | "advanced" | "passthrough";
   /** The dialects the vendor's own API speaks. Advanced mode reads it. */
   upstreamDialects: string[];
+  /** Optional OpenAI Realtime WebSocket address for passthrough. */
+  realtimeUrl: string | null;
 }
 
 export interface ProviderPayloadOptions {
@@ -254,6 +260,7 @@ export function buildProviderPayload(
     surfaceRoutes: serializeRoutes(values.routes),
     protocolMode: values.protocolMode,
     upstreamDialects: values.upstreamDialects,
+    realtimeUrl: values.realtimeUrl.trim() || null,
   };
 }
 

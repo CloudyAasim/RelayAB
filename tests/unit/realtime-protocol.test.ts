@@ -100,15 +100,80 @@ describe("reading a client event", () => {
     ).toEqual({ kind: "response.create", instructions: "short", input: "hi" });
   });
 
-  it("answers an audio event with an error rather than with silence", () => {
-    // The audio buffer is not served. A client that sent audio and got
-    // nothing back could not tell a silent model from a broken gateway.
-    const event = parseClientEvent(
-      JSON.stringify({ type: "input_audio_buffer.append", audio: "AAAA" }),
+  it("reads audio buffer events for the pipeline", () => {
+    expect(
+      parseClientEvent(JSON.stringify({ type: "input_audio_buffer.append", audio: "AAAA" })),
+    ).toEqual({ kind: "input_audio_buffer.append", audio: "AAAA" });
+    expect(parseClientEvent(JSON.stringify({ type: "input_audio_buffer.commit" }))).toEqual({
+      kind: "input_audio_buffer.commit",
+    });
+    expect(parseClientEvent(JSON.stringify({ type: "input_audio_buffer.clear" }))).toEqual({
+      kind: "input_audio_buffer.clear",
+    });
+    expect(parseClientEvent(JSON.stringify({ type: "input_audio_buffer.append" }))).toMatchObject({
+      kind: "invalid",
+      code: "missing_audio",
+    });
+  });
+
+  it("reads audio session settings in both the flat and nested spellings", () => {
+    const flat = parseClientEvent(
+      JSON.stringify({
+        type: "session.update",
+        session: {
+          modalities: ["audio", "text"],
+          voice: "alloy",
+          input_audio_format: "pcm16",
+          output_audio_format: "pcm16",
+          turn_detection: { type: "server_vad", threshold: 0.4, silence_duration_ms: 600 },
+          input_audio_transcription: { language: "zh" },
+        },
+      }),
     );
-    expect(event.kind).toBe("unsupported");
-    if (event.kind !== "unsupported") throw new Error("unreachable");
-    expect(event.message).toContain("text only");
+    expect(flat).toMatchObject({
+      kind: "session.update",
+      modalities: ["audio", "text"],
+      voice: "alloy",
+      inputAudioFormat: "pcm16",
+      outputAudioFormat: "pcm16",
+      turnDetection: {
+        type: "server_vad",
+        threshold: 0.4,
+        silenceDurationMs: 600,
+      },
+      inputAudioTranscription: { language: "zh" },
+    });
+    const nested = parseClientEvent(
+      JSON.stringify({
+        type: "session.update",
+        session: {
+          audio: {
+            input: {
+              format: "pcm16",
+              turn_detection: null,
+              transcription: { model: "asr-1.0" },
+            },
+            output: { format: "pcm16", voice: "nova" },
+          },
+        },
+      }),
+    );
+    expect(nested).toMatchObject({
+      kind: "session.update",
+      voice: "nova",
+      inputAudioFormat: "pcm16",
+      outputAudioFormat: "pcm16",
+      turnDetection: null,
+      inputAudioTranscription: { model: "asr-1.0" },
+    });
+    expect(
+      parseClientEvent(
+        JSON.stringify({
+          type: "session.update",
+          session: { turn_detection: { type: "semantic_vad" } },
+        }),
+      ),
+    ).toMatchObject({ kind: "invalid", code: "unsupported_turn_detection" });
   });
 
   it("refuses what is not a Realtime event", () => {

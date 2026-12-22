@@ -66,6 +66,7 @@ function makeSession(
   provider: Awaited<ReturnType<typeof findOpenAIProvidersForModel>>[number],
   send: (event: Record<string, unknown>) => void,
   fetchImpl?: typeof fetch,
+  audio?: import("@/lib/realtime/pipeline").RealtimeAudioIo | null,
 ) {
   return new RealtimeSession({
     apiKey: key,
@@ -75,7 +76,34 @@ function makeSession(
     sessionId: "rt_test",
     send,
     ...(fetchImpl ? { deps: { fetchImpl } } : {}),
+    audio,
   });
+}
+
+function fakeAudio(
+  overrides: Partial<import("@/lib/realtime/pipeline").RealtimeAudioIo> = {},
+): import("@/lib/realtime/pipeline").RealtimeAudioIo & { transcribe: ReturnType<typeof vi.fn>; synthesize: ReturnType<typeof vi.fn> } {
+  const transcribe = vi.fn(
+    async (_args: { pcm: Buffer; language?: string; signal?: AbortSignal }): Promise<
+      import("@/lib/realtime/pipeline").RealtimeAudioResult<string>
+    > => ({ ok: true, value: "hello" }),
+  );
+  const synthesize = vi.fn(
+    async (_args: { text: string; voice?: string | null; signal?: AbortSignal }): Promise<
+      import("@/lib/realtime/pipeline").RealtimeAudioResult<Buffer>
+    > => ({ ok: true, value: Buffer.from([1, 0, 2, 0]) }),
+  );
+  return {
+    available: true,
+    sttModel: "asr-1.0",
+    ttsModel: "speech-2.8-hd",
+    transcribe,
+    synthesize,
+    ...overrides,
+  } as import("@/lib/realtime/pipeline").RealtimeAudioIo & {
+    transcribe: ReturnType<typeof vi.fn>;
+    synthesize: ReturnType<typeof vi.fn>;
+  };
 }
 
 describe("a realtime session", () => {
@@ -243,6 +271,190 @@ describe("a realtime session", () => {
     expect(events.some((e) => e.type === "error")).toBe(true);
     expect(events.find((e) => e.type === "response.done")).toMatchObject({
       response: { status: "failed" },
+    });
+  });
+});
+
+describe("a realtime audio session over the gateway pipeline", () => {
+  beforeEach(() => {
+    __resetDbForTest();
+  });
+
+  it("transcribes input audio, runs the text model and returns transcript plus audio", async () => {
+    const { key, user, provider } = await setup();
+    const events: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async () => sseResponse());
+    const audio = fakeAudio();
+    const session = makeSession(key, user, provider, (e) => events.push(e), fetchMock as never, audio);
+
+    await session.handleRaw(
+      JSON.stringify({
+        type: "session.update",
+        session: {
+          modalities: ["audio", "text"],
+          voice: "female-shaonv",
+          input_audio_transcription: { language: "zh" },
+        },
+      }),
+    );
+    expect(events[0]).toMatchObject({
+      type: "session.updated",
+      session: { modalities: ["audio", "text"], voice: "female-shaonv" },
+    });
+
+    const pcm = Buffer.from([0, 1, 0, 2]);
+    await session.handleRaw(
+      JSON.stringify({ type: "input_audio_buffer.append", audio: pcm.toString("base64") }),
+    );
+    await session.handleRaw(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    await session.handleRaw(JSON.stringify({ type: "response.create" }));
+    await session.drain();
+
+    expect(audio.transcribe).toHaveBeenCalledWith(
+      expect.objectContaining({ pcm: expect.any(Buffer), language: "zh" }),
+    );
+    expect(audio.synthesize).toHaveBeenCalledWith(
+      expect.objectContaining({ text: "Hello", voice: "female-shaonv" }),
+    );
+    const types = events.map((e) => e.type);
+    expect(types).toContain("input_audio_buffer.committed");
+    expect(types).toContain("conversation.item.created");
+    expect(types).toContain("conversation.item.input_audio_transcription.completed");
+    expect(types).toContain("response.audio_transcript.delta");
+    expect(types).toContain("response.text.delta");
+    expect(types).toContain("response.audio.delta");
+    expect(types).toContain("response.audio.done");
+    expect(types).toContain("response.output_item.done");
+
+    const committed = events.find((e) => e.type === "input_audio_buffer.committed");
+    expect(committed).toMatchObject({ item_id: expect.any(String) });
+    const transcription = events.find(
+      (e) => e.type === "conversation.item.input_audio_transcription.completed",
+    );
+    expect(transcription).toMatchObject({ transcript: "hello" });
+    const audioDeltaEvent = events.find((e) => e.type === "response.audio.delta");
+    expect(audioDeltaEvent).toMatchObject({
+      delta: Buffer.from([1, 0, 2, 0]).toString("base64"),
+      content_index: 0,
+    });
+    const done = events.find((e) => e.type === "response.done");
+    expect(done).toMatchObject({ response: { status: "completed" } });
+
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(init.body as string);
+    expect(body.input).toEqual([{ type: "message", role: "user", content: "hello" }]);
+  });
+
+  it("audio-only modality returns audio without text deltas", async () => {
+    const { key, user, provider } = await setup();
+    const events: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async () => sseResponse());
+    const audio = fakeAudio();
+    const session = makeSession(key, user, provider, (e) => events.push(e), fetchMock as never, audio);
+
+    await session.handleRaw(
+      JSON.stringify({
+        type: "session.update",
+        session: { modalities: ["audio"] },
+      }),
+    );
+    await session.handleRaw(
+      JSON.stringify({ type: "input_audio_buffer.append", audio: Buffer.from([0, 1]).toString("base64") }),
+    );
+    await session.handleRaw(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    await session.handleRaw(JSON.stringify({ type: "response.create" }));
+    await session.drain();
+
+    const types = events.map((e) => e.type);
+    expect(types).toContain("response.audio_transcript.delta");
+    expect(types).toContain("response.audio.delta");
+    expect(types).not.toContain("response.text.delta");
+    expect(types).not.toContain("response.output_text.delta");
+  });
+
+  it("reports a TTS failure and ends the response failed", async () => {
+    const { key, user, provider } = await setup();
+    const events: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async () => sseResponse());
+    const audio = fakeAudio({
+      synthesize: vi.fn(async () => ({
+        ok: false as const,
+        error: { code: "tts_down", message: "TTS failed" },
+      })),
+    });
+    const session = makeSession(key, user, provider, (e) => events.push(e), fetchMock as never, audio);
+
+    await session.handleRaw(
+      JSON.stringify({ type: "session.update", session: { modalities: ["audio"] } }),
+    );
+    await session.handleRaw(JSON.stringify({ type: "response.create" }));
+    await session.drain();
+
+    expect(events.some((e) => e.type === "error" && (e.error as { code?: string }).code === "tts_down")).toBe(true);
+    expect(events.find((e) => e.type === "response.done")).toMatchObject({
+      response: { status: "failed" },
+    });
+  });
+
+  it("commits and answers automatically under server_vad", async () => {
+    const { key, user, provider } = await setup();
+    const events: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async () => sseResponse());
+    const audio = fakeAudio();
+    const session = makeSession(key, user, provider, (e) => events.push(e), fetchMock as never, audio);
+
+    await session.handleRaw(
+      JSON.stringify({
+        type: "session.update",
+        session: {
+          modalities: ["audio", "text"],
+          turn_detection: { type: "server_vad", threshold: 0.1, silence_duration_ms: 10 },
+        },
+      }),
+    );
+    const loud = Buffer.alloc(480 * 2);
+    for (let i = 0; i < 480; i++) loud.writeInt16LE(20000, i * 2);
+    await session.handleRaw(
+      JSON.stringify({ type: "input_audio_buffer.append", audio: loud.toString("base64") }),
+    );
+    await session.handleRaw(
+      JSON.stringify({
+        type: "input_audio_buffer.append",
+        audio: Buffer.alloc(480 * 2).toString("base64"),
+      }),
+    );
+    await session.drain();
+
+    const types = events.map((e) => e.type);
+    expect(types).toContain("input_audio_buffer.speech_started");
+    expect(types).toContain("input_audio_buffer.speech_stopped");
+    expect(types).toContain("input_audio_buffer.committed");
+    expect(types).toContain("response.done");
+    expect(audio.transcribe).toHaveBeenCalled();
+  });
+
+  it("rejects unsupported audio formats and missing pipeline errors cleanly", async () => {
+    const { key, user, provider } = await setup();
+    const events: Array<Record<string, unknown>> = [];
+    const audio = fakeAudio();
+    const session = makeSession(key, user, provider, (e) => events.push(e), undefined, audio);
+
+    await session.handleRaw(
+      JSON.stringify({
+        type: "session.update",
+        session: { input_audio_format: "g711_ulaw" },
+      }),
+    );
+    expect(events[0]).toMatchObject({
+      type: "error",
+      error: { code: "unsupported_audio_format" },
+    });
+    expect((events[1].session as Record<string, unknown>).input_audio_format).toBe("pcm16");
+
+    await session.handleRaw(JSON.stringify({ type: "input_audio_buffer.commit" }));
+    expect(events[events.length - 1]).toMatchObject({
+      type: "error",
+      error: { code: "input_audio_buffer_empty" },
     });
   });
 });

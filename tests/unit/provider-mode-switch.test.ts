@@ -394,7 +394,7 @@ describe("the endpoint refuses an invalid spec on both verbs", () => {
     // protocol_mode, upstream_dialects); the order and the names around it are
     // what this assertion is about.
     expect(DB).toMatch(
-      /anthropic_base_url, anthropic_mode,\n\s+text_specs, active_mode, surface_routes, protocol_mode,\n\s+upstream_dialects, created_at, updated_at\)/,
+      /anthropic_base_url, anthropic_mode,\n\s+text_specs, active_mode, surface_routes, protocol_mode,\n\s+upstream_dialects, realtime_url, created_at, updated_at\)/,
     );
     expect(DB).toMatch(/anthropic_enabled = \?, anthropic_base_url = \?, anthropic_mode = \?,\s+text_specs = \?/);
     // The old column is read, never written: it would make the value list and
