@@ -126,14 +126,16 @@ describe("admin sidebar: personal area and docs groups", () => {
     expect(ADMIN_NAV.some((s) => s.labelKey === "nav.sidebar.reference")).toBe(false);
   });
 
-  it("admin docs sits between announcements and settings in the admin group", () => {
+  it("admin docs sits between model notes and announcements in the admin group", () => {
     const adminGroup = ADMIN_NAV.find((s) => s.labelKey === "nav.sidebar.admin")?.items ?? [];
     const hrefs = adminGroup.map((item) => item.href);
-    const announcements = hrefs.indexOf("/admin/announcements");
+    const modelNotes = hrefs.indexOf("/admin/model-notes");
     const docs = hrefs.indexOf("/admin/docs");
+    const announcements = hrefs.indexOf("/admin/announcements");
     const settings = hrefs.indexOf("/admin/settings");
-    expect(announcements).toBeGreaterThanOrEqual(0);
-    expect(docs).toBe(announcements + 1);
-    expect(settings).toBe(docs + 1);
+    expect(modelNotes).toBeGreaterThanOrEqual(0);
+    expect(docs).toBe(modelNotes + 1);
+    expect(announcements).toBe(docs + 1);
+    expect(settings).toBe(announcements + 1);
   });
 });

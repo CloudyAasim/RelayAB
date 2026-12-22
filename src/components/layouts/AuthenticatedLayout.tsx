@@ -136,9 +136,9 @@ export const ADMIN_NAV: NavSection[] = [
       },
       // Its own page, at the same level as the settings.
       { href: "/admin/model-notes", labelKey: "admin.modelNotes.nav", titleKey: "admin.modelNotes.title", icon: FileText },
+      { href: "/admin/docs", labelKey: "admin.docs.title", titleKey: "admin.docs.title", icon: BookOpen },
       // Publishing, not configuration.
       { href: "/admin/announcements", labelKey: "nav.announcements", titleKey: "admin.announcements.title", icon: Megaphone },
-      { href: "/admin/docs", labelKey: "admin.docs.title", titleKey: "admin.docs.title", icon: BookOpen },
       { href: "/admin/settings", labelKey: "admin.settings.title", icon: Settings },
     ],
   },
