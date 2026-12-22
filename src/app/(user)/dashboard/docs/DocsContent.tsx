@@ -670,7 +670,7 @@ POST /v1beta/models/{model}:streamGenerateContent`}
     headers: { "Authorization": "Bearer {{apiKey}}" }
   },
   extractor: function(response) {
-    var scale = typeof response.scale === "number" ? response.scale : 1000;
+    var scale = response.unit === "credits" && typeof response.scale === "number" ? response.scale : 1;
     var has = typeof response.remaining === "number";
     return {
       isValid: has,
@@ -910,15 +910,15 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
             </p>
             <CodeBlock
               label={t("docs.plans.baseUrl")}
-              value={`${openaiBase}/plans/<PLAN_ID>`}
+              value={`OpenAI: ${openaiBase}\nAnthropic: ${anthropicBase}`}
             />
-            <p>{t("docs.plans.pathNote", { openaiBase })}</p>
+            <p>{t("docs.plans.pathNote")}</p>
             <CodeBlock
               label={t("docs.plans.example")}
-              value={`curl -X POST "${openaiBase}/plans/PLAN_ID/<上游路径>" \\
-  -H "Authorization: Bearer $RELAYAB_KEY" \\
+              value={`curl -X POST "${openaiBase}/chat/completions" \\
+  -H "Authorization: Bearer $PLAN_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '<请求体照厂商文档原样填写>'`}
+  -d '{"model": "YOUR_MODEL_ID", "messages": [{"role": "user", "content": "Hello!"}]}'`}
             />
             <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
               {t("docs.plans.auth")}

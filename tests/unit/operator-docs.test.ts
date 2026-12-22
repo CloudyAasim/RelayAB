@@ -963,6 +963,45 @@ describe("concise and full reading modes", () => {
   });
 });
 
+describe("documentation facts match the current behaviour", () => {
+  it("documents plan routing by key, not the removed /v1/plans/<PLAN_ID> path", () => {
+    expect(DICTS["zh-CN"]["docs.plans.endpoint"]).not.toContain("任意路径");
+    expect(DICTS["zh-CN"]["docs.plans.auth"]).toContain("套餐密钥");
+    expect(CONTENT).not.toContain("/plans/<PLAN_ID>");
+    expect(CONTENT).not.toContain("/plans/PLAN_ID");
+    const concise = readFileSync(
+      join(ROOT, "src", "app", "(user)", "dashboard", "docs", "DocsContentConcise.tsx"),
+      "utf-8",
+    );
+    expect(concise).not.toContain("/plans/<PLAN_ID>");
+    expect(concise).not.toContain("/plans/PLAN_ID");
+  });
+
+  it("does not claim need_content costs more or that rerank always bills output tokens", () => {
+    expect(DICTS["zh-CN"]["docs.search.needContentHint"]).not.toContain("费用更高");
+    expect(DICTS.en["docs.search.needContentHint"]).not.toContain("costs more");
+    expect(DICTS["zh-CN"]["docs.vectors.billing"]).toContain("Cohere");
+    expect(DICTS.en["docs.vectors.billing"]).toContain("Cohere");
+  });
+
+  it("describes the quota headers as a snapshot, not the post-call balance on every surface", () => {
+    expect(DICTS["zh-CN"]["docs.credits.headersTitle"]).not.toContain("每个响应");
+    expect(DICTS["zh-CN"]["docs.credits.headersVsEndpoint"]).toContain("快照");
+    expect(DICTS.en["docs.credits.headersTitle"]).not.toContain("every response");
+    expect(DICTS.en["docs.credits.headersVsEndpoint"]).toContain("snapshot");
+  });
+
+  it("keeps the corrected admin-doc statements", () => {
+    expect(DICTS["zh-CN"]["admin.docs.quickstart.step4"]).not.toContain("创建接口密钥");
+    expect(DICTS.en["admin.docs.quickstart.step4"]).not.toContain("create an API key");
+    expect(DICTS["zh-CN"]["admin.docs.quota.point2"]).toContain("usage_buckets");
+    expect(DICTS["zh-CN"]["admin.docs.usage.rule5"]).toContain("管理员");
+    expect(DICTS.en["admin.docs.usage.rule5"]).toContain("admins");
+    expect(DICTS["zh-CN"]["admin.docs.routes.r1.base"]).toContain("api.minimaxi.com");
+    expect(DICTS.en["admin.docs.routes.r1.base"]).toContain("api.minimaxi.com");
+  });
+});
+
 describe("reading order", () => {
   const pages = [
     { id: "b", title: "B", body: "", order: 1 },

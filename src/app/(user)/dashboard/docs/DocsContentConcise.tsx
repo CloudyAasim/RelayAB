@@ -281,10 +281,14 @@ export function DocsContentConcise({
       <Card className="p-3 sm:p-4">
         <CardHeader title={t("docs.plans.title")} description={t("docs.plans.desc")} />
         <div className="space-y-3 text-sm">
+          <p>{t("docs.plans.line1")}</p>
           <Snippet
             label={t("docs.plans.baseUrl")}
-            value={`${openaiBase}/plans/<PLAN_ID>`}
+            value={`OpenAI: ${openaiBase}\nAnthropic: ${anthropicBase}`}
           />
+          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
+            {t("docs.plans.auth")}
+          </p>
           <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
             {t("docs.plans.billing")}
           </p>
