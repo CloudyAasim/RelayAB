@@ -2339,21 +2339,43 @@ async function gatewayKeyMediaResult(args: {
   ctx: ToolContext;
   relayKey: string;
   path: string;
+  capability: MediaCapability;
   kind: "image" | "speech" | "video";
   payload: Record<string, unknown>;
   started: number;
   via: string;
   extra?: Record<string, unknown>;
 }): Promise<ToolResult> {
-  const { ctx, relayKey, path, kind, payload, started, via, extra } = args;
+  const { ctx, relayKey, path, capability, kind, payload, started, via, extra } = args;
   try {
-    const res = await fetch(`${gatewayBase(ctx)}${path}`, {
+    const headers: Record<string, string> = { Authorization: `Bearer ${relayKey}` };
+    let targetPath = path;
+    let body: BodyInit;
+    if (capability === "image.edit") {
+      // `/v1/images/edits` is multipart on the public surface; the JSON payload
+      // the tool builds has to be turned back into form fields.
+      targetPath = "/v1/images/edits";
+      const form = new FormData();
+      if (typeof payload.model === "string") form.set("model", payload.model);
+      if (typeof payload.prompt === "string") form.set("prompt", payload.prompt);
+      if (typeof payload.image === "string" && payload.image) {
+        const decoded = dataUrlToBlob(payload.image);
+        form.set("image", decoded.blob, decoded.filename);
+      }
+      if (typeof payload.n === "number") form.set("n", String(payload.n));
+      if (typeof payload.size === "string") form.set("size", payload.size);
+      if (typeof payload.response_format === "string") {
+        form.set("response_format", payload.response_format);
+      }
+      body = form;
+    } else {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(payload);
+    }
+    const res = await fetch(`${gatewayBase(ctx)}${targetPath}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${relayKey}`,
-      },
-      body: JSON.stringify(payload),
+      headers,
+      body,
       signal: mediaCallSignal(ctx),
     });
     const latencyMs = Date.now() - started;
@@ -2433,13 +2455,13 @@ async function gatewayKeyMediaResult(args: {
   }
 }
 
-/** Decode a data URL into the multipart file the gateway transcription route expects. */
+/** Decode a data URL into the multipart file the gateway upload routes expect. */
 function dataUrlToBlob(dataUrl: string): { blob: Blob; filename: string } {
   const match = /^data:([^,]*),(.*)$/s.exec(dataUrl);
   if (!match) {
     return {
       blob: new Blob([Buffer.from(dataUrl, "base64")], { type: "application/octet-stream" }),
-      filename: "audio",
+      filename: "upload.bin",
     };
   }
   const meta = match[1] ?? "";
@@ -2448,18 +2470,26 @@ function dataUrlToBlob(dataUrl: string): { blob: Blob; filename: string } {
   const bytes = /;base64/i.test(meta)
     ? Buffer.from(payload, "base64")
     : Buffer.from(decodeURIComponent(payload), "utf8");
-  const extension = contentType.includes("mpeg")
-    ? "mp3"
-    : contentType.includes("wav")
-      ? "wav"
-      : contentType.includes("ogg")
-        ? "ogg"
-        : contentType.includes("webm")
-          ? "webm"
-          : "mp3";
+  const extension = contentType.includes("png")
+    ? "png"
+    : contentType.includes("jpeg") || contentType.includes("jpg")
+      ? "jpg"
+      : contentType.includes("webp")
+        ? "webp"
+        : contentType.includes("gif")
+          ? "gif"
+          : contentType.includes("mpeg")
+            ? "mp3"
+            : contentType.includes("wav")
+              ? "wav"
+              : contentType.includes("ogg")
+                ? "ogg"
+                : contentType.includes("webm")
+                  ? "webm"
+                  : "bin";
   return {
     blob: new Blob([new Uint8Array(bytes)], { type: contentType }),
-    filename: `audio.${extension}`,
+    filename: `upload.${extension}`,
   };
 }
 
@@ -2609,7 +2639,7 @@ async function mediaGenerate(
 
   const started = Date.now();
 
-  const capability: MediaCapability =
+  const baseCapability: MediaCapability =
     kind === "image" ? "image.generate" : kind === "speech" ? "audio.tts" : "video.generate";
   const sizeArg = typeof args.size === "string" && args.size.trim() ? args.size.trim() : undefined;
 
@@ -2617,10 +2647,17 @@ async function mediaGenerate(
   // name the settings panel shows. Each provider chooses whether it spends the
   // account identity, a gateway key, or the user's own vendor key.
   if (ctx.assistantMedia?.length) {
+    const target = resolveAssistantMediaTarget(ctx.assistantMedia, model.data);
+    const capability: MediaCapability =
+      target &&
+      kind === "image" &&
+      references.length > 0 &&
+      target.model.capability === "image.edit"
+        ? "image.edit"
+        : baseCapability;
     const available = assistantMediaProviderList(ctx.assistantMedia)
       .filter((m) => m.capability === capability)
       .map((m) => m.name);
-    const target = resolveAssistantMediaTarget(ctx.assistantMedia, model.data);
     if (!target || target.model.capability !== capability) {
       return ok({
         ok: false,
@@ -2654,6 +2691,7 @@ async function mediaGenerate(
         ctx,
         relayKey: gatewayKey,
         path,
+        capability,
         kind,
         payload: targetPayload,
         started,
@@ -2771,7 +2809,7 @@ async function mediaGenerate(
   if (ctx.account) {
     return accountMediaResult({
       ctx,
-      capability,
+      capability: baseCapability,
       kind,
       model: model.data,
       prompt,
@@ -2787,6 +2825,7 @@ async function mediaGenerate(
       ctx,
       relayKey: ctx.relayKey,
       path,
+      capability: baseCapability,
       kind,
       payload,
       started,

@@ -21,6 +21,7 @@ export type AssistantMediaAuthMode = (typeof ASSISTANT_MEDIA_AUTH_MODES)[number]
 /** Capabilities the assistant's media tools can actually call. */
 export const ASSISTANT_MEDIA_CAPABILITIES = [
   "image.generate",
+  "image.edit",
   "video.generate",
   "audio.tts",
   "audio.stt",

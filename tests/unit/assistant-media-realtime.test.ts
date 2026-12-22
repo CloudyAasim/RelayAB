@@ -382,6 +382,57 @@ describe("assistant media provider config", () => {
     expect(seen[0]?.body.model).toBe("image-01");
     vi.unstubAllGlobals();
 
+    // Image-edit models use the edit endpoint and multipart form on the gateway.
+    const editProvider: AssistantMediaProviderStored = {
+      id: "p-edit",
+      name: "网关修图",
+      authMode: "gateway",
+      templateId: "",
+      baseUrl: "",
+      encryptedApiKey: encryptSecret("sk-relay-edit"),
+      models: [
+        {
+          id: "e1",
+          name: "网关修图",
+          upstreamId: "gpt-image-1",
+          capability: "image.edit",
+          enabled: true,
+        },
+      ],
+    };
+    const editSeen: Array<{ url: string; isForm: boolean; imageName?: string }> = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = init?.body;
+      const isForm = typeof FormData !== "undefined" && body instanceof FormData;
+      editSeen.push({
+        url: String(input),
+        isForm,
+        imageName: isForm ? (body.get("image") as File | null)?.name : undefined,
+      });
+      return new Response(
+        JSON.stringify({ data: [{ url: "https://img.test/edit.png" }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    const editResult = await executeTool(
+      "generate_image",
+      JSON.stringify({
+        model: "网关修图",
+        prompt: "make it blue",
+        image: "data:image/png;base64,QUJDRA==",
+      }),
+      {
+        user: { id: user.id, username: user.username, role: user.role, timezone: "utc" as const },
+        assistantMedia: [editProvider],
+        gatewayBase: "https://relay.example.com",
+      },
+    );
+    expect(editResult.ok).toBe(true);
+    expect(editSeen[0]?.url).toBe("https://relay.example.com/v1/images/edits");
+    expect(editSeen[0]?.isForm).toBe(true);
+    expect(editSeen[0]?.imageName).toBe("upload.png");
+    vi.unstubAllGlobals();
+
     // Account-identity provider: the tool spends the account credential against
     // the deployment's configured media provider.
     await createMediaProvider({
