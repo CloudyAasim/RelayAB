@@ -19,6 +19,7 @@ import { encryptSecret } from "../crypto/secrets";
 import {
   rowToAssistantSettings,
   rowToAssistantThread,
+  rowToAssistantRealtimeThread,
   rowToAssistantMessage,
   rowToAssistantAction,
   toPublicAssistantSettings,
@@ -31,6 +32,8 @@ import {
   type AssistantActionStatus,
   type MessageAttachment,
   type ToolCall,
+  type AssistantRealtimeThread,
+  type RealtimeVoiceTurn,
 } from "../assistant/schema";
 import type {
   AssistantMediaProviderInput,
@@ -514,6 +517,102 @@ export async function touchAssistantThread(threadId: string): Promise<void> {
 
 export async function deleteAssistantThread(userId: string, threadId: string): Promise<boolean> {
   return run("DELETE FROM assistant_threads WHERE id = ? AND user_id = ?", [threadId, userId]) > 0;
+}
+
+export interface AssistantRealtimeThreadSummary {
+  id: string;
+  title: string;
+  turnCount: number;
+  updatedAt: string;
+}
+
+export async function listAssistantRealtimeThreads(
+  userId: string,
+  limit = 100,
+): Promise<AssistantRealtimeThreadSummary[]> {
+  const rows = await getAll(
+    "SELECT * FROM assistant_realtime_threads WHERE user_id = ? ORDER BY updated_at DESC LIMIT ?",
+    [userId, limit],
+    rowToAssistantRealtimeThread,
+  );
+  return rows.map((thread) => ({
+    id: thread.id,
+    title: thread.title,
+    turnCount: thread.turns.length,
+    updatedAt: thread.updatedAt,
+  }));
+}
+
+export async function getAssistantRealtimeThread(
+  userId: string,
+  threadId: string,
+): Promise<AssistantRealtimeThread | null> {
+  return getOne(
+    "SELECT * FROM assistant_realtime_threads WHERE id = ? AND user_id = ?",
+    [threadId, userId],
+    rowToAssistantRealtimeThread,
+  );
+}
+
+export async function createAssistantRealtimeThread(
+  userId: string,
+  title: string,
+  turns: RealtimeVoiceTurn[] = [],
+): Promise<AssistantRealtimeThread> {
+  const now = new Date().toISOString();
+  const thread: AssistantRealtimeThread = {
+    id: generateId(),
+    userId,
+    title: title.trim().slice(0, 120) || "实时语音",
+    turns: turns.slice(-500),
+    createdAt: now,
+    updatedAt: now,
+  };
+  run(
+    `INSERT INTO assistant_realtime_threads (id, user_id, title, turns, created_at, updated_at)
+     VALUES (?,?,?,?,?,?)`,
+    [
+      thread.id,
+      thread.userId,
+      thread.title,
+      JSON.stringify(thread.turns),
+      thread.createdAt,
+      thread.updatedAt,
+    ],
+  );
+  return thread;
+}
+
+export async function updateAssistantRealtimeThread(
+  userId: string,
+  threadId: string,
+  patch: { title?: string; turns?: RealtimeVoiceTurn[] },
+): Promise<AssistantRealtimeThread | null> {
+  const existing = await getAssistantRealtimeThread(userId, threadId);
+  if (!existing) return null;
+  const now = new Date().toISOString();
+  const title =
+    patch.title === undefined ? existing.title : patch.title.trim().slice(0, 120) || existing.title;
+  const turns = patch.turns === undefined ? existing.turns : patch.turns.slice(-500);
+  const changed = run(
+    `UPDATE assistant_realtime_threads
+       SET title = ?, turns = ?, updated_at = ?
+     WHERE id = ? AND user_id = ?`,
+    [title, JSON.stringify(turns), now, threadId, userId],
+  );
+  return changed > 0 ? getAssistantRealtimeThread(userId, threadId) : null;
+}
+
+export async function deleteAssistantRealtimeThread(
+  userId: string,
+  threadId: string,
+): Promise<boolean> {
+  return (
+    run("DELETE FROM assistant_realtime_threads WHERE id = ? AND user_id = ?", [
+      threadId,
+      userId,
+    ]) > 0
+  );
 }
 
 export async function listAssistantMessages(threadId: string): Promise<AssistantMessage[]> {

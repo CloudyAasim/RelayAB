@@ -71,6 +71,43 @@ export async function decodeAudioFileToPcm16(file: Blob): Promise<DecodedAudio> 
   }
 }
 
+/**
+ * Convert mono float samples captured from the microphone into 24 kHz PCM16
+ * base64. Recording raw PCM avoids MediaRecorder codec differences on mobile
+ * browsers (webm vs mp4) and avoids decodeAudioData refusing a just-recorded
+ * clip.
+ */
+export function float32ToPcm16Base64(
+  samples: Float32Array,
+  sampleRate: number,
+  targetRate = REALTIME_PCM_SAMPLE_RATE,
+): DecodedAudio {
+  let mono = samples;
+  if (sampleRate !== targetRate && samples.length > 0) {
+    const outLength = Math.max(1, Math.round((samples.length * targetRate) / sampleRate));
+    const resampled = new Float32Array(outLength);
+    for (let i = 0; i < outLength; i++) {
+      const src = (i * sampleRate) / targetRate;
+      const i0 = Math.min(samples.length - 1, Math.floor(src));
+      const i1 = Math.min(samples.length - 1, i0 + 1);
+      const frac = src - i0;
+      resampled[i] = samples[i0] + (samples[i1] - samples[i0]) * frac;
+    }
+    mono = resampled;
+  }
+  const pcm = new Int16Array(mono.length);
+  for (let i = 0; i < mono.length; i++) {
+    const sample = Math.max(-1, Math.min(1, mono[i]));
+    pcm[i] = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
+  }
+  const bytes = new Uint8Array(pcm.buffer);
+  return {
+    base64: bytesToBase64(bytes),
+    bytes: bytes.length,
+    durationMs: Math.round((mono.length / targetRate) * 1000),
+  };
+}
+
 /** Wrap base64 PCM16 (24 kHz mono) in a minimal WAV container for download. */
 export function pcm16Base64ToWavBlob(base64: string): Blob {
   const pcm = base64ToBytes(base64);
@@ -100,16 +137,12 @@ export interface PlaybackHandle {
   stop: () => void;
 }
 
-/**
- * Play base64 PCM16 (24 kHz mono) through the browser. Returns a handle so a
- * second response or a stop button can interrupt playback.
- */
-export function playPcm16Base64(base64: string): PlaybackHandle {
-  const AudioCtor =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!AudioCtor || !base64) return { stop: () => {} };
-  const context = new AudioCtor();
+function playOnContext(
+  context: AudioContext,
+  base64: string,
+  closeOnEnd: boolean,
+): PlaybackHandle {
+  if (!base64) return { stop: () => {} };
   // Mobile browsers start a fresh context suspended until resumed; playback
   // after an async response would otherwise stay silent.
   void context.resume?.();
@@ -125,7 +158,7 @@ export function playPcm16Base64(base64: string): PlaybackHandle {
   source.buffer = buffer;
   source.connect(context.destination);
   source.onended = () => {
-    void context.close?.();
+    if (closeOnEnd) void context.close?.();
   };
   source.start();
   return {
@@ -135,7 +168,28 @@ export function playPcm16Base64(base64: string): PlaybackHandle {
       } catch {
         /* already ended */
       }
-      void context.close?.();
+      if (closeOnEnd) void context.close?.();
     },
   };
+}
+
+/**
+ * Play base64 PCM16 (24 kHz mono) through the browser. Returns a handle so a
+ * second response or a stop button can interrupt playback.
+ */
+export function playPcm16Base64(base64: string): PlaybackHandle {
+  const AudioCtor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtor || !base64) return { stop: () => {} };
+  return playOnContext(new AudioCtor(), base64, true);
+}
+
+/**
+ * Play on a context that was already unlocked by a user gesture and stays
+ * alive across turns. iOS Safari refuses to start audio on a context created
+ * after an awaited fetch, which is exactly when a Realtime reply arrives.
+ */
+export function playPcm16Base64On(context: AudioContext, base64: string): PlaybackHandle {
+  return playOnContext(context, base64, false);
 }

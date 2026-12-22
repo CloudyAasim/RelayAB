@@ -94,7 +94,7 @@ export async function POST(req: Request): Promise<Response> {
   const config = stored?.realtime ?? null;
   if (config && config.enabled === false) {
     return NextResponse.json(
-      { ok: false, error: { code: "realtime_disabled", message: "Realtime 语音已关闭，请在助手设置中开启。" } },
+      { ok: false, error: { code: "realtime_disabled", message: "实时语音已关闭，请在助手设置中开启。" } },
       { status: 409 },
     );
   }
@@ -179,6 +179,7 @@ export async function POST(req: Request): Promise<Response> {
       audioBytes: summary.audioBytes,
       usage: summary.usage,
       status: summary.status,
+      error: summary.error,
       latencyMs,
       ttftMs,
       events,

@@ -198,6 +198,25 @@ export const AssistantThreadSchema = z.object({
 });
 export type AssistantThread = z.infer<typeof AssistantThreadSchema>;
 
+/** One spoken turn in a Realtime voice conversation. */
+export const RealtimeVoiceTurnSchema = z.object({
+  role: z.enum(["user", "assistant"]),
+  text: z.string().max(40_000),
+  transcript: z.string().max(40_000).optional(),
+});
+export type RealtimeVoiceTurn = z.infer<typeof RealtimeVoiceTurnSchema>;
+
+/** A Realtime voice conversation, kept separate from the text assistant's. */
+export const AssistantRealtimeThreadSchema = z.object({
+  id: z.string().min(1),
+  userId: z.string().min(1),
+  title: z.string(),
+  turns: z.array(RealtimeVoiceTurnSchema).max(500).default([]),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+});
+export type AssistantRealtimeThread = z.infer<typeof AssistantRealtimeThreadSchema>;
+
 export const AssistantRoleSchema = z.enum(["user", "assistant", "tool"]);
 export type AssistantRole = z.infer<typeof AssistantRoleSchema>;
 
@@ -404,6 +423,19 @@ export function rowToAssistantThread(row: Record<string, unknown>): AssistantThr
       row.web_search === null || row.web_search === undefined
         ? null
         : Number(row.web_search) !== 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  });
+}
+
+export function rowToAssistantRealtimeThread(
+  row: Record<string, unknown>,
+): AssistantRealtimeThread {
+  return AssistantRealtimeThreadSchema.parse({
+    id: row.id,
+    userId: row.user_id,
+    title: row.title,
+    turns: parseJson(row.turns, []),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });

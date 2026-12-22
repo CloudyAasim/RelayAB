@@ -37,11 +37,11 @@ import { latestRead } from "@/lib/assistant/latest-read";
 import type { AssistantConfig } from "@/lib/assistant/config";
 import { announcePendingChanged, onPendingChanged } from "@/lib/assistant/pending-bus";
 import { MediaArtifacts, ToolResultCard, AssistantBody, QuestionCard } from "./MediaArtifacts";
-import { RealtimeVoicePanel } from "./RealtimeVoicePanel";
+import { RealtimeVoicePanel, type RealtimeVoiceTurn } from "./RealtimeVoicePanel";
 import type { ArtifactRef } from "@/lib/db/assistant-artifacts";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
-import { AudioLines, Globe, Pencil, Trash2, Paperclip, X, Copy, Check, Download } from "lucide-react";
+import { AudioLines, Code2, Globe, Pencil, Trash2, Paperclip, X, Copy, Check, Download } from "lucide-react";
 import { useId } from "react";
 
 /**
@@ -90,6 +90,24 @@ interface Thread {
   /** This conversation's search choice; null inherits the user's default. */
   webSearch: boolean | null;
 }
+
+/** A saved Realtime voice conversation; separate from the text assistant's threads. */
+interface RealtimeThread {
+  id: string;
+  title: string;
+  turnCount: number;
+  updatedAt: string;
+}
+
+/** One Realtime conversation as returned by the thread API. */
+interface RealtimeThreadDetail {
+  id: string;
+  title: string;
+  turns: RealtimeVoiceTurn[];
+  updatedAt: string;
+}
+
+type AssistantMode = "assistant" | "realtime";
 
 /**
  * A question the assistant put to the person in front of the screen.
@@ -196,22 +214,44 @@ const STALE_STREAM_MS = 40_000;
  * history drawer. "New chat" clears it so an empty conversation stays empty.
  */
 const LAST_THREAD_KEY = "relayab:assistant:lastThread";
+const LAST_REALTIME_THREAD_KEY = "relayab:assistant:lastRealtimeThread";
+const LAST_MODE_KEY = "relayab:assistant:mode";
 
-function readLastThread(): string | null {
+function readStorage(key: string): string | null {
   try {
-    return window.localStorage.getItem(LAST_THREAD_KEY);
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function writeLastThread(id: string | null): void {
+function writeStorage(key: string, value: string | null): void {
   try {
-    if (id) window.localStorage.setItem(LAST_THREAD_KEY, id);
-    else window.localStorage.removeItem(LAST_THREAD_KEY);
+    if (value) window.localStorage.setItem(key, value);
+    else window.localStorage.removeItem(key);
   } catch {
     // Storage can be refused (private mode); the history drawer still works.
   }
+}
+
+function readLastThread(): string | null {
+  return readStorage(LAST_THREAD_KEY);
+}
+
+function writeLastThread(id: string | null): void {
+  writeStorage(LAST_THREAD_KEY, id);
+}
+
+function readLastRealtimeThread(): string | null {
+  return readStorage(LAST_REALTIME_THREAD_KEY);
+}
+
+function writeLastRealtimeThread(id: string | null): void {
+  writeStorage(LAST_REALTIME_THREAD_KEY, id);
+}
+
+function readLastMode(): AssistantMode {
+  return readStorage(LAST_MODE_KEY) === "realtime" ? "realtime" : "assistant";
 }
 
 /** The server's running-turn snapshot, sent as the first frame of a resume. */
@@ -430,8 +470,21 @@ export function AssistantChat({
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [realtimeOpen, setRealtimeOpen] = useState(false);
   const [pendingOpen, setPendingOpen] = useState(false);
+  /**
+   * Which of the two assistants the top bar is showing. They share the screen
+   * but not their state or history: the text assistant has threads and
+   * messages, Realtime has voice turns and realtime threads.
+   */
+  const [mode, setMode] = useState<AssistantMode>("assistant");
+
+  // Realtime voice conversation state, kept independent of the text chat.
+  const [realtimeThreads, setRealtimeThreads] = useState<RealtimeThread[]>([]);
+  const [realtimeThreadId, setRealtimeThreadId] = useState<string | null>(null);
+  const realtimeThreadIdRef = useRef<string | null>(null);
+  const [realtimeTurns, setRealtimeTurns] = useState<RealtimeVoiceTurn[]>([]);
+  /** Bumped to remount the voice panel on a new/open conversation, clearing transients. */
+  const [realtimeSessionKey, setRealtimeSessionKey] = useState(0);
   /**
    * Why the last approval or rejection was refused, held out here so closing
    * the drawer does not take it with it. See `PendingActions` for the whole
@@ -644,6 +697,121 @@ export function AssistantChat({
     // is also what the server will do on the next turn.
     setWebSearch(json.data.thread?.webSearch ?? webSearchDefault);
   }, [webSearchDefault]);
+
+  const loadRealtimeThreads = useCallback(async (): Promise<RealtimeThread[]> => {
+    try {
+      const res = await fetch("/api/assistant/realtime/threads", { cache: "no-store" });
+      const json = (await res.json().catch(() => null)) as
+        | { data?: { threads?: RealtimeThread[] } }
+        | null;
+      if (!res.ok || !json?.data) return [];
+      const list = json.data.threads ?? [];
+      setRealtimeThreads(list);
+      return list;
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const realtimeReadRef = useRef(latestRead());
+  const loadRealtimeThread = useCallback(
+    async (id: string) => {
+      const token = realtimeReadRef.current.begin();
+      try {
+        const res = await fetch(`/api/assistant/realtime/threads/${id}`, { cache: "no-store" });
+        const json = (await res.json().catch(() => null)) as
+          | { data?: { thread?: RealtimeThreadDetail } }
+          | null;
+        if (!realtimeReadRef.current.accept(token)) return;
+        if (!res.ok || !json?.data?.thread) {
+          setHistoryError(t("assistant.realtime.loadFailed"));
+          return;
+        }
+        const thread = json.data.thread;
+        realtimeThreadIdRef.current = thread.id;
+        setRealtimeThreadId(thread.id);
+        writeLastRealtimeThread(thread.id);
+        setRealtimeTurns(thread.turns ?? []);
+        setRealtimeSessionKey((key) => key + 1);
+        setHistoryError(null);
+        setHistoryOpen(false);
+      } catch {
+        if (realtimeReadRef.current.accept(token)) {
+          setHistoryError(t("common.networkError"));
+        }
+      }
+    },
+    [t],
+  );
+
+  /**
+   * Persist a finished Realtime turn list. The first turn creates the row; later
+   * turns update it, so an untouched voice mode leaves no empty history entry.
+   */
+  async function saveRealtimeTurns(next: RealtimeVoiceTurn[]): Promise<void> {
+    setRealtimeTurns(next);
+    if (next.length === 0) return;
+    const currentId = realtimeThreadIdRef.current;
+    const firstUser = next.find((turn) => turn.role === "user")?.text.trim();
+    const title = (firstUser ?? "").slice(0, 40) || t("assistant.realtime.title");
+    // Audio stays in this tab only: the stored history keeps text and transcript.
+    const turns = next.map((turn) => ({
+      role: turn.role,
+      text: turn.text,
+      ...(turn.transcript ? { transcript: turn.transcript } : {}),
+    }));
+    try {
+      const res = await fetch("/api/assistant/realtime/threads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(currentId ? { id: currentId } : { title }),
+          turns,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { data?: { thread?: RealtimeThreadDetail } }
+        | null;
+      if (!res.ok || !json?.data?.thread) {
+        setHistoryError(t("assistant.realtime.historySaveFailed"));
+        return;
+      }
+      const saved = json.data.thread;
+      realtimeThreadIdRef.current = saved.id;
+      setRealtimeThreadId(saved.id);
+      writeLastRealtimeThread(saved.id);
+      setRealtimeThreads((prev) => [
+        {
+          id: saved.id,
+          title: saved.title,
+          turnCount: saved.turns?.length ?? turns.length,
+          updatedAt: saved.updatedAt,
+        },
+        ...prev.filter((th) => th.id !== saved.id),
+      ]);
+    } catch {
+      setHistoryError(t("assistant.realtime.historySaveFailed"));
+    }
+  }
+
+  function newRealtimeThread() {
+    realtimeReadRef.current.begin();
+    realtimeThreadIdRef.current = null;
+    writeLastRealtimeThread(null);
+    setRealtimeThreadId(null);
+    setRealtimeTurns([]);
+    setRealtimeSessionKey((key) => key + 1);
+    setHistoryError(null);
+    setHistoryOpen(false);
+  }
+
+  function switchMode(next: AssistantMode) {
+    if (next === mode) return;
+    setMode(next);
+    writeStorage(LAST_MODE_KEY, next);
+    setThreadQuery("");
+    setHistoryError(null);
+  }
 
   /**
    * Coming back from another app or a locked screen.
@@ -955,6 +1123,7 @@ export function AssistantChat({
     // Read after mount, not during render: the server cannot see localStorage,
     // and rendering one way then switching would flash the wrong form.
     setPretty(readPretty());
+    setMode(readLastMode());
   }, []);
 
   // The badge and the list each keep a copy of the pending count, and a turn
@@ -988,6 +1157,25 @@ export function AssistantChat({
       alive = false;
     };
   }, [loadThreads, loadPendingCount]);
+
+  // Realtime conversations load on their own route; reopening the page puts the
+  // last voice conversation back without touching the text assistant's thread.
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const list = await loadRealtimeThreads();
+      if (!alive) return;
+      const saved = readLastRealtimeThread();
+      if (saved && list.some((th) => th.id === saved)) {
+        void loadRealtimeThread(saved);
+      } else if (saved) {
+        writeLastRealtimeThread(null);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [loadRealtimeThreads, loadRealtimeThread]);
 
   /**
    * Load a thread's messages — but never while a turn is in flight.
@@ -1114,7 +1302,7 @@ export function AssistantChat({
     });
   }
 
-  function startRename(target: Thread) {
+  function startRename(target: { id: string; title: string }) {
     renameCancelledRef.current = false;
     setRenamingId(target.id);
     setRenameDraft(target.title);
@@ -1131,7 +1319,7 @@ export function AssistantChat({
    * trims and caps at 120 characters, so echoing what was typed would let the
    * list and the database disagree.
    */
-  async function commitRename(id: string) {
+  async function commitRename(id: string, kind: AssistantMode = "assistant") {
     if (renameCancelledRef.current) {
       renameCancelledRef.current = false;
       return;
@@ -1140,13 +1328,17 @@ export function AssistantChat({
     setRenamingId(null);
     if (!next) return; // an empty title is not a rename
 
-    const res = await fetch(`/api/assistant/threads/${id}`, {
+    const endpoint =
+      kind === "realtime"
+        ? `/api/assistant/realtime/threads/${id}`
+        : `/api/assistant/threads/${id}`;
+    const res = await fetch(endpoint, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: next }),
     });
     const json = (await res.json().catch(() => null)) as
-      | { data?: { thread?: Thread }; error?: { code?: string; message?: string } }
+      | { data?: { thread?: { title: string } }; error?: { code?: string; message?: string } }
       | null;
     if (!res.ok || !json?.data?.thread) {
       setHistoryError(
@@ -1155,7 +1347,13 @@ export function AssistantChat({
       return;
     }
     const saved = json.data.thread.title;
-    setThreads((prev) => prev.map((th) => (th.id === id ? { ...th, title: saved } : th)));
+    if (kind === "realtime") {
+      setRealtimeThreads((prev) =>
+        prev.map((th) => (th.id === id ? { ...th, title: saved } : th)),
+      );
+    } else {
+      setThreads((prev) => prev.map((th) => (th.id === id ? { ...th, title: saved } : th)));
+    }
   }
 
   async function removeThread(target: Thread) {
@@ -1182,6 +1380,39 @@ export function AssistantChat({
         writeLastThread(null);
         setMessages([]);
         setError(null);
+      }
+    } catch {
+      setHistoryError(t("common.networkError"));
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function removeRealtimeThread(target: RealtimeThread) {
+    if (!confirm(t("assistant.confirmDeleteThread", { title: target.title }))) return;
+    setHistoryError(null);
+    setDeletingId(target.id);
+    try {
+      const res = await fetch(`/api/assistant/realtime/threads/${target.id}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json().catch(() => null)) as
+        | { error?: { code?: string; message?: string } }
+        | null;
+      if (!res.ok) {
+        setHistoryError(
+          apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
+        );
+        return;
+      }
+      setRealtimeThreads((prev) => prev.filter((th) => th.id !== target.id));
+      if (realtimeThreadId === target.id) {
+        realtimeReadRef.current.begin();
+        realtimeThreadIdRef.current = null;
+        writeLastRealtimeThread(null);
+        setRealtimeThreadId(null);
+        setRealtimeTurns([]);
+        setRealtimeSessionKey((key) => key + 1);
       }
     } catch {
       setHistoryError(t("common.networkError"));
@@ -1505,6 +1736,11 @@ export function AssistantChat({
   }
 
   const currentTitle = threads.find((th) => th.id === threadId)?.title;
+  const historyCount = mode === "realtime" ? realtimeThreads.length : threads.length;
+  const realtimeQuery = threadQuery.trim().toLowerCase();
+  const filteredRealtimeThreads = realtimeQuery
+    ? realtimeThreads.filter((th) => th.title.toLowerCase().includes(realtimeQuery))
+    : realtimeThreads;
   const suggestions = [
     t("assistant.suggestions.1"),
     t("assistant.suggestions.2"),
@@ -1550,8 +1786,8 @@ export function AssistantChat({
           type="button"
           variant="ghost"
           size="sm"
-          onClick={newThread}
-          disabled={busy}
+          onClick={mode === "realtime" ? newRealtimeThread : newThread}
+          disabled={mode === "assistant" && busy}
           title={t("assistant.newThread")}
         >
           <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
@@ -1560,6 +1796,43 @@ export function AssistantChat({
           <span className="hidden sm:inline">{t("assistant.newThread")}</span>
         </Button>
 
+        <div
+          role="tablist"
+          aria-label={t("assistant.mode.label")}
+          className="inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "assistant"}
+            aria-label={t("assistant.mode.assistant")}
+            title={t("assistant.mode.assistant")}
+            onClick={() => switchMode("assistant")}
+            className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              mode === "assistant"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <Code2 className="h-3.5 w-3.5" aria-hidden />
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mode === "realtime"}
+            aria-label={t("assistant.mode.realtime")}
+            title={t("assistant.mode.realtime")}
+            onClick={() => switchMode("realtime")}
+            className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+              mode === "realtime"
+                ? "bg-background text-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <AudioLines className="h-3.5 w-3.5" aria-hidden />
+          </button>
+        </div>
+
         <Button
           type="button"
           variant="ghost"
@@ -1567,8 +1840,8 @@ export function AssistantChat({
           onClick={openDrawer(setHistoryOpen)}
         >
           {t("assistant.history")}
-          {threads.length > 0 && (
-            <span className="ml-1 text-xs text-muted-foreground">{threads.length}</span>
+          {historyCount > 0 && (
+            <span className="ml-1 text-xs text-muted-foreground">{historyCount}</span>
           )}
         </Button>
 
@@ -1590,7 +1863,7 @@ export function AssistantChat({
           </Button>
         )}
 
-        {config.model && (
+        {mode === "assistant" && config.model && (
           <span
             className="hidden max-w-[14rem] truncate rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:inline-block"
             title={effectiveModelLabel}
@@ -1599,17 +1872,19 @@ export function AssistantChat({
           </span>
         )}
 
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={exportConversation}
-          disabled={messages.length === 0}
-          title={t("assistant.exportMarkdown")}
-          aria-label={t("assistant.exportMarkdown")}
-        >
-          <Download className="h-4 w-4" aria-hidden />
-        </Button>
+        {mode === "assistant" && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={exportConversation}
+            disabled={messages.length === 0}
+            title={t("assistant.exportMarkdown")}
+            aria-label={t("assistant.exportMarkdown")}
+          >
+            <Download className="h-4 w-4" aria-hidden />
+          </Button>
+        )}
 
         <Button
           type="button"
@@ -1626,6 +1901,8 @@ export function AssistantChat({
       </div>
 
       {/* ---- conversation ---- */}
+      {mode === "assistant" ? (
+        <>
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
         {messages.length === 0 ? (
           /* Tighter than it looks: on a short window this block is a quarter of
@@ -1904,15 +2181,6 @@ export function AssistantChat({
             >
               <Globe className="h-4 w-4" aria-hidden />
             </button>
-            <button
-              type="button"
-              onClick={() => setRealtimeOpen(true)}
-              aria-label={t("assistant.realtime.button")}
-              title={t("assistant.realtime.button")}
-              className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-            >
-              <AudioLines className="h-4 w-4" aria-hidden />
-            </button>
             <textarea
               id="assistant-input"
               ref={inputRef}
@@ -1987,6 +2255,16 @@ export function AssistantChat({
           )}
         </div>
       </div>
+        </>
+      ) : (
+        <RealtimeVoicePanel
+          key={realtimeSessionKey}
+          configured={realtimeConfigured}
+          onOpenSettings={openDrawer(setSettingsOpen)}
+          turns={realtimeTurns}
+          onTurnsChange={(next) => void saveRealtimeTurns(next)}
+        />
+      )}
 
       {/* ---- drawers ---- */}
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
@@ -2001,8 +2279,8 @@ export function AssistantChat({
             <Button
               variant="outline"
               className="mb-2 w-full justify-start"
-              onClick={newThread}
-              disabled={busy}
+              onClick={mode === "realtime" ? newRealtimeThread : newThread}
+              disabled={mode === "assistant" && busy}
             >
               + {t("assistant.newThread")}
             </Button>
@@ -2011,7 +2289,7 @@ export function AssistantChat({
                 {historyError}
               </p>
             )}
-            {threads.length > 0 && (
+            {mode === "realtime" && realtimeThreads.length > 0 && (
               <input
                 type="search"
                 value={threadQuery}
@@ -2021,14 +2299,29 @@ export function AssistantChat({
                 className="mb-2 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               />
             )}
-            {(threadQuery.trim()
-              ? threads.filter((th) =>
-                  th.title.toLowerCase().includes(threadQuery.trim().toLowerCase()),
-                )
-              : threads
-            ).length === 0 && (
+            {mode === "assistant" && threads.length > 0 && (
+              <input
+                type="search"
+                value={threadQuery}
+                onChange={(e) => setThreadQuery(e.target.value)}
+                placeholder={t("assistant.searchThreadsPlaceholder")}
+                aria-label={t("assistant.searchThreads")}
+                className="mb-2 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+              />
+            )}
+            {mode === "realtime" && filteredRealtimeThreads.length === 0 && (
               <p className="px-1 py-3 text-sm text-muted-foreground">{t("assistant.noHistory")}</p>
             )}
+            {mode === "assistant" &&
+              (threadQuery.trim()
+                ? threads.filter((th) =>
+                    th.title.toLowerCase().includes(threadQuery.trim().toLowerCase()),
+                  )
+                : threads
+              ).length === 0 && (
+                <p className="px-1 py-3 text-sm text-muted-foreground">{t("assistant.noHistory")}</p>
+              )}
+            {mode === "assistant" && (
             <div className="space-y-1">
             {(threadQuery.trim()
               ? threads.filter((th) =>
@@ -2121,6 +2414,80 @@ export function AssistantChat({
               );
             })}
             </div>
+            )}
+            {mode === "realtime" && (
+              <div className="space-y-1">
+                {filteredRealtimeThreads.map((th) => {
+                  const renaming = renamingId === th.id;
+                  return (
+                    <div
+                      key={th.id}
+                      className={`group flex items-center rounded-md pr-1 focus-within:bg-accent ${
+                        th.id === realtimeThreadId ? "bg-accent font-medium" : "hover:bg-accent"
+                      }`}
+                    >
+                      {renaming ? (
+                        <input
+                          value={renameDraft}
+                          // eslint-disable-next-line jsx-a11y/no-autofocus -- the row it
+                          // replaces is one click away and the caret belongs in the title.
+                          autoFocus
+                          maxLength={120}
+                          aria-label={t("assistant.renameThread")}
+                          title={t("assistant.renameThreadHint")}
+                          onChange={(e) => setRenameDraft(e.target.value)}
+                          onBlur={() => void commitRename(th.id, "realtime")}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              void commitRename(th.id, "realtime");
+                            } else if (e.key === "Escape") {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              cancelRename();
+                            }
+                          }}
+                          className="min-w-0 flex-1 rounded bg-background px-2 py-1.5 text-sm outline-none ring-1 ring-ring"
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void loadRealtimeThread(th.id)}
+                          title={th.title}
+                          className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm leading-snug"
+                        >
+                          {th.title}
+                        </button>
+                      )}
+
+                      {!renaming && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => startRename(th)}
+                            aria-label={t("assistant.renameThread")}
+                            title={t("assistant.renameThreadHint")}
+                            className="shrink-0 rounded p-2 text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void removeRealtimeThread(th)}
+                            disabled={deletingId === th.id}
+                            aria-label={t("assistant.deleteThread")}
+                            title={t("assistant.deleteThread")}
+                            className="shrink-0 rounded p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </SheetContent>
       </Sheet>
@@ -2234,25 +2601,6 @@ export function AssistantChat({
               </section>
             )}
           </div>
-        </SheetContent>
-      </Sheet>
-
-      <Sheet open={realtimeOpen} onOpenChange={setRealtimeOpen}>
-        <SheetContent
-          side="right"
-          className="flex w-full flex-col overflow-hidden p-0 sm:max-w-md"
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>{t("assistant.realtime.title")}</SheetTitle>
-            <SheetDescription>{t("assistant.realtime.title")}</SheetDescription>
-          </SheetHeader>
-          <RealtimeVoicePanel
-            configured={realtimeConfigured}
-            onOpenSettings={() => {
-              setRealtimeOpen(false);
-              openDrawer(setSettingsOpen);
-            }}
-          />
         </SheetContent>
       </Sheet>
 

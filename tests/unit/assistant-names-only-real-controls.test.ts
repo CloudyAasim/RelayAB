@@ -146,7 +146,7 @@ describe("the composer defines which controls exist", () => {
       .map((f) => relative(ROOT, f).replace(/\\/g, "/"));
     expect(capture).toEqual(["src/app/(user)/dashboard/assistant/RealtimeVoicePanel.tsx"]);
     const composer = read(COMPOSER);
-    expect(composer).toContain("assistant.realtime.button");
+    expect(composer).toContain("assistant.mode.realtime");
     expect(composer).toContain("<RealtimeVoicePanel");
   });
 });

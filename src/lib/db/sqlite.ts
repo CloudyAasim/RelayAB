@@ -481,6 +481,19 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
 );
 CREATE INDEX IF NOT EXISTS idx_assistant_messages_thread ON assistant_messages(thread_id, created_at);
 
+-- Realtime voice conversations. Kept in their own table so the text
+-- assistant's history and the voice mode's history stay independent lists even
+-- though both belong to one account page.
+CREATE TABLE IF NOT EXISTS assistant_realtime_threads (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title       TEXT NOT NULL,
+  turns       TEXT NOT NULL DEFAULT '[]',
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_assistant_realtime_threads_user ON assistant_realtime_threads(user_id, updated_at DESC);
+
 -- Changes the assistant wants to make, waiting for a human.
 --
 -- The assistant never writes provider configuration directly. It records an
