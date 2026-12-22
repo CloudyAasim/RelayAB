@@ -147,6 +147,7 @@ export type AssistantSettings = z.infer<typeof AssistantSettingsSchema>;
 export const PublicAssistantMediaProviderSchema = z.object({
   id: z.string(),
   name: z.string(),
+  authMode: z.enum(["account", "gateway", "key"]),
   templateId: z.string(),
   baseUrl: z.string(),
   hasApiKey: z.boolean(),
@@ -381,6 +382,7 @@ export function toPublicAssistantSettings(s: AssistantSettings): PublicAssistant
     mediaProviders: s.mediaProviders.map((provider) => ({
       id: provider.id,
       name: provider.name,
+      authMode: provider.authMode,
       templateId: provider.templateId,
       baseUrl: provider.baseUrl,
       hasApiKey: Boolean(provider.encryptedApiKey),

@@ -1929,7 +1929,7 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
 src/lib/media/spec.ts                    协议类型 + parseMediaSpec + validateMediaSpecs
 src/lib/media/engine.ts                  引擎：作用域、原语、上游调用、编码归一、错误、异步
 src/lib/media/handler.ts                 鉴权 → 解析 → 额度 → 执行 → 计费
-src/lib/media/seeds.ts                   内置模板（MiniMax 图/视频V1+V2/语音、OpenAI 音频、通用异步视频）
+src/lib/media/seeds.ts                   内置模板（OpenAI 通用图片/图片编辑/语音/视频、通用异步视频、MiniMax 图/视频V1+V2/语音）
 src/lib/db/media-providers.ts            媒体服务商仓储 + 按模型选 spec
 src/app/api/v1/{images,videos,audio}/…   六个对外端点
 src/app/api/admin/media-providers/…      管理端点

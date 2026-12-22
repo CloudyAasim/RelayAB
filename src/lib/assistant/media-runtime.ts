@@ -55,6 +55,7 @@ export function assistantMediaProviderList(
   name: string;
   model: string;
   capability: MediaCapability;
+  authMode: string;
 }> {
   if (!providers) return [];
   const out: Array<{
@@ -62,6 +63,7 @@ export function assistantMediaProviderList(
     name: string;
     model: string;
     capability: MediaCapability;
+    authMode: string;
   }> = [];
   for (const provider of providers) {
     for (const model of provider.models) {
@@ -71,6 +73,7 @@ export function assistantMediaProviderList(
         name: model.name,
         model: model.upstreamId,
         capability: model.capability,
+        authMode: provider.authMode ?? "key",
       });
     }
   }
@@ -187,13 +190,20 @@ export function assistantMediaVoices(
   return out;
 }
 
+/** Decrypt a provider's stored key, or null when missing/corrupt. */
+export function assistantMediaDecryptedKey(
+  provider: AssistantMediaProviderStored,
+): string | null {
+  if (!provider.encryptedApiKey) return null;
+  try {
+    const plain = decryptSecret(provider.encryptedApiKey);
+    return plain || null;
+  } catch {
+    return null;
+  }
+}
+
 /** Whether a provider's stored key can be decrypted (guards corrupt rows). */
 export function assistantMediaKeyPresent(provider: AssistantMediaProviderStored): boolean {
-  if (!provider.encryptedApiKey) return false;
-  try {
-    decryptSecret(provider.encryptedApiKey);
-    return true;
-  } catch {
-    return false;
-  }
+  return assistantMediaDecryptedKey(provider) !== null;
 }

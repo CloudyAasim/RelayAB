@@ -430,7 +430,7 @@ export const OPENAI_TTS_SPEC: MediaSpec = {
   specVersion: 1,
   capability: "audio.tts",
   displayName: "OpenAI-compatible TTS",
-  models: ["gpt-4o-mini-tts"],
+  models: ["gpt-4o-mini-tts", "tts-1", "tts-1-hd"],
   transport: { method: "POST", path: "/audio/speech" },
   auth: { type: "bearer" },
   responseMode: "binary",
@@ -534,6 +534,148 @@ export const OPENAI_TRANSLATE_SPEC: MediaSpec = {
   metadata: { modes: ["speech-to-text", "translate"], input_field: "file" },
 };
 
+/**
+ * OpenAI-compatible images (generations). The most common image wire format:
+ * a JSON body and a `data[]` array carrying either `url` or `b64_json`.
+ */
+export const OPENAI_IMAGE_SPEC: MediaSpec = {
+  specVersion: 1,
+  capability: "image.generate",
+  displayName: "OpenAI Images (gpt-image-1 / dall-e-3)",
+  models: ["gpt-image-1", "dall-e-3", "dall-e-2"],
+  transport: { method: "POST", path: "/images/generations", contentType: "application/json" },
+  auth: { type: "bearer" },
+  request: {
+    model: "$.model",
+    prompt: "$.prompt",
+    n: "$.n",
+    size: "$.size",
+    quality: "$.quality",
+    style: "$.style",
+    response_format: "$.responseFormat",
+  },
+  response: {
+    items: {
+      $from: "$.data",
+      $to: {
+        $ifPresent: [
+          { "$.url": { kind: "url", value: "$.url" } },
+          { "$.b64_json": { kind: "base64", value: "$.b64_json" } },
+        ],
+      },
+    },
+    errorCode: "$.error.code",
+    errorMessage: "$.error.message",
+  },
+  errors: [
+    { httpStatus: 400, status: 400, code: "bad_request" },
+    { httpStatus: 401, status: 502, code: "upstream_auth_failed" },
+    { httpStatus: 402, status: 402, code: "upstream_credit_exhausted" },
+    { httpStatus: 429, status: 429, code: "rate_limited" },
+    { when: { $eq: ["$.error.code", "content_policy_violation"] }, status: 400, code: "content_filter" },
+    { when: { $eq: ["$.error.code", "moderation_blocked"] }, status: 400, code: "content_filter" },
+  ],
+  limits: { maxN: 4, timeoutMs: 180_000 },
+  metadata: {
+    modes: ["text-to-image"],
+    sizes: ["1024x1024", "1536x1024", "1024x1536", "1792x1024", "1024x1792", "auto"],
+    max_n: 4,
+  },
+};
+
+/**
+ * OpenAI-compatible image edits (multipart). Served only by models that support
+ * the edit endpoint.
+ */
+export const OPENAI_IMAGE_EDIT_SPEC: MediaSpec = {
+  specVersion: 1,
+  capability: "image.edit",
+  displayName: "OpenAI Images edit (gpt-image-1 / dall-e-2)",
+  models: ["gpt-image-1", "dall-e-2"],
+  transport: { method: "POST", path: "/images/edits", contentType: "multipart/form-data" },
+  auth: { type: "bearer" },
+  request: {
+    model: "$.model",
+    prompt: "$.prompt",
+    image: { $file: { path: "$.image" } },
+    n: "$.n",
+    size: "$.size",
+    response_format: "$.responseFormat",
+  },
+  response: {
+    items: {
+      $from: "$.data",
+      $to: {
+        $ifPresent: [
+          { "$.url": { kind: "url", value: "$.url" } },
+          { "$.b64_json": { kind: "base64", value: "$.b64_json" } },
+        ],
+      },
+    },
+    errorCode: "$.error.code",
+    errorMessage: "$.error.message",
+  },
+  errors: [
+    { httpStatus: 400, status: 400, code: "bad_request" },
+    { httpStatus: 401, status: 502, code: "upstream_auth_failed" },
+    { httpStatus: 402, status: 402, code: "upstream_credit_exhausted" },
+    { httpStatus: 429, status: 429, code: "rate_limited" },
+    { when: { $eq: ["$.error.code", "content_policy_violation"] }, status: 400, code: "content_filter" },
+    { when: { $eq: ["$.error.code", "moderation_blocked"] }, status: 400, code: "content_filter" },
+  ],
+  limits: { maxN: 4, timeoutMs: 180_000 },
+  metadata: {
+    modes: ["image-to-image"],
+    edit_mode: "mask",
+    sizes: ["1024x1024", "1536x1024", "1024x1536"],
+    max_n: 4,
+    max_reference_images: 1,
+  },
+};
+
+/**
+ * OpenAI-compatible synchronous video generation. Providers that expose the
+ * gateway's OpenAI-shaped `/videos/generations` endpoint answer with a
+ * `data[]` array just like images.
+ */
+export const OPENAI_VIDEO_SPEC: MediaSpec = {
+  specVersion: 1,
+  capability: "video.generate",
+  displayName: "OpenAI-compatible video (synchronous)",
+  models: ["video-01"],
+  transport: { method: "POST", path: "/videos/generations", contentType: "application/json" },
+  auth: { type: "bearer" },
+  request: {
+    model: "$.model",
+    prompt: "$.prompt",
+    n: "$.n",
+    size: "$.size",
+    duration: "$.duration",
+  },
+  response: {
+    items: {
+      $from: "$.data",
+      $to: {
+        $ifPresent: [
+          { "$.url": { kind: "url", value: "$.url" } },
+          { "$.b64_json": { kind: "base64", value: "$.b64_json" } },
+        ],
+      },
+    },
+    taskId: "$.id",
+    errorCode: "$.error.code",
+    errorMessage: "$.error.message",
+  },
+  errors: [
+    { httpStatus: 400, status: 400, code: "bad_request" },
+    { httpStatus: 401, status: 502, code: "upstream_auth_failed" },
+    { httpStatus: 402, status: 402, code: "upstream_credit_exhausted" },
+    { httpStatus: 429, status: 429, code: "rate_limited" },
+  ],
+  limits: { maxN: 1, timeoutMs: 600_000 },
+  metadata: { modes: ["text-to-video"], sizes: ["1280x720", "1920x1080"] },
+};
+
 /** Template for vendors that answer with a task id you poll. */
 export const ASYNC_VIDEO_SPEC: MediaSpec = {
   specVersion: 1,
@@ -567,6 +709,50 @@ export const MEDIA_TEMPLATES: Record<
   string,
   { name: string; baseUrl: string; models: Record<string, unknown>; specs: MediaSpec[] }
 > = {
+  // The generic OpenAI-compatible protocols come first: they cover most
+  // vendors and are the templates people reach for most often.
+  "openai-images": {
+    name: "OpenAI Images（通用图片）",
+    baseUrl: "https://api.openai.com/v1",
+    models: {
+      "gpt-image-1": { upstreamId: "gpt-image-1", pricePerItem: 0, enabled: true },
+      "dall-e-3": { upstreamId: "dall-e-3", pricePerItem: 0, enabled: true },
+      "dall-e-2": { upstreamId: "dall-e-2", pricePerItem: 0, enabled: true },
+    },
+    specs: [OPENAI_IMAGE_SPEC],
+  },
+  "openai-images-edit": {
+    name: "OpenAI Images 编辑（通用）",
+    baseUrl: "https://api.openai.com/v1",
+    models: {
+      "gpt-image-1": { upstreamId: "gpt-image-1", pricePerItem: 0, enabled: true },
+      "dall-e-2": { upstreamId: "dall-e-2", pricePerItem: 0, enabled: true },
+    },
+    specs: [OPENAI_IMAGE_EDIT_SPEC],
+  },
+  "openai-audio": {
+    name: "OpenAI Audio（通用语音）",
+    baseUrl: "https://api.openai.com/v1",
+    models: {
+      "gpt-4o-mini-tts": { upstreamId: "gpt-4o-mini-tts", pricePerItem: 0, enabled: true },
+      "tts-1": { upstreamId: "tts-1", pricePerItem: 0, enabled: true },
+      "tts-1-hd": { upstreamId: "tts-1-hd", pricePerItem: 0, enabled: true },
+      "whisper-1": { upstreamId: "whisper-1", pricePerItem: 0, enabled: true },
+    },
+    specs: [OPENAI_TTS_SPEC, OPENAI_STT_SPEC, OPENAI_TRANSLATE_SPEC],
+  },
+  "openai-video": {
+    name: "OpenAI Videos（通用视频）",
+    baseUrl: "https://api.openai.com/v1",
+    models: { "video-01": { upstreamId: "video-01", pricePerItem: 0, enabled: true } },
+    specs: [OPENAI_VIDEO_SPEC],
+  },
+  "async-video": {
+    name: "通用异步视频（提交 + 轮询）",
+    baseUrl: "https://api.example.com",
+    models: { "video-01": { upstreamId: "video-01", pricePerItem: 0, enabled: true } },
+    specs: [ASYNC_VIDEO_SPEC],
+  },
   "minimax-image": {
     name: "MiniMax Image",
     baseUrl: "https://api.minimaxi.com",
@@ -596,20 +782,5 @@ export const MEDIA_TEMPLATES: Record<
       "asr-1.0": { upstreamId: "asr-1.0", pricePerItem: 0, enabled: true },
     },
     specs: [MINIMAX_TTS_SPEC, MINIMAX_STT_SPEC],
-  },
-  "openai-audio": {
-    name: "OpenAI Audio",
-    baseUrl: "https://api.openai.com",
-    models: {
-      "gpt-4o-mini-tts": { upstreamId: "gpt-4o-mini-tts", pricePerItem: 0, enabled: true },
-      "whisper-1": { upstreamId: "whisper-1", pricePerItem: 0, enabled: true },
-    },
-    specs: [OPENAI_TTS_SPEC, OPENAI_STT_SPEC, OPENAI_TRANSLATE_SPEC],
-  },
-  "async-video": {
-    name: "Async video vendor",
-    baseUrl: "https://api.example.com",
-    models: { "video-01": { upstreamId: "video-01", pricePerItem: 0, enabled: true } },
-    specs: [ASYNC_VIDEO_SPEC],
   },
 };

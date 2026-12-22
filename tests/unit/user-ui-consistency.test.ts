@@ -270,6 +270,14 @@ describe("assistant credential is discoverable and one click away", () => {
     "assistant",
     "AssistantSettingsPanel.tsx",
   );
+  const settingsNotice = read(
+    "src",
+    "app",
+    "(user)",
+    "dashboard",
+    "assistant",
+    "AssistantCredentialNotice.tsx",
+  );
   const panel = read("src", "lib", "assistant", "CredentialPanel.tsx");
 
   it("puts a dedicated enable callout at the top of the dashboard", () => {
@@ -347,7 +355,8 @@ describe("assistant credential is discoverable and one click away", () => {
     expect(panel).toContain("assistant.credential.viewKeyList");
     expect(panel).toContain('href="/dashboard#assistant-key"');
     expect(chat).toContain('href="/dashboard#assistant-key"');
-    expect(settings).toContain('href="/dashboard#assistant-key"');
+    expect(settings).toContain("<CredentialNotice");
+    expect(settingsNotice).toContain('href="/dashboard#assistant-key"');
     for (const [locale, text] of [
       ["zh-CN", DICTS["zh-CN"]["assistant.credential.testNeeds"]],
       ["zh-CN", DICTS["zh-CN"]["assistant.credential.chatBannerMissing"]],

@@ -15,6 +15,17 @@ import { z } from "zod";
 import { MEDIA_CAPABILITIES, type MediaCapability, type MediaSpec } from "../media/spec";
 import { MEDIA_TEMPLATES } from "../media/seeds";
 
+export const ASSISTANT_MEDIA_AUTH_MODES = ["account", "gateway", "key"] as const;
+export type AssistantMediaAuthMode = (typeof ASSISTANT_MEDIA_AUTH_MODES)[number];
+
+/** Capabilities the assistant's media tools can actually call. */
+export const ASSISTANT_MEDIA_CAPABILITIES = [
+  "image.generate",
+  "video.generate",
+  "audio.tts",
+  "audio.stt",
+] as const;
+
 export const AssistantMediaModelSchema = z.object({
   id: z.string().trim().min(1).max(80),
   /** Local display name; unique across the account's configured models. */
@@ -29,7 +40,9 @@ export type AssistantMediaModel = z.infer<typeof AssistantMediaModelSchema>;
 export const AssistantMediaProviderStoredSchema = z.object({
   id: z.string().trim().min(1).max(80),
   name: z.string().trim().min(1).max(120),
-  templateId: z.string().trim().min(1).max(80),
+  /** account: gateway account identity; gateway: sk-relay key; key: own vendor. */
+  authMode: z.enum(ASSISTANT_MEDIA_AUTH_MODES).default("key"),
+  templateId: z.string().trim().max(80).default(""),
   baseUrl: z.string().trim().max(500),
   encryptedApiKey: z.string().default(""),
   models: z.array(AssistantMediaModelSchema).max(200).default([]),
@@ -42,9 +55,11 @@ export type AssistantMediaProviderStored = z.infer<
 export const AssistantMediaProviderInputSchema = z.object({
   id: z.string().trim().min(1).max(80),
   name: z.string().trim().min(1).max(120),
-  templateId: z.string().trim().min(1).max(80),
-  baseUrl: z.string().trim().max(500),
-  /** Blank or omitted keeps the stored key when editing an existing provider. */
+  /** Omitted = key (the pre-existing shape). */
+  authMode: z.enum(ASSISTANT_MEDIA_AUTH_MODES).optional(),
+  templateId: z.string().trim().max(80).default(""),
+  baseUrl: z.string().trim().max(500).default(""),
+  /** Blank or omitted keeps the stored key when editing the same auth mode. */
   apiKey: z.string().max(500).optional(),
   models: z.array(AssistantMediaModelSchema).max(200).default([]),
 });
@@ -55,6 +70,7 @@ export type AssistantMediaProviderInput = z.infer<
 export interface AssistantMediaProviderPublic {
   id: string;
   name: string;
+  authMode: AssistantMediaAuthMode;
   templateId: string;
   baseUrl: string;
   hasApiKey: boolean;
@@ -162,22 +178,30 @@ export function mediaProvidersProblem(
   const ids = new Set<string>();
   const names = new Map<string, string>();
   for (const provider of providers) {
+    const authMode = provider.authMode ?? "key";
     if (ids.has(provider.id)) return `媒体服务商标识重复：${provider.id}`;
     ids.add(provider.id);
     if (!provider.name.trim()) return "媒体服务商名称不能为空。";
-    if (!isHttpUrl(provider.baseUrl)) {
-      return `媒体服务商「${provider.name}」的 Base URL 必须是 http(s) 地址。`;
+    let capabilities: Set<MediaCapability>;
+    if (authMode === "key") {
+      if (!isHttpUrl(provider.baseUrl)) {
+        return `媒体服务商「${provider.name}」的 Base URL 必须是 http(s) 地址。`;
+      }
+      if (!MEDIA_TEMPLATES[provider.templateId]) {
+        return `媒体服务商「${provider.name}」使用了未知的协议模板：${provider.templateId}`;
+      }
+      capabilities = new Set(templateCapabilities(provider.templateId));
+    } else {
+      capabilities = new Set<MediaCapability>(ASSISTANT_MEDIA_CAPABILITIES);
     }
-    if (!MEDIA_TEMPLATES[provider.templateId]) {
-      return `媒体服务商「${provider.name}」使用了未知的协议模板：${provider.templateId}`;
-    }
-    const capabilities = new Set(templateCapabilities(provider.templateId));
     if (provider.models.length === 0) {
       return `媒体服务商「${provider.name}」至少需要一个模型。`;
     }
     for (const model of provider.models) {
       if (!capabilities.has(model.capability)) {
-        return `模型「${model.name}」的能力 ${model.capability} 不在该服务商的协议模板里。`;
+        return authMode === "key"
+          ? `模型「${model.name}」的能力 ${model.capability} 不在该服务商的协议模板里。`
+          : `模型「${model.name}」的能力 ${model.capability} 不受助手支持。`;
       }
       const key = model.name.trim().toLowerCase();
       const existing = names.get(key);

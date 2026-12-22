@@ -77,8 +77,14 @@ describe("what=\"templates\": the template values, whole", () => {
     }>;
     expect(templates.length).toBeGreaterThan(0);
 
-    const spec = templates.flatMap((t) => t.specs).find((s) => s.capability === "audio.tts");
-    expect(spec, "no audio.tts template came back").toBeTruthy();
+    const spec = templates
+      .flatMap((t) => t.specs)
+      .find(
+        (s) =>
+          s.capability === "audio.tts" &&
+          Boolean((s.voices as { remote?: unknown } | undefined)?.remote),
+      );
+    expect(spec, "no audio.tts template with a remote voice listing came back").toBeTruthy();
     expect(spec!.voices, "the template has no voices block to copy").toBeTruthy();
 
     const remote = (spec!.voices as unknown as { remote: Record<string, never> }).remote;

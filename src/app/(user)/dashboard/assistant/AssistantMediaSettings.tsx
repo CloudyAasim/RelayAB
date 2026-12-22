@@ -7,24 +7,36 @@
  * and rename a model's local display name. The display name is what the
  * assistant calls the model with, so two providers serving the same upstream
  * model id stay distinguishable.
+ *
+ * Each provider can call the deployment through the account identity, call it
+ * with a gateway key, or talk directly to a vendor with a protocol template —
+ * the same three connection choices the assistant's text provider has.
  */
-import { useId } from "react";
+import { useId, useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { useT } from "@/components/i18n/I18nProvider";
-import { Trash2 } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useCredentialStore } from "@/lib/assistant/credential-store";
 import {
+  ASSISTANT_MEDIA_AUTH_MODES,
+  ASSISTANT_MEDIA_CAPABILITIES,
   assistantMediaTemplates,
   templateModels,
+  type AssistantMediaAuthMode,
   type AssistantMediaModel,
   type AssistantMediaProviderInput,
 } from "@/lib/assistant/media-config";
 import type { MediaCapability } from "@/lib/media/spec";
+import { CredentialNotice } from "./AssistantCredentialNotice";
 
 export interface MediaProviderDraft {
   id: string;
   name: string;
+  authMode: AssistantMediaAuthMode;
   templateId: string;
   baseUrl: string;
   apiKey: string;
@@ -32,7 +44,14 @@ export interface MediaProviderDraft {
   models: AssistantMediaModel[];
 }
 
+export interface GatewayMediaModelOption {
+  id: string;
+  capability: string;
+}
+
 const TEMPLATES = assistantMediaTemplates();
+const DEFAULT_TEMPLATE = TEMPLATES[0];
+const GATEWAY_CAPABILITIES = new Set<string>(ASSISTANT_MEDIA_CAPABILITIES);
 
 /** Make a display name unique against every model already on the form. */
 function uniqueModelName(base: string, used: Set<string>): string {
@@ -59,39 +78,117 @@ function newProviderId(): string {
   return `mp-${raw.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 48)}`;
 }
 
+function uniqueRowId(prefix: string): string {
+  return `${prefix}-${Math.random().toString(36).slice(2, 9)}`;
+}
+
+function templateModelsFor(
+  templateId: string,
+  providerName: string,
+  used: Set<string>,
+  includeProviderName: boolean,
+): AssistantMediaModel[] {
+  return templateModels(templateId).map((model) => {
+    const base = includeProviderName
+      ? `${model.upstreamId} (${providerName || templateId})`
+      : model.upstreamId;
+    const name = uniqueModelName(base, used);
+    used.add(name.toLowerCase());
+    return {
+      id: uniqueRowId(model.upstreamId),
+      name,
+      upstreamId: model.upstreamId,
+      capability: model.capability,
+      enabled: true,
+    };
+  });
+}
+
+function gatewayModelsFor(
+  providerName: string,
+  gatewayMediaModels: readonly GatewayMediaModelOption[],
+  used: Set<string>,
+): AssistantMediaModel[] {
+  const rows = gatewayMediaModels
+    .filter((model) => GATEWAY_CAPABILITIES.has(model.capability))
+    .map((model) => {
+      const name = uniqueModelName(model.id, used);
+      used.add(name.toLowerCase());
+      return {
+        id: uniqueRowId(model.id),
+        name,
+        upstreamId: model.id,
+        capability: model.capability as MediaCapability,
+        enabled: true,
+      };
+    });
+  if (rows.length > 0) return rows;
+  const name = uniqueModelName(providerName || "model", used);
+  return [
+    {
+      id: uniqueRowId("gateway"),
+      name,
+      upstreamId: "",
+      capability: "image.generate",
+      enabled: true,
+    },
+  ];
+}
+
 export function MediaProvidersEditor({
   value,
   onChange,
+  gatewayMediaModels = [],
 }: {
   value: MediaProviderDraft[];
   onChange: (next: MediaProviderDraft[]) => void;
+  /** Models the deployment's gateway currently serves, offered to gateway modes. */
+  gatewayMediaModels?: GatewayMediaModelOption[];
 }) {
   const t = useT();
+  const router = useRouter();
   const baseId = useId();
+  const {
+    data: credentialState,
+    loaded: credentialLoaded,
+    busy: credentialBusy,
+    mutate: mutateCredential,
+  } = useCredentialStore();
+  const accountUsable = Boolean(
+    credentialState?.created && credentialState?.enabled,
+  );
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 
-  const defaults = TEMPLATES[0];
+  function activateCredential(action: "create" | "enable") {
+    void mutateCredential?.(action).then((ok) => {
+      if (ok) router.refresh();
+    });
+  }
+
+  function toggleProvider(id: string) {
+    setExpanded((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   function addProvider() {
-    if (!defaults) return;
+    if (!DEFAULT_TEMPLATE) return;
     const used = usedModelNames(value);
-    const providerName = defaults.name;
+    const id = newProviderId();
     const provider: MediaProviderDraft = {
-      id: newProviderId(),
-      name: providerName,
-      templateId: defaults.id,
-      baseUrl: defaults.baseUrl,
+      id,
+      name: DEFAULT_TEMPLATE.name,
+      authMode: "key",
+      templateId: DEFAULT_TEMPLATE.id,
+      baseUrl: DEFAULT_TEMPLATE.baseUrl,
       apiKey: "",
       hasApiKey: false,
-      models: templateModels(defaults.id).map((model) => ({
-        id: `${model.upstreamId}-${Math.random().toString(36).slice(2, 7)}`,
-        name: uniqueModelName(model.upstreamId, used),
-        upstreamId: model.upstreamId,
-        capability: model.capability,
-        enabled: true,
-      })),
+      models: templateModelsFor(DEFAULT_TEMPLATE.id, DEFAULT_TEMPLATE.name, used, false),
     };
-    value.forEach((p) => p.models.forEach((m) => used.add(m.name.trim().toLowerCase())));
-    provider.models.forEach((m) => used.add(m.name.trim().toLowerCase()));
+    setExpanded((current) => new Set(current).add(id));
     onChange([...value, provider]);
   }
 
@@ -103,18 +200,37 @@ export function MediaProvidersEditor({
     const template = TEMPLATES.find((entry) => entry.id === templateId);
     if (!template) return;
     const used = usedModelNames(value.filter((entry) => entry.id !== provider.id));
-    const models = templateModels(templateId).map((model) => ({
-      id: `${model.upstreamId}-${Math.random().toString(36).slice(2, 7)}`,
-      name: uniqueModelName(`${model.upstreamId} (${provider.name})`, used),
-      upstreamId: model.upstreamId,
-      capability: model.capability,
-      enabled: true,
-    }));
     updateProvider(provider.id, {
       templateId,
       baseUrl: template.baseUrl,
-      models,
+      models: templateModelsFor(templateId, provider.name, used, true),
     });
+  }
+
+  function changeAuthMode(provider: MediaProviderDraft, authMode: AssistantMediaAuthMode) {
+    if (authMode === provider.authMode) return;
+    const used = usedModelNames(value.filter((entry) => entry.id !== provider.id));
+    const patch: Partial<MediaProviderDraft> = {
+      authMode,
+      // The stored key belongs to the connection it was typed for; never carry
+      // a vendor key over into the gateway-key field (or the reverse).
+      apiKey: "",
+      hasApiKey: false,
+    };
+    if (authMode === "key" && provider.authMode !== "key") {
+      const template =
+        TEMPLATES.find((entry) => entry.id === provider.templateId) ?? DEFAULT_TEMPLATE;
+      if (template) {
+        patch.templateId = template.id;
+        patch.baseUrl = template.baseUrl;
+        patch.models = templateModelsFor(template.id, provider.name, used, true);
+      }
+    } else if (authMode !== "key" && provider.authMode === "key") {
+      patch.templateId = "";
+      patch.baseUrl = "";
+      patch.models = gatewayModelsFor(provider.name, gatewayMediaModels, used);
+    }
+    updateProvider(provider.id, patch);
   }
 
   function updateModel(providerId: string, modelId: string, patch: Partial<AssistantMediaModel>) {
@@ -133,15 +249,17 @@ export function MediaProvidersEditor({
   }
 
   function addModel(provider: MediaProviderDraft) {
-    const template = TEMPLATES.find((entry) => entry.id === provider.templateId);
-    const capability = template?.capabilities[0] ?? ("image.generate" as MediaCapability);
+    const capabilities =
+      provider.authMode === "key"
+        ? (TEMPLATES.find((entry) => entry.id === provider.templateId)?.capabilities ?? [])
+        : [...ASSISTANT_MEDIA_CAPABILITIES];
+    const capability = capabilities[0] ?? ("image.generate" as MediaCapability);
     const used = usedModelNames(value);
-    const id = `custom-${Math.random().toString(36).slice(2, 9)}`;
     updateProvider(provider.id, {
       models: [
         ...provider.models,
         {
-          id,
+          id: uniqueRowId("custom"),
           name: uniqueModelName("new-model", used),
           upstreamId: "",
           capability,
@@ -157,9 +275,16 @@ export function MediaProvidersEditor({
     });
   }
 
+  function authModeLabel(mode: AssistantMediaAuthMode): string {
+    return mode === "account"
+      ? t("assistant.settings.wayAccount")
+      : mode === "gateway"
+        ? t("assistant.settings.wayGateway")
+        : t("assistant.settings.wayOther");
+  }
+
   return (
-    <fieldset className="space-y-2.5 border-t border-border pt-3">
-      <legend className="text-sm font-medium">{t("assistant.settings.media.title")}</legend>
+    <div className="space-y-2.5">
       <p className="text-xs text-muted-foreground">{t("assistant.settings.media.desc")}</p>
 
       {value.length === 0 && (
@@ -169,150 +294,299 @@ export function MediaProvidersEditor({
       )}
 
       {value.map((provider) => {
+        const isOpen = expanded.has(provider.id);
         const template = TEMPLATES.find((entry) => entry.id === provider.templateId);
-        const capabilities = template?.capabilities ?? [];
+        const capabilities =
+          provider.authMode === "key"
+            ? (template?.capabilities ?? [])
+            : [...ASSISTANT_MEDIA_CAPABILITIES];
+        const enabledCount = provider.models.filter((model) => model.enabled).length;
+        const summary = [
+          authModeLabel(provider.authMode),
+          t("assistant.settings.media.modelCount", { n: provider.models.length }),
+          ...(provider.authMode === "key" && template ? [template.name] : []),
+          ...(provider.models.length > 0 && enabledCount !== provider.models.length
+            ? [
+                t("assistant.settings.media.enabledCount", {
+                  enabled: enabledCount,
+                  total: provider.models.length,
+                }),
+              ]
+            : []),
+        ].join(" · ");
+
         return (
-          <div key={provider.id} className="space-y-2.5 rounded-md border border-border p-2.5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-                {provider.name || t("assistant.settings.media.provider")}
-              </p>
+          <div key={provider.id} className="rounded-md border border-border">
+            <div className="flex items-center gap-1 px-2 py-1.5">
+              <button
+                type="button"
+                onClick={() => toggleProvider(provider.id)}
+                aria-expanded={isOpen}
+                aria-label={t("assistant.settings.media.toggleProvider")}
+                title={t("assistant.settings.media.toggleProvider")}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-1 text-left transition-colors hover:bg-muted/40"
+              >
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+                    !isOpen && "-rotate-90",
+                  )}
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {provider.name || t("assistant.settings.media.provider")}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    {summary}
+                  </span>
+                </span>
+              </button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 px-2 text-muted-foreground hover:text-destructive"
-                onClick={() => onChange(value.filter((entry) => entry.id !== provider.id))}
+                className="h-7 shrink-0 px-2 text-muted-foreground hover:text-destructive"
+                onClick={() => {
+                  setExpanded((current) => {
+                    const next = new Set(current);
+                    next.delete(provider.id);
+                    return next;
+                  });
+                  onChange(value.filter((entry) => entry.id !== provider.id));
+                }}
                 title={t("assistant.settings.media.removeProvider")}
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </Button>
             </div>
 
-            <Input
-              id={`${baseId}-${provider.id}-name`}
-              label={t("assistant.settings.media.providerName")}
-              value={provider.name}
-              onChange={(e) => updateProvider(provider.id, { name: e.target.value })}
-            />
-            <Select
-              id={`${baseId}-${provider.id}-template`}
-              label={t("assistant.settings.media.template")}
-              value={provider.templateId}
-              onChange={(e) => changeTemplate(provider, e.target.value)}
+            <div
+              hidden={!isOpen}
+              className="space-y-2.5 border-t border-border p-2.5"
             >
-              {TEMPLATES.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.name}
-                </option>
-              ))}
-            </Select>
-            <Input
-              id={`${baseId}-${provider.id}-base`}
-              label={t("assistant.settings.media.baseUrl")}
-              value={provider.baseUrl}
-              placeholder="https://api.example.com"
-              onChange={(e) => updateProvider(provider.id, { baseUrl: e.target.value })}
-            />
-            <Input
-              id={`${baseId}-${provider.id}-key`}
-              label={t("assistant.settings.media.apiKey")}
-              type="password"
-              autoComplete="off"
-              value={provider.apiKey}
-              placeholder={
-                provider.hasApiKey
-                  ? t("assistant.settings.media.keyStored")
-                  : "sk-..."
-              }
-              onChange={(e) => updateProvider(provider.id, { apiKey: e.target.value })}
-            />
+              <Input
+                id={`${baseId}-${provider.id}-name`}
+                label={t("assistant.settings.media.providerName")}
+                value={provider.name}
+                onChange={(e) => updateProvider(provider.id, { name: e.target.value })}
+              />
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  {t("assistant.settings.media.models")}
-                </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  onClick={() => addModel(provider)}
-                >
-                  {t("assistant.settings.media.addModel")}
-                </Button>
-              </div>
-              {provider.models.map((model) => (
-                <div
-                  key={model.id}
-                  className="space-y-1.5 rounded-md border border-border/70 bg-muted/20 p-2"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={model.enabled}
-                        onChange={(e) =>
-                          updateModel(provider.id, model.id, { enabled: e.target.checked })
-                        }
-                        className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
-                      />
-                      <span className="truncate font-mono" title={model.upstreamId}>
-                        {model.upstreamId || t("assistant.settings.media.newUpstreamId")}
-                      </span>
-                    </label>
-                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                      {model.capability}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeModel(provider, model.id)}
-                      aria-label={t("assistant.settings.media.removeModel")}
-                      title={t("assistant.settings.media.removeModel")}
-                      className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <Input
-                      className="h-8 text-xs"
-                      aria-label={t("assistant.settings.media.localName")}
-                      placeholder={t("assistant.settings.media.localName")}
-                      value={model.name}
-                      onChange={(e) =>
-                        updateModel(provider.id, model.id, { name: e.target.value })
-                      }
-                    />
-                    <Input
-                      className="h-8 font-mono text-xs"
-                      aria-label={t("assistant.settings.media.upstreamId")}
-                      placeholder="upstream-model"
-                      value={model.upstreamId}
-                      onChange={(e) =>
-                        updateModel(provider.id, model.id, { upstreamId: e.target.value })
-                      }
-                    />
-                  </div>
-                  <Select
-                    className="h-8 text-xs"
-                    aria-label={t("assistant.settings.media.capability")}
-                    value={model.capability}
-                    onChange={(e) =>
-                      updateModel(provider.id, model.id, {
-                        capability: e.target.value as MediaCapability,
-                      })
+              <Select
+                id={`${baseId}-${provider.id}-auth`}
+                label={t("assistant.settings.media.authMode")}
+                labelHint={
+                  <>
+                    <span className="block">{t("assistant.settings.wayAccountHint")}</span>
+                    <span className="mt-1 block">{t("assistant.settings.wayGatewayHint")}</span>
+                    <span className="mt-1 block">{t("assistant.settings.wayKeyHint")}</span>
+                  </>
+                }
+                value={provider.authMode}
+                onChange={(e) =>
+                  changeAuthMode(provider, e.target.value as AssistantMediaAuthMode)
+                }
+              >
+                {ASSISTANT_MEDIA_AUTH_MODES.map((mode) => (
+                  <option key={mode} value={mode}>
+                    {authModeLabel(mode)}
+                  </option>
+                ))}
+              </Select>
+
+              {provider.authMode === "account" ? (
+                accountUsable ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t("assistant.settings.wayAccountHint")}
+                  </p>
+                ) : (
+                  <CredentialNotice
+                    loading={!credentialLoaded}
+                    text={t("assistant.settings.wayAccountOff")}
+                    onCreate={
+                      credentialLoaded &&
+                      !credentialState?.created &&
+                      !credentialBusy
+                        ? () => activateCredential("create")
+                        : undefined
                     }
+                    onEnable={
+                      credentialLoaded &&
+                      credentialState?.created &&
+                      !credentialState?.enabled &&
+                      !credentialBusy
+                        ? () => activateCredential("enable")
+                        : undefined
+                    }
+                  />
+                )
+              ) : provider.authMode === "gateway" ? (
+                <Input
+                  id={`${baseId}-${provider.id}-gateway-key`}
+                  label={t("assistant.settings.media.gatewayKey")}
+                  labelHint={t("assistant.settings.wayGatewayHint")}
+                  type="password"
+                  autoComplete="off"
+                  value={provider.apiKey}
+                  placeholder={
+                    provider.hasApiKey
+                      ? t("assistant.settings.media.keyStored")
+                      : "sk-relay-..."
+                  }
+                  onChange={(e) =>
+                    updateProvider(provider.id, { apiKey: e.target.value })
+                  }
+                />
+              ) : (
+                <>
+                  <Select
+                    id={`${baseId}-${provider.id}-template`}
+                    label={t("assistant.settings.media.template")}
+                    value={provider.templateId}
+                    onChange={(e) => changeTemplate(provider, e.target.value)}
                   >
-                    {capabilities.map((capability) => (
-                      <option key={capability} value={capability}>
-                        {capability}
+                    {TEMPLATES.map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.name}
                       </option>
                     ))}
                   </Select>
+                  <Input
+                    id={`${baseId}-${provider.id}-base`}
+                    label={t("assistant.settings.media.baseUrl")}
+                    value={provider.baseUrl}
+                    placeholder="https://api.example.com/v1"
+                    onChange={(e) =>
+                      updateProvider(provider.id, { baseUrl: e.target.value })
+                    }
+                  />
+                  <Input
+                    id={`${baseId}-${provider.id}-key`}
+                    label={t("assistant.settings.media.apiKey")}
+                    type="password"
+                    autoComplete="off"
+                    value={provider.apiKey}
+                    placeholder={
+                      provider.hasApiKey
+                        ? t("assistant.settings.media.keyStored")
+                        : "sk-..."
+                    }
+                    onChange={(e) =>
+                      updateProvider(provider.id, { apiKey: e.target.value })
+                    }
+                  />
+                </>
+              )}
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {t("assistant.settings.media.models")}
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => addModel(provider)}
+                  >
+                    {t("assistant.settings.media.addModel")}
+                  </Button>
                 </div>
-              ))}
+                {provider.authMode !== "key" && (
+                  <p className="text-xs text-muted-foreground">
+                    {t("assistant.settings.media.gatewayModelsHint")}
+                  </p>
+                )}
+                {provider.models.map((model) => {
+                  const listId = `${baseId}-${provider.id}-${model.id}-gateway-models`;
+                  const suggestions = gatewayMediaModels.filter(
+                    (entry) => entry.capability === model.capability,
+                  );
+                  return (
+                    <div
+                      key={model.id}
+                      className="space-y-1.5 rounded-md border border-border/70 bg-muted/20 p-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-foreground">
+                          <input
+                            type="checkbox"
+                            checked={model.enabled}
+                            onChange={(e) =>
+                              updateModel(provider.id, model.id, {
+                                enabled: e.target.checked,
+                              })
+                            }
+                            className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+                          />
+                          <span className="truncate font-mono" title={model.upstreamId}>
+                            {model.upstreamId ||
+                              t("assistant.settings.media.newUpstreamId")}
+                          </span>
+                        </label>
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                          {model.capability}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeModel(provider, model.id)}
+                          aria-label={t("assistant.settings.media.removeModel")}
+                          title={t("assistant.settings.media.removeModel")}
+                          className="shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <Input
+                          className="h-8 text-xs"
+                          aria-label={t("assistant.settings.media.localName")}
+                          placeholder={t("assistant.settings.media.localName")}
+                          value={model.name}
+                          onChange={(e) =>
+                            updateModel(provider.id, model.id, { name: e.target.value })
+                          }
+                        />
+                        <Input
+                          className="h-8 font-mono text-xs"
+                          aria-label={t("assistant.settings.media.upstreamId")}
+                          placeholder="upstream-model"
+                          list={provider.authMode === "key" ? undefined : listId}
+                          value={model.upstreamId}
+                          onChange={(e) =>
+                            updateModel(provider.id, model.id, {
+                              upstreamId: e.target.value,
+                            })
+                          }
+                        />
+                        {provider.authMode !== "key" && (
+                          <datalist id={listId}>
+                            {suggestions.map((entry) => (
+                              <option key={entry.id} value={entry.id} />
+                            ))}
+                          </datalist>
+                        )}
+                      </div>
+                      <Select
+                        className="h-8 text-xs"
+                        aria-label={t("assistant.settings.media.capability")}
+                        value={model.capability}
+                        onChange={(e) =>
+                          updateModel(provider.id, model.id, {
+                            capability: e.target.value as MediaCapability,
+                          })
+                        }
+                      >
+                        {capabilities.map((capability) => (
+                          <option key={capability} value={capability}>
+                            {capability}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         );
@@ -321,14 +595,17 @@ export function MediaProvidersEditor({
       <Button type="button" variant="outline" size="sm" onClick={addProvider}>
         {t("assistant.settings.media.addProvider")}
       </Button>
-    </fieldset>
+    </div>
   );
 }
 
-export function mediaProvidersPayload(providers: readonly MediaProviderDraft[]): AssistantMediaProviderInput[] {
+export function mediaProvidersPayload(
+  providers: readonly MediaProviderDraft[],
+): AssistantMediaProviderInput[] {
   return providers.map((provider) => ({
     id: provider.id,
     name: provider.name.trim(),
+    authMode: provider.authMode,
     templateId: provider.templateId,
     baseUrl: provider.baseUrl.trim(),
     ...(provider.apiKey.trim() ? { apiKey: provider.apiKey.trim() } : {}),

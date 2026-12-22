@@ -363,11 +363,13 @@ export async function PUT(req: Request): Promise<Response> {
         { status: 400 },
       );
     }
-    const existingKeys = new Map(
-      (existing?.mediaProviders ?? []).map((provider) => [provider.id, provider.encryptedApiKey]),
+    const existingById = new Map(
+      (existing?.mediaProviders ?? []).map((provider) => [provider.id, provider]),
     );
     for (const provider of data.mediaProviders) {
-      if (isPrivateSearchAddress(provider.baseUrl)) {
+      const authMode = provider.authMode ?? "key";
+      if (authMode === "account") continue;
+      if (authMode === "key" && isPrivateSearchAddress(provider.baseUrl)) {
         return NextResponse.json(
           {
             ok: false,
@@ -379,15 +381,20 @@ export async function PUT(req: Request): Promise<Response> {
           { status: 400 },
         );
       }
+      const previous = existingById.get(provider.id);
       const hasKey =
-        Boolean(provider.apiKey?.trim()) || Boolean(existingKeys.get(provider.id));
+        Boolean(provider.apiKey?.trim()) ||
+        Boolean(previous && previous.authMode === authMode && previous.encryptedApiKey);
       if (!hasKey) {
         return NextResponse.json(
           {
             ok: false,
             error: {
               code: "media_key_missing",
-              message: `媒体服务商「${provider.name}」需要填写 API 密钥。`,
+              message:
+                authMode === "gateway"
+                  ? `媒体服务商「${provider.name}」需要填写网关密钥（sk-relay）。`
+                  : `媒体服务商「${provider.name}」需要填写 API 密钥。`,
             },
           },
           { status: 400 },

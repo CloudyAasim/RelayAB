@@ -58,8 +58,7 @@ export function RealtimeSettingsFields({
   const deploymentMode = value.mode !== "custom";
 
   return (
-    <fieldset className="space-y-2.5 border-t border-border pt-3">
-      <legend className="text-sm font-medium">{t("assistant.settings.realtime.title")}</legend>
+    <div className="space-y-2.5">
       <p className="text-xs text-muted-foreground">{t("assistant.settings.realtime.desc")}</p>
 
       <Select
@@ -134,6 +133,6 @@ export function RealtimeSettingsFields({
         value={value.voice}
         onChange={(e) => patch({ voice: e.target.value })}
       />
-    </fieldset>
+    </div>
   );
 }

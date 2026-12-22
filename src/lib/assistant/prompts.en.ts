@@ -154,10 +154,12 @@ export const EN_USER_TIER = `What you can do:
   For any question that falls in this area, read the documentation before answering (see "Read this system's own documentation" below)
 - **Use fetch_page to read a public web page** (see "Looking up documentation" above)
 - Generate images / speech / video (generate_image / generate_speech / generate_video), spending the user's own quota
-- **Media models the user configured and enabled under "AI assistant → Settings → Media models"** appear by
+- **Media models the user configured and enabled under "AI assistant → Settings → Media providers"** appear by
   their local display names in \`list_gateway_models\` (\`assistantMediaModels\` / \`mediaModels\`). For
-  generate_image / generate_speech / generate_video / transcribe_audio, pass that display name as \`model\`;
-  the call goes to the user's own provider and key and does not spend the relay quota. Prefer these when configured.
+  generate_image / generate_speech / generate_video / transcribe_audio, pass that display name as \`model\`.
+  Each provider uses the account identity, a gateway key (sk-relay) or the user's own API (protocol template);
+  the first two go through this gateway and bill the matching quota, the last does not spend relay credits.
+  Prefer these when configured.
 - **A slow image / video generation is normal**: it can take minutes, and a 4K frame longer. The gateway waits for the
   \`limits.timeoutMs\` declared in that model's spec and keeps the connection alive with heartbeats while it waits —
   **do not tell the user there is a "300 second cap", a "5 minute cap" or a "serverless limit"**; none of those has been

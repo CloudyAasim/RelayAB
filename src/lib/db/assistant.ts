@@ -158,23 +158,35 @@ function mergeMediaProviders(
 ): AssistantMediaProviderStored[] {
   if (input === undefined) return existing ?? [];
   const existingById = new Map((existing ?? []).map((p) => [p.id, p]));
-  return input.map((provider) => ({
-    id: provider.id.trim(),
-    name: provider.name.trim(),
-    templateId: provider.templateId.trim(),
-    baseUrl: provider.baseUrl.trim(),
-    encryptedApiKey:
-      provider.apiKey && provider.apiKey.trim()
-        ? encryptSecret(provider.apiKey.trim())
-        : (existingById.get(provider.id)?.encryptedApiKey ?? ""),
-    models: provider.models.map((model) => ({
-      id: model.id.trim(),
-      name: model.name.trim(),
-      upstreamId: model.upstreamId.trim(),
-      capability: model.capability,
-      enabled: model.enabled,
-    })),
-  }));
+  return input.map((provider) => {
+    const previous = existingById.get(provider.id);
+    const authMode = provider.authMode ?? previous?.authMode ?? "key";
+    // A key belongs to the mode it was entered for; switching a provider from
+    // a vendor key to a gateway key must not silently reuse the vendor secret.
+    const encryptedApiKey =
+      authMode === "account"
+        ? ""
+        : provider.apiKey && provider.apiKey.trim()
+          ? encryptSecret(provider.apiKey.trim())
+          : previous?.authMode === authMode
+            ? (previous.encryptedApiKey ?? "")
+            : "";
+    return {
+      id: provider.id.trim(),
+      name: provider.name.trim(),
+      authMode,
+      templateId: provider.templateId.trim(),
+      baseUrl: provider.baseUrl.trim(),
+      encryptedApiKey,
+      models: provider.models.map((model) => ({
+        id: model.id.trim(),
+        name: model.name.trim(),
+        upstreamId: model.upstreamId.trim(),
+        capability: model.capability,
+        enabled: model.enabled,
+      })),
+    };
+  });
 }
 
 function mergeRealtime(

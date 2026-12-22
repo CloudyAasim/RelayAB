@@ -109,6 +109,9 @@ export default async function AssistantPage() {
   const suggestedModels = catalog.models
     .filter((m) => m.kind === "chat")
     .map((m) => m.id);
+  const gatewayMediaModels = catalog.models
+    .filter((m) => m.kind === "media")
+    .map((m) => ({ id: m.id, capability: m.capability ?? "" }));
 
   /**
    * One answer, computed here, for everything on the page.
@@ -185,6 +188,7 @@ export default async function AssistantPage() {
               accountModels={suggestedModels}
               accountFacts={accountFacts}
               publicUrl={publicUrl}
+              gatewayMediaModels={gatewayMediaModels}
                   webSearch={{
                 available: webSearchAvailable,
                 defaultOn: webSearchDefault,

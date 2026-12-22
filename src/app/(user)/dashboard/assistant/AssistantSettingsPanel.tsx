@@ -24,7 +24,7 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { InfoHint } from "@/components/ui/InfoHint";
@@ -36,8 +36,10 @@ import { cn } from "@/lib/utils";
 import {
   MediaProvidersEditor,
   mediaProvidersPayload,
+  type GatewayMediaModelOption,
   type MediaProviderDraft,
 } from "./AssistantMediaSettings";
+import { CredentialNotice } from "./AssistantCredentialNotice";
 import {
   RealtimeSettingsFields,
   realtimePayload,
@@ -167,6 +169,7 @@ function mediaDraftsFromPublic(providers: AssistantMediaProviderPublic[] | undef
   return (providers ?? []).map((provider) => ({
     id: provider.id,
     name: provider.name,
+    authMode: provider.authMode ?? "key",
     templateId: provider.templateId,
     baseUrl: provider.baseUrl,
     apiKey: "",
@@ -238,52 +241,56 @@ export interface WebSearchSettings {
   defaultServiceId: string | null;
 }
 
+type SettingsGroupKey = "text" | "media" | "realtime" | "search";
+
 /**
- * The notice that says "this needs the account identity, and here is where you
- * turn it on".
- *
- * Two places raise it — the call mode at the top of this panel, and the
- * deployment's search service further down — and they used to look like two
- * different things. One was a bordered amber box with a link to the place that
- * fixes it; the other was a line of amber text with no box and no link, and it
- * pointed at a block that does not exist ("below, in the assistant
- * credentials" — the credential is created on the *settings* page, under
- * "AI 助手权限").
- *
- * The same fact in two costumes reads as two different problems, and the one
- * without a link reads as a dead end. So it is one component now, and the two
- * call sites cannot drift apart again.
+ * One folded group of the settings form. The body stays mounted while closed
+ * so form state and server-rendered fields survive a collapse.
  */
-function CredentialNotice({
-  text,
-  loading,
-  onEnable,
-  onCreate,
+function SettingsGroup({
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
 }: {
-  text: string;
-  loading: boolean;
-  /** When the credential exists but is switched off, unlock it here. */
-  onEnable?: () => void;
-  /** When no credential exists yet, create (and switch on) it here. */
-  onCreate?: () => void;
+  title: string;
+  summary?: string;
+  open: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
 }) {
-  const t = useT();
+  const contentId = useId();
   return (
-    <p className="mt-1.5 space-y-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-300">
-      <span className="block">{loading ? t("assistant.settings.wayAccountLoading") : text}</span>
-      {!loading && (
-        <span className="flex flex-wrap items-center gap-2">
-          {(onCreate || onEnable) && (
-            <Button type="button" size="sm" onClick={onCreate ?? onEnable}>
-              {onCreate ? t("assistant.credential.create") : t("assistant.credential.enableNow")}
-            </Button>
+    <section className="rounded-md border border-border">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls={contentId}
+        className="flex w-full items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-muted/40"
+      >
+        <ChevronDown
+          className={cn(
+            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
+            !open && "-rotate-90",
           )}
-          <Link href="/dashboard#assistant-key" className="underline underline-offset-2">
-            {t("assistant.settings.wayAccountGo")}
-          </Link>
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-foreground">{title}</span>
+          {summary ? (
+            <span className="mt-0.5 block truncate text-xs text-muted-foreground">{summary}</span>
+          ) : null}
         </span>
-      )}
-    </p>
+      </button>
+      <div
+        id={contentId}
+        hidden={!open}
+        className="space-y-3 border-t border-border p-3"
+      >
+        {children}
+      </div>
+    </section>
   );
 }
 
@@ -293,6 +300,7 @@ export function AssistantSettingsPanel({
   accountModels = [],
   accountFacts = {},
   publicUrl = "",
+  gatewayMediaModels = [],
   webSearch = {
     available: false,
     defaultOn: true,
@@ -332,6 +340,8 @@ export function AssistantSettingsPanel({
   accountFacts?: Record<string, AssistantModelFacts>;
   /** This deployment's own base URL, for the 服务密钥 path. */
   publicUrl?: string;
+  /** Media models the deployment currently serves, for gateway media providers. */
+  gatewayMediaModels?: GatewayMediaModelOption[];
 }) {
   const t = useT();
   const router = useRouter();
@@ -514,6 +524,19 @@ export function AssistantSettingsPanel({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   /** Advanced request settings start folded; a validation failure opens them. */
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  /** The four top-level groups all start folded. */
+  const [openGroups, setOpenGroups] = useState<Record<SettingsGroupKey, boolean>>({
+    text: false,
+    media: false,
+    realtime: false,
+    search: false,
+  });
+  function setGroupOpen(key: SettingsGroupKey, open: boolean) {
+    setOpenGroups((current) => ({ ...current, [key]: open }));
+  }
+  function openGroup(key: SettingsGroupKey) {
+    setOpenGroups((current) => ({ ...current, [key]: true }));
+  }
 
   /**
    * What the upstream last said it serves, as suggestions for the model field.
@@ -840,12 +863,14 @@ export function AssistantSettingsPanel({
   async function save() {
     const headers = parseAdvancedJson(extraHeadersJson, "headers");
     if (!headers.ok) {
+      openGroup("text");
       setAdvancedOpen(true);
       setMessage({ ok: false, text: headers.text });
       return;
     }
     const params = parseAdvancedJson(extraParamsJson, "params");
     if (!params.ok) {
+      openGroup("text");
       setAdvancedOpen(true);
       setMessage({ ok: false, text: params.text });
       return;
@@ -878,6 +903,11 @@ export function AssistantSettingsPanel({
         // on the server, so a refresh is what makes them move.
         router.refresh();
       } else {
+        const code = json?.error?.code ?? "";
+        if (code.includes("media")) openGroup("media");
+        else if (code.includes("realtime")) openGroup("realtime");
+        else if (code.includes("search")) openGroup("search");
+        else openGroup("text");
         setMessage({
           ok: false,
           text: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
@@ -937,16 +967,53 @@ export function AssistantSettingsPanel({
     setMaxOutputTokens(known.maxOutputTokens);
   }
 
+  const modeLabel =
+    mode === "account"
+      ? t("assistant.settings.wayAccount")
+      : mode === "gateway"
+        ? t("assistant.settings.wayGateway")
+        : t("assistant.settings.wayOther");
+  const textModel = (mode === "account" ? accountModel : model).trim();
+  const textSummary = textModel
+    ? `${modeLabel} · ${textModel}`
+    : t("assistant.settings.group.notConfigured");
+  const enabledMediaModels = mediaProviders.reduce(
+    (sum, provider) => sum + provider.models.filter((entry) => entry.enabled).length,
+    0,
+  );
+  const mediaSummary =
+    mediaProviders.length > 0
+      ? t("assistant.settings.group.mediaSummary", {
+          providers: mediaProviders.length,
+          models: enabledMediaModels,
+        })
+      : t("assistant.settings.group.notConfigured");
+  const realtimeModeLabel =
+    realtime.mode === "account"
+      ? t("assistant.settings.wayAccount")
+      : realtime.mode === "gateway"
+        ? t("assistant.settings.wayGateway")
+        : t("assistant.settings.wayOther");
+  const realtimeSummary = realtime.model.trim()
+    ? `${realtimeModeLabel} · ${realtime.model.trim()}`
+    : t("assistant.settings.group.notConfigured");
+  const searchSummary = t(
+    webSearchDefault
+      ? "assistant.settings.group.searchOn"
+      : "assistant.settings.group.searchOff",
+    { n: webSearchLimit },
+  );
+
   return (
     // No Card wrapper: this lives inside a drawer that already has a title and
     // a description, so a card around it would just be a box in a box.
     <div className="space-y-4">
-      {/*
-        The one decision that changes what the fields below mean. Two equal
-        halves rather than a list of radio rows: at 384px a full-width row per
-        option puts three lines of prose between the reader and the two fields
-        that matter, and the prose is the same on both sides.
-      */}
+      <SettingsGroup
+        title={t("assistant.settings.group.text")}
+        summary={textSummary}
+        open={openGroups.text}
+        onToggle={() => setGroupOpen("text", !openGroups.text)}
+      >
       <Select
         label={t("assistant.settings.wayTitle")}
         labelHint={
@@ -1331,16 +1398,134 @@ export function AssistantSettingsPanel({
         )}
       </fieldset>
 
-      <MediaProvidersEditor value={mediaProviders} onChange={setMediaProviders} />
+      <details
+        open={advancedOpen}
+        onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
+        className="border-t border-border pt-3"
+      >
+        <summary className="cursor-pointer text-sm font-medium text-foreground">
+          {t("assistant.settings.requestAdvanced")}
+        </summary>
+        <div className="space-y-3 pt-3">
+        <div className="space-y-1.5">
+          <label htmlFor="assistant-system-prompt" className="block text-sm font-medium text-foreground">
+            {t("assistant.settings.systemPrompt")}
+          </label>
+          <textarea
+            id="assistant-system-prompt"
+            name="systemPrompt"
+            rows={3}
+            value={systemPrompt}
+            onChange={(e) => setSystemPrompt(e.target.value)}
+            placeholder={t("assistant.settings.systemPromptPlaceholder")}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("assistant.settings.systemPromptHint")}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="assistant-extra-headers" className="block text-sm font-medium text-foreground">
+            {t("assistant.settings.extraHeaders")}
+          </label>
+          <textarea
+            id="assistant-extra-headers"
+            name="extraHeaders"
+            rows={2}
+            spellCheck={false}
+            value={extraHeadersJson}
+            onChange={(e) => setExtraHeadersJson(e.target.value)}
+            placeholder={t("assistant.settings.extraHeadersPlaceholder")}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("assistant.settings.extraHeadersHint")}
+          </p>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="assistant-extra-params" className="block text-sm font-medium text-foreground">
+            {t("assistant.settings.extraParams")}
+          </label>
+          <textarea
+            id="assistant-extra-params"
+            name="extraParams"
+            rows={2}
+            spellCheck={false}
+            value={extraParamsJson}
+            onChange={(e) => setExtraParamsJson(e.target.value)}
+            placeholder={t("assistant.settings.extraParamsPlaceholder")}
+            className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
+          />
+          <p className="text-xs text-muted-foreground">
+            {t("assistant.settings.extraParamsHint")}
+          </p>
+        </div>
+        </div>
+      </details>
 
+      {/*
+        Update this deployment's own model configuration.
+
+        The account path runs on models this deployment owns, so what they
+        accept was published by their vendors — but it was published once, when
+        the provider was added, and the stored copy is what this picker reads.
+        Refreshing it belongs here rather than on the provider page: a hop
+        nobody would guess at is the same as not having it.
+
+        A button, not something that happens on load. It calls out to every
+        enabled provider, and doing that on every visit would turn a settings
+        screen into a load test against their rate limits.
+      */}
+      {mode === "account" && (
+        <div className="space-y-1.5 border-t border-border pt-3">
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={refreshModels}
+              disabled={refreshing}
+            >
+              {refreshing ? t("assistant.settings.refreshing") : t("assistant.settings.refresh")}
+            </Button>
+            <InfoHint text={t("assistant.settings.refreshHint")} />
+          </div>
+          {refreshNote && <p className="text-xs text-muted-foreground">{refreshNote}</p>}
+        </div>
+      )}
+      </SettingsGroup>
+
+      <SettingsGroup
+        title={t("assistant.settings.group.media")}
+        summary={mediaSummary}
+        open={openGroups.media}
+        onToggle={() => setGroupOpen("media", !openGroups.media)}
+      >
+        <MediaProvidersEditor
+          value={mediaProviders}
+          onChange={setMediaProviders}
+          gatewayMediaModels={gatewayMediaModels}
+        />
+      </SettingsGroup>
+
+      <SettingsGroup
+        title={t("assistant.settings.group.realtime")}
+        summary={realtimeSummary}
+        open={openGroups.realtime}
+        onToggle={() => setGroupOpen("realtime", !openGroups.realtime)}
+      >
       <RealtimeSettingsFields
         value={realtime}
         onChange={setRealtime}
         accountModels={accountModels}
       />
+      </SettingsGroup>
 
-      <fieldset className="space-y-2.5 border-t border-border pt-3">
-        <legend className="text-sm font-medium">{t("assistant.settings.webSearch.title")}</legend>
+      <SettingsGroup
+        title={t("assistant.settings.group.search")}
+        summary={searchSummary}
+        open={openGroups.search}
+        onToggle={() => setGroupOpen("search", !openGroups.search)}
+      >
         {!webSearch.available && (
           <p className="text-xs text-muted-foreground">
             {t("assistant.settings.webSearch.unavailable")}
@@ -1631,103 +1816,7 @@ export function AssistantSettingsPanel({
             />
           )}
         </div>
-
-      </fieldset>
-
-      <details
-        open={advancedOpen}
-        onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}
-        className="border-t border-border pt-3"
-      >
-        <summary className="cursor-pointer text-sm font-medium text-foreground">
-          {t("assistant.settings.requestAdvanced")}
-        </summary>
-        <div className="space-y-3 pt-3">
-        <div className="space-y-1.5">
-          <label htmlFor="assistant-system-prompt" className="block text-sm font-medium text-foreground">
-            {t("assistant.settings.systemPrompt")}
-          </label>
-          <textarea
-            id="assistant-system-prompt"
-            name="systemPrompt"
-            rows={3}
-            value={systemPrompt}
-            onChange={(e) => setSystemPrompt(e.target.value)}
-            placeholder={t("assistant.settings.systemPromptPlaceholder")}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("assistant.settings.systemPromptHint")}
-          </p>
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor="assistant-extra-headers" className="block text-sm font-medium text-foreground">
-            {t("assistant.settings.extraHeaders")}
-          </label>
-          <textarea
-            id="assistant-extra-headers"
-            name="extraHeaders"
-            rows={2}
-            spellCheck={false}
-            value={extraHeadersJson}
-            onChange={(e) => setExtraHeadersJson(e.target.value)}
-            placeholder={t("assistant.settings.extraHeadersPlaceholder")}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("assistant.settings.extraHeadersHint")}
-          </p>
-        </div>
-        <div className="space-y-1.5">
-          <label htmlFor="assistant-extra-params" className="block text-sm font-medium text-foreground">
-            {t("assistant.settings.extraParams")}
-          </label>
-          <textarea
-            id="assistant-extra-params"
-            name="extraParams"
-            rows={2}
-            spellCheck={false}
-            value={extraParamsJson}
-            onChange={(e) => setExtraParamsJson(e.target.value)}
-            placeholder={t("assistant.settings.extraParamsPlaceholder")}
-            className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-xs"
-          />
-          <p className="text-xs text-muted-foreground">
-            {t("assistant.settings.extraParamsHint")}
-          </p>
-        </div>
-        </div>
-      </details>
-
-      {/*
-        Update this deployment's own model configuration.
-
-        The account path runs on models this deployment owns, so what they
-        accept was published by their vendors — but it was published once, when
-        the provider was added, and the stored copy is what this picker reads.
-        Refreshing it belongs here rather than on the provider page: a hop
-        nobody would guess at is the same as not having it.
-
-        A button, not something that happens on load. It calls out to every
-        enabled provider, and doing that on every visit would turn a settings
-        screen into a load test against their rate limits.
-      */}
-      {mode === "account" && (
-        <div className="space-y-1.5 border-t border-border pt-3">
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={refreshModels}
-              disabled={refreshing}
-            >
-              {refreshing ? t("assistant.settings.refreshing") : t("assistant.settings.refresh")}
-            </Button>
-            <InfoHint text={t("assistant.settings.refreshHint")} />
-          </div>
-          {refreshNote && <p className="text-xs text-muted-foreground">{refreshNote}</p>}
-        </div>
-      )}
+      </SettingsGroup>
 
       <div className="flex flex-wrap items-center gap-2">
         {mode === "other" && (

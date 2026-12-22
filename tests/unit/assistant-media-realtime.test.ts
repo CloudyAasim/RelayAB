@@ -12,14 +12,23 @@ vi.mock("next/headers", () => ({
 }));
 
 import { __resetDbForTest } from "@/lib/db/sqlite";
-import { createUser } from "@/lib/db/users";
+import { createUser, getUserById } from "@/lib/db/users";
+import { createMediaProvider } from "@/lib/db/media-providers";
+import {
+  createAssistantCredential,
+  setAssistantCredentialEnabled,
+} from "@/lib/db/assistant-keys";
+import { executeTool } from "@/lib/assistant/tools";
+import { MINIMAX_IMAGE_SPEC } from "@/lib/media/seeds";
 import { InMemoryCookieStore, getSessionFromStore } from "@/lib/auth/session";
 import { encryptSecret } from "@/lib/crypto/secrets";
 import {
   mediaProvidersProblem,
   templateModels,
+  templateSpecFor,
   type AssistantMediaProviderStored,
 } from "@/lib/assistant/media-config";
+import { MEDIA_TEMPLATES } from "@/lib/media/seeds";
 import { runAssistantMediaRequest } from "@/lib/assistant/media-runtime";
 import { realtimeConfigured, realtimeConfigProblem } from "@/lib/assistant/realtime-config";
 import { GET, PUT } from "@/app/api/assistant/settings/route";
@@ -35,6 +44,8 @@ async function login(): Promise<string> {
     username: "am-" + Math.random().toString(36).slice(2, 8),
     password: "correct horse battery",
     displayName: "tester",
+    quotaType: "credits",
+    quotaLimit: 1_000_000,
   });
   currentStore = new InMemoryCookieStore();
   const session = await getSessionFromStore(currentStore);
@@ -95,12 +106,37 @@ describe("assistant media provider config", () => {
     currentStore = null;
   });
 
+  it("puts the generic OpenAI-compatible templates first", () => {
+    const ids = Object.keys(MEDIA_TEMPLATES);
+    expect(ids.slice(0, 5)).toEqual([
+      "openai-images",
+      "openai-images-edit",
+      "openai-audio",
+      "openai-video",
+      "async-video",
+    ]);
+    expect(templateModels("openai-images")).toContainEqual({
+      upstreamId: "gpt-image-1",
+      capability: "image.generate",
+    });
+    expect(templateModels("openai-audio")).toContainEqual({
+      upstreamId: "tts-1",
+      capability: "audio.tts",
+    });
+    expect(MEDIA_TEMPLATES["openai-audio"].baseUrl).toBe("https://api.openai.com/v1");
+  });
+
   it("derives template models with capabilities", () => {
     const image = templateModels("minimax-image");
     expect(image).toContainEqual({ upstreamId: "image-01-live", capability: "image.generate" });
     const speech = templateModels("minimax-speech");
     expect(speech).toContainEqual({ upstreamId: "speech-2.8-hd", capability: "audio.tts" });
     expect(speech).toContainEqual({ upstreamId: "asr-1.0", capability: "audio.stt" });
+    const video = templateModels("minimax-video");
+    expect(video).toContainEqual({ upstreamId: "MiniMax-H3", capability: "video.generate" });
+    expect(templateSpecFor("minimax-video", "video.generate", "MiniMax-H3")?.transport.path).toBe(
+      "/v2/video_generation",
+    );
   });
 
   it("rejects a private media Base URL through the API", async () => {
@@ -174,6 +210,73 @@ describe("assistant media provider config", () => {
     expect(fetched.data.settings.mediaProviders).toHaveLength(2);
   });
 
+  it("supports account and gateway auth modes without reusing a vendor key", async () => {
+    await login();
+    const accountProvider = {
+      id: "p-account",
+      name: "本站媒体",
+      authMode: "account" as const,
+      templateId: "",
+      baseUrl: "",
+      models: [
+        {
+          id: "a1",
+          name: "本站画图",
+          upstreamId: "image-01",
+          capability: "image.generate" as const,
+          enabled: true,
+        },
+      ],
+    };
+    const savedAccount = await put(base({ mediaProviders: [accountProvider] }));
+    expect(savedAccount.status).toBe(200);
+    const accountJson = (await savedAccount.json()) as {
+      data: { settings: { mediaProviders: Array<{ authMode: string; hasApiKey: boolean }> } };
+    };
+    expect(accountJson.data.settings.mediaProviders[0]).toMatchObject({
+      authMode: "account",
+      hasApiKey: false,
+    });
+
+    const gatewayNoKey = await put(
+      base({
+        mediaProviders: [
+          { ...accountProvider, authMode: "gateway", apiKey: "" },
+        ],
+      }),
+    );
+    expect(gatewayNoKey.status).toBe(400);
+    expect((await gatewayNoKey.json()).error.code).toBe("media_key_missing");
+
+    const gatewaySaved = await put(
+      base({
+        mediaProviders: [
+          { ...accountProvider, authMode: "gateway", apiKey: "sk-relay-test" },
+        ],
+      }),
+    );
+    expect(gatewaySaved.status).toBe(200);
+    const gatewayJson = (await gatewaySaved.json()) as {
+      data: { settings: { mediaProviders: Array<{ authMode: string; hasApiKey: boolean }> } };
+    };
+    expect(gatewayJson.data.settings.mediaProviders[0]).toMatchObject({
+      authMode: "gateway",
+      hasApiKey: true,
+    });
+    expect(JSON.stringify(gatewayJson.data.settings)).not.toContain("sk-relay-test");
+
+    // Switching back to the vendor mode must not silently reuse the gateway key.
+    const vendorNoKey = await put(
+      base({
+        mediaProviders: [
+          { ...imageProvider, apiKey: "" },
+        ],
+      }),
+    );
+    expect(vendorNoKey.status).toBe(400);
+    expect((await vendorNoKey.json()).error.code).toBe("media_key_missing");
+  });
+
   it("rejects a duplicate display name through the API", async () => {
     await login();
     const res = await put(
@@ -192,6 +295,7 @@ describe("assistant media provider config", () => {
     const stored: AssistantMediaProviderStored = {
       id: "p-image",
       name: "我的 MiniMax 图片",
+      authMode: "key",
       templateId: "minimax-image",
       baseUrl: "https://vendor.test",
       encryptedApiKey: encryptSecret("vendor-key"),
@@ -228,17 +332,135 @@ describe("assistant media provider config", () => {
     expect(outcome.result.items[0]).toEqual({ kind: "url", value: "https://img.test/a.png" });
   });
 
+  it("routes assistant media tools through gateway and account provider modes", async () => {
+    const userId = await login();
+    const user = await getUserById(userId);
+    if (!user) throw new Error("no user");
+
+    // Gateway-key provider: the tool calls this deployment with the stored key.
+    const gatewayProvider: AssistantMediaProviderStored = {
+      id: "p-gateway",
+      name: "网关图片",
+      authMode: "gateway",
+      templateId: "",
+      baseUrl: "",
+      encryptedApiKey: encryptSecret("sk-relay-provider"),
+      models: [
+        {
+          id: "g1",
+          name: "网关画图",
+          upstreamId: "image-01",
+          capability: "image.generate",
+          enabled: true,
+        },
+      ],
+    };
+    const seen: Array<{ url: string; auth: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      seen.push({
+        url: String(input),
+        auth: new Headers(init?.headers as HeadersInit).get("authorization") ?? "",
+        body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
+      });
+      return new Response(
+        JSON.stringify({ data: [{ url: "https://img.test/g.png" }] }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    const gatewayResult = await executeTool(
+      "generate_image",
+      JSON.stringify({ model: "网关画图", prompt: "a cat" }),
+      {
+        user: { id: user.id, username: user.username, role: user.role, timezone: "utc" as const },
+        assistantMedia: [gatewayProvider],
+        gatewayBase: "https://relay.example.com",
+      },
+    );
+    expect(gatewayResult.ok).toBe(true);
+    expect(seen[0]?.url).toBe("https://relay.example.com/v1/images/generations");
+    expect(seen[0]?.auth).toBe("Bearer sk-relay-provider");
+    expect(seen[0]?.body.model).toBe("image-01");
+    vi.unstubAllGlobals();
+
+    // Account-identity provider: the tool spends the account credential against
+    // the deployment's configured media provider.
+    await createMediaProvider({
+      name: "站点图片",
+      baseUrl: "https://api.minimax.test",
+      apiKey: "vendor-site-key",
+      models: { "image-01": { upstreamId: "image-01", pricePerItem: 1, enabled: true } },
+      specs: [MINIMAX_IMAGE_SPEC as unknown as Record<string, unknown>],
+    });
+    const credential = await createAssistantCredential(user.id);
+    await setAssistantCredentialEnabled(user.id, true);
+    const accountProvider: AssistantMediaProviderStored = {
+      id: "p-account",
+      name: "本站图片",
+      authMode: "account",
+      templateId: "",
+      baseUrl: "",
+      encryptedApiKey: "",
+      models: [
+        {
+          id: "a1",
+          name: "本站画图",
+          upstreamId: "image-01",
+          capability: "image.generate",
+          enabled: true,
+        },
+      ],
+    };
+    const accountSeen: Array<{ url: string; auth: string; body: Record<string, unknown> }> = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      accountSeen.push({
+        url: String(input),
+        auth: new Headers(init?.headers as HeadersInit).get("authorization") ?? "",
+        body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
+      });
+      return new Response(
+        JSON.stringify({ data: { image_urls: ["https://img.test/a.png"] }, metadata: { success_count: 1 } }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    });
+    const accountResult = await executeTool(
+      "generate_image",
+      JSON.stringify({ model: "本站画图", prompt: "a cat" }),
+      {
+        user: { id: user.id, username: user.username, role: user.role, timezone: "utc" as const },
+        account: { apiKey: credential.key, user },
+        assistantMedia: [accountProvider],
+        gatewayBase: "https://relay.example.com",
+      },
+    );
+    expect(accountResult.ok).toBe(true);
+    expect(accountSeen[0]?.url).toBe("https://api.minimax.test/v1/image_generation");
+    expect(accountSeen[0]?.auth).toBe("Bearer vendor-site-key");
+    expect(accountSeen[0]?.body.model).toBe("image-01");
+    vi.unstubAllGlobals();
+  });
+
   it("exposes media provider fields in the settings panel source", () => {
     const panel = read("src", "app", "(user)", "dashboard", "assistant", "AssistantSettingsPanel.tsx");
     expect(panel).toContain("<MediaProvidersEditor");
     expect(panel).toContain("<RealtimeSettingsFields");
     expect(panel).toContain("mediaProviders: mediaProvidersPayload");
     expect(panel).toContain("realtime: realtimePayload");
+    // Four top-level groups, all folded by default.
+    expect(panel).toContain('assistant.settings.group.text');
+    expect(panel).toContain('assistant.settings.group.media');
+    expect(panel).toContain('assistant.settings.group.realtime');
+    expect(panel).toContain('assistant.settings.group.search');
+    expect(panel).toMatch(/text: false,\s*media: false,\s*realtime: false,\s*search: false/);
     const editor = read("src", "app", "(user)", "dashboard", "assistant", "AssistantMediaSettings.tsx");
     expect(editor).toContain("enabled: model.enabled");
     expect(editor).toContain("value={model.name}");
     expect(editor).toContain("onClick={addProvider}");
     expect(editor).toContain("assistant.settings.media.addProvider");
+    // Each provider folds; adding one opens only that provider.
+    expect(editor).toContain("toggleProvider");
+    expect(editor).toContain("hidden={!isOpen}");
+    expect(editor).toContain("ASSISTANT_MEDIA_AUTH_MODES.map");
+    expect(editor).toContain("assistant.settings.media.authMode");
   });
 });
 

@@ -380,6 +380,7 @@ describe("credential UI: one form, and a model on both paths", () => {
   const CHAT_ROUTE = read("app/api/assistant/chat/route.ts");
   const CLIENT = read("lib/assistant/client.ts");
   const SETTINGS_PANEL_SRC = read("app/(user)/dashboard/assistant/AssistantSettingsPanel.tsx");
+  const SETTINGS_NOTICE_SRC = read("app/(user)/dashboard/assistant/AssistantCredentialNotice.tsx");
   const CONFIG = read("lib/assistant/config.ts");
 
   it("the settings form is rendered unconditionally, and it owns the mode", () => {
@@ -538,7 +539,8 @@ describe("credential UI: one form, and a model on both paths", () => {
     // satisfied, which is how a warning that never fires gets shipped.
     expect(SETTINGS_PANEL_SRC).toMatch(/const accountUsable = credentialState\.created && credentialState\.enabled;/);
     expect(SETTINGS_PANEL_SRC).toMatch(/\{mode === "account" && !accountUsable && \(/);
-    expect(SETTINGS_PANEL_SRC, "the warning has no destination").toContain(
+    expect(SETTINGS_PANEL_SRC, "the warning is not rendered").toContain("<CredentialNotice");
+    expect(SETTINGS_NOTICE_SRC, "the warning has no destination").toContain(
       "assistant.settings.wayAccountGo",
     );
     // And the route refuses the "neither" credential on the account path,

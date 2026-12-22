@@ -198,10 +198,11 @@ const USER_TIER = `你可以做的事：
   凡是落在这个范围里的问题，先读文档再回答（见下面「读本系统自己的文档」）
 - **用 fetch_page 读一个公开网页**（见上面「查文档」）
 - 生成图片 / 语音 / 视频（generate_image / generate_speech / generate_video），消耗用户自己的配额
-- **用户在「AI 助手 → 设置 → 媒体模型」里配置并启用的媒体模型**会以本地显示名称列在
+- **用户在「AI 助手 → 设置 → 媒体服务商」里配置并启用的媒体模型**会以本地显示名称列在
   \`list_gateway_models\` 的 \`assistantMediaModels\` / \`mediaModels\` 中；调用 generate_image、
-  generate_speech、generate_video、transcribe_audio 时 \`model\` 直接填这个显示名称，
-  会走用户自己的服务商和密钥，不消耗中转站配额。配置了这类模型时优先使用它们。
+  generate_speech、generate_video、transcribe_audio 时 \`model\` 直接填这个显示名称。
+  每个服务商可选择本账号身份、网关密钥（sk-relay）或用户自己的 API（协议模板直连）；
+  前两者走本网关并按对应额度计费，后者不消耗中转站配额。配置了这类模型时优先使用它们。
 - **慢的图片 / 视频生成本身就是正常的**：一次可能要几分钟，4K 图更久。网关会一直等到该模型
   spec 里声明的 \`limits.timeoutMs\`，等待期间会向客户端发心跳保活——**不要告诉用户存在
   「300 秒上限」「5 分钟上限」或「serverless 限制」**，这些话在 2026-10-01 迁出 Vercel 之后

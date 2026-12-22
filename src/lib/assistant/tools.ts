@@ -65,7 +65,7 @@ import { checkProposal, type ProposalKind } from "./proposal-validation";
 import { describeRoutes, routesOfProvider } from "./provider-routing";
 import { providerDrift } from "../media/drift";
 import { MEDIA_TEMPLATES } from "../media/seeds";
-import { isSpecMode, type MediaSpec } from "../media/spec";
+import { isSpecMode, type MediaCapability, type MediaSpec } from "../media/spec";
 import { readProtocolDoc } from "../docs/protocol-doc";
 import { getPublicUrl } from "../config";
 import { knownModelOrDefault } from "../providers/known-models";
@@ -96,6 +96,7 @@ import { audioDelivery, executeMediaRequest, resultItems } from "../media/handle
 import type { AssistantMediaProviderStored } from "./media-config";
 import { templateDefaultVoice } from "./media-config";
 import {
+  assistantMediaDecryptedKey,
   assistantMediaProviderList,
   assistantMediaVoices,
   resolveAssistantMediaTarget,
@@ -2094,6 +2095,75 @@ async function transcribeAudio(
     }
     const language = typeof args.language === "string" ? args.language.trim() : "";
     const started = Date.now();
+    const extraMeta = {
+      provider: target.provider.name,
+      model: target.model.name,
+      upstreamModel: target.model.upstreamId,
+      source: resolved.name,
+    };
+    if (target.provider.authMode === "gateway") {
+      const gatewayKey = assistantMediaDecryptedKey(target.provider);
+      if (!gatewayKey) {
+        return ok({
+          ok: false,
+          via: "assistant-media",
+          ...extraMeta,
+          error: "gateway_key_missing",
+          message: "网关密钥无法读取，请在助手设置中重新填写。",
+        });
+      }
+      return gatewayKeyTranscribe({
+        ctx,
+        relayKey: gatewayKey,
+        model: target.model.upstreamId,
+        dataUrl: resolved.dataUrl,
+        filename: resolved.name,
+        language,
+        started,
+        extra: extraMeta,
+      });
+    }
+    if (target.provider.authMode === "account") {
+      if (!ctx.account) return fail(ctx, "noCredential");
+      const outcome = await executeMediaRequest({
+        capability: "audio.stt",
+        input: {
+          model: target.model.upstreamId,
+          image: resolved.dataUrl,
+          extra: {
+            audio: resolved.dataUrl,
+            filename: resolved.name,
+            ...(language ? { language } : {}),
+          },
+        },
+        apiKey: ctx.account.apiKey,
+        user: ctx.account.user,
+        signal: mediaCallSignal(ctx),
+      });
+      const latencyMs = Date.now() - started;
+      if (!outcome.ok) {
+        return ok({
+          ok: false,
+          via: "assistant-media",
+          ...extraMeta,
+          httpStatus: outcome.error.status,
+          latencyMs,
+          response: JSON.stringify(outcome.error).slice(0, 1000),
+          hint: mediaFailureHint(outcome.error.status),
+        });
+      }
+      const text = (outcome.value.result.text ?? "").trim();
+      return ok({
+        ok: true,
+        via: "assistant-media",
+        ...extraMeta,
+        httpStatus: 200,
+        latencyMs,
+        text,
+        message: text || "没有识别到内容。",
+      });
+    }
+
     const outcome = await runAssistantMediaRequest({
       target,
       capability: "audio.stt",
@@ -2113,7 +2183,7 @@ async function transcribeAudio(
       return ok({
         ok: false,
         via: "assistant-media",
-        provider: target.provider.name,
+        ...extraMeta,
         httpStatus: outcome.error.status,
         latencyMs,
         response: JSON.stringify(outcome.error).slice(0, 1000),
@@ -2129,12 +2199,9 @@ async function transcribeAudio(
     return ok({
       ok: true,
       via: "assistant-media",
-      provider: target.provider.name,
+      ...extraMeta,
       httpStatus: 200,
       latencyMs,
-      model: target.model.name,
-      upstreamModel: target.model.upstreamId,
-      source: resolved.name,
       text,
       message: text || "没有识别到内容。",
     });
@@ -2201,6 +2268,253 @@ async function listSttModels(): Promise<string[]> {
     }
   }
   return [...ids];
+}
+
+/** Generate media through the gateway with the account credential. */
+async function accountMediaResult(args: {
+  ctx: ToolContext;
+  capability: MediaCapability;
+  kind: "image" | "speech" | "video";
+  model: string;
+  prompt: string;
+  speed?: number;
+  size?: string;
+  payload: Record<string, unknown>;
+  started: number;
+  via: string;
+  extra?: Record<string, unknown>;
+}): Promise<ToolResult> {
+  const { ctx, capability, kind, model, prompt, speed, size, payload, started, via, extra } = args;
+  if (!ctx.account) return fail(ctx, "noCredential");
+  try {
+    const outcome = await executeMediaRequest({
+      capability,
+      input: {
+        model,
+        prompt,
+        ...(kind === "speech" && speed !== undefined ? { speed } : {}),
+        ...(size ? { size } : {}),
+        extra: payload,
+      },
+      apiKey: ctx.account.apiKey,
+      user: ctx.account.user,
+      signal: mediaCallSignal(ctx),
+    });
+    const latencyMs = Date.now() - started;
+    if (!outcome.ok) {
+      return ok({
+        ok: false,
+        via,
+        ...extra,
+        httpStatus: outcome.error.status,
+        latencyMs,
+        response: JSON.stringify(outcome.error).slice(0, 1000),
+        hint: mediaFailureHint(outcome.error.status),
+      });
+    }
+    const items = await resultItems(outcome.value.result);
+    const artifactKind: ArtifactKind =
+      kind === "image" ? "image" : kind === "speech" ? "audio" : "video";
+    return {
+      ...ok({
+        ok: true,
+        via,
+        ...extra,
+        httpStatus: 200,
+        latencyMs,
+        itemCount: items.length || outcome.value.result.successCount,
+        note: ARTIFACT_NOTE,
+      }),
+      artifacts: artifactsFromItems(items, artifactKind),
+    };
+  } catch (err) {
+    return fail(ctx, "callFailed", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/** Generate media through the gateway with a plaintext sk-relay key. */
+async function gatewayKeyMediaResult(args: {
+  ctx: ToolContext;
+  relayKey: string;
+  path: string;
+  kind: "image" | "speech" | "video";
+  payload: Record<string, unknown>;
+  started: number;
+  via: string;
+  extra?: Record<string, unknown>;
+}): Promise<ToolResult> {
+  const { ctx, relayKey, path, kind, payload, started, via, extra } = args;
+  try {
+    const res = await fetch(`${gatewayBase(ctx)}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${relayKey}`,
+      },
+      body: JSON.stringify(payload),
+      signal: mediaCallSignal(ctx),
+    });
+    const latencyMs = Date.now() - started;
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return ok({
+        ok: false,
+        via,
+        ...extra,
+        httpStatus: res.status,
+        latencyMs,
+        response: text.slice(0, 1000),
+        hint: mediaFailureHint(res.status),
+      });
+    }
+
+    if (kind === "speech") {
+      const buffer = await res.arrayBuffer();
+      const contentType = res.headers.get("content-type") ?? "audio/mpeg";
+      return {
+        ...ok({
+          ok: true,
+          via,
+          ...extra,
+          httpStatus: res.status,
+          latencyMs,
+          audioBytes: buffer.byteLength,
+          contentType,
+        }),
+        artifacts: [
+          {
+            kind: "audio",
+            contentType,
+            base64: Buffer.from(new Uint8Array(buffer)).toString("base64"),
+          },
+        ],
+      };
+    }
+
+    const json: unknown = await res.json().catch(() => null);
+    if (kind === "image") {
+      const data = (json as { data?: Array<Record<string, unknown>> })?.data ?? [];
+      const items = data.map((d) =>
+        typeof d?.url === "string"
+          ? { kind: "url", value: d.url }
+          : { kind: "base64", value: typeof d?.b64_json === "string" ? d.b64_json : "" },
+      );
+      return {
+        ...ok({
+          ok: items.length > 0,
+          via,
+          ...extra,
+          httpStatus: res.status,
+          latencyMs,
+          itemCount: items.length,
+          note: ARTIFACT_NOTE,
+        }),
+        artifacts: artifactsFromItems(items, "image"),
+      };
+    }
+    const data = (json as { data?: Array<Record<string, unknown>> })?.data ?? [];
+    return {
+      ...ok({ ok: true, via, ...extra, httpStatus: res.status, latencyMs, itemCount: data.length }),
+      artifacts: artifactsFromItems(
+        data.map((d) => ({
+          kind: "url",
+          value: typeof d?.url === "string" ? d.url : "",
+        })),
+        "video",
+      ),
+    };
+  } catch (err) {
+    return fail(ctx, "callFailed", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
+}
+
+/** Decode a data URL into the multipart file the gateway transcription route expects. */
+function dataUrlToBlob(dataUrl: string): { blob: Blob; filename: string } {
+  const match = /^data:([^,]*),(.*)$/s.exec(dataUrl);
+  if (!match) {
+    return {
+      blob: new Blob([Buffer.from(dataUrl, "base64")], { type: "application/octet-stream" }),
+      filename: "audio",
+    };
+  }
+  const meta = match[1] ?? "";
+  const payload = match[2] ?? "";
+  const contentType = meta.split(";")[0]?.trim() || "application/octet-stream";
+  const bytes = /;base64/i.test(meta)
+    ? Buffer.from(payload, "base64")
+    : Buffer.from(decodeURIComponent(payload), "utf8");
+  const extension = contentType.includes("mpeg")
+    ? "mp3"
+    : contentType.includes("wav")
+      ? "wav"
+      : contentType.includes("ogg")
+        ? "ogg"
+        : contentType.includes("webm")
+          ? "webm"
+          : "mp3";
+  return {
+    blob: new Blob([new Uint8Array(bytes)], { type: contentType }),
+    filename: `audio.${extension}`,
+  };
+}
+
+async function gatewayKeyTranscribe(args: {
+  ctx: ToolContext;
+  relayKey: string;
+  model: string;
+  dataUrl: string;
+  filename: string;
+  language: string;
+  started: number;
+  extra?: Record<string, unknown>;
+}): Promise<ToolResult> {
+  const { ctx, relayKey, model, dataUrl, filename, language, started, extra } = args;
+  try {
+    const decoded = dataUrlToBlob(dataUrl);
+    const form = new FormData();
+    form.set("model", model);
+    form.set("file", decoded.blob, filename || decoded.filename);
+    if (language) form.set("language", language);
+    const res = await fetch(`${gatewayBase(ctx)}/v1/audio/transcriptions`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${relayKey}` },
+      body: form,
+      signal: mediaCallSignal(ctx),
+    });
+    const latencyMs = Date.now() - started;
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      return ok({
+        ok: false,
+        via: "assistant-media",
+        ...extra,
+        httpStatus: res.status,
+        latencyMs,
+        response: text.slice(0, 1000),
+        hint: mediaFailureHint(res.status),
+      });
+    }
+    const json = (await res.json().catch(() => null)) as { text?: unknown } | null;
+    const text = typeof json?.text === "string" ? json.text.trim() : "";
+    return ok({
+      ok: true,
+      via: "assistant-media",
+      ...extra,
+      httpStatus: res.status,
+      latencyMs,
+      text,
+      message: text || "没有识别到内容。",
+    });
+  } catch (err) {
+    return fail(ctx, "callFailed", {
+      message: err instanceof Error ? err.message : String(err),
+    });
+  }
 }
 
 async function mediaGenerate(
@@ -2295,12 +2609,14 @@ async function mediaGenerate(
 
   const started = Date.now();
 
+  const capability: MediaCapability =
+    kind === "image" ? "image.generate" : kind === "speech" ? "audio.tts" : "video.generate";
+  const sizeArg = typeof args.size === "string" && args.size.trim() ? args.size.trim() : undefined;
+
   // User-configured media providers: the model argument is the local display
-  // name the settings panel shows; the vendor call goes out directly with the
-  // user's own key, so the deployment's quota is not involved.
+  // name the settings panel shows. Each provider chooses whether it spends the
+  // account identity, a gateway key, or the user's own vendor key.
   if (ctx.assistantMedia?.length) {
-    const capability =
-      kind === "image" ? "image.generate" : kind === "speech" ? "audio.tts" : "video.generate";
     const available = assistantMediaProviderList(ctx.assistantMedia)
       .filter((m) => m.capability === capability)
       .map((m) => m.name);
@@ -2311,12 +2627,63 @@ async function mediaGenerate(
         via: "assistant-media",
         error: "unknown_model",
         available,
-        hint: `请使用助手设置中已启用的模型显示名称；当前可用：${available.join("、") || "（无）"}`,
+        hint: "请使用助手设置中已启用的模型显示名称；当前可用：" + (available.join("、") || "（无）"),
       });
     }
+    const extraMeta = {
+      provider: target.provider.name,
+      model: target.model.name,
+      upstreamModel: target.model.upstreamId,
+    };
+    const targetPayload: Record<string, unknown> = {
+      ...payload,
+      model: target.model.upstreamId,
+    };
+    if (target.provider.authMode === "gateway") {
+      const gatewayKey = assistantMediaDecryptedKey(target.provider);
+      if (!gatewayKey) {
+        return ok({
+          ok: false,
+          via: "assistant-media",
+          ...extraMeta,
+          error: "gateway_key_missing",
+          message: "网关密钥无法读取，请在助手设置中重新填写。",
+        });
+      }
+      return gatewayKeyMediaResult({
+        ctx,
+        relayKey: gatewayKey,
+        path,
+        kind,
+        payload: targetPayload,
+        started,
+        via: "assistant-media",
+        extra: extraMeta,
+      });
+    }
+    if (target.provider.authMode === "account") {
+      return accountMediaResult({
+        ctx,
+        capability,
+        kind,
+        model: target.model.upstreamId,
+        prompt,
+        ...(speed !== undefined ? { speed } : {}),
+        ...(sizeArg ? { size: sizeArg } : {}),
+        payload: targetPayload,
+        started,
+        via: "assistant-media",
+        extra: extraMeta,
+      });
+    }
+    // Direct vendor call: fall back to the template's first voice when the
+    // caller did not name one (MiniMax rejects a speech request without it).
     if (kind === "speech" && !(typeof args.voice === "string" && args.voice.trim())) {
       const templateVoice = templateDefaultVoice(target.provider.templateId, "audio.tts");
-      if (templateVoice) payload.voice = templateVoice;
+      if (templateVoice) {
+        payload.voice = templateVoice;
+        targetPayload.voice = templateVoice;
+      }
     }
     const outcome = await runAssistantMediaRequest({
       target,
@@ -2325,8 +2692,8 @@ async function mediaGenerate(
         model: target.model.upstreamId,
         prompt,
         ...(kind === "speech" && speed !== undefined ? { speed } : {}),
-        ...(typeof args.size === "string" && args.size.trim() ? { size: args.size.trim() } : {}),
-        extra: { ...payload, model: target.model.upstreamId },
+        ...(sizeArg ? { size: sizeArg } : {}),
+        extra: targetPayload,
       },
       signal: mediaCallSignal(ctx),
     });
@@ -2400,137 +2767,34 @@ async function mediaGenerate(
   // Account path: the same handler the public route calls, invoked in-process
   // with the user's own credential. The quota, whitelist and spec checks all
   // still apply because they are the handler's own; the only thing skipped is
-  // the bearer lookup, which has no bearer token to do. A tool result therefore
-  // proves the handler works but not the route, which is why the route keeps
-  // its own tests rather than relying on this.
+  // the bearer lookup, which has no bearer token to do.
   if (ctx.account) {
-    try {
-      const outcome = await executeMediaRequest({
-        capability:
-          kind === "image" ? "image.generate" : kind === "speech" ? "audio.tts" : "video.generate",
-        input: {
-          model: model.data,
-          prompt,
-          ...(kind === "speech" && speed !== undefined ? { speed } : {}),
-          ...(typeof args.size === "string" && args.size.trim() ? { size: args.size.trim() } : {}),
-          extra: payload,
-        },
-        apiKey: ctx.account.apiKey,
-        user: ctx.account.user,
-        signal: mediaCallSignal(ctx),
-      });
-      const latencyMs = Date.now() - started;
-      if (!outcome.ok) {
-        return ok({
-          ok: false,
-          via: "account",
-          httpStatus: outcome.error.status,
-          latencyMs,
-          response: JSON.stringify(outcome.error).slice(0, 1000),
-          hint: mediaFailureHint(outcome.error.status),
-        });
-      }
-      const items = await resultItems(outcome.value.result);
-      // The kind comes from the tool, never from a fallback expression.
-      // `resultItems` normalises both shapes an upstream can return — a url item
-      // and a `binary` result, which it converts to a base64 item — so there is
-      // one mapping to do, and deriving it from anything but the requested
-      // capability is how a synthesised voice ends up labelled as a video.
-      const artifactKind: ArtifactKind = kind === "image" ? "image" : kind === "speech" ? "audio" : "video";
-      return {
-        ...ok({
-          ok: true,
-          via: "account",
-          httpStatus: 200,
-          latencyMs,
-          itemCount: items.length || outcome.value.result.successCount,
-          note: ARTIFACT_NOTE,
-        }),
-        artifacts: artifactsFromItems(items, artifactKind),
-      };
-    } catch (err) {
-      return fail(ctx, "callFailed", { message: err instanceof Error ? err.message : String(err) });
-    }
-  }
-
-  try {
-    const res = await fetch(`${gatewayBase(ctx)}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${ctx.relayKey}` },
-      body: JSON.stringify(payload),
-      signal: mediaCallSignal(ctx),
+    return accountMediaResult({
+      ctx,
+      capability,
+      kind,
+      model: model.data,
+      prompt,
+      ...(speed !== undefined ? { speed } : {}),
+      ...(sizeArg ? { size: sizeArg } : {}),
+      payload,
+      started,
+      via: "account",
     });
-    const latencyMs = Date.now() - started;
-
-    if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      return ok({
-        ok: false,
-        via: "key",
-        httpStatus: res.status,
-        latencyMs,
-        response: text.slice(0, 1000),
-        hint: mediaFailureHint(res.status),
-      });
-    }
-
-    if (kind === "speech") {
-      // The endpoint answers with bytes. Measuring them and then throwing them
-      // away is what left the user with a byte count and no way to hear it, so
-      // they go on the side channel where the conversation can keep them.
-      const buffer = await res.arrayBuffer();
-      const contentType = res.headers.get("content-type") ?? "audio/mpeg";
-      return {
-        ...ok({
-          ok: true,
-          via: "key",
-          httpStatus: res.status,
-          latencyMs,
-          audioBytes: buffer.byteLength,
-          contentType,
-        }),
-        artifacts: [
-          { kind: "audio", contentType, base64: Buffer.from(new Uint8Array(buffer)).toString("base64") },
-        ],
-      };
-    }
-
-    const json: unknown = await res.json().catch(() => null);
-    if (kind === "image") {
-      const data = (json as { data?: Array<Record<string, unknown>> })?.data ?? [];
-      const items = data.map((d) =>
-        typeof d?.url === "string"
-          ? { kind: "url", value: d.url }
-          : { kind: "base64", value: typeof d?.b64_json === "string" ? d.b64_json : "" },
-      );
-      return {
-        ...ok({
-          ok: items.length > 0,
-          via: "key",
-          httpStatus: res.status,
-          latencyMs,
-          itemCount: items.length,
-          note: ARTIFACT_NOTE,
-        }),
-        artifacts: artifactsFromItems(items, "image"),
-      };
-    }
-    const itemCount = ((json as { data?: unknown[] })?.data ?? []).length;
-    return {
-      ...ok({ ok: true, via: "key", httpStatus: res.status, latencyMs, itemCount }),
-      artifacts: artifactsFromItems(
-        ((json as { data?: Array<Record<string, unknown>> })?.data ?? []).map((d) => ({
-          kind: "url",
-          value: typeof d?.url === "string" ? d.url : "",
-        })),
-        "video",
-      ),
-    };
-  } catch (err) {
-    return fail(ctx, "callFailed", { message: err instanceof Error ? err.message : String(err) });
   }
+  if (ctx.relayKey) {
+    return gatewayKeyMediaResult({
+      ctx,
+      relayKey: ctx.relayKey,
+      path,
+      kind,
+      payload,
+      started,
+      via: "key",
+    });
+  }
+  return fail(ctx, "noCredential");
 }
-
 async function getMyUsage(ctx: ToolContext): Promise<ToolResult> {
   // The session user is deliberately a *small* shape (id, username, role) so it
   // stays cheap on every authenticated request. Quota and allocation live on
