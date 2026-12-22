@@ -1964,7 +1964,12 @@ export function AssistantChat({
             conversation does not carry an empty line.
           */}
           {currentTitle && (
-            <p className="mt-1.5 text-center text-xs text-muted-foreground">{currentTitle}</p>
+            <p
+              className="mt-1.5 truncate px-3 text-center text-xs text-muted-foreground"
+              title={currentTitle}
+            >
+              {currentTitle}
+            </p>
           )}
         </div>
       </div>

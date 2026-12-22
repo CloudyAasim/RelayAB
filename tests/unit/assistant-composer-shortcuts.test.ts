@@ -127,6 +127,16 @@ describe("the composer sends on the key it says it sends on", () => {
     expect(dict, "the old key is still in the dictionary").not.toContain('"assistant.composerHint"');
   });
 
+  it("keeps the line under the box to one line", () => {
+    // A long generated thread title used to wrap under the composer and push
+    // the whole bottom of the chat into a block of grey text. One line, with
+    // the full title available on hover.
+    const src = readFileSync(COMPOSER, "utf8");
+    expect(src).toMatch(
+      /<p[\s\S]{0,160}className="mt-1\.5 truncate px-3 text-center text-xs text-muted-foreground"[\s\S]{0,120}title=\{currentTitle\}/,
+    );
+  });
+
   it("the box can show the line Enter just inserted", () => {
     const src = readFileSync(COMPOSER, "utf8");
     // Enter no longer sends, so it is how a message is made longer than one
