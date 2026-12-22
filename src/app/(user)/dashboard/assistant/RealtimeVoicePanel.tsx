@@ -9,7 +9,7 @@
  * /api/assistant/realtime and plays the returned audio.
  */
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Keyboard, Mic, Play, Square } from "lucide-react";
+import { AudioLines, ChevronDown, Keyboard, Mic, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
@@ -371,30 +371,11 @@ export function RealtimeVoicePanel({
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-1 flex-col">
-      <div className="flex flex-col items-center gap-3 px-5 pb-4 pt-8 text-center">
-        <div className="relative flex h-28 w-28 items-center justify-center">
-          {recording && (
-            <span className="absolute inset-0 animate-ping rounded-full bg-destructive/20" />
-          )}
-          {busy && <span className="absolute inset-0 animate-pulse rounded-full bg-primary/15" />}
-          <div
-            className={cn(
-              "relative flex h-20 w-20 items-center justify-center rounded-full border shadow-paper transition-colors",
-              recording
-                ? "border-destructive/40 bg-destructive/10 text-destructive"
-                : "border-primary/30 bg-primary/10 text-primary",
-            )}
-          >
-            <AudioLines className="h-8 w-8" aria-hidden />
-          </div>
-        </div>
-
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">{statusText}</p>
-          {recording && (
-            <p className="font-mono text-xs text-muted-foreground">{formatElapsed(elapsed)}</p>
-          )}
-        </div>
+      <div className="flex shrink-0 items-center justify-center gap-2 px-5 py-2 text-center">
+        <p className="text-xs text-muted-foreground">{statusText}</p>
+        {recording && (
+          <span className="font-mono text-xs text-muted-foreground">{formatElapsed(elapsed)}</span>
+        )}
       </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto border-t border-border px-4 py-3">
@@ -445,30 +426,42 @@ export function RealtimeVoicePanel({
         )}
 
         {showText ? (
-          <div className="flex items-center gap-2">
-            <input
-              ref={textInputRef}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void sendText();
-                }
-              }}
-              placeholder={t("assistant.realtime.textPlaceholder")}
-              className="h-10 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              disabled={busy}
-            />
-            <Button
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2">
+              <input
+                ref={textInputRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    void sendText();
+                  }
+                }}
+                placeholder={t("assistant.realtime.textPlaceholder")}
+                className="h-10 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                disabled={busy}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-full px-4"
+                onClick={() => void sendText()}
+                disabled={busy || !text.trim()}
+              >
+                {t("assistant.realtime.sendText")}
+              </Button>
+            </div>
+            <button
               type="button"
-              variant="outline"
-              className="h-10 rounded-full px-4"
-              onClick={() => void sendText()}
-              disabled={busy || !text.trim()}
+              onClick={() => setShowText(false)}
+              aria-label={t("assistant.realtime.textCollapse")}
+              title={t("assistant.realtime.textCollapse")}
+              className="mx-auto flex items-center gap-1 rounded-full px-3 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
             >
-              {t("assistant.realtime.sendText")}
-            </Button>
+              <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+              {t("assistant.realtime.textCollapse")}
+            </button>
           </div>
         ) : (
           <button

@@ -1782,20 +1782,6 @@ export function AssistantChat({
           the app header on a phone, flush against the top of the window on a
           desktop. One column, two edges, the same distance apart. */}
       <div className="mx-auto flex w-full max-w-4xl shrink-0 items-center gap-2 border-b pt-2 pb-2">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={mode === "realtime" ? newRealtimeThread : newThread}
-          disabled={mode === "assistant" && busy}
-          title={t("assistant.newThread")}
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          <span className="hidden sm:inline">{t("assistant.newThread")}</span>
-        </Button>
-
         <div
           role="tablist"
           aria-label={t("assistant.mode.label")}
@@ -1832,6 +1818,20 @@ export function AssistantChat({
             <AudioLines className="h-3.5 w-3.5" aria-hidden />
           </button>
         </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={mode === "realtime" ? newRealtimeThread : newThread}
+          disabled={mode === "assistant" && busy}
+          title={t("assistant.newThread")}
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span className="hidden sm:inline">{t("assistant.newThread")}</span>
+        </Button>
 
         <Button
           type="button"
