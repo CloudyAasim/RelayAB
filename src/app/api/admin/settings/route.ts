@@ -31,6 +31,7 @@ import { z } from "zod";
 import { getSettings, updateSettings } from "@/lib/db/settings";
 import { getCurrentUser } from "@/lib/auth/session";
 import { buildModelCatalog } from "@/lib/docs/catalog";
+import { discoverAudioModels } from "@/lib/realtime/pipeline";
 import { loadConfig } from "@/lib/config";
 
 const ModelNoteSchema = z
@@ -100,6 +101,11 @@ const UpdateSchema = z
     siteDescription: z.string().max(500).optional(),
     supportContact: z.string().max(500).optional(),
     publicCatalog: z.boolean().optional(),
+    // Realtime is opt-in: absent/false means `/v1/realtime` refuses.
+    realtimeEnabled: z.boolean().optional(),
+    realtimeDefaultModel: z.string().max(200).optional(),
+    realtimeDefaultSttModel: z.string().max(200).optional(),
+    realtimeDefaultTtsModel: z.string().max(200).optional(),
     siteIcons: z.array(SiteIconSchema).max(16).optional(),
     modelNotes: z.record(z.string().min(1).max(200), ModelNoteSchema).optional(),
     // Capped as a whole as well as per page: the list is rendered into the
@@ -149,7 +155,11 @@ export async function GET(): Promise<Response> {
   if (!me || me.role !== "admin") return denied();
 
   try {
-    const [settings, catalog] = await Promise.all([getSettings(), buildModelCatalog()]);
+    const [settings, catalog, audioModels] = await Promise.all([
+      getSettings(),
+      buildModelCatalog(),
+      discoverAudioModels(),
+    ]);
     const cfg = loadConfig();
 
     return NextResponse.json({
@@ -164,6 +174,9 @@ export async function GET(): Promise<Response> {
         // Which models exist, so the notes editor can offer the real ids
         // instead of making the operator type them from memory.
         models: catalog.models.map((m) => ({ id: m.id, kind: m.kind, displayName: m.displayName })),
+        // Audio models discovered from enabled media providers, for the
+        // Realtime pipeline defaults.
+        audioModels,
       },
     });
   } catch (err) {
@@ -208,7 +221,7 @@ export async function PUT(req: Request): Promise<Response> {
     // which opts its links out of prefetching, because the 30-second client
     // router cache in `next.config.mjs` would otherwise hand back a payload
     // fetched before the operator ever pressed save.
-    for (const path of ["/", "/docs", "/dashboard/docs", "/admin/docs"]) {
+    for (const path of ["/", "/docs", "/dashboard/docs", "/admin/docs", "/dashboard/models", "/dashboard/settings"]) {
       revalidatePath(path, "layout");
     }
 

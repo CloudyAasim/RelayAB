@@ -39,6 +39,7 @@ import {
   encodeFrame,
   type ParsedFrame,
 } from "../ws/frames";
+import type { ApiKey, User } from "../db/types";
 
 /** What the custom server asks for: an upgrade, and the headers it carries. */
 export interface RealtimeOpenRequest {
@@ -90,18 +91,31 @@ export async function openRealtimeSession(
   deps?: {
     connect?: import("./passthrough").UpstreamConnector;
     createAudioIo?: typeof import("./pipeline").createMediaAudioIo;
+    /** Pre-authenticated credential for in-process callers (account tests). */
+    credential?: { apiKey: ApiKey; user: User };
   },
 ): Promise<RealtimeOpenResult> {
-  const [{ authenticateBearer, reasonToHttp }, { findOpenAIProvidersForModelUncached }, { getUserById }, { RealtimeSession }, passthrough, pipeline, urlHelper] =
-    await Promise.all([
-      import("../auth/apikey"),
-      import("../db/providers"),
-      import("../db/users"),
-      import("./session"),
-      import("./passthrough"),
-      import("./pipeline"),
-      import("./url"),
-    ]);
+  const [
+    { authenticateBearer, checkKeyStatus, reasonToHttp },
+    { modelAllowedFor },
+    { findOpenAIProvidersForModelUncached },
+    { getUserById },
+    { getSettings },
+    { RealtimeSession },
+    passthrough,
+    pipeline,
+    urlHelper,
+  ] = await Promise.all([
+    import("../auth/apikey"),
+    import("../auth/model-access"),
+    import("../db/providers"),
+    import("../db/users"),
+    import("../db/settings"),
+    import("./session"),
+    import("./passthrough"),
+    import("./pipeline"),
+    import("./url"),
+  ]);
 
   // 1. The handshake needs the client's key; without it there is nothing to
   //    answer with.
@@ -110,31 +124,79 @@ export async function openRealtimeSession(
     return httpError(400, "bad_request", "Missing Sec-WebSocket-Key");
   }
 
-  // 2. The model the client asked for. The Realtime API carries it in the
-  //    query string of the upgrade.
-  const url = new URL(request.url, "http://localhost");
-  const model = url.searchParams.get("model") ?? "";
-  if (!model) {
+  // 2. Realtime is opt-in. A deployment that has not explicitly enabled it
+  //    must not answer, even when a provider has no upstream realtime address.
+  const settings = await getSettings();
+  if (settings.realtimeEnabled !== true) {
     return httpError(
-      400,
-      "missing_model",
-      "The realtime session needs a model (ws://host/v1/realtime?model=…)",
+      403,
+      "realtime_disabled",
+      "Realtime is disabled. An administrator must enable it in System Settings first.",
     );
   }
 
-  // 3. Authenticate — the same rules as every other surface.
+  // 3. The model the client asked for. The Realtime API carries it in the
+  //    query string of the upgrade; it may be omitted when the user or the
+  //    administrator configured a default.
+  const url = new URL(request.url, "http://localhost");
+  const requestedModel = (url.searchParams.get("model") ?? "").trim();
+
+  // 4. Authenticate — the same rules as every other surface.
   const authHeader = resolveAuthHeader(request.headers, url);
-  const auth = await authenticateBearer({ authHeader, requestedModel: model });
-  if (!auth.ok || !auth.key) {
-    const http = reasonToHttp(auth.reason);
-    return httpError(http.status, http.code, http.message);
-  }
-  const user = auth.user ?? (await getUserById(auth.key.userId));
-  if (!user) {
-    return httpError(403, "user_not_found", "The account owning this key no longer exists");
+  let key: ApiKey;
+  let user: User;
+  if (deps?.credential) {
+    const checked = checkKeyStatus({
+      key: deps.credential.apiKey,
+      user: deps.credential.user,
+      ...(requestedModel ? { requestedModel } : {}),
+    });
+    if (!checked.ok) {
+      const http = reasonToHttp(checked.reason);
+      return httpError(http.status, http.code, http.message);
+    }
+    key = deps.credential.apiKey;
+    user = deps.credential.user;
+  } else {
+    const auth = await authenticateBearer({
+      authHeader,
+      ...(requestedModel ? { requestedModel } : {}),
+    });
+    if (!auth.ok || !auth.key) {
+      const http = reasonToHttp(auth.reason);
+      return httpError(http.status, http.code, http.message);
+    }
+    key = auth.key;
+    const resolvedUser = auth.user ?? (await getUserById(key.userId));
+    if (!resolvedUser) {
+      return httpError(403, "user_not_found", "The account owning this key no longer exists");
+    }
+    user = resolvedUser;
   }
 
-  // 4. The row that serves the model. The pivot needs an OpenAI face — any
+  // 5. Resolve the model: the client's explicit choice wins; otherwise the
+  //    user's own preference, then the administrator's default.
+  let model = requestedModel;
+  if (!model) {
+    const candidates = [user.realtimeModel, settings.realtimeDefaultModel]
+      .map((value) => (value ?? "").trim())
+      .filter(Boolean);
+    const picked = candidates.find((candidate) => modelAllowedFor(candidate, key, user));
+    if (!picked) {
+      if (candidates.length > 0) {
+        const http = reasonToHttp("model_not_allowed");
+        return httpError(http.status, http.code, http.message);
+      }
+      return httpError(
+        400,
+        "missing_model",
+        "The realtime session needs a model (ws://host/v1/realtime?model=…), or a default Realtime model configured by an administrator",
+      );
+    }
+    model = picked;
+  }
+
+  // 6. The row that serves the model. The pivot needs an OpenAI face — any
   //    dialect will do, because the request is rewritten into whatever the
   //    vendor speaks.
   const provider = findOpenAIProvidersForModelUncached(model)[0];
@@ -146,12 +208,12 @@ export async function openRealtimeSession(
   const subprotocol = headerValue(request.headers["sec-websocket-protocol"]);
   if (subprotocol) extraHeaders["Sec-WebSocket-Protocol"] = subprotocol;
 
-  // 4a. WebSocket passthrough when the provider names an upstream realtime
+  // 6a. WebSocket passthrough when the provider names an upstream realtime
   //     address. Frames are relayed verbatim and usage is observed in passing.
   if (urlHelper.normalizeRealtimeUrl(provider.realtimeUrl)) {
     const opened = await passthrough.openPassthrough({
       provider,
-      apiKey: auth.key,
+      apiKey: key,
       user,
       clientModel: model,
       clientUrl: url,
@@ -162,16 +224,17 @@ export async function openRealtimeSession(
     return { ok: true, head: buildHandshakeResponse(secKey, extraHeaders), frames: opened.frames };
   }
 
-  // 4b. Otherwise the gateway serves the session itself. When media STT/TTS
-  //     models exist, audio modality is available through the pipeline.
+  // 6b. Otherwise the gateway serves the session itself. When media STT/TTS
+  //     models exist (or the operator pinned defaults), audio modality is
+  //     available through the pipeline.
   let audio: import("./pipeline").RealtimeAudioIo | null = null;
   try {
     const createIo = deps?.createAudioIo ?? pipeline.createMediaAudioIo;
     audio = await createIo({
-      apiKey: auth.key,
+      apiKey: key,
       user,
-      sttModel: url.searchParams.get("stt_model"),
-      ttsModel: url.searchParams.get("tts_model"),
+      sttModel: url.searchParams.get("stt_model") ?? settings.realtimeDefaultSttModel ?? null,
+      ttsModel: url.searchParams.get("tts_model") ?? settings.realtimeDefaultTtsModel ?? null,
       voice: url.searchParams.get("voice"),
     });
   } catch (err) {
@@ -179,7 +242,7 @@ export async function openRealtimeSession(
     audio = null;
   }
 
-  // 5. The stream. Everything the client says arrives as bytes; everything the
+  // 7. The stream. Everything the client says arrives as bytes; everything the
   //    session says leaves as bytes.
   let session: InstanceType<typeof RealtimeSession>;
   const frames = new Duplex({
@@ -234,7 +297,7 @@ export async function openRealtimeSession(
   };
 
   session = new RealtimeSession({
-    apiKey: auth.key,
+    apiKey: key,
     user,
     provider,
     model,
@@ -244,10 +307,18 @@ export async function openRealtimeSession(
     resolve: async (nextModel) => {
       // A model is not a provider: the row is looked up again, and the key is
       // checked again, because the key may not be allowed to use the new one.
-      const again = await authenticateBearer({ authHeader, requestedModel: nextModel });
-      if (!again.ok) {
-        const http = reasonToHttp(again.reason);
-        return { ok: false, error: { code: http.code, message: http.message } };
+      if (deps?.credential) {
+        const again = checkKeyStatus({ key, user, requestedModel: nextModel });
+        if (!again.ok) {
+          const http = reasonToHttp(again.reason);
+          return { ok: false, error: { code: http.code, message: http.message } };
+        }
+      } else {
+        const again = await authenticateBearer({ authHeader, requestedModel: nextModel });
+        if (!again.ok) {
+          const http = reasonToHttp(again.reason);
+          return { ok: false, error: { code: http.code, message: http.message } };
+        }
       }
       const row = findOpenAIProvidersForModelUncached(nextModel)[0];
       if (!row) {
@@ -265,7 +336,7 @@ export async function openRealtimeSession(
 
   session.greet();
 
-  // 6. The handshake head. A subprotocol the client asked for is echoed back,
+  // 8. The handshake head. A subprotocol the client asked for is echoed back,
   //    because a client that asked for one and did not get it treats the
   //    handshake as failed.
   return { ok: true, head: buildHandshakeResponse(secKey, extraHeaders), frames };

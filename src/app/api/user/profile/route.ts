@@ -12,7 +12,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUser, getSession } from "@/lib/auth/session";
-import { updateUser } from "@/lib/db/users";
+import { getUserById, updateUser } from "@/lib/db/users";
+import { realtimeModelChoiceProblem } from "@/lib/realtime/preferences";
 import { toPublicUser, TimezoneSchema } from "@/lib/db/types";
 
 const BodySchema = z
@@ -26,10 +27,19 @@ const BodySchema = z
       .max(64, "Display name must be 64 characters or fewer")
       .optional(),
     timezone: TimezoneSchema.optional(),
+    /**
+     * Preferred Realtime model. Null/empty follows the admin default. Only a
+     * chat model the account may call can be selected.
+     */
+    realtimeModel: z.string().max(200).nullable().optional(),
   })
-  .refine((value) => value.displayName !== undefined || value.timezone !== undefined, {
-    message: "Nothing to update",
-  });
+  .refine(
+    (value) =>
+      value.displayName !== undefined ||
+      value.timezone !== undefined ||
+      value.realtimeModel !== undefined,
+    { message: "Nothing to update" },
+  );
 
 export async function PATCH(req: Request): Promise<Response> {
   const me = await getCurrentUser();
@@ -58,9 +68,34 @@ export async function PATCH(req: Request): Promise<Response> {
     );
   }
 
+  let realtimeModel: string | null | undefined;
+  if (parsed.data.realtimeModel !== undefined) {
+    const wanted = parsed.data.realtimeModel?.trim() ?? "";
+    if (wanted) {
+      const full = await getUserById(me.id);
+      if (!full) {
+        return NextResponse.json(
+          { ok: false, error: { code: "user_not_found", message: "User no longer exists" } },
+          { status: 404 },
+        );
+      }
+      const problem = realtimeModelChoiceProblem(wanted, full);
+      if (problem) {
+        return NextResponse.json(
+          { ok: false, error: { code: problem.code, message: problem.message } },
+          { status: problem.status },
+        );
+      }
+      realtimeModel = wanted;
+    } else {
+      realtimeModel = null;
+    }
+  }
+
   const updated = await updateUser(me.id, {
     displayName: parsed.data.displayName,
     timezone: parsed.data.timezone,
+    ...(realtimeModel !== undefined ? { realtimeModel } : {}),
   });
   if (!updated) {
     return NextResponse.json(

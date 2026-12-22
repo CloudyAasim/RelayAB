@@ -1,0 +1,138 @@
+/**
+ * src/lib/realtime/browser-audio.ts
+ *
+ * Browser-side audio helpers for the Realtime test tab: decode an uploaded
+ * file to 24 kHz mono PCM16 and play PCM16 chunks returned by the server.
+ * Only touches Web Audio APIs, so it is imported by client components only.
+ */
+import {
+  base64ToBytes,
+  bytesToBase64,
+  REALTIME_PCM_SAMPLE_RATE,
+} from "./client-protocol";
+
+export interface DecodedAudio {
+  base64: string;
+  bytes: number;
+  durationMs: number;
+}
+
+export async function decodeAudioFileToPcm16(file: Blob): Promise<DecodedAudio> {
+  const AudioCtor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtor) throw new Error("Web Audio API is not available in this browser");
+  const context = new AudioCtor();
+  try {
+    const raw = await file.arrayBuffer();
+    const decoded = await context.decodeAudioData(raw.slice(0));
+    const channels = decoded.numberOfChannels;
+    const mono = new Float32Array(decoded.length);
+    for (let c = 0; c < channels; c++) {
+      const data = decoded.getChannelData(c);
+      for (let i = 0; i < decoded.length; i++) mono[i] += data[i] / channels;
+    }
+
+    let samples = mono;
+    if (decoded.sampleRate !== REALTIME_PCM_SAMPLE_RATE) {
+      const targetLength = Math.max(
+        1,
+        Math.round((decoded.length * REALTIME_PCM_SAMPLE_RATE) / decoded.sampleRate),
+      );
+      const OfflineCtor =
+        window.OfflineAudioContext ??
+        (window as unknown as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
+          .webkitOfflineAudioContext;
+      if (!OfflineCtor) throw new Error("OfflineAudioContext is not available in this browser");
+      const offline = new OfflineCtor(1, targetLength, REALTIME_PCM_SAMPLE_RATE);
+      const buffer = offline.createBuffer(1, decoded.length, decoded.sampleRate);
+      buffer.copyToChannel(mono, 0);
+      const source = offline.createBufferSource();
+      source.buffer = buffer;
+      source.connect(offline.destination);
+      source.start();
+      const rendered = await offline.startRendering();
+      samples = rendered.getChannelData(0);
+    }
+
+    const pcm = new Int16Array(samples.length);
+    for (let i = 0; i < samples.length; i++) {
+      const sample = Math.max(-1, Math.min(1, samples[i]));
+      pcm[i] = sample < 0 ? Math.round(sample * 0x8000) : Math.round(sample * 0x7fff);
+    }
+    const bytes = new Uint8Array(pcm.buffer);
+    return {
+      base64: bytesToBase64(bytes),
+      bytes: bytes.length,
+      durationMs: Math.round((samples.length / REALTIME_PCM_SAMPLE_RATE) * 1000),
+    };
+  } finally {
+    void context.close?.();
+  }
+}
+
+/** Wrap base64 PCM16 (24 kHz mono) in a minimal WAV container for download. */
+export function pcm16Base64ToWavBlob(base64: string): Blob {
+  const pcm = base64ToBytes(base64);
+  const sampleRate = REALTIME_PCM_SAMPLE_RATE;
+  const header = new ArrayBuffer(44);
+  const view = new DataView(header);
+  const writeAscii = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+  };
+  writeAscii(0, "RIFF");
+  view.setUint32(4, 36 + pcm.length, true);
+  writeAscii(8, "WAVE");
+  writeAscii(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeAscii(36, "data");
+  view.setUint32(40, pcm.length, true);
+  return new Blob([header, pcm.slice().buffer], { type: "audio/wav" });
+}
+
+export interface PlaybackHandle {
+  stop: () => void;
+}
+
+/**
+ * Play base64 PCM16 (24 kHz mono) through the browser. Returns a handle so a
+ * second response or a stop button can interrupt playback.
+ */
+export function playPcm16Base64(base64: string): PlaybackHandle {
+  const AudioCtor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioCtor || !base64) return { stop: () => {} };
+  const context = new AudioCtor();
+  const bytes = base64ToBytes(base64);
+  const sampleCount = Math.floor(bytes.length / 2);
+  const buffer = context.createBuffer(1, Math.max(1, sampleCount), REALTIME_PCM_SAMPLE_RATE);
+  const channel = buffer.getChannelData(0);
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  for (let i = 0; i < sampleCount; i++) {
+    channel[i] = view.getInt16(i * 2, true) / 0x8000;
+  }
+  const source = context.createBufferSource();
+  source.buffer = buffer;
+  source.connect(context.destination);
+  source.onended = () => {
+    void context.close?.();
+  };
+  source.start();
+  return {
+    stop: () => {
+      try {
+        source.stop();
+      } catch {
+        /* already ended */
+      }
+      void context.close?.();
+    },
+  };
+}

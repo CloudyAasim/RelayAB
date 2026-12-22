@@ -50,7 +50,7 @@
  * process allocate one.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 /** RFC 6455 §1.3 handshake GUID. */
 export const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
@@ -188,6 +188,44 @@ export function encodeFrame(opcode: number, payload: Buffer, fin = true): Buffer
   }
 
   return Buffer.concat([header, payload]);
+}
+
+/**
+ * Encode a client→server frame.
+ *
+ * The mirror image of {@link encodeFrame}: the mask bit is set and the payload
+ * is XOR-masked, as RFC 6455 §5.3 requires of a client. In-process callers
+ * (the account test route, probe tests) speak the client side of the wire, so
+ * they need the same framing a browser or SDK would send.
+ */
+export function encodeClientFrame(
+  opcode: number,
+  payload: Buffer,
+  fin = true,
+  maskKey?: Buffer,
+): Buffer {
+  const length = payload.length;
+  const first = (fin ? 0x80 : 0x00) | (opcode & 0x0f);
+  const mask = maskKey && maskKey.length === 4 ? maskKey : randomBytes(4);
+
+  let header: Buffer;
+  if (length < 126) {
+    header = Buffer.from([first, 0x80 | length]);
+  } else if (length <= 0xffff) {
+    header = Buffer.alloc(4);
+    header[0] = first;
+    header[1] = 0x80 | 126;
+    header.writeUInt16BE(length, 2);
+  } else {
+    header = Buffer.alloc(10);
+    header[0] = first;
+    header[1] = 0x80 | 127;
+    header.writeBigUInt64BE(BigInt(length), 2);
+  }
+
+  const masked = Buffer.allocUnsafe(length);
+  for (let i = 0; i < length; i++) masked[i] = payload[i] ^ mask[i & 3];
+  return Buffer.concat([header, mask, masked]);
 }
 
 /**

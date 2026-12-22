@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS users (
   role           TEXT NOT NULL,
   display_name   TEXT NOT NULL,
   timezone       TEXT,
+  realtime_model TEXT,
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL,
   last_login_at  TEXT,
@@ -1007,6 +1008,9 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // Optional OpenAI Realtime WebSocket address for transparent passthrough.
   // NULL means the gateway serves /v1/realtime with its text / audio pipeline.
   { table: "providers", column: "realtime_url", type: "TEXT" },
+  // The user's preferred Realtime model. NULL follows the deployment default
+  // configured in the admin settings.
+  { table: "users", column: "realtime_model", type: "TEXT" },
   // What the upstream served from, and wrote into, its own prompt cache. Two
   // columns rather than one because they are opposite events that look alike in
   // a usage table, and because only the read is a discount. Nullable so "this
@@ -1374,6 +1378,10 @@ export function rowToUser(row: Record<string, unknown>): User {
     role: row.role,
     displayName: row.display_name,
     timezone: row.timezone ?? undefined,
+    realtimeModel:
+      typeof row.realtime_model === "string" && row.realtime_model.trim()
+        ? row.realtime_model.trim()
+        : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastLoginAt: row.last_login_at ?? null,

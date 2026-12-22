@@ -101,6 +101,12 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
             </li>
             <li>
               <span className="font-medium text-foreground">
+                {t("admin.settings.realtimeTitle")}
+              </span>
+              ：{t("admin.docs.settings.realtime")}
+            </li>
+            <li>
+              <span className="font-medium text-foreground">
                 {t("admin.docsSettings.siteTitle")}
               </span>
               ：{t("admin.docsSettings.siteDesc")}

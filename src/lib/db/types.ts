@@ -196,6 +196,12 @@ export const UserSchema = z.object({
   displayName: z.string().min(1).max(64),
   /** Display preference (see TimezoneSchema). Absent = DEFAULT_TIMEZONE. */
   timezone: TimezoneSchema.optional(),
+  /**
+   * Preferred Realtime model (self-service). Null/absent follows the
+   * deployment's default configured by an administrator. Only models the
+   * account may call can be selected.
+   */
+  realtimeModel: z.string().max(200).nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lastLoginAt: z.string().nullable(),

@@ -292,7 +292,7 @@ const TITLES = {
   "user:protocols":
     "四种对话协议合一页：OpenAI Chat Completions、Anthropic Messages、Gemini、Responses API 的地址、鉴权与示例",
   "user:realtime":
-    "Realtime 实时接口 /v1/realtime：WebSocket 文本/音频会话、WebSocket 透传与网关 STT → 文本 → TTS 语音管线、事件与计费",
+    "Realtime 实时接口 /v1/realtime：默认关闭、管理员启用与默认模型、用户可选模型、WebSocket 透传、网关 STT → 文本 → TTS 语音管线、文本/音频事件与计费、测试页 Realtime 标签",
   "user:models": "有哪些模型可用：模型名、上下文长度、计价",
   "user:credits": "额度余额：GET /v1/credits 怎么查、is_available、响应头里的额度",
   "user:media": "媒体能力总览与模型目录：图片、视频、语音、音乐",

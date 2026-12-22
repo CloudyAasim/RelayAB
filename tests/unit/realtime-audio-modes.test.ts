@@ -12,6 +12,7 @@ import { createUser, getUserById } from "@/lib/db/users";
 import { createApiKey } from "@/lib/db/keys";
 import { createMediaProvider } from "@/lib/db/media-providers";
 import { createProvider, updateProvider } from "@/lib/db/providers";
+import { updateSettings } from "@/lib/db/settings";
 import { listUsageByKey } from "@/lib/db/usage";
 import { MINIMAX_STT_SPEC, MINIMAX_TTS_SPEC } from "@/lib/media/seeds";
 import { pcm16ToWav } from "@/lib/realtime/audio";
@@ -82,6 +83,7 @@ async function seed(opts: { realtimeUrl?: string | null } = {}) {
     upstreamFormat: "responses",
     ...(opts.realtimeUrl !== undefined ? { realtimeUrl: opts.realtimeUrl } : {}),
   });
+  await updateSettings({ realtimeEnabled: true });
   return { key: created.plainKey, keyRow: created.key, user: (await getUserById(userRow!.id))!, provider };
 }
 
@@ -327,6 +329,38 @@ describe("bridge selects passthrough or the gateway audio pipeline", () => {
       sttModel: "asr-1.0",
       ttsModel: "speech-2.8-hd",
       voice: "female-shaonv",
+    });
+  });
+
+  it("passes the administrator's default audio models when the URL omits them", async () => {
+    const { key } = await seed();
+    await updateSettings({
+      realtimeDefaultSttModel: "asr-default",
+      realtimeDefaultTtsModel: "tts-default",
+    });
+    let seenArgs: Record<string, unknown> | null = null;
+    const result = await openRealtimeSession(
+      {
+        headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
+        url: "/v1/realtime?model=client-model",
+      },
+      {
+        createAudioIo: async (args) => {
+          seenArgs = args as unknown as Record<string, unknown>;
+          return {
+            available: true,
+            sttModel: "asr-default",
+            ttsModel: "tts-default",
+            transcribe: async () => ({ ok: true, value: "" }),
+            synthesize: async () => ({ ok: true, value: Buffer.alloc(0) }),
+          };
+        },
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(seenArgs).toMatchObject({
+      sttModel: "asr-default",
+      ttsModel: "tts-default",
     });
   });
 

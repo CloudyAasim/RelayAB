@@ -61,8 +61,8 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   {
     surface: "user",
     id: "realtime",
-    summary: "Realtime 实时接口 /v1/realtime：WebSocket 文本/音频会话、WebSocket 透传与网关 STT → 文本 → TTS 语音管线、事件与计费",
-    keys: ["docs.realtime.title","docs.realtime.desc","docs.realtime.line1","docs.realtime.url","docs.realtime.auth","docs.realtime.modesTitle","docs.realtime.modePassthroughTitle","docs.realtime.modePassthrough","docs.realtime.modePipelineTitle","docs.realtime.modePipeline","docs.realtime.pipelineHint","docs.realtime.audioTitle","docs.realtime.audioSession","docs.realtime.audioEventsLabel","docs.realtime.eventsTitle","docs.realtime.events","docs.realtime.answersTitle","docs.realtime.answers","docs.realtime.textOnly","docs.realtime.notHttp","docs.realtime.billing"],
+    summary: "Realtime 实时接口 /v1/realtime：默认关闭、管理员启用与默认模型、用户可选模型、WebSocket 透传、网关 STT → 文本 → TTS 语音管线、文本/音频事件与计费、测试页 Realtime 标签",
+    keys: ["docs.realtime.title","docs.realtime.desc","docs.realtime.line1","docs.realtime.enableTitle","docs.realtime.enable","docs.realtime.defaultModelTitle","docs.realtime.defaultModel","docs.realtime.url","docs.realtime.auth","docs.realtime.modesTitle","docs.realtime.modePassthroughTitle","docs.realtime.modePassthrough","docs.realtime.modePipelineTitle","docs.realtime.modePipeline","docs.realtime.pipelineHint","docs.realtime.audioTitle","docs.realtime.audioSession","docs.realtime.audioEventsLabel","docs.realtime.eventsTitle","docs.realtime.events","docs.realtime.answersTitle","docs.realtime.answers","docs.realtime.textOnly","docs.realtime.notHttp","docs.realtime.billing","docs.realtime.testHint"],
   },
   {
     surface: "user",
@@ -121,7 +121,7 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     surface: "admin",
     id: "overview",
     summary: "管理员文档概览与系统设置：标准 API 域名、控制面板域名、站点信息（站点名称、简介、反馈方式、图标）及运维命令（建管理员、改密码、换密钥、查用量）",
-    keys: ["admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.settings.title","admin.docs.ops.title","admin.docs.ops.desc","docs.title"],
+    keys: ["admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.settings.realtimeTitle","admin.docs.settings.realtime","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.settings.title","admin.docs.ops.title","admin.docs.ops.desc","docs.title"],
   },
   {
     surface: "admin",

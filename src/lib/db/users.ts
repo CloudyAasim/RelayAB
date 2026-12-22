@@ -79,6 +79,8 @@ export interface UpdateUserInput {
   displayName?: string;
   /** Per-user display timezone (self-service). */
   timezone?: Timezone;
+  /** Preferred Realtime model; null clears it and follows the admin default. */
+  realtimeModel?: string | null;
   role?: "admin" | "user";
   /** Move the account to this group, or to none with null. */
   groupId?: string | null;
@@ -335,6 +337,10 @@ export async function updateUser(
       ...existing,
       displayName: patch.displayName ?? existing.displayName,
       timezone: patch.timezone ?? existing.timezone,
+      realtimeModel:
+        patch.realtimeModel === undefined
+          ? existing.realtimeModel ?? null
+          : patch.realtimeModel?.trim() || null,
       role: patch.role ?? existing.role,
       groupId: group ? group.id : null,
       quotaType: patch.quotaType ?? existing.quotaType,
@@ -363,7 +369,7 @@ export async function updateUser(
 
     run(
       `UPDATE users SET
-         display_name = ?, timezone = ?, role = ?, group_id = ?, quota_type = ?,
+         display_name = ?, timezone = ?, realtime_model = ?, role = ?, group_id = ?, quota_type = ?,
          quota_limit = ?, quota_used = ?, max_active_keys = ?,
          allowed_models = ?, allowed_search_providers = ?, allowed_plans = ?,
          updated_at = ?
@@ -371,6 +377,7 @@ export async function updateUser(
       [
         validated.displayName,
         validated.timezone ?? DEFAULT_TIMEZONE,
+        validated.realtimeModel ?? null,
         validated.role,
         validated.groupId,
         validated.quotaType,

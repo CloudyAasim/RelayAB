@@ -55,6 +55,17 @@ export default async function ModelsPage() {
     .filter((m) => m.kind === "media" && visible(m.id))
     .map((m) => ({ id: m.id, capability: m.capability ?? "", provider: m.provider }));
 
+  // Realtime model picker: only models this account may call. The initial
+  // selection follows the user's saved preference, then the admin default.
+  const realtimeAdminDefault = settings.realtimeDefaultModel ?? null;
+  const realtimePreferred = fullUser?.realtimeModel ?? null;
+  const realtimeDefaultModel =
+    realtimePreferred && catalogChatModels.includes(realtimePreferred)
+      ? realtimePreferred
+      : realtimeAdminDefault && catalogChatModels.includes(realtimeAdminDefault)
+        ? realtimeAdminDefault
+        : null;
+
   const rawLabels = {
     title: t("dashboard.models.probe.raw"),
     hint: t("dashboard.models.probe.rawHint"),
@@ -215,7 +226,12 @@ export default async function ModelsPage() {
             text: t("dashboard.models.tabs.text"),
             media: t("dashboard.models.tabs.media"),
             search: t("dashboard.models.tabs.search"),
+            realtime: t("dashboard.models.tabs.realtime"),
           }}
+          realtimeModels={catalogChatModels}
+          realtimeDefaultModel={realtimeDefaultModel}
+          realtimeAdminDefaultModel={realtimeAdminDefault}
+          realtimeEnabled={settings.realtimeEnabled === true}
           mediaLabels={{
             title: t("dashboard.models.media.title"),
             configAccount: t("dashboard.models.config.account"),

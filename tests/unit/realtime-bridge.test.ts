@@ -10,31 +10,37 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { __resetDbForTest } from "@/lib/db/sqlite";
 import { createApiKey } from "@/lib/db/keys";
-import { createUser } from "@/lib/db/users";
+import { createUser, getUserById, updateUser } from "@/lib/db/users";
 import { createProvider } from "@/lib/db/providers";
+import { updateSettings } from "@/lib/db/settings";
 import { openRealtimeSession } from "@/lib/realtime/bridge";
 import { FrameParser, OPCODE, type ParsedFrame } from "@/lib/ws/frames";
 
 const WS_KEY = "dGhlIHNhbXBsZSBub25jZQ==";
 
-async function setup() {
+async function setup(opts: { enabled?: boolean; models?: string[] } = {}) {
   const user = await createUser({
     username: "bridge-" + Math.random().toString(36).slice(2, 8),
     password: "x",
     quotaType: "credits",
     quotaLimit: 1000,
-    allowedModels: null,
+    allowedModels: opts.models ?? null,
   });
   const created = await createApiKey({ userId: user!.id, label: "l" });
+  const mapping: Record<string, string> = {};
+  for (const model of opts.models ?? ["mock-model"]) mapping[model] = model;
   await createProvider({
     name: "Mock-" + Math.random().toString(36).slice(2, 6),
     kind: "openai",
     baseUrl: "https://api.example.test/v1",
     apiKey: "sk-upstream",
-    modelMapping: { "mock-model": "mock-model" },
+    modelMapping: mapping,
     upstreamFormat: "responses",
   });
-  return created.plainKey;
+  if (opts.enabled !== false) {
+    await updateSettings({ realtimeEnabled: true });
+  }
+  return { key: created.plainKey, userId: user!.id };
 }
 
 /**
@@ -87,7 +93,7 @@ describe("opening a realtime session", () => {
   });
 
   it("refuses without a model", async () => {
-    const key = await setup();
+    const { key } = await setup();
     const result = await openRealtimeSession({
       headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
       url: "/v1/realtime",
@@ -98,7 +104,59 @@ describe("opening a realtime session", () => {
     expect(result.body).toContain("model");
   });
 
+  it("is disabled by default until an administrator turns it on", async () => {
+    const { key } = await setup({ enabled: false });
+    const result = await openRealtimeSession({
+      headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
+      url: "/v1/realtime?model=mock-model",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("unreachable");
+    expect(result.status).toBe(403);
+    expect(result.body).toContain("realtime_disabled");
+  });
+
+  it("uses the administrator's default Realtime model when the client omits model", async () => {
+    const { key } = await setup();
+    await updateSettings({ realtimeDefaultModel: "mock-model" });
+    const result = await openRealtimeSession({
+      headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
+      url: "/v1/realtime",
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("prefers the user's own Realtime model over the administrator default", async () => {
+    const { key, userId } = await setup({ models: ["mock-model", "other-model"] });
+    await updateSettings({ realtimeDefaultModel: "mock-model" });
+    await updateUser(userId, { realtimeModel: "other-model" });
+    const result = await openRealtimeSession({
+      headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
+      url: "/v1/realtime",
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error("unreachable");
+    const { seen, settle } = collectFrames(result.frames);
+    await settle();
+    const event = JSON.parse(seen[0]!.payload.toString("utf8")) as { session?: { model?: string } };
+    expect(event.session?.model).toBe("other-model");
+  });
+
+  it("refuses a default model the key is not allowed to call", async () => {
+    const { key } = await setup({ models: ["mock-model"] });
+    await updateSettings({ realtimeDefaultModel: "other-model" });
+    const result = await openRealtimeSession({
+      headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
+      url: "/v1/realtime",
+    });
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error("unreachable");
+    expect(result.status).toBe(403);
+    expect(result.body).toContain("model_not_allowed");
+  });
+
   it("refuses a key that is not real", async () => {
+    await setup();
     const result = await openRealtimeSession({
       headers: { authorization: "Bearer sk-not-a-key", "sec-websocket-key": WS_KEY },
       url: "/v1/realtime?model=mock-model",
@@ -109,7 +167,7 @@ describe("opening a realtime session", () => {
   });
 
   it("refuses a model nobody serves", async () => {
-    const key = await setup();
+    const { key } = await setup();
     const result = await openRealtimeSession({
       headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
       url: "/v1/realtime?model=nope",
@@ -121,7 +179,7 @@ describe("opening a realtime session", () => {
   });
 
   it("answers a good upgrade with a handshake head and a stream", async () => {
-    const key = await setup();
+    const { key } = await setup();
     const result = await openRealtimeSession({
       headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
       url: "/v1/realtime?model=mock-model",
@@ -134,7 +192,7 @@ describe("opening a realtime session", () => {
   });
 
   it("echoes a subprotocol the client asked for", async () => {
-    const key = await setup();
+    const { key } = await setup();
     const result = await openRealtimeSession({
       headers: {
         authorization: `Bearer ${key}`,
@@ -149,7 +207,7 @@ describe("opening a realtime session", () => {
   });
 
   it("greets the client as soon as the session is open", async () => {
-    const key = await setup();
+    const { key } = await setup();
     const result = await openRealtimeSession({
       headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
       url: "/v1/realtime?model=mock-model",
@@ -166,7 +224,7 @@ describe("opening a realtime session", () => {
   });
 
   it("answers a ping with a pong", async () => {
-    const key = await setup();
+    const { key } = await setup();
     const result = await openRealtimeSession({
       headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
       url: "/v1/realtime?model=mock-model",

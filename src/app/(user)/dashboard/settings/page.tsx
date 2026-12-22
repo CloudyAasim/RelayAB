@@ -5,8 +5,9 @@ import { getT } from "@/lib/i18n/server";
 import { SectionPageLayout } from "@/components/layouts";
 import { ChangePasswordForm } from "./ChangePasswordForm";
 import { DisplayNameForm } from "./DisplayNameForm";
+import { RealtimeModelForm, type RealtimeModelChoice } from "./RealtimeModelForm";
 import { TimezoneForm } from "./TimezoneForm";
-import { cachedGetUserById } from "@/lib/db/data-cache";
+import { cachedBuildModelCatalog, cachedGetSettings, cachedGetUserById } from "@/lib/db/data-cache";
 import { DEFAULT_TIMEZONE } from "@/lib/db/types";
 import { getSiteBrand } from "@/lib/site";
 
@@ -19,6 +20,25 @@ export default async function SettingsPage() {
   const fresh = await cachedGetUserById(user.id);
   const displayName = fresh?.displayName ?? user.displayName ?? user.username;
   const brand = await getSiteBrand();
+
+  let realtimeModels: RealtimeModelChoice[] = [];
+  let realtimeEnabled = false;
+  let realtimeAdminDefault: string | null = null;
+  try {
+    const [catalog, settings] = await Promise.all([
+      cachedBuildModelCatalog(),
+      cachedGetSettings(),
+    ]);
+    const allowed = fresh?.allowedModels ?? null;
+    const visible = (id: string) => allowed === null || allowed.includes(id);
+    realtimeModels = catalog.models
+      .filter((model) => model.kind === "chat" && visible(model.id))
+      .map((model) => ({ id: model.id, label: model.displayName }));
+    realtimeEnabled = settings.realtimeEnabled === true;
+    realtimeAdminDefault = settings.realtimeDefaultModel ?? null;
+  } catch {
+    // The settings card still renders with an empty model list.
+  }
 
   return (
     <SectionPageLayout>
@@ -48,6 +68,18 @@ export default async function SettingsPage() {
               description={t("settings.timezone.desc")}
             />
             <TimezoneForm initialTimezone={fresh?.timezone ?? DEFAULT_TIMEZONE} />
+          </Card>
+          <Card>
+            <CardHeader
+              title={t("settings.realtime.title")}
+              description={t("settings.realtime.desc")}
+            />
+            <RealtimeModelForm
+              models={realtimeModels}
+              current={fresh?.realtimeModel ?? null}
+              adminDefault={realtimeAdminDefault}
+              enabled={realtimeEnabled}
+            />
           </Card>
           <Card>
             {/* No description: the three fields below are labelled 当前密码、

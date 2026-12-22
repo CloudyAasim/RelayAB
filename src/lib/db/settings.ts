@@ -85,6 +85,20 @@ export interface AppSettings {
    */
   searchDefaultServiceId?: string;
   /**
+   * Whether `/v1/realtime` is served at all.
+   *
+   * Absent means **off**. The gateway must not silently start answering
+   * Realtime traffic because a provider has no upstream address; an operator
+   * has to turn it on explicitly in the system settings.
+   */
+  realtimeEnabled?: boolean;
+  /** Default Realtime model when a client connects without `?model=...`. */
+  realtimeDefaultModel?: string;
+  /** Default speech-to-text model for the gateway audio pipeline. */
+  realtimeDefaultSttModel?: string;
+  /** Default text-to-speech model for the gateway audio pipeline. */
+  realtimeDefaultTtsModel?: string;
+  /**
    * Per-model documentation overrides, keyed by client-visible model id.
    *
    * The *facts* — which models exist, their context window, their price —
@@ -179,6 +193,10 @@ const PUBLIC_CATALOG_KEY = "publicCatalog";
 const SEARCH_ENABLED_KEY = "searchEnabled";
 const SEARCH_CREDITS_PER_CALL_KEY = "searchCreditsPerCall";
 const SEARCH_DEFAULT_SERVICE_ID_KEY = "searchDefaultServiceId";
+const REALTIME_ENABLED_KEY = "realtimeEnabled";
+const REALTIME_DEFAULT_MODEL_KEY = "realtimeDefaultModel";
+const REALTIME_DEFAULT_STT_MODEL_KEY = "realtimeDefaultSttModel";
+const REALTIME_DEFAULT_TTS_MODEL_KEY = "realtimeDefaultTtsModel";
 const MODEL_NOTES_KEY = "modelNotes";
 const DOC_PAGES_KEY = "docPages";
 const SITE_ICONS_KEY = "siteIcons";
@@ -267,6 +285,20 @@ export async function getSettings(): Promise<AppSettings> {
   const defaultService = byKey.get(SEARCH_DEFAULT_SERVICE_ID_KEY)?.trim();
   if (defaultService) out.searchDefaultServiceId = defaultService;
 
+  // Realtime is opt-in. Only an explicit "true" turns it on; absent and
+  // "false" both mean off.
+  const realtimeEnabled = byKey.get(REALTIME_ENABLED_KEY)?.trim();
+  if (realtimeEnabled === "true") out.realtimeEnabled = true;
+  if (realtimeEnabled === "false") out.realtimeEnabled = false;
+  for (const [key, field] of [
+    [REALTIME_DEFAULT_MODEL_KEY, "realtimeDefaultModel"],
+    [REALTIME_DEFAULT_STT_MODEL_KEY, "realtimeDefaultSttModel"],
+    [REALTIME_DEFAULT_TTS_MODEL_KEY, "realtimeDefaultTtsModel"],
+  ] as const) {
+    const value = byKey.get(key)?.trim();
+    if (value) out[field] = value;
+  }
+
   return out;
 }
 
@@ -302,6 +334,21 @@ export async function updateSettings(settings: Partial<AppSettings>): Promise<Ap
       // An empty string means "no default" — the setting has to go, because a
       // stored empty value would read as a service nobody has.
       else run("DELETE FROM settings WHERE key = ?", [SEARCH_DEFAULT_SERVICE_ID_KEY]);
+    }
+    if (settings.realtimeEnabled !== undefined) {
+      write(REALTIME_ENABLED_KEY, settings.realtimeEnabled ? "true" : "false");
+    }
+    for (const [key, field] of [
+      [REALTIME_DEFAULT_MODEL_KEY, "realtimeDefaultModel"],
+      [REALTIME_DEFAULT_STT_MODEL_KEY, "realtimeDefaultSttModel"],
+      [REALTIME_DEFAULT_TTS_MODEL_KEY, "realtimeDefaultTtsModel"],
+    ] as const) {
+      const value = settings[field];
+      if (value === undefined) continue;
+      const trimmed = value.trim();
+      if (trimmed) write(key, trimmed);
+      // Empty clears the default rather than storing a blank id.
+      else run("DELETE FROM settings WHERE key = ?", [key]);
     }
     if (settings.modelNotes !== undefined) {
       const notes = settings.modelNotes ?? {};
