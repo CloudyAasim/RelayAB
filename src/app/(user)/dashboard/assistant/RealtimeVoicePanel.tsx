@@ -8,9 +8,11 @@
  * plays the returned audio.
  */
 import { useEffect, useRef, useState } from "react";
+import { AudioLines, Mic, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { cn } from "@/lib/utils";
 import {
   decodeAudioFileToPcm16,
   playPcm16Base64,
@@ -36,6 +38,24 @@ interface RealtimeReply {
   ttftMs: number | null;
 }
 
+function formatElapsed(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+function preferredRecorderMimeType(): string | undefined {
+  if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") {
+    return undefined;
+  }
+  return [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg;codecs=opus",
+  ].find((type) => MediaRecorder.isTypeSupported(type));
+}
+
 export function RealtimeVoicePanel({
   configured,
   onOpenSettings,
@@ -49,6 +69,7 @@ export function RealtimeVoicePanel({
   const [error, setError] = useState<string | null>(null);
   const [turns, setTurns] = useState<VoiceTurn[]>([]);
   const [text, setText] = useState("");
+  const [elapsed, setElapsed] = useState(0);
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -64,6 +85,23 @@ export function RealtimeVoicePanel({
     streamRef.current = null;
   }
 
+  function micErrorMessage(err: unknown): string {
+    const name = err instanceof Error ? err.name : "";
+    if (
+      name === "NotAllowedError" ||
+      name === "PermissionDeniedError" ||
+      name === "SecurityError"
+    ) {
+      return t("assistant.realtime.micPermission");
+    }
+    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+      return t("assistant.realtime.micNotFound");
+    }
+    return t("assistant.realtime.micDenied", {
+      reason: err instanceof Error ? err.message : String(err),
+    });
+  }
+
   useEffect(() => {
     return () => {
       try {
@@ -75,6 +113,19 @@ export function RealtimeVoicePanel({
       stopPlayback();
     };
   }, []);
+
+  useEffect(() => {
+    if (!recording) {
+      setElapsed(0);
+      return;
+    }
+    const startedAt = Date.now();
+    setElapsed(0);
+    const timer = setInterval(() => {
+      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [recording]);
 
   async function send(args: { audio?: string; text?: string }) {
     setBusy(true);
@@ -142,13 +193,22 @@ export function RealtimeVoicePanel({
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
       chunksRef.current = [];
-      const recorder = new MediaRecorder(stream);
+      const mimeType = preferredRecorderMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       recorderRef.current = recorder;
       recorder.ondataavailable = (event) => {
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
+      recorder.onerror = () => {
+        releaseStream();
+        setRecording(false);
+        setError(t("assistant.realtime.failed"));
+      };
       recorder.onstop = () => {
         releaseStream();
+        setRecording(false);
         const chunks = chunksRef.current;
         chunksRef.current = [];
         const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
@@ -165,11 +225,7 @@ export function RealtimeVoicePanel({
             }
             await send({ audio: decoded.base64 });
           } catch (err) {
-            setError(
-              t("assistant.realtime.micDenied", {
-                reason: err instanceof Error ? err.message : String(err),
-              }),
-            );
+            setError(micErrorMessage(err));
           }
         })();
       };
@@ -177,11 +233,7 @@ export function RealtimeVoicePanel({
       setRecording(true);
     } catch (err) {
       releaseStream();
-      setError(
-        t("assistant.realtime.micDenied", {
-          reason: err instanceof Error ? err.message : String(err),
-        }),
-      );
+      setError(micErrorMessage(err));
     }
   }
 
@@ -202,113 +254,155 @@ export function RealtimeVoicePanel({
     await send({ text: value });
   }
 
+  if (!configured) {
+    return (
+      <div className="flex h-full flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full border border-border bg-muted/40 text-muted-foreground">
+          <AudioLines className="h-8 w-8" aria-hidden />
+        </div>
+        <p className="max-w-xs text-sm text-muted-foreground">
+          {t("assistant.realtime.notConfigured")}
+        </p>
+        <Button type="button" size="sm" onClick={onOpenSettings}>
+          {t("assistant.realtime.openSettings")}
+        </Button>
+      </div>
+    );
+  }
+
+  const statusText = recording
+    ? t("assistant.realtime.recording")
+    : busy
+      ? t("assistant.realtime.processing")
+      : t("assistant.realtime.ready");
+
   return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">{t("assistant.realtime.title")}</h3>
-        <p className="mt-1 text-xs text-muted-foreground">{t("assistant.realtime.desc")}</p>
+    <div className="flex h-full min-h-0 flex-1 flex-col">
+      <div className="flex flex-col items-center gap-3 px-5 pb-4 pt-9 text-center">
+        <div className="relative flex h-32 w-32 items-center justify-center">
+          {recording && (
+            <span className="absolute inset-0 animate-ping rounded-full bg-destructive/20" />
+          )}
+          {busy && <span className="absolute inset-0 animate-pulse rounded-full bg-primary/15" />}
+          <div
+            className={cn(
+              "relative flex h-24 w-24 items-center justify-center rounded-full border shadow-paper transition-colors",
+              recording
+                ? "border-destructive/40 bg-destructive/10 text-destructive"
+                : "border-primary/30 bg-primary/10 text-primary",
+            )}
+          >
+            <AudioLines className="h-9 w-9" aria-hidden />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <p className="text-sm font-medium text-foreground">{statusText}</p>
+          {recording && (
+            <p className="font-mono text-xs text-muted-foreground">{formatElapsed(elapsed)}</p>
+          )}
+        </div>
+
+        <div className="flex flex-col items-center gap-1.5">
+          <button
+            type="button"
+            onClick={recording ? stopRecording : () => void startRecording()}
+            disabled={busy}
+            aria-label={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+            title={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+            className={cn(
+              "flex h-16 w-16 items-center justify-center rounded-full shadow-paper transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+              recording
+                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : "bg-primary text-primary-foreground hover:bg-primary/90",
+            )}
+          >
+            {recording ? (
+              <Square className="h-5 w-5" fill="currentColor" aria-hidden />
+            ) : (
+              <Mic className="h-7 w-7" aria-hidden />
+            )}
+          </button>
+          <span className="text-xs text-muted-foreground">
+            {recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+          </span>
+        </div>
       </div>
 
-      {!configured ? (
-        <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3">
-          <p className="text-xs text-muted-foreground">{t("assistant.realtime.notConfigured")}</p>
-          <Button type="button" size="sm" onClick={onOpenSettings}>
-            {t("assistant.realtime.openSettings")}
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto border-t border-border px-4 py-3">
+        {turns.length === 0 && !busy && (
+          <p className="py-6 text-center text-xs text-muted-foreground">
+            {t("assistant.realtime.empty")}
+          </p>
+        )}
+        {turns.map((turn, index) => (
+          <div
+            key={index}
+            className={cn("flex", turn.role === "user" ? "justify-end" : "justify-start")}
+          >
+            <div
+              className={cn(
+                "max-w-[85%] space-y-1 rounded-lg px-3 py-2",
+                turn.role === "user"
+                  ? "rounded-br-sm bg-primary/10 text-foreground"
+                  : "rounded-bl-sm border border-border bg-muted/30 text-foreground",
+              )}
+            >
+              {turn.transcript && turn.transcript !== turn.text && (
+                <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">
+                  {turn.transcript}
+                </p>
+              )}
+              <p className="whitespace-pre-wrap break-words text-sm">{turn.text}</p>
+              {turn.audioBase64 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    stopPlayback();
+                    playbackRef.current = playPcm16Base64(turn.audioBase64!);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                >
+                  <Play className="h-3 w-3" aria-hidden />
+                  {t("assistant.realtime.play")}
+                </button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="space-y-2 border-t border-border p-3">
+        {error && (
+          <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{error}</p>
+        )}
+        <div className="flex items-center gap-2">
+          <input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                void sendText();
+              }
+            }}
+            placeholder={t("assistant.realtime.textPlaceholder")}
+            className="h-10 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            disabled={busy}
+          />
+          <Button
+            type="button"
+            variant="outline"
+            className="h-10 rounded-full px-4"
+            onClick={() => void sendText()}
+            disabled={busy || !text.trim()}
+          >
+            {t("assistant.realtime.sendText")}
           </Button>
         </div>
-      ) : (
-        <>
-          <div className="flex flex-wrap items-center gap-2">
-            {recording ? (
-              <Button type="button" variant="destructive" onClick={stopRecording} disabled={busy}>
-                {t("assistant.realtime.stop")}
-              </Button>
-            ) : (
-              <Button type="button" onClick={() => void startRecording()} loading={busy} disabled={busy}>
-                {t("assistant.realtime.start")}
-              </Button>
-            )}
-            <span className="text-xs text-muted-foreground">
-              {recording
-                ? t("assistant.realtime.recording")
-                : busy
-                  ? t("assistant.realtime.processing")
-                  : ""}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.nativeEvent.isComposing) {
-                  e.preventDefault();
-                  void sendText();
-                }
-              }}
-              placeholder={t("assistant.realtime.textPlaceholder")}
-              className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-3 text-sm"
-              disabled={busy}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void sendText()}
-              disabled={busy || !text.trim()}
-            >
-              {t("assistant.realtime.sendText")}
-            </Button>
-          </div>
-
-          {error && (
-            <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{error}</p>
-          )}
-
-          <div className="space-y-2">
-            {turns.length === 0 && !busy && (
-              <p className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground">
-                {t("assistant.realtime.empty")}
-              </p>
-            )}
-            {turns.map((turn, index) => (
-              <div
-                key={index}
-                className={
-                  turn.role === "user"
-                    ? "rounded-md border border-border bg-background p-2.5"
-                    : "rounded-md border border-border bg-muted/30 p-2.5"
-                }
-              >
-                <p className="mb-1 text-xs font-medium text-muted-foreground">
-                  {turn.role === "user" ? t("assistant.realtime.you") : t("assistant.realtime.assistant")}
-                </p>
-                {turn.transcript && turn.transcript !== turn.text && (
-                  <p className="mb-1 whitespace-pre-wrap break-words text-xs text-muted-foreground">
-                    {turn.transcript}
-                  </p>
-                )}
-                <p className="whitespace-pre-wrap break-words text-sm">{turn.text}</p>
-                {turn.audioBase64 && (
-                  <div className="mt-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        stopPlayback();
-                        playbackRef.current = playPcm16Base64(turn.audioBase64!);
-                      }}
-                    >
-                      {t("assistant.realtime.play")}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+      </div>
     </div>
   );
 }

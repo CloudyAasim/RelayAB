@@ -110,6 +110,9 @@ export function playPcm16Base64(base64: string): PlaybackHandle {
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!AudioCtor || !base64) return { stop: () => {} };
   const context = new AudioCtor();
+  // Mobile browsers start a fresh context suspended until resumed; playback
+  // after an async response would otherwise stay silent.
+  void context.resume?.();
   const bytes = base64ToBytes(base64);
   const sampleCount = Math.floor(bytes.length / 2);
   const buffer = context.createBuffer(1, Math.max(1, sampleCount), REALTIME_PCM_SAMPLE_RATE);

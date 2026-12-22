@@ -2238,20 +2238,21 @@ export function AssistantChat({
       </Sheet>
 
       <Sheet open={realtimeOpen} onOpenChange={setRealtimeOpen}>
-        <SheetContent side="right" className="overflow-y-auto">
-          <SheetHeader>
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col overflow-hidden p-0 sm:max-w-md"
+        >
+          <SheetHeader className="sr-only">
             <SheetTitle>{t("assistant.realtime.title")}</SheetTitle>
-            <SheetDescription>{t("assistant.realtime.desc")}</SheetDescription>
+            <SheetDescription>{t("assistant.realtime.title")}</SheetDescription>
           </SheetHeader>
-          <div className="mt-4">
-            <RealtimeVoicePanel
-              configured={realtimeConfigured}
-              onOpenSettings={() => {
-                setRealtimeOpen(false);
-                openDrawer(setSettingsOpen);
-              }}
-            />
-          </div>
+          <RealtimeVoicePanel
+            configured={realtimeConfigured}
+            onOpenSettings={() => {
+              setRealtimeOpen(false);
+              openDrawer(setSettingsOpen);
+            }}
+          />
         </SheetContent>
       </Sheet>
 

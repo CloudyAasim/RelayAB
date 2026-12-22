@@ -34,6 +34,9 @@ describe("security hardening: source invariants", () => {
     expect(config).toContain('"Content-Security-Policy"');
     expect(config).toContain("frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
     expect(config).toContain('"Permissions-Policy"');
+    // The assistant voice panel needs the microphone; blocking it with ()
+    // makes getUserMedia reject with Permission denied on every device.
+    expect(config).toContain("microphone=(self)");
     expect(config).toContain('"Strict-Transport-Security"');
     // HSTS must stay production-only.
     expect(config).toContain('process.env.NODE_ENV === "production"');

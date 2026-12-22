@@ -185,7 +185,7 @@ const baseConfig = {
       { key: "X-DNS-Prefetch-Control", value: "off" },
       {
         key: "Permissions-Policy",
-        value: "camera=(), microphone=(), geolocation=(), payment=()",
+        value: "camera=(), microphone=(self), geolocation=(), payment=()",
       },
     ];
     if (process.env.NODE_ENV === "production") {

@@ -535,6 +535,18 @@ describe("assistant media provider config", () => {
     expect(realtimeSettings).toContain("<Switch");
     expect(realtimeSettings).not.toContain("assistant.settings.realtime.desc");
     expect(realtimeSettings).not.toContain("assistant.settings.realtime.modelHint");
+    const voicePanel = read(
+      "src",
+      "app",
+      "(user)",
+      "dashboard",
+      "assistant",
+      "RealtimeVoicePanel.tsx",
+    );
+    expect(voicePanel).not.toContain("assistant.realtime.desc");
+    expect(voicePanel).not.toContain("assistant.realtime.title");
+    expect(voicePanel).toContain("assistant.realtime.ready");
+    expect(voicePanel).toContain("assistant.realtime.micPermission");
   });
 });
 
