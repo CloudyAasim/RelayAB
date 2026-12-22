@@ -112,6 +112,7 @@ describe("assistant: what the model is shown", () => {
       encryptedApiKey: encryptSecret("sk-upstream-key"),
       protocol: "openai",
       extraHeaders: {},
+      mediaProviders: [],
       createdAt: now,
       updatedAt: now,
     };

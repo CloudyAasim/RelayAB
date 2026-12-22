@@ -13,6 +13,14 @@
 import { z } from "zod";
 
 import { MAX_SEARCH_RESULTS } from "./web-search";
+import {
+  AssistantMediaModelSchema,
+  AssistantMediaProviderStoredSchema,
+} from "./media-config";
+import {
+  AssistantRealtimeStoredSchema,
+  publicRealtimeConfig,
+} from "./realtime-config";
 
 /**
  * How the user's own upstream speaks. Only OpenAI-compatible chat completions
@@ -127,20 +135,46 @@ export const AssistantSettingsSchema = z.object({
   searchServiceId: z.string().nullable().optional(),
   /** The key for that service, encrypted with the deployment's master key. */
   encryptedSearchApiKey: z.string().nullable().optional(),
+  /** Per-user media providers configured in the assistant settings. */
+  mediaProviders: z.array(AssistantMediaProviderStoredSchema).default([]),
+  /** Per-user Realtime configuration for the assistant's voice mode. */
+  realtime: AssistantRealtimeStoredSchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
 export type AssistantSettings = z.infer<typeof AssistantSettingsSchema>;
 
+export const PublicAssistantMediaProviderSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  templateId: z.string(),
+  baseUrl: z.string(),
+  hasApiKey: z.boolean(),
+  models: z.array(AssistantMediaModelSchema),
+});
+
 /** Settings as the API returns them: the key is never echoed back. */
 export const PublicAssistantSettingsSchema = AssistantSettingsSchema.omit({
   encryptedApiKey: true,
   encryptedSearchApiKey: true,
+  mediaProviders: true,
+  realtime: true,
 }).extend({
   /** Whether a key is stored, so the UI can show "configured" without the value. */
   hasApiKey: z.boolean(),
   /** The same for the user's own search service's key. */
   hasSearchApiKey: z.boolean(),
+  mediaProviders: z.array(PublicAssistantMediaProviderSchema).default([]),
+  realtime: z
+    .object({
+      mode: z.enum(["account", "gateway", "custom"]),
+      baseUrl: z.string().nullable(),
+      hasApiKey: z.boolean(),
+      model: z.string(),
+      voice: z.string().nullable(),
+    })
+    .nullable()
+    .optional(),
 });
 export type PublicAssistantSettings = z.infer<typeof PublicAssistantSettingsSchema>;
 
@@ -310,19 +344,49 @@ export function rowToAssistantSettings(row: Record<string, unknown>): AssistantS
       (row.search_source as "deployment" | "own" | null | undefined) ?? null,
     searchServiceId: (row.search_service_id as string | null) ?? null,
     encryptedSearchApiKey: (row.encrypted_search_api_key as string | null) ?? null,
+    mediaProviders: parseMediaProviders(row.media_providers),
+    realtime: parseRealtime(row.realtime_config),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
 }
 
+function parseMediaProviders(raw: unknown): AssistantSettings["mediaProviders"] {
+  const parsed = AssistantMediaProviderStoredSchema.array().safeParse(parseJson(raw, []));
+  return parsed.success ? parsed.data : [];
+}
+
+function parseRealtime(raw: unknown): AssistantSettings["realtime"] {
+  if (typeof raw !== "string" || !raw.trim()) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed === null) return null;
+    const result = AssistantRealtimeStoredSchema.safeParse(parsed);
+    return result.success ? result.data : null;
+  } catch {
+    return null;
+  }
+}
+
 export function toPublicAssistantSettings(s: AssistantSettings): PublicAssistantSettings {
-  const { encryptedApiKey, encryptedSearchApiKey, ...rest } = s;
+  const { encryptedApiKey, encryptedSearchApiKey, mediaProviders, realtime, ...rest } = s;
   void encryptedApiKey;
   void encryptedSearchApiKey;
+  void mediaProviders;
+  void realtime;
   return {
     ...rest,
     hasApiKey: Boolean(s.encryptedApiKey),
     hasSearchApiKey: Boolean(s.encryptedSearchApiKey),
+    mediaProviders: s.mediaProviders.map((provider) => ({
+      id: provider.id,
+      name: provider.name,
+      templateId: provider.templateId,
+      baseUrl: provider.baseUrl,
+      hasApiKey: Boolean(provider.encryptedApiKey),
+      models: provider.models,
+    })),
+    realtime: publicRealtimeConfig(s.realtime),
   };
 }
 

@@ -483,6 +483,7 @@ describe("the second line of defence, for a model that ignores the first", () =>
         encryptedApiKey: encryptSecret("sk-upstream"),
         protocol: "openai",
         extraHeaders: {},
+        mediaProviders: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       },

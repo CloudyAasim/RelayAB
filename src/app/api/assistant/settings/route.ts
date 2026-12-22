@@ -30,6 +30,14 @@ import {
 import { probeUpstream } from "@/lib/assistant/client";
 import { isPrivateSearchAddress } from "@/lib/search/user";
 import { MAX_SEARCH_RESULTS } from "@/lib/assistant/web-search";
+import {
+  AssistantMediaProviderInputSchema,
+  mediaProvidersProblem,
+} from "@/lib/assistant/media-config";
+import {
+  AssistantRealtimeInputSchema,
+  realtimeConfigProblem,
+} from "@/lib/assistant/realtime-config";
 
 export const dynamic = "force-dynamic";
 
@@ -95,6 +103,10 @@ const PutSchema = z.object({
    */
   searchServiceId: z.string().trim().max(64).nullable().optional(),
   searchApiKey: z.string().max(500).nullable().optional(),
+  /** Per-user media providers configured in the assistant settings. */
+  mediaProviders: z.array(AssistantMediaProviderInputSchema).max(20).optional(),
+  /** Per-user Realtime configuration for the assistant's voice mode. */
+  realtime: AssistantRealtimeInputSchema.nullable().optional(),
 });
 
 const ProbeSchema = z.object({
@@ -343,8 +355,81 @@ export async function PUT(req: Request): Promise<Response> {
     }
   }
 
+  if (data.mediaProviders !== undefined) {
+    const problem = mediaProvidersProblem(data.mediaProviders);
+    if (problem) {
+      return NextResponse.json(
+        { ok: false, error: { code: "bad_media_config", message: problem } },
+        { status: 400 },
+      );
+    }
+    const existingKeys = new Map(
+      (existing?.mediaProviders ?? []).map((provider) => [provider.id, provider.encryptedApiKey]),
+    );
+    for (const provider of data.mediaProviders) {
+      if (isPrivateSearchAddress(provider.baseUrl)) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: {
+              code: "private_media_url",
+              message: `媒体服务商「${provider.name}」的 Base URL 指向内网，请填写公网可访问的地址。`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+      const hasKey =
+        Boolean(provider.apiKey?.trim()) || Boolean(existingKeys.get(provider.id));
+      if (!hasKey) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: {
+              code: "media_key_missing",
+              message: `媒体服务商「${provider.name}」需要填写 API 密钥。`,
+            },
+          },
+          { status: 400 },
+        );
+      }
+    }
+  }
+
+  let realtimeInput = data.realtime;
+  if (realtimeInput) {
+    const normalized = {
+      mode: realtimeInput.mode,
+      baseUrl: realtimeInput.baseUrl?.trim() || null,
+      apiKey: realtimeInput.apiKey === undefined ? undefined : realtimeInput.apiKey,
+      model: (realtimeInput.model ?? "").trim(),
+      voice: realtimeInput.voice?.trim() || null,
+    };
+    if (!normalized.model && !normalized.baseUrl && !normalized.apiKey) {
+      realtimeInput = null;
+    } else {
+      const existingKey =
+        normalized.apiKey === null
+          ? false
+          : Boolean(existing?.realtime?.encryptedApiKey);
+      const hasKey = Boolean(normalized.apiKey?.trim()) || existingKey;
+      const problem = realtimeConfigProblem({ ...normalized, effectiveHasKey: hasKey });
+      if (problem) {
+        return NextResponse.json(
+          { ok: false, error: { code: "bad_realtime_config", message: problem } },
+          { status: 400 },
+        );
+      }
+      realtimeInput = normalized;
+    }
+  }
+
   try {
-    await saveAssistantSettings(me.id, data);
+    await saveAssistantSettings(me.id, {
+      ...data,
+      ...(data.mediaProviders !== undefined ? { mediaProviders: data.mediaProviders } : {}),
+      ...(realtimeInput !== undefined ? { realtime: realtimeInput } : {}),
+    });
   } catch (err) {
     if (err instanceof AssistantSettingsError) {
       return NextResponse.json(

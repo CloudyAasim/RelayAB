@@ -573,6 +573,8 @@ export interface RunChatOptions {
   webSearchDisabledReason?: "user" | "admin" | "no_backend";
   /** The user's preferred result count, clamped by the tool. */
   webSearchLimit?: number;
+  /** The user's own media providers, from the assistant settings. */
+  assistantMedia?: import("./media-config").AssistantMediaProviderStored[];
   signal?: AbortSignal;
   emit: (event: ChatEvent) => void;
 }
@@ -710,6 +712,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
     user,
     ...(credential.kind === "key" ? { relayKey: credential.relayKey } : {}),
     ...(credential.kind === "account" ? { account: credential.account } : {}),
+    ...(opts.assistantMedia?.length ? { assistantMedia: opts.assistantMedia } : {}),
     ...(opts.gatewayBase ? { gatewayBase: opts.gatewayBase } : {}),
     // So a tool can be told "use the picture the user just sent" instead of the
     // model having to paste a megabyte of base64 to name it.

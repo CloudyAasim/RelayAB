@@ -525,6 +525,8 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.assistant.audit")}</li>
             <li>{t("admin.docs.assistant.bulk")}</li>
             <li>{t("admin.docs.assistant.docs")}</li>
+            <li>{t("admin.docs.assistant.media")}</li>
+            <li>{t("admin.docs.assistant.realtime")}</li>
           </ul>
         </Card>
         <Card className="p-3 sm:p-4">

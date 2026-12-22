@@ -440,6 +440,7 @@ describe("a turn with a picture the model can actually use", () => {
         encryptedApiKey: encryptSecret("sk-upstream"),
         protocol: "openai",
         extraHeaders: {},
+        mediaProviders: [],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       },

@@ -137,20 +137,17 @@ describe("the composer defines which controls exist", () => {
     expect(composer).toMatch(/accept="[^"]*audio\/\*/);
   });
 
-  it("the recording control is genuinely gone, not just unreferenced", () => {
-    // No capture API anywhere. The route the button used was removed with it:
-    // an endpoint with no caller is not inert — it still authenticates, still
-    // spends the caller's credential and still forwards audio upstream, it just
-    // has nothing behind it to reach it. If a mic ever comes back, that route
-    // is the first thing to rebuild, not the first thing to find.
+  it("audio capture now exists only in the Realtime voice panel, behind its own composer button", () => {
     const runtime = walk(join(ROOT, "src")).filter((f) => /\.(ts|tsx)$/.test(f));
-    const capture = runtime.filter((f) =>
-      /MediaRecorder|getUserMedia/.test(stripComments(readFileSync(f, "utf8"))),
-    );
-    expect(
-      capture.map((f) => relative(ROOT, f).replace(/\\/g, "/")),
-      "something can record audio, so the wording above is not the whole truth",
-    ).toEqual([]);
+    const capture = runtime
+      .filter((f) =>
+        /MediaRecorder|getUserMedia/.test(stripComments(readFileSync(f, "utf8"))),
+      )
+      .map((f) => relative(ROOT, f).replace(/\\/g, "/"));
+    expect(capture).toEqual(["src/app/(user)/dashboard/assistant/RealtimeVoicePanel.tsx"]);
+    const composer = read(COMPOSER);
+    expect(composer).toContain("assistant.realtime.button");
+    expect(composer).toContain("<RealtimeVoicePanel");
   });
 });
 

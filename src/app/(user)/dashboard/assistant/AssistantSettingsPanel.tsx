@@ -34,6 +34,18 @@ import { Select } from "@/components/ui/Select";
 import { EndpointLine } from "@/components/ui/EndpointLine";
 import { cn } from "@/lib/utils";
 import {
+  MediaProvidersEditor,
+  mediaProvidersPayload,
+  type MediaProviderDraft,
+} from "./AssistantMediaSettings";
+import {
+  RealtimeSettingsFields,
+  realtimePayload,
+  type RealtimeDraft,
+} from "./AssistantRealtimeSettings";
+import type { AssistantMediaProviderPublic } from "@/lib/assistant/media-config";
+import type { AssistantRealtimePublic } from "@/lib/assistant/realtime-config";
+import {
   ASSISTANT_REASONING_SUGGESTIONS,
   type AssistantCredentialMode,
   type AssistantReasoningEffort,
@@ -145,6 +157,33 @@ export interface AssistantSettingsView {
   searchServiceId?: string | null;
   /** Whether a key is stored for it. The key itself is never echoed back. */
   hasSearchApiKey?: boolean;
+  /** Per-user media providers configured in the assistant settings. */
+  mediaProviders?: AssistantMediaProviderPublic[];
+  /** Per-user Realtime configuration for the assistant's voice mode. */
+  realtime?: AssistantRealtimePublic | null;
+}
+
+function mediaDraftsFromPublic(providers: AssistantMediaProviderPublic[] | undefined): MediaProviderDraft[] {
+  return (providers ?? []).map((provider) => ({
+    id: provider.id,
+    name: provider.name,
+    templateId: provider.templateId,
+    baseUrl: provider.baseUrl,
+    apiKey: "",
+    hasApiKey: provider.hasApiKey,
+    models: provider.models.map((model) => ({ ...model })),
+  }));
+}
+
+function realtimeDraftFromPublic(config: AssistantRealtimePublic | null | undefined): RealtimeDraft {
+  return {
+    mode: config?.mode ?? "account",
+    baseUrl: config?.baseUrl ?? "",
+    apiKey: "",
+    hasApiKey: config?.hasApiKey ?? false,
+    model: config?.model ?? "",
+    voice: config?.voice ?? "",
+  };
 }
 
 export interface WebSearchSettings {
@@ -463,6 +502,12 @@ export function AssistantSettingsPanel({
     (webSearch.services.length === 1 ? webSearch.services[0] : null);
   const [searchProbe, setSearchProbe] = useState<{ ok: boolean; text: string } | null>(null);
   const [searchBusy, setSearchBusy] = useState(false);
+  const [mediaProviders, setMediaProviders] = useState<MediaProviderDraft[]>(() =>
+    mediaDraftsFromPublic(initial?.mediaProviders),
+  );
+  const [realtime, setRealtime] = useState<RealtimeDraft>(() =>
+    realtimeDraftFromPublic(initial?.realtime),
+  );
   const [busy, setBusy] = useState<"probe" | "save" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
@@ -521,6 +566,8 @@ export function AssistantSettingsPanel({
     setWebSearchDefault(initial.webSearchDefault ?? webSearch.defaultOn);
     setWebSearchLimit(initial.webSearchLimit ?? webSearch.limit);
     setSearchBaseUrl(initial.searchBaseUrl ?? webSearch.ownBaseUrl ?? "");
+    setMediaProviders(mediaDraftsFromPublic(initial.mediaProviders));
+    setRealtime(realtimeDraftFromPublic(initial.realtime));
     // `webSearch` is intentionally not a dependency: it is a server-rendered
     // fact, and re-seeding on every object identity would fight the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -606,6 +653,8 @@ export function AssistantSettingsPanel({
       searchServiceId: searchServiceId.trim() || null,
       ...(searchApiKey.trim() ? { searchApiKey: searchApiKey.trim() } : {}),
       ...(clearSearchKey ? { searchApiKey: null } : {}),
+      mediaProviders: mediaProvidersPayload(mediaProviders),
+      realtime: realtimePayload(realtime),
     };
   }
 
@@ -1281,6 +1330,14 @@ export function AssistantSettingsPanel({
           </p>
         )}
       </fieldset>
+
+      <MediaProvidersEditor value={mediaProviders} onChange={setMediaProviders} />
+
+      <RealtimeSettingsFields
+        value={realtime}
+        onChange={setRealtime}
+        accountModels={accountModels}
+      />
 
       <fieldset className="space-y-2.5 border-t border-border pt-3">
         <legend className="text-sm font-medium">{t("assistant.settings.webSearch.title")}</legend>

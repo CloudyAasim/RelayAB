@@ -178,26 +178,13 @@ export async function driveRealtimeTurn(opts: {
   });
 }
 
-export async function runAccountRealtimeTurn(args: {
-  credential: { apiKey: ApiKey; user: User };
-  input: RealtimeTestTurnInput;
-  createAudioIo?: typeof import("./pipeline").createMediaAudioIo;
+async function driveOpenedRealtime(args: {
+  opened: Awaited<ReturnType<typeof openRealtimeSession>>;
+  clientEvents: Record<string, unknown>[];
+  model: string;
   timeoutMs?: number;
 }): Promise<RealtimeTurnResult> {
-  const built = buildTurnClientEvents(args.input);
-  if (!built.ok) {
-    return { ok: false, status: 400, error: { code: "bad_request", message: built.message } };
-  }
-  const opened = await openRealtimeSession(
-    {
-      headers: { "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==" },
-      url: `/v1/realtime?model=${encodeURIComponent(args.input.model)}`,
-    },
-    {
-      credential: args.credential,
-      ...(args.createAudioIo ? { createAudioIo: args.createAudioIo } : {}),
-    },
-  );
+  const { opened } = args;
   if (!opened.ok) {
     let code = "realtime_error";
     let message = opened.body;
@@ -223,7 +210,7 @@ export async function runAccountRealtimeTurn(args: {
   opened.frames.on("data", onData);
 
   const outcome = await driveRealtimeTurn({
-    clientEvents: built.events,
+    clientEvents: args.clientEvents,
     send: (event) => {
       opened.frames.write(
         encodeClientFrame(OPCODE.TEXT, Buffer.from(JSON.stringify(event), "utf8")),
@@ -246,7 +233,59 @@ export async function runAccountRealtimeTurn(args: {
     /* already closed */
   }
 
-  return { ok: true, data: { ...outcome, model: args.input.model } };
+  return { ok: true, data: { ...outcome, model: args.model } };
+}
+
+export async function runAccountRealtimeTurn(args: {
+  credential: { apiKey: ApiKey; user: User };
+  input: RealtimeTestTurnInput;
+  createAudioIo?: typeof import("./pipeline").createMediaAudioIo;
+  timeoutMs?: number;
+}): Promise<RealtimeTurnResult> {
+  const built = buildTurnClientEvents(args.input);
+  if (!built.ok) {
+    return { ok: false, status: 400, error: { code: "bad_request", message: built.message } };
+  }
+  const opened = await openRealtimeSession(
+    {
+      headers: { "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==" },
+      url: `/v1/realtime?model=${encodeURIComponent(args.input.model)}`,
+    },
+    {
+      credential: args.credential,
+      ...(args.createAudioIo ? { createAudioIo: args.createAudioIo } : {}),
+    },
+  );
+  return driveOpenedRealtime({
+    opened,
+    clientEvents: built.events,
+    model: args.input.model,
+    ...(args.timeoutMs ? { timeoutMs: args.timeoutMs } : {}),
+  });
+}
+
+export async function runGatewayKeyRealtimeTurn(args: {
+  relayKey: string;
+  input: RealtimeTestTurnInput;
+  timeoutMs?: number;
+}): Promise<RealtimeTurnResult> {
+  const built = buildTurnClientEvents(args.input);
+  if (!built.ok) {
+    return { ok: false, status: 400, error: { code: "bad_request", message: built.message } };
+  }
+  const opened = await openRealtimeSession({
+    headers: {
+      authorization: `Bearer ${args.relayKey}`,
+      "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+    },
+    url: `/v1/realtime?model=${encodeURIComponent(args.input.model)}`,
+  });
+  return driveOpenedRealtime({
+    opened,
+    clientEvents: built.events,
+    model: args.input.model,
+    ...(args.timeoutMs ? { timeoutMs: args.timeoutMs } : {}),
+  });
 }
 
 export async function runUpstreamRealtimeTurn(args: {

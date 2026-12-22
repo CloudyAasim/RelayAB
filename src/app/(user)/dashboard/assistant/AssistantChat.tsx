@@ -37,10 +37,11 @@ import { latestRead } from "@/lib/assistant/latest-read";
 import type { AssistantConfig } from "@/lib/assistant/config";
 import { announcePendingChanged, onPendingChanged } from "@/lib/assistant/pending-bus";
 import { MediaArtifacts, ToolResultCard, AssistantBody, QuestionCard } from "./MediaArtifacts";
+import { RealtimeVoicePanel } from "./RealtimeVoicePanel";
 import type { ArtifactRef } from "@/lib/db/assistant-artifacts";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
-import { Globe, Pencil, Trash2, Paperclip, X, Copy, Check, Download } from "lucide-react";
+import { AudioLines, Globe, Pencil, Trash2, Paperclip, X, Copy, Check, Download } from "lucide-react";
 import { useId } from "react";
 
 /**
@@ -347,6 +348,8 @@ interface Props {
   webSearchAvailable: boolean;
   /** What the user chose for new conversations. */
   webSearchDefault: boolean;
+  /** Whether the assistant has a usable Realtime configuration. */
+  realtimeConfigured?: boolean;
   settingsPanel: React.ReactNode;
   pendingPanel: React.ReactNode | null;
 }
@@ -355,6 +358,7 @@ export function AssistantChat({
   config,
   webSearchAvailable,
   webSearchDefault,
+  realtimeConfigured = false,
   settingsPanel,
   pendingPanel,
 }: Props) {
@@ -426,6 +430,7 @@ export function AssistantChat({
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [realtimeOpen, setRealtimeOpen] = useState(false);
   const [pendingOpen, setPendingOpen] = useState(false);
   /**
    * Why the last approval or rejection was refused, held out here so closing
@@ -1899,6 +1904,15 @@ export function AssistantChat({
             >
               <Globe className="h-4 w-4" aria-hidden />
             </button>
+            <button
+              type="button"
+              onClick={() => setRealtimeOpen(true)}
+              aria-label={t("assistant.realtime.button")}
+              title={t("assistant.realtime.button")}
+              className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            >
+              <AudioLines className="h-4 w-4" aria-hidden />
+            </button>
             <textarea
               id="assistant-input"
               ref={inputRef}
@@ -2219,6 +2233,24 @@ export function AssistantChat({
                 <PerTurnKeyField value={relayKey} onChange={setRelayKey} />
               </section>
             )}
+          </div>
+        </SheetContent>
+      </Sheet>
+
+      <Sheet open={realtimeOpen} onOpenChange={setRealtimeOpen}>
+        <SheetContent side="right" className="overflow-y-auto">
+          <SheetHeader>
+            <SheetTitle>{t("assistant.realtime.title")}</SheetTitle>
+            <SheetDescription>{t("assistant.realtime.desc")}</SheetDescription>
+          </SheetHeader>
+          <div className="mt-4">
+            <RealtimeVoicePanel
+              configured={realtimeConfigured}
+              onOpenSettings={() => {
+                setRealtimeOpen(false);
+                openDrawer(setSettingsOpen);
+              }}
+            />
           </div>
         </SheetContent>
       </Sheet>

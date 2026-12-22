@@ -391,6 +391,8 @@ CREATE TABLE IF NOT EXISTS assistant_settings (
   -- change what an existing assistant does.
   web_search_default INTEGER,
   web_search_limit   INTEGER,
+  media_providers    TEXT NOT NULL DEFAULT '[]',
+  realtime_config    TEXT,
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL
 );
@@ -1073,6 +1075,11 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // its client-visible name. NULL means "the deployment's default one", which
   // is what every account had before the services could be named at all.
   { table: "assistant_settings", column: "search_service_id", type: "TEXT" },
+  // Per-user media providers (JSON array) and Realtime configuration (JSON
+  // object) for the assistant. Both default to "not configured" so upgrading
+  // preserves every existing assistant's behaviour.
+  { table: "assistant_settings", column: "media_providers", type: "TEXT NOT NULL DEFAULT '[]'" },
+  { table: "assistant_settings", column: "realtime_config", type: "TEXT" },
   { table: "assistant_threads", column: "web_search", type: "INTEGER" },
   // Per-provider search price. Rows created before this existed keep the
   // previous global default of one credit rather than becoming free.

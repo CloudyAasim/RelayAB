@@ -92,7 +92,15 @@ import { DEFAULT_LOCALE, type Locale } from "../i18n/dict";
 import { toolDescription, toolRefusal } from "./tool-text";
 import type { DocPage } from "../docs/custom";
 import { NO_CREDENTIAL_MESSAGE, type AccountCredential } from "./credentials";
-import { executeMediaRequest, resultItems } from "../media/handler";
+import { audioDelivery, executeMediaRequest, resultItems } from "../media/handler";
+import type { AssistantMediaProviderStored } from "./media-config";
+import { templateDefaultVoice } from "./media-config";
+import {
+  assistantMediaProviderList,
+  assistantMediaVoices,
+  resolveAssistantMediaTarget,
+  runAssistantMediaRequest,
+} from "./media-runtime";
 import { buildModelCatalog } from "../docs/catalog";
 import { proxyChatCompletion } from "../proxy/chat";
 import { getAssistantArtifact } from "../db/assistant-artifacts";
@@ -111,6 +119,13 @@ export interface ToolContext {
    * inferred.
    */
   account?: AccountCredential;
+  /**
+   * The user's own media providers configured in the assistant settings.
+   *
+   * When present, the media tools resolve their `model` argument against the
+   * enabled models' local display names and call the user's vendor directly.
+   */
+  assistantMedia?: AssistantMediaProviderStored[];
   /**
    * Where this gateway is reachable, resolved by the route before the tool loop
    * starts. See `gatewayBase()`.
@@ -1487,7 +1502,7 @@ export async function executeTool(
       // Not admin-only: the voice list is a read about what this account can
       // speak with, exactly like `/v1/audio/voices`, and gating it would make
       // the assistant unable to answer the question the user asked it.
-      return listVoicesTool();
+      return listVoicesTool(ctx);
     case "propose_provider_update":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return proposeProviderUpdate(args, ctx);
@@ -1601,6 +1616,9 @@ async function listGatewayModels(ctx: ToolContext): Promise<ToolResult> {
       .filter(([id, model]) => model.enabled !== false && allowed(id))
       .map(([id]) => id),
   );
+  // The user's own configured media models are callable by their local display
+  // name, and are what the assistant should use when any are enabled.
+  const assistantMedia = assistantMediaProviderList(ctx.assistantMedia);
 
   const catalog = await buildModelCatalog({ visible: allowed });
   const details = catalog.models
@@ -1631,8 +1649,9 @@ async function listGatewayModels(ctx: ToolContext): Promise<ToolResult> {
 
   return ok({
     chatModels: [...chatModels].sort(),
-    mediaModels: mediaModels.sort(),
-    total: chatModels.size + mediaModels.length,
+    mediaModels: [...new Set([...mediaModels, ...assistantMedia.map((m) => m.name)])].sort(),
+    ...(assistantMedia.length > 0 ? { assistantMediaModels: assistantMedia } : {}),
+    total: chatModels.size + new Set([...mediaModels, ...assistantMedia.map((m) => m.name)]).size,
     providers: byProvider,
     // Per-model limits, for "how big is the context window" and "what thinking
     // levels does it take" — the questions a name-only list cannot answer.
@@ -2038,9 +2057,21 @@ async function transcribeAudio(
   args: Record<string, unknown>,
   ctx: ToolContext,
 ): Promise<ToolResult> {
-  if (!ctx.relayKey && !ctx.account) return fail(ctx, "noCredential");
+  if (!ctx.relayKey && !ctx.account && !ctx.assistantMedia?.length) {
+    return fail(ctx, "noCredential");
+  }
+  const assistantProviders = ctx.assistantMedia?.length ? ctx.assistantMedia : null;
+  const sttNames = assistantProviders
+    ? assistantMediaProviderList(assistantProviders)
+        .filter((m) => m.capability === "audio.stt")
+        .map((m) => m.name)
+    : [];
   const model = z.string().min(1).safeParse(args.model);
   if (!model.success) {
+    if (assistantProviders) {
+      if (sttNames.length === 0) return fail(ctx, "noSttModel");
+      return fail(ctx, "sttModelRequired", { models: sttNames.join("、") });
+    }
     // A missing model is a question with an answer in this deployment, not
     // something to send upstream and read a 400 about.
     const stt = await listSttModels();
@@ -2055,6 +2086,59 @@ async function transcribeAudio(
     ctx,
   );
   if (!resolved.ok) return fail(ctx, resolved.refusal.key, resolved.refusal.vars);
+
+  if (assistantProviders) {
+    const target = resolveAssistantMediaTarget(assistantProviders, model.data);
+    if (!target || target.model.capability !== "audio.stt") {
+      return fail(ctx, "sttModelRequired", { models: sttNames.join("、") || "—" });
+    }
+    const language = typeof args.language === "string" ? args.language.trim() : "";
+    const started = Date.now();
+    const outcome = await runAssistantMediaRequest({
+      target,
+      capability: "audio.stt",
+      input: {
+        model: target.model.upstreamId,
+        image: resolved.dataUrl,
+        extra: {
+          audio: resolved.dataUrl,
+          filename: resolved.name,
+          ...(language ? { language } : {}),
+        },
+      },
+      signal: mediaCallSignal(ctx),
+    });
+    const latencyMs = Date.now() - started;
+    if (!outcome.ok) {
+      return ok({
+        ok: false,
+        via: "assistant-media",
+        provider: target.provider.name,
+        httpStatus: outcome.error.status,
+        latencyMs,
+        response: JSON.stringify(outcome.error).slice(0, 1000),
+        hint: mediaFailureHint(outcome.error.status),
+      });
+    }
+    const text = (outcome.result.text ??
+      outcome.result.items
+        .filter((item) => item.kind === "text")
+        .map((item) => item.value)
+        .join("") ??
+      "").trim();
+    return ok({
+      ok: true,
+      via: "assistant-media",
+      provider: target.provider.name,
+      httpStatus: 200,
+      latencyMs,
+      model: target.model.name,
+      upstreamModel: target.model.upstreamId,
+      source: resolved.name,
+      text,
+      message: text || "没有识别到内容。",
+    });
+  }
 
   if (!ctx.account) {
     // The account path is the only one that can read a stored attachment
@@ -2126,7 +2210,7 @@ async function mediaGenerate(
 ): Promise<ToolResult> {
   const model = z.string().min(1).safeParse(args.model);
   if (!model.success) return fail(ctx, "missingModel");
-  if (!ctx.relayKey && !ctx.account) return fail(ctx, "noCredential");
+  if (!ctx.relayKey && !ctx.account && !ctx.assistantMedia?.length) return fail(ctx, "noCredential");
 
   const prompt = typeof args.prompt === "string" ? args.prompt : typeof args.input === "string" ? args.input : "";
   if (!prompt.trim()) return fail(ctx, "missingPrompt");
@@ -2210,6 +2294,108 @@ async function mediaGenerate(
         : { model: model.data, prompt, n: 1, duration, ratio };
 
   const started = Date.now();
+
+  // User-configured media providers: the model argument is the local display
+  // name the settings panel shows; the vendor call goes out directly with the
+  // user's own key, so the deployment's quota is not involved.
+  if (ctx.assistantMedia?.length) {
+    const capability =
+      kind === "image" ? "image.generate" : kind === "speech" ? "audio.tts" : "video.generate";
+    const available = assistantMediaProviderList(ctx.assistantMedia)
+      .filter((m) => m.capability === capability)
+      .map((m) => m.name);
+    const target = resolveAssistantMediaTarget(ctx.assistantMedia, model.data);
+    if (!target || target.model.capability !== capability) {
+      return ok({
+        ok: false,
+        via: "assistant-media",
+        error: "unknown_model",
+        available,
+        hint: `请使用助手设置中已启用的模型显示名称；当前可用：${available.join("、") || "（无）"}`,
+      });
+    }
+    if (kind === "speech" && !(typeof args.voice === "string" && args.voice.trim())) {
+      const templateVoice = templateDefaultVoice(target.provider.templateId, "audio.tts");
+      if (templateVoice) payload.voice = templateVoice;
+    }
+    const outcome = await runAssistantMediaRequest({
+      target,
+      capability,
+      input: {
+        model: target.model.upstreamId,
+        prompt,
+        ...(kind === "speech" && speed !== undefined ? { speed } : {}),
+        ...(typeof args.size === "string" && args.size.trim() ? { size: args.size.trim() } : {}),
+        extra: { ...payload, model: target.model.upstreamId },
+      },
+      signal: mediaCallSignal(ctx),
+    });
+    const latencyMs = Date.now() - started;
+    if (!outcome.ok) {
+      return ok({
+        ok: false,
+        via: "assistant-media",
+        provider: target.provider.name,
+        model: target.model.name,
+        httpStatus: outcome.error.status,
+        latencyMs,
+        response: JSON.stringify(outcome.error).slice(0, 1000),
+        hint: mediaFailureHint(outcome.error.status),
+      });
+    }
+    if (kind === "speech") {
+      const delivery = audioDelivery(outcome.result, "mp3");
+      if (!delivery) {
+        return ok({
+          ok: false,
+          via: "assistant-media",
+          provider: target.provider.name,
+          model: target.model.name,
+          httpStatus: 502,
+          latencyMs,
+          error: "no_audio",
+        });
+      }
+      const bytes =
+        delivery.kind === "bytes"
+          ? delivery.bytes
+          : new Uint8Array(await new Response(delivery.stream).arrayBuffer());
+      return {
+        ...ok({
+          ok: true,
+          via: "assistant-media",
+          provider: target.provider.name,
+          model: target.model.name,
+          upstreamModel: target.model.upstreamId,
+          latencyMs,
+          audioBytes: bytes.byteLength,
+          contentType: delivery.contentType,
+        }),
+        artifacts: [
+          {
+            kind: "audio",
+            contentType: delivery.contentType,
+            base64: Buffer.from(bytes).toString("base64"),
+          },
+        ],
+      };
+    }
+    const items = await resultItems(outcome.result);
+    const artifactKind: ArtifactKind = kind === "image" ? "image" : "video";
+    return {
+      ...ok({
+        ok: true,
+        via: "assistant-media",
+        provider: target.provider.name,
+        model: target.model.name,
+        upstreamModel: target.model.upstreamId,
+        latencyMs,
+        itemCount: items.length || outcome.result.successCount,
+        note: ARTIFACT_NOTE,
+      }),
+      artifacts: artifactsFromItems(items, artifactKind),
+    };
+  }
 
   // Account path: the same handler the public route calls, invoked in-process
   // with the user's own credential. The quota, whitelist and spec checks all
@@ -3607,10 +3793,12 @@ function specForTheModel(spec: unknown): unknown {
  *    the model would tell the user the account has no cloned voices when it
  *    simply could not ask.
  */
-async function listVoicesTool(): Promise<ToolResult> {
+async function listVoicesTool(ctx: ToolContext): Promise<ToolResult> {
   const { voices, unavailable } = await collectVoiceCatalogue();
+  const assistantVoices = assistantMediaVoices(ctx.assistantMedia);
+  const allVoices = [...voices, ...assistantVoices];
   return ok({
-    voices: voices.map((v) => ({
+    voices: allVoices.map((v) => ({
       id: v.id,
       name: v.name,
       description: v.description,

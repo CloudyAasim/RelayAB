@@ -32,6 +32,14 @@ import {
   type MessageAttachment,
   type ToolCall,
 } from "../assistant/schema";
+import type {
+  AssistantMediaProviderInput,
+  AssistantMediaProviderStored,
+} from "../assistant/media-config";
+import type {
+  AssistantRealtimeInput,
+  AssistantRealtimeStored,
+} from "../assistant/realtime-config";
 
 // ---------------------------------------------------------------------------
 // Settings
@@ -135,6 +143,58 @@ export interface SaveAssistantSettingsInput {
    * type it", not "remove what is there".
    */
   searchApiKey?: string | null;
+  /** Per-user media providers; omitted leaves the stored list alone. */
+  mediaProviders?: AssistantMediaProviderInput[];
+  /**
+   * Per-user Realtime configuration. Omitted leaves the stored value alone;
+   * null clears it.
+   */
+  realtime?: AssistantRealtimeInput | null;
+}
+
+function mergeMediaProviders(
+  input: AssistantMediaProviderInput[] | undefined,
+  existing: AssistantMediaProviderStored[] | undefined,
+): AssistantMediaProviderStored[] {
+  if (input === undefined) return existing ?? [];
+  const existingById = new Map((existing ?? []).map((p) => [p.id, p]));
+  return input.map((provider) => ({
+    id: provider.id.trim(),
+    name: provider.name.trim(),
+    templateId: provider.templateId.trim(),
+    baseUrl: provider.baseUrl.trim(),
+    encryptedApiKey:
+      provider.apiKey && provider.apiKey.trim()
+        ? encryptSecret(provider.apiKey.trim())
+        : (existingById.get(provider.id)?.encryptedApiKey ?? ""),
+    models: provider.models.map((model) => ({
+      id: model.id.trim(),
+      name: model.name.trim(),
+      upstreamId: model.upstreamId.trim(),
+      capability: model.capability,
+      enabled: model.enabled,
+    })),
+  }));
+}
+
+function mergeRealtime(
+  input: AssistantRealtimeInput | null | undefined,
+  existing: AssistantRealtimeStored | null | undefined,
+): AssistantRealtimeStored | null {
+  if (input === undefined) return existing ?? null;
+  if (input === null) return null;
+  let encryptedApiKey = existing?.encryptedApiKey ?? null;
+  if (input.apiKey === null) encryptedApiKey = null;
+  else if (input.apiKey && input.apiKey.trim()) {
+    encryptedApiKey = encryptSecret(input.apiKey.trim());
+  }
+  return {
+    mode: input.mode,
+    baseUrl: input.baseUrl?.trim() || null,
+    encryptedApiKey,
+    model: (input.model ?? "").trim(),
+    voice: input.voice?.trim() || null,
+  };
 }
 
 /**
@@ -249,6 +309,8 @@ export async function saveAssistantSettings(
         : input.searchApiKey && input.searchApiKey.trim()
           ? encryptSecret(input.searchApiKey.trim())
           : (existing?.encryptedSearchApiKey ?? null),
+    mediaProviders: mergeMediaProviders(input.mediaProviders, existing?.mediaProviders),
+    realtime: mergeRealtime(input.realtime, existing?.realtime),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
@@ -260,8 +322,8 @@ export async function saveAssistantSettings(
         context_length, max_output_tokens, temperature, top_p,
         reasoning_effort, thinking_type, web_search_default, web_search_limit,
         search_base_url, encrypted_search_api_key, search_source, search_service_id,
-        created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        media_providers, realtime_config, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
      ON CONFLICT(user_id) DO UPDATE SET
        base_url = excluded.base_url,
        encrypted_api_key = excluded.encrypted_api_key,
@@ -284,6 +346,8 @@ export async function saveAssistantSettings(
        encrypted_search_api_key = excluded.encrypted_search_api_key,
        search_source = excluded.search_source,
        search_service_id = excluded.search_service_id,
+       media_providers = excluded.media_providers,
+       realtime_config = excluded.realtime_config,
        updated_at = excluded.updated_at`,
     [
       row.userId,
@@ -314,6 +378,8 @@ export async function saveAssistantSettings(
       row.encryptedSearchApiKey ?? null,
       row.searchSource ?? null,
       row.searchServiceId ?? null,
+      JSON.stringify(row.mediaProviders ?? []),
+      row.realtime ? JSON.stringify(row.realtime) : null,
       row.createdAt,
       row.updatedAt,
     ],

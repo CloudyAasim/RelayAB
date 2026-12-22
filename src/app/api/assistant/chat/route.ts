@@ -647,6 +647,7 @@ export async function POST(req: Request): Promise<Response> {
           webSearchEnabled,
           ...(webSearchDisabledReason ? { webSearchDisabledReason } : {}),
           webSearchLimit,
+          ...(stored?.mediaProviders?.length ? { assistantMedia: stored.mediaProviders } : {}),
           // The turn's own controller, not `req.signal`: a client disconnect
           // must not cancel the model call. Only cancelActiveTurn aborts this.
           signal: active.signal,
