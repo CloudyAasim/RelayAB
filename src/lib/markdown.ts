@@ -125,13 +125,74 @@ function renderInline(text: string): string {
   return out;
 }
 
-function parseTableRow(line: string): string[] {
-  return line
-    .trim()
-    .replace(/^\|/, "")
-    .replace(/\|$/, "")
-    .split("|")
-    .map((cell) => cell.trim());
+type TableAlign = "left" | "center" | "right";
+
+/**
+ * Split one pipe-table row, respecting escaped pipes and pipes inside code
+ * spans. The naive `split("|")` broke a path like `` `/v1/a\|b` `` into two
+ * cells and shifted every column after it.
+ */
+function splitTableRow(line: string): string[] {
+  const trimmed = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+  const cells: string[] = [];
+  let current = "";
+  let inCode = false;
+  for (let i = 0; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === "\\" && trimmed[i + 1] === "|") {
+      current += "|";
+      i += 1;
+      continue;
+    }
+    if (ch === "`") {
+      inCode = !inCode;
+      current += ch;
+      continue;
+    }
+    if (ch === "|" && !inCode) {
+      cells.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function parseTableAlignments(separator: string): TableAlign[] {
+  return splitTableRow(separator).map((cell) => {
+    const left = cell.startsWith(":");
+    const right = cell.endsWith(":");
+    if (left && right) return "center";
+    if (right) return "right";
+    return "left";
+  });
+}
+
+/**
+ * A short cell is kept on one line.
+ *
+ * Under `table-layout: auto`, a column whose content can wrap between every
+ * character (CJK does) has a min-content width of one glyph — so the browser
+ * squeezed a 「能力」 column to one character wide to make room for a long
+ * neighbour. Marking short cells `nowrap` gives them their real minimum, while
+ * long cells are allowed to wrap anywhere.
+ */
+function isShortTableCell(raw: string): boolean {
+  const text = raw
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .trim();
+  if (!text) return false;
+  return [...text].length <= 16;
+}
+
+function tableCellClass(align: TableAlign, extra?: string): string {
+  const classes = [extra, align !== "left" ? `md-align-${align}` : ""].filter(Boolean);
+  return classes.length > 0 ? ` class="${classes.join(" ")}"` : "";
 }
 
 export function markdownToHtml(markdown: string, options: MarkdownOptions = {}): string {
@@ -178,19 +239,45 @@ export function markdownToHtml(markdown: string, options: MarkdownOptions = {}):
       i + 1 < lines.length &&
       TABLE_SEP.test(lines[i + 1].trim())
     ) {
-      const header = parseTableRow(line);
+      const header = splitTableRow(line);
+      const alignments = parseTableAlignments(lines[i + 1].trim());
       i += 2;
       const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|")) {
-        rows.push(parseTableRow(lines[i]));
+        rows.push(splitTableRow(lines[i]));
         i += 1;
       }
+      // Ragged tables are padded to the widest row so every column keeps its
+      // own width instead of a short row pulling the grid out of shape.
+      const columns = Math.max(
+        header.length,
+        alignments.length,
+        ...rows.map((row) => row.length),
+      );
+      const padRow = (row: string[]): string[] => {
+        const padded = row.slice(0, columns);
+        while (padded.length < columns) padded.push("");
+        return padded;
+      };
+      const alignAt = (index: number): TableAlign => alignments[index] ?? "left";
+      const headerCells = padRow(header)
+        .map((cell, index) =>
+          `<th${tableCellClass(alignAt(index), "md-cell-nowrap")}>${renderInline(cell)}</th>`,
+        )
+        .join("");
+      const bodyRows = rows
+        .map((row) => {
+          const cells = padRow(row)
+            .map((cell, index) => {
+              const extra = isShortTableCell(cell) ? "md-cell-nowrap" : "";
+              return `<td${tableCellClass(alignAt(index), extra)}>${renderInline(cell)}</td>`;
+            })
+            .join("");
+          return `<tr>${cells}</tr>`;
+        })
+        .join("");
       out.push(
-        `<table><thead><tr>${header
-          .map((cell) => `<th>${renderInline(cell)}</th>`)
-          .join("")}</tr></thead><tbody>${rows
-          .map((row) => `<tr>${row.map((cell) => `<td>${renderInline(cell)}</td>`).join("")}</tr>`)
-          .join("")}</tbody></table>`,
+        `<div class="md-table-wrap"><table class="md-table"><thead><tr>${headerCells}</tr></thead><tbody>${bodyRows}</tbody></table></div>`,
       );
       continue;
     }

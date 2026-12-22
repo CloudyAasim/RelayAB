@@ -371,3 +371,87 @@ html {
   --tw-prose-invert-th-borders: var(--border);
   --tw-prose-invert-td-borders: var(--border);
 }
+
+/* ── Markdown tables ──────────────────────────────────────────────────────
+   The house renderer emits `.md-table-wrap > table.md-table`. The wrapper
+   owns horizontal overflow so a genuinely wide table scrolls on a phone,
+   while the table itself stays a real table (the typography plugin's
+   `prose-table:block` made it a block and broke column widths).
+
+   `table-layout: auto` lets the browser size columns from their content; the
+   renderer marks short cells `md-cell-nowrap` so a CJK column can no longer
+   collapse to a single glyph, and long cells break anywhere instead of
+   pushing every other column into a sliver. */
+.md-table-wrap {
+  margin: 0.75rem 0;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.md-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: collapse;
+  table-layout: auto;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--foreground);
+}
+
+.md-table thead th {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: bottom;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.md-table tbody td {
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid color-mix(in oklch, var(--border) 65%, transparent);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+
+.md-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.md-table .md-cell-nowrap {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.md-table .md-align-center {
+  text-align: center;
+}
+
+.md-table .md-align-right {
+  text-align: right;
+}
+
+.md-table td code,
+.md-table th code {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.md-table .md-cell-nowrap code {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+@media (max-width: 640px) {
+  .md-table thead th,
+  .md-table tbody td {
+    padding: 0.5rem;
+  }
+}

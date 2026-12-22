@@ -337,7 +337,7 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
       : [
           {
             label: t("usage.stat.used"),
-            value: formatCredits(lifetime?.creditsUsed ?? 0, locale),
+            value: `${formatCredits(lifetime?.creditsUsed ?? 0, locale)} ${t("usage.table.credits")}`,
             exact: formatCreditsExact(lifetime?.creditsUsed ?? 0),
             hint: `${formatNumber(lifetime?.totalTokens ?? 0, locale)} ${labels.tokens}`,
             icon: <Coins className="h-4 w-4" />,

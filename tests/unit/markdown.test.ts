@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { markdownToHtml, markdownToPlainText } from "@/lib/markdown";
 
 describe("markdownToHtml", () => {
@@ -17,11 +19,48 @@ describe("markdownToHtml", () => {
     expect(html).not.toContain("<strong>");
   });
 
-  it("renders pipe tables", () => {
+  it("renders pipe tables in a scroll wrapper with the table class", () => {
     const html = markdownToHtml("| a | b |\n| --- | --- |\n| 1 | 2 |");
-    expect(html).toContain("<table>");
-    expect(html).toContain("<th>a</th>");
-    expect(html).toContain("<td>2</td>");
+    expect(html).toContain('<div class="md-table-wrap"><table class="md-table">');
+    expect(html).toContain('<th class="md-cell-nowrap">a</th>');
+    expect(html).toContain('<td class="md-cell-nowrap">2</td>');
+  });
+
+  it("keeps short cells nowrap and lets long cells wrap", () => {
+    const long = "a very long cell value that should be allowed to wrap across lines";
+    const html = markdownToHtml(
+      `| 能力 | 路径 |\n| --- | --- |\n| 语音合成 | ${long} |`,
+    );
+    expect(html).toContain('<td class="md-cell-nowrap">语音合成</td>');
+    expect(html).toMatch(new RegExp(`<td>${long}</td>`));
+  });
+
+  it("honours column alignment and escaped or in-code pipes", () => {
+    const html = markdownToHtml(
+      "| 名称 | 路径 | 数量 |\n| :--- | :---: | ---: |\n| 对话 | `/v1/chat\\|responses` | 12 |",
+    );
+    expect(html).toContain('<th class="md-cell-nowrap">名称</th>');
+    expect(html).toContain('<th class="md-cell-nowrap md-align-center">路径</th>');
+    expect(html).toContain('<th class="md-cell-nowrap md-align-right">数量</th>');
+    expect(html).toContain("/v1/chat|responses</code>");
+    expect(html).toContain('<td class="md-align-center">');
+    expect(html).toContain('<td class="md-cell-nowrap md-align-right">12</td>');
+  });
+
+  it("pads ragged rows so columns keep their grid", () => {
+    const html = markdownToHtml("| a | b | c |\n| --- | --- | --- |\n| 1 |");
+    expect(html).toContain('<td class="md-cell-nowrap">1</td><td></td><td></td>');
+  });
+
+  it("styles markdown tables for balanced columns in both themes", () => {
+    const css = readFileSync(join(process.cwd(), "src", "app", "globals.css"), "utf-8");
+    expect(css).toContain(".md-table-wrap");
+    expect(css).toContain(".md-table {");
+    expect(css).toContain("table-layout: auto");
+    expect(css).toContain(".md-table .md-cell-nowrap");
+    expect(css).toContain(".md-table tbody td");
+    expect(css).toContain("overflow-wrap: anywhere");
+    expect(css).toContain("--border");
   });
 
   it("renders ordered and unordered lists", () => {

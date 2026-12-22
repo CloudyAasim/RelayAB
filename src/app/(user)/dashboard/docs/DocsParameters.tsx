@@ -33,7 +33,7 @@ import { markdownToHtml } from "@/lib/markdown";
 import type { DocPage } from "@/lib/docs/custom";
 
 const PROSE =
-  "prose prose-sm max-w-none break-words text-foreground prose-headings:mt-4 prose-headings:mb-2 prose-p:my-2 prose-pre:my-3 prose-pre:bg-foreground/[0.03] prose-code:before:content-none prose-code:after:content-none prose-a:text-primary prose-table:block prose-table:overflow-x-auto";
+  "prose prose-sm max-w-none break-words text-foreground prose-headings:mt-4 prose-headings:mb-2 prose-p:my-2 prose-pre:my-3 prose-pre:bg-foreground/[0.03] prose-code:before:content-none prose-code:after:content-none prose-a:text-primary";
 
 export function DocsParameters({
   pages,
