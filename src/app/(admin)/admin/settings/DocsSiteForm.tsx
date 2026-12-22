@@ -69,13 +69,13 @@ export function DocsSiteForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label={t("admin.docsSettings.siteName")}
-          hint={t("admin.docsSettings.siteNameHint")}
+          labelHint={t("admin.docsSettings.siteNameHint")}
           value={siteName}
           onChange={(e) => setSiteName(e.target.value)}
         />
         <Input
           label={t("admin.docsSettings.supportContact")}
-          hint={t("admin.docsSettings.supportContactHint")}
+          labelHint={t("admin.docsSettings.supportContactHint")}
           value={supportContact}
           onChange={(e) => setSupportContact(e.target.value)}
         />
@@ -97,7 +97,7 @@ export function DocsSiteForm({
           <SwitchField
             id="docs-public-catalog"
             label={t("admin.docsSettings.publicCatalog")}
-            description={t("admin.docsSettings.publicCatalogHint")}
+            labelHint={t("admin.docsSettings.publicCatalogHint")}
             checked={publicCatalog}
             onCheckedChange={setPublicCatalog}
           />

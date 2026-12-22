@@ -14,6 +14,7 @@
  */
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { InfoHint } from "@/components/ui/InfoHint";
 import { useT } from "@/components/i18n/I18nProvider";
 import { useSettingsSave } from "@/components/admin/useSettingsSave";
 import type { SiteIcon } from "@/lib/db/settings";
@@ -155,31 +156,28 @@ export function SiteIconsForm({ initial }: { initial: SiteIcon[] }) {
         <p className="text-sm font-medium text-foreground">
           {t("admin.docsSettings.icons.title")}
         </p>
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {t("admin.docsSettings.icons.desc")}
-        </p>
       </div>
 
       {(["app", "favicon"] as const).map((kind) => {
         const list = listOf(kind);
+        const kindLabel = t(
+          kind === "app"
+            ? "admin.docsSettings.icons.appKind"
+            : "admin.docsSettings.icons.faviconKind",
+        );
         return (
           <div key={kind} className="space-y-2 rounded-md border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-foreground">
-                  {t(
-                    kind === "app"
-                      ? "admin.docsSettings.icons.appKind"
-                      : "admin.docsSettings.icons.faviconKind",
-                  )}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t(
+              <div className="flex items-center gap-1.5">
+                <p className="text-sm font-medium text-foreground">{kindLabel}</p>
+                <InfoHint
+                  text={t(
                     kind === "app"
                       ? "admin.docsSettings.icons.appHint"
                       : "admin.docsSettings.icons.faviconHint",
                   )}
-                </p>
+                  label={kindLabel}
+                />
               </div>
               <div>
                 <input

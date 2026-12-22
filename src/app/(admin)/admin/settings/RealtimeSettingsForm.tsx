@@ -91,7 +91,7 @@ export function RealtimeSettingsForm({
         <SwitchField
           id="realtime-enabled"
           label={t("admin.settings.realtimeEnabled")}
-          description={t("admin.settings.realtimeEnabledHint")}
+          labelHint={t("admin.settings.realtimeEnabledHint")}
           checked={enabled}
           onCheckedChange={setEnabled}
         />
@@ -99,7 +99,7 @@ export function RealtimeSettingsForm({
         <div className="grid gap-4 sm:grid-cols-3">
           <Select
             label={t("admin.settings.realtimeDefaultModel")}
-            hint={t("admin.settings.realtimeDefaultModelHint")}
+            labelHint={t("admin.settings.realtimeDefaultModelHint")}
             value={defaultModel}
             onChange={(e) => setDefaultModel(e.target.value)}
           >
@@ -113,7 +113,6 @@ export function RealtimeSettingsForm({
 
           <Select
             label={t("admin.settings.realtimeDefaultSttModel")}
-            hint={t("admin.settings.realtimeDefaultAudioHint")}
             value={defaultSttModel}
             onChange={(e) => setDefaultSttModel(e.target.value)}
           >
@@ -127,7 +126,6 @@ export function RealtimeSettingsForm({
 
           <Select
             label={t("admin.settings.realtimeDefaultTtsModel")}
-            hint={t("admin.settings.realtimeDefaultAudioHint")}
             value={defaultTtsModel}
             onChange={(e) => setDefaultTtsModel(e.target.value)}
           >

@@ -20,8 +20,9 @@
  * for free.
  */
 import { cn } from "@/lib/utils";
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from "react";
 import * as SwitchPrimitive from "@radix-ui/react-switch";
+import { InfoHint } from "./InfoHint";
 
 const Switch = forwardRef<
   ElementRef<typeof SwitchPrimitive.Root>,
@@ -67,6 +68,7 @@ export { Switch };
 export function SwitchField({
   id,
   label,
+  labelHint,
   description,
   checked,
   onCheckedChange,
@@ -75,6 +77,8 @@ export function SwitchField({
 }: {
   id: string;
   label: string;
+  /** An explanation shown on demand beside the label, instead of under the row. */
+  labelHint?: ReactNode;
   /** One sentence: what is on, and what turning it off means. */
   description?: string;
   checked: boolean;
@@ -90,9 +94,12 @@ export function SwitchField({
       )}
     >
       <div className="min-w-0 space-y-1">
-        <label htmlFor={id} className="block text-sm font-medium text-foreground">
-          {label}
-        </label>
+        <div className="flex items-center gap-1.5">
+          <label htmlFor={id} className="block text-sm font-medium text-foreground">
+            {label}
+          </label>
+          {labelHint ? <InfoHint text={labelHint} label={label} /> : null}
+        </div>
         {description && <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>}
       </div>
       <Switch
