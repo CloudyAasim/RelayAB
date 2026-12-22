@@ -302,33 +302,6 @@ export function RealtimeVoicePanel({
             <p className="font-mono text-xs text-muted-foreground">{formatElapsed(elapsed)}</p>
           )}
         </div>
-
-        <div className="flex flex-col items-center gap-1.5">
-          <button
-            type="button"
-            onClick={recording ? stopRecording : () => void startRecording()}
-            disabled={busy}
-            aria-label={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
-            title={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
-            className={cn(
-              "flex h-16 w-16 items-center justify-center rounded-full shadow-paper transition-colors",
-              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-              "disabled:cursor-not-allowed disabled:opacity-50",
-              recording
-                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                : "bg-primary text-primary-foreground hover:bg-primary/90",
-            )}
-          >
-            {recording ? (
-              <Square className="h-5 w-5" fill="currentColor" aria-hidden />
-            ) : (
-              <Mic className="h-7 w-7" aria-hidden />
-            )}
-          </button>
-          <span className="text-xs text-muted-foreground">
-            {recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
-          </span>
-        </div>
       </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto border-t border-border px-4 py-3">
@@ -374,7 +347,7 @@ export function RealtimeVoicePanel({
         ))}
       </div>
 
-      <div className="space-y-2 border-t border-border p-3">
+      <div className="space-y-3 border-t border-border p-3 pb-5">
         {error && (
           <p className="rounded-md bg-destructive/10 p-2 text-xs text-destructive">{error}</p>
         )}
@@ -401,6 +374,33 @@ export function RealtimeVoicePanel({
           >
             {t("assistant.realtime.sendText")}
           </Button>
+        </div>
+
+        <div className="flex flex-col items-center gap-1.5 pt-1">
+          <button
+            type="button"
+            onClick={recording ? stopRecording : () => void startRecording()}
+            disabled={busy}
+            aria-label={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+            title={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+            className={cn(
+              "flex h-16 w-16 items-center justify-center rounded-full shadow-paper transition-colors",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              "disabled:cursor-not-allowed disabled:opacity-50",
+              recording
+                ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                : "bg-primary text-primary-foreground hover:bg-primary/90",
+            )}
+          >
+            {recording ? (
+              <Square className="h-5 w-5" fill="currentColor" aria-hidden />
+            ) : (
+              <Mic className="h-7 w-7" aria-hidden />
+            )}
+          </button>
+          <span className="text-xs text-muted-foreground">
+            {recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+          </span>
         </div>
       </div>
     </div>
