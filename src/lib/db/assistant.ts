@@ -201,6 +201,7 @@ function mergeRealtime(
     encryptedApiKey = encryptSecret(input.apiKey.trim());
   }
   return {
+    enabled: input.enabled !== false,
     mode: input.mode,
     baseUrl: input.baseUrl?.trim() || null,
     encryptedApiKey,

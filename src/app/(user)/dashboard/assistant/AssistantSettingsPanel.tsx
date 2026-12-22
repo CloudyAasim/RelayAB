@@ -180,6 +180,7 @@ function mediaDraftsFromPublic(providers: AssistantMediaProviderPublic[] | undef
 
 function realtimeDraftFromPublic(config: AssistantRealtimePublic | null | undefined): RealtimeDraft {
   return {
+    enabled: config?.enabled ?? false,
     mode: config?.mode ?? "account",
     baseUrl: config?.baseUrl ?? "",
     apiKey: "",
@@ -300,6 +301,7 @@ export function AssistantSettingsPanel({
   accountModels = [],
   accountFacts = {},
   publicUrl = "",
+  gatewayName = "",
   gatewayMediaModels = [],
   webSearch = {
     available: false,
@@ -340,6 +342,8 @@ export function AssistantSettingsPanel({
   accountFacts?: Record<string, AssistantModelFacts>;
   /** This deployment's own base URL, for the 服务密钥 path. */
   publicUrl?: string;
+  /** The gateway's configured display name, used when a media provider calls it. */
+  gatewayName?: string;
   /** Media models the deployment currently serves, for gateway media providers. */
   gatewayMediaModels?: GatewayMediaModelOption[];
 }) {
@@ -994,9 +998,11 @@ export function AssistantSettingsPanel({
       : realtime.mode === "gateway"
         ? t("assistant.settings.wayGateway")
         : t("assistant.settings.wayOther");
-  const realtimeSummary = realtime.model.trim()
-    ? `${realtimeModeLabel} · ${realtime.model.trim()}`
-    : t("assistant.settings.group.notConfigured");
+  const realtimeSummary = !realtime.enabled
+    ? t("assistant.settings.group.disabled")
+    : realtime.model.trim()
+      ? `${realtimeModeLabel} · ${realtime.model.trim()}`
+      : t("assistant.settings.group.notConfigured");
   const searchSummary = t(
     webSearchDefault
       ? "assistant.settings.group.searchOn"
@@ -1503,6 +1509,7 @@ export function AssistantSettingsPanel({
         <MediaProvidersEditor
           value={mediaProviders}
           onChange={setMediaProviders}
+          gatewayName={gatewayName}
           gatewayMediaModels={gatewayMediaModels}
         />
       </SettingsGroup>

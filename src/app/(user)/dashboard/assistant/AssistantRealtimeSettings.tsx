@@ -10,11 +10,13 @@
 import { useId } from "react";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { ModelCombobox } from "./ModelCombobox";
 import type { AssistantRealtimeInput } from "@/lib/assistant/realtime-config";
 
 export interface RealtimeDraft {
+  enabled: boolean;
   mode: "account" | "gateway" | "custom";
   baseUrl: string;
   apiKey: string;
@@ -32,8 +34,9 @@ function hasAnyValue(draft: RealtimeDraft): boolean {
 }
 
 export function realtimePayload(draft: RealtimeDraft): AssistantRealtimeInput | null {
-  if (!hasAnyValue(draft)) return null;
+  if (!draft.enabled && !hasAnyValue(draft)) return null;
   return {
+    enabled: draft.enabled,
     mode: draft.mode,
     baseUrl: draft.baseUrl.trim() || null,
     ...(draft.apiKey.trim() ? { apiKey: draft.apiKey.trim() } : {}),
@@ -59,7 +62,16 @@ export function RealtimeSettingsFields({
 
   return (
     <div className="space-y-2.5">
-      <p className="text-xs text-muted-foreground">{t("assistant.settings.realtime.desc")}</p>
+      <div className="flex items-center justify-between gap-2 rounded-md border border-border p-2.5">
+        <label htmlFor={`${id}-enabled`} className="text-sm font-medium text-foreground">
+          {t("assistant.settings.realtime.enabled")}
+        </label>
+        <Switch
+          id={`${id}-enabled`}
+          checked={value.enabled}
+          onCheckedChange={(checked) => patch({ enabled: checked })}
+        />
+      </div>
 
       <Select
         id={`${id}-mode`}
@@ -83,7 +95,6 @@ export function RealtimeSettingsFields({
           value={value.model}
           options={accountModels}
           onChange={(next) => patch({ model: next })}
-          hint={t("assistant.settings.realtime.modelHint")}
         />
       ) : (
         <>

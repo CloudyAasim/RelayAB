@@ -168,6 +168,7 @@ export const PublicAssistantSettingsSchema = AssistantSettingsSchema.omit({
   mediaProviders: z.array(PublicAssistantMediaProviderSchema).default([]),
   realtime: z
     .object({
+      enabled: z.boolean(),
       mode: z.enum(["account", "gateway", "custom"]),
       baseUrl: z.string().nullable(),
       hasApiKey: z.boolean(),

@@ -406,14 +406,24 @@ export async function PUT(req: Request): Promise<Response> {
   let realtimeInput = data.realtime;
   if (realtimeInput) {
     const normalized = {
+      enabled: realtimeInput.enabled,
       mode: realtimeInput.mode,
       baseUrl: realtimeInput.baseUrl?.trim() || null,
       apiKey: realtimeInput.apiKey === undefined ? undefined : realtimeInput.apiKey,
       model: (realtimeInput.model ?? "").trim(),
       voice: realtimeInput.voice?.trim() || null,
     };
-    if (!normalized.model && !normalized.baseUrl && !normalized.apiKey) {
+    const empty =
+      !normalized.model &&
+      !normalized.baseUrl &&
+      !normalized.apiKey &&
+      !normalized.voice;
+    if (empty) {
+      // No fields and switched off is the same state as never configured.
       realtimeInput = null;
+    } else if (normalized.enabled === false) {
+      // Switching off must not require fixing fields the user is abandoning.
+      realtimeInput = normalized;
     } else {
       const existingKey =
         normalized.apiKey === null

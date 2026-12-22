@@ -15,6 +15,8 @@ export const AssistantRealtimeModeSchema = z.enum(["account", "gateway", "custom
 export type AssistantRealtimeMode = z.infer<typeof AssistantRealtimeModeSchema>;
 
 export const AssistantRealtimeStoredSchema = z.object({
+  /** Existing rows predate the switch and were configured to be used. */
+  enabled: z.boolean().default(true),
   mode: AssistantRealtimeModeSchema.default("account"),
   baseUrl: z.string().nullable().optional(),
   encryptedApiKey: z.string().nullable().optional(),
@@ -24,6 +26,7 @@ export const AssistantRealtimeStoredSchema = z.object({
 export type AssistantRealtimeStored = z.infer<typeof AssistantRealtimeStoredSchema>;
 
 export const AssistantRealtimeInputSchema = z.object({
+  enabled: z.boolean().optional(),
   mode: AssistantRealtimeModeSchema.default("account"),
   baseUrl: z.string().max(500).nullable().optional(),
   /** Blank keeps the stored key; null clears it. */
@@ -34,6 +37,7 @@ export const AssistantRealtimeInputSchema = z.object({
 export type AssistantRealtimeInput = z.infer<typeof AssistantRealtimeInputSchema>;
 
 export interface AssistantRealtimePublic {
+  enabled: boolean;
   mode: AssistantRealtimeMode;
   baseUrl: string | null;
   hasApiKey: boolean;
@@ -46,6 +50,7 @@ export function publicRealtimeConfig(
 ): AssistantRealtimePublic | null {
   if (!config) return null;
   return {
+    enabled: config.enabled !== false,
     mode: config.mode,
     baseUrl: config.baseUrl ?? null,
     hasApiKey: Boolean(config.encryptedApiKey),
@@ -57,6 +62,7 @@ export function publicRealtimeConfig(
 /** Whether the stored config names a usable Realtime target. */
 export function realtimeConfigured(
   config: {
+    enabled?: boolean;
     mode: AssistantRealtimeMode;
     baseUrl?: string | null;
     model: string;
@@ -64,6 +70,7 @@ export function realtimeConfigured(
   } | null | undefined,
 ): boolean {
   if (!config) return false;
+  if (config.enabled === false) return false;
   if (!config.model.trim()) return false;
   if (config.mode === "custom") return Boolean(normalizeRealtimeUrl(config.baseUrl));
   if (config.mode === "gateway" && config.hasApiKey === false) return false;
@@ -74,6 +81,7 @@ export function realtimeConfigured(
 export function realtimeConfigProblem(
   config: AssistantRealtimeInput & { effectiveHasKey?: boolean },
 ): string | null {
+  if (config.enabled === false) return null;
   const model = (config.model ?? "").trim();
   const baseUrl = (config.baseUrl ?? "").trim();
   const hasKey = config.effectiveHasKey ?? Boolean(config.apiKey?.trim());

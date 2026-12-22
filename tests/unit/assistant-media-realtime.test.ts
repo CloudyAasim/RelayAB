@@ -512,6 +512,29 @@ describe("assistant media provider config", () => {
     expect(editor).toContain("hidden={!isOpen}");
     expect(editor).toContain("ASSISTANT_MEDIA_AUTH_MODES.map");
     expect(editor).toContain("assistant.settings.media.authMode");
+    // Gateway modes take the gateway name and use the house model picker, not
+    // a native datalist popup.
+    expect(editor).toContain("gatewayName");
+    expect(editor).toMatch(/name: gatewayName\.trim\(\)/);
+    expect(editor).toContain("<ModelCombobox");
+    expect(editor).not.toContain("<datalist");
+    expect(editor).not.toContain("assistant.settings.media.gatewayModelsHint");
+    expect(editor).not.toContain("assistant.settings.media.desc");
+    expect(panel).toContain("gatewayName={gatewayName}");
+    const page = read("src", "app", "(user)", "dashboard", "assistant", "page.tsx");
+    expect(page).toContain("gatewayName={brand.name}");
+    const realtimeSettings = read(
+      "src",
+      "app",
+      "(user)",
+      "dashboard",
+      "assistant",
+      "AssistantRealtimeSettings.tsx",
+    );
+    expect(realtimeSettings).toContain("assistant.settings.realtime.enabled");
+    expect(realtimeSettings).toContain("<Switch");
+    expect(realtimeSettings).not.toContain("assistant.settings.realtime.desc");
+    expect(realtimeSettings).not.toContain("assistant.settings.realtime.modelHint");
   });
 });
 
@@ -530,11 +553,35 @@ describe("assistant Realtime config and route", () => {
     expect(realtimeConfigured(null)).toBe(false);
     expect(realtimeConfigured({ mode: "account", model: "" })).toBe(false);
     expect(realtimeConfigured({ mode: "account", model: "m" })).toBe(true);
+    expect(realtimeConfigured({ enabled: false, mode: "account", model: "m" })).toBe(false);
     expect(realtimeConfigured({ mode: "gateway", model: "m", hasApiKey: false })).toBe(false);
     expect(realtimeConfigured({ mode: "gateway", model: "m", hasApiKey: true })).toBe(true);
     expect(realtimeConfigProblem({ mode: "custom", baseUrl: "not-a-url", model: "m" })).toMatch(/ws/);
     expect(realtimeConfigProblem({ mode: "custom", baseUrl: "wss://up.test/v1/realtime", model: "m" })).toBeNull();
     expect(realtimeConfigProblem({ mode: "gateway", model: "m", effectiveHasKey: false })).toMatch(/密钥/);
+  });
+
+  it("stores a disabled Realtime config and refuses turns while switched off", async () => {
+    await login();
+    const res = await put(
+      base({
+        realtime: { enabled: false, mode: "account", model: "rt-model" },
+      }),
+    );
+    expect(res.status).toBe(200);
+    const json = (await res.json()) as {
+      data: { settings: { realtime: { enabled: boolean; model: string } } };
+    };
+    expect(json.data.settings.realtime).toMatchObject({ enabled: false, model: "rt-model" });
+    const turn = await POST_REALTIME(
+      new Request("http://localhost/api/assistant/realtime", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "hi" }),
+      }),
+    );
+    expect(turn.status).toBe(409);
+    expect((await turn.json()).error.code).toBe("realtime_disabled");
   });
 
   it("saves Realtime config through the settings API and hides the key", async () => {

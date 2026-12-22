@@ -92,6 +92,12 @@ export async function POST(req: Request): Promise<Response> {
 
   const stored = await getAssistantSettings(me.id);
   const config = stored?.realtime ?? null;
+  if (config && config.enabled === false) {
+    return NextResponse.json(
+      { ok: false, error: { code: "realtime_disabled", message: "Realtime 语音已关闭，请在助手设置中开启。" } },
+      { status: 409 },
+    );
+  }
   if (!config || !config.model.trim()) {
     return NextResponse.json(
       { ok: false, error: { code: "realtime_not_configured", message: "还没有配置 Realtime，请在助手设置中填写。" } },

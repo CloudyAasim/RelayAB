@@ -32,6 +32,7 @@ import {
 } from "@/lib/assistant/media-config";
 import type { MediaCapability } from "@/lib/media/spec";
 import { CredentialNotice } from "./AssistantCredentialNotice";
+import { ModelCombobox } from "./ModelCombobox";
 
 export interface MediaProviderDraft {
   id: string;
@@ -138,10 +139,13 @@ function gatewayModelsFor(
 export function MediaProvidersEditor({
   value,
   onChange,
+  gatewayName = "",
   gatewayMediaModels = [],
 }: {
   value: MediaProviderDraft[];
   onChange: (next: MediaProviderDraft[]) => void;
+  /** Gateway name from system settings, applied when a provider calls the gateway. */
+  gatewayName?: string;
   /** Models the deployment's gateway currently serves, offered to gateway modes. */
   gatewayMediaModels?: GatewayMediaModelOption[];
 }) {
@@ -216,6 +220,7 @@ export function MediaProvidersEditor({
       // a vendor key over into the gateway-key field (or the reverse).
       apiKey: "",
       hasApiKey: false,
+      ...(authMode !== "key" && gatewayName.trim() ? { name: gatewayName.trim() } : {}),
     };
     if (authMode === "key" && provider.authMode !== "key") {
       const template =
@@ -223,12 +228,12 @@ export function MediaProvidersEditor({
       if (template) {
         patch.templateId = template.id;
         patch.baseUrl = template.baseUrl;
-        patch.models = templateModelsFor(template.id, provider.name, used, true);
+        patch.models = templateModelsFor(template.id, patch.name ?? provider.name, used, true);
       }
     } else if (authMode !== "key" && provider.authMode === "key") {
       patch.templateId = "";
       patch.baseUrl = "";
-      patch.models = gatewayModelsFor(provider.name, gatewayMediaModels, used);
+      patch.models = gatewayModelsFor(patch.name ?? provider.name, gatewayMediaModels, used);
     }
     updateProvider(provider.id, patch);
   }
@@ -285,8 +290,6 @@ export function MediaProvidersEditor({
 
   return (
     <div className="space-y-2.5">
-      <p className="text-xs text-muted-foreground">{t("assistant.settings.media.desc")}</p>
-
       {value.length === 0 && (
         <p className="rounded-md border border-dashed border-border p-3 text-xs text-muted-foreground">
           {t("assistant.settings.media.empty")}
@@ -394,11 +397,7 @@ export function MediaProvidersEditor({
               </Select>
 
               {provider.authMode === "account" ? (
-                accountUsable ? (
-                  <p className="text-xs text-muted-foreground">
-                    {t("assistant.settings.wayAccountHint")}
-                  </p>
-                ) : (
+                accountUsable ? null : (
                   <CredentialNotice
                     loading={!credentialLoaded}
                     text={t("assistant.settings.wayAccountOff")}
@@ -492,16 +491,10 @@ export function MediaProvidersEditor({
                     {t("assistant.settings.media.addModel")}
                   </Button>
                 </div>
-                {provider.authMode !== "key" && (
-                  <p className="text-xs text-muted-foreground">
-                    {t("assistant.settings.media.gatewayModelsHint")}
-                  </p>
-                )}
                 {provider.models.map((model) => {
-                  const listId = `${baseId}-${provider.id}-${model.id}-gateway-models`;
-                  const suggestions = gatewayMediaModels.filter(
-                    (entry) => entry.capability === model.capability,
-                  );
+                  const suggestions = gatewayMediaModels
+                    .filter((entry) => entry.capability === model.capability)
+                    .map((entry) => entry.id);
                   return (
                     <div
                       key={model.id}
@@ -547,26 +540,33 @@ export function MediaProvidersEditor({
                             updateModel(provider.id, model.id, { name: e.target.value })
                           }
                         />
-                        <Input
-                          className="h-8 font-mono text-xs"
-                          aria-label={t("assistant.settings.media.upstreamId")}
-                          placeholder="upstream-model"
-                          list={provider.authMode === "key" ? undefined : listId}
-                          value={model.upstreamId}
-                          onChange={(e) =>
-                            updateModel(provider.id, model.id, {
-                              upstreamId: e.target.value,
-                            })
-                          }
-                        />
-                        {provider.authMode !== "key" && (
-                          <datalist id={listId}>
-                            {suggestions.map((entry) => (
-                              <option key={entry.id} value={entry.id} />
-                            ))}
-                          </datalist>
+                        {provider.authMode === "key" && (
+                          <Input
+                            className="h-8 font-mono text-xs"
+                            aria-label={t("assistant.settings.media.upstreamId")}
+                            placeholder="upstream-model"
+                            value={model.upstreamId}
+                            onChange={(e) =>
+                              updateModel(provider.id, model.id, {
+                                upstreamId: e.target.value,
+                              })
+                            }
+                          />
                         )}
                       </div>
+                      {provider.authMode !== "key" && (
+                        <ModelCombobox
+                          id={`${baseId}-${provider.id}-${model.id}-upstream`}
+                          label={t("assistant.settings.media.upstreamId")}
+                          customLabel={t("assistant.settings.modelCustom")}
+                          placeholder="upstream-model"
+                          value={model.upstreamId}
+                          options={suggestions}
+                          onChange={(next) =>
+                            updateModel(provider.id, model.id, { upstreamId: next })
+                          }
+                        />
+                      )}
                       <Select
                         className="h-8 text-xs"
                         aria-label={t("assistant.settings.media.capability")}

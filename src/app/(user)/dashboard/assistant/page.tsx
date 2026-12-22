@@ -29,6 +29,7 @@ import { getT } from "@/lib/i18n/server";
 import { SectionPageLayout } from "@/components/layouts";
 import { AssistantChat } from "./AssistantChat";
 import { resolvePublicUrl } from "@/lib/public-url";
+import { getSiteBrand } from "@/lib/site";
 import { AssistantSettingsPanel } from "./AssistantSettingsPanel";
 import { PendingActions } from "./PendingActions";
 
@@ -38,13 +39,14 @@ export default async function AssistantPage() {
   const sessionUser = await getCurrentUser();
   if (!sessionUser) redirect("/login");
 
-  const [{ t }, settings, owner, searchConfig, searchRows, publicUrl] = await Promise.all([
+  const [{ t }, settings, owner, searchConfig, searchRows, publicUrl, brand] = await Promise.all([
     getT(),
     getPublicAssistantSettings(sessionUser.id),
     getUserById(sessionUser.id),
     loadSearchConfig(),
     listSearchProviders(),
     resolvePublicUrl(),
+    getSiteBrand(),
   ]);
   /**
    * Scoped to the account, because everything below is a suggestion about what
@@ -188,6 +190,7 @@ export default async function AssistantPage() {
               accountModels={suggestedModels}
               accountFacts={accountFacts}
               publicUrl={publicUrl}
+              gatewayName={brand.name}
               gatewayMediaModels={gatewayMediaModels}
                   webSearch={{
                 available: webSearchAvailable,
