@@ -84,7 +84,7 @@ export default async function SettingsPage() {
   try {
     const catalog = await cachedBuildModelCatalog();
     realtimeModels = catalog.models
-      .filter((model) => model.kind === "chat")
+      .filter((model) => model.kind === "chat" && !model.planId)
       .map((model) => ({ id: model.id, label: model.displayName }));
     realtimeAudioModels = await discoverAudioModels();
   } catch (e) {

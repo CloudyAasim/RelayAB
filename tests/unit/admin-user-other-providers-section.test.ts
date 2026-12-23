@@ -31,6 +31,10 @@ describe("其它服务商 are a separate section from 套餐", () => {
       expect((src.match(/admin\.users\.allocation\.selectAll/g) ?? []).length).toBe(2);
       expect(src).toContain("allSubscriptionPlansSelected");
       expect(src).toContain("allOtherProvidersSelected");
+      // Selecting every entry hides the concrete list, like the model and
+      // search "all" toggles do; the section header keeps the way back.
+      expect(src).toContain("allSubscriptionPlansSelected ? null");
+      expect(src).toContain("allOtherProvidersSelected ? null");
     });
   }
 

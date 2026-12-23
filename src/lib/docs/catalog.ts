@@ -20,7 +20,9 @@
  */
 import { listProviders, getModelCreditCost } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
+import { listPlans } from "@/lib/db/plans";
 import { providerFaces } from "@/lib/db/types";
+import { isLocalPlan, type Plan } from "@/lib/plans/types";
 import { getSettings, type ModelNote } from "@/lib/db/settings";
 import { siteNameFromSettings } from "@/lib/site";
 import { isSpecMode, type MediaProvider } from "@/lib/media/spec";
@@ -101,6 +103,12 @@ export interface CatalogModel {
   upstreamId: string | null;
   /** Chat only: the display label an operator set for this model. */
   displayLabel: string | null;
+  /**
+   * Set when this row is a local plan ("其它服务商") model rather than a
+   * provider mapping. Consumers that scope by account use it to apply
+   * `allowedPlans` instead of the provider model whitelist.
+   */
+  planId?: string;
 }
 
 export interface ModelCatalog {
@@ -144,13 +152,24 @@ function specFor(provider: MediaProvider, modelId: string) {
  * exactly that.
  */
 export async function buildModelCatalog(
-  options: { visible?: (modelId: string) => boolean } = {},
+  options: {
+    visible?: (modelId: string) => boolean;
+    /**
+     * Local plans ("其它服务商") the caller may use. Omitted means the whole
+     * deployment (public docs / admin settings); an array scopes the list to
+     * those plan ids, which is how a signed-in caller's `allowedPlans` is
+     * applied without running the provider model whitelist over it.
+     */
+    allowedPlanIds?: readonly string[];
+  } = {},
 ): Promise<ModelCatalog> {
   const visible = options.visible;
-  const [providers, mediaProviders, settings] = await Promise.all([
+  const allowedPlanIds = options.allowedPlanIds;
+  const [providers, mediaProviders, settings, plans] = await Promise.all([
     listProviders(),
     listMediaProviders(),
     getSettings(),
+    listPlans({ enabledOnly: true }),
   ]);
   const notes = settings.modelNotes ?? {};
 
@@ -319,6 +338,49 @@ export async function buildModelCatalog(
     }
   }
 
+  // Local plans ("其它服务商"): each enabled plan contributes its public model
+  // name. They are gated by `allowedPlanIds`, not by the provider model
+  // whitelist, because the account holder reaches them through the plan grant.
+  const includedPlans: Plan[] = [];
+  for (const plan of plans) {
+    if (!isLocalPlan(plan) || !plan.enabled || !plan.localModel) continue;
+    if (allowedPlanIds !== undefined && !allowedPlanIds.includes(plan.id)) continue;
+    if (isHidden(plan.localModel)) continue;
+    const note = applyNote(plan.localModel, plan.localModel);
+    models.push({
+      id: plan.localModel,
+      kind: "chat",
+      provider: plan.name,
+      capability: null,
+      contextLength: null,
+      maxOutputTokens: null,
+      inputCost: null,
+      outputCost: null,
+      cachedInputCost: null,
+      cacheWriteCost: null,
+      reasoningLevels: [],
+      reasoningEffortSupported: null,
+      thinkingSwitchSupported: null,
+      faces: ["openai", "anthropic"],
+      ...note,
+      meta: {},
+      source: {
+        name: plan.name,
+        kind: "chat",
+        baseUrl: null,
+        priority: plan.priority ?? null,
+        enabled: plan.enabled,
+        upstreamFormat: null,
+        endpoint: null,
+      },
+      upstreamId: null,
+      displayLabel: null,
+      planId: plan.id,
+    });
+    count("chat", plan.id);
+    includedPlans.push(plan);
+  }
+
   // Newest and longest-context first, so the page opens on what matters.
   models.sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === "chat" ? -1 : 1;
@@ -370,6 +432,9 @@ export async function buildModelCatalog(
       ),
       ...mediaProviders.map((p) =>
         providerRow(p.id, p.name, "media", p.baseUrl ?? null, p.enabled, Object.keys(p.models ?? {}).length),
+      ),
+      ...includedPlans.map((p) =>
+        providerRow(p.id, p.name, "chat", null, p.enabled, 1),
       ),
     ].filter((row): row is ModelCatalog["providers"][number] => row !== null),
     site: {

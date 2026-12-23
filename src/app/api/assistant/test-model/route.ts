@@ -19,6 +19,7 @@ import { resolveToolCredential } from "@/lib/assistant/credentials";
 import { consumeAssistantTurn } from "@/lib/assistant/rate-limit";
 import { proxyChatCompletion } from "@/lib/proxy/chat";
 import { findOpenAIProvidersForModel, findProvidersForModel } from "@/lib/db/providers";
+import { findAccessibleLocalPlanForModel } from "@/lib/plans/access";
 import { applyParameterPolicy } from "@/lib/protocol/parameter-policy";
 import { readTextSpecs, specForSurface } from "@/lib/protocol/text-specs";
 
@@ -96,6 +97,7 @@ async function explainParameters(
   model: string,
   parameters: Record<string, unknown>,
   maxTokens: number,
+  owner: Parameters<typeof findAccessibleLocalPlanForModel>[0],
 ): Promise<{
   applied: Record<string, unknown>;
   decisions: Array<{ name: string; action: string; note?: string }>;
@@ -111,6 +113,17 @@ async function explainParameters(
   // for a reason the panel had just contradicted.
   const openai = await findOpenAIProvidersForModel(model);
   if (openai.length === 0) {
+    // A local plan's public model name has no provider mapping of its own:
+    // the plan pool picks one per request, and its parameter policy is
+    // applied inside the proxy. There is no single provider rule to explain
+    // before the call, which is not the same as the model being unavailable.
+    if (await findAccessibleLocalPlanForModel(owner, model)) {
+      return {
+        applied: withDefaultMaxTokens(parameters, maxTokens),
+        decisions: [],
+        governedBy: null,
+      };
+    }
     const all = await findProvidersForModel(model);
     return {
       applied: withDefaultMaxTokens(parameters, maxTokens),
@@ -210,7 +223,12 @@ export async function POST(req: Request): Promise<Response> {
   // What the operator's protocol does to the parameters, shown before the call
   // and independent of it: a tester that silently gets a different answer from
   // the one it asked for is the exact failure this panel exists to prevent.
-  const explained = await explainParameters(parsed.data.model, asked, maxTokens);
+  const explained = await explainParameters(
+    parsed.data.model,
+    asked,
+    maxTokens,
+    credential.account.user,
+  );
 
   // Nothing on the OpenAI side can serve this model, so the call would fail for
   // a reason the panel had just described. Say which providers do map it and

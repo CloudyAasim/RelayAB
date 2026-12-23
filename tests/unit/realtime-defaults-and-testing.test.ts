@@ -199,7 +199,7 @@ describe("test page Realtime tab", () => {
 
     const page = read("src", "app", "(user)", "dashboard", "models", "page.tsx");
     expect(page).toContain('realtime: t("dashboard.models.tabs.realtime")');
-    expect(page).toContain("realtimeModels={catalogChatModels}");
+    expect(page).toContain("realtimeModels={realtimeModels}");
     expect(page).toContain("settings.realtimeEnabled === true");
     expect(page).toContain("fullUser?.realtimeModel");
   });

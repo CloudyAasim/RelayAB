@@ -11,6 +11,8 @@
 import { authenticateBearer, checkKeyStatus, reasonToHttp, resolveAuthHeader } from "@/lib/auth/apikey";
 import { proxyError } from "@/lib/proxy/errors";
 import { forwardIfPlanKey } from "@/lib/plans/forward";
+import { forwardLocalPlan } from "@/lib/plans/local";
+import { findAccessibleLocalPlanForModel } from "@/lib/plans/access";
 import { proxyChatCompletion } from "@/lib/proxy/chat";
 import { proxyResultToResponse } from "@/lib/proxy/respond";
 import { validateChatBody } from "@/lib/proxy/validate";
@@ -54,17 +56,6 @@ export async function POST(req: Request): Promise<Response> {
       ? String((body as Record<string, unknown>).model ?? "")
       : "";
 
-  // Model whitelist, deferred from `authenticateBearer` for the same reason.
-  const keyStatus = checkKeyStatus({
-    key: auth.key,
-    user: auth.user,
-    requestedModel,
-  });
-  if (!keyStatus.ok) {
-    const http = reasonToHttp(keyStatus.reason);
-    return proxyError(http.status, http.code, http.message);
-  }
-
   // The owner record carries the quota pool and the model whitelist, so the
   // proxy cannot validate or charge without it.
   const owner = auth.user ?? (await lookupUserById(auth.key.userId));
@@ -74,6 +65,34 @@ export async function POST(req: Request): Promise<Response> {
       "user_not_found",
       "The account owning this key no longer exists",
     );
+  }
+
+  // A local plan ("其它服务商") granted to this account is callable by its
+  // public model name through an ordinary key too. It answers on the plan's
+  // own ledger, so it bypasses the relay model whitelist the same way a plan
+  // key does; the plan grant (`allowedPlans`) is the gate instead.
+  if (!auth.key.planId) {
+    const localPlan = await findAccessibleLocalPlanForModel(owner, requestedModel);
+    if (localPlan) {
+      const forwardedReq = new Request(req.url, {
+        method: req.method,
+        headers: req.headers,
+        body: JSON.stringify(body),
+        signal: req.signal,
+      });
+      return forwardLocalPlan(forwardedReq, localPlan, { ...auth.key, planId: localPlan.id });
+    }
+  }
+
+  // Model whitelist, deferred from `authenticateBearer` for the same reason.
+  const keyStatus = checkKeyStatus({
+    key: auth.key,
+    user: owner,
+    requestedModel,
+  });
+  if (!keyStatus.ok) {
+    const http = reasonToHttp(keyStatus.reason);
+    return proxyError(http.status, http.code, http.message);
   }
 
   // 3. Shape check — after auth, before the upstream round trip.

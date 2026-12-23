@@ -20,6 +20,8 @@
 import { NextResponse } from "next/server";
 import { authenticateBearer, checkKeyStatus, reasonToHttp, resolveAuthHeader } from "@/lib/auth/apikey";
 import { forwardIfPlanKey } from "@/lib/plans/forward";
+import { forwardLocalPlan } from "@/lib/plans/local";
+import { findAccessibleLocalPlanForModel } from "@/lib/plans/access";
 import { proxyAnthropicSurface } from "@/lib/proxy/anthropic-surface";
 import { proxyResultToResponse } from "@/lib/proxy/respond";
 import { validateAnthropicBody } from "@/lib/proxy/validate";
@@ -61,12 +63,39 @@ export async function handleAnthropicMessages(req: Request): Promise<Response> {
       ? String((body as Record<string, unknown>).model ?? "")
       : "";
 
+  // The owner record carries the quota pool and the model whitelist.
+  const owner = auth.user ?? (await lookupUserById(auth.key.userId));
+  if (!owner) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: { code: "user_not_found", message: "The account owning this key no longer exists" },
+      },
+      { status: 403 },
+    );
+  }
+
+  // A local plan ("其它服务商") granted to this account is callable by its
+  // public model name through an ordinary key on the Anthropic surface too.
+  if (!auth.key.planId) {
+    const localPlan = await findAccessibleLocalPlanForModel(owner, requestedModel);
+    if (localPlan) {
+      const forwardedReq = new Request(req.url, {
+        method: req.method,
+        headers: req.headers,
+        body: JSON.stringify(body),
+        signal: req.signal,
+      });
+      return forwardLocalPlan(forwardedReq, localPlan, { ...auth.key, planId: localPlan.id });
+    }
+  }
+
   // The model whitelist is checked here rather than inside `authenticateBearer`
   // because the body — and therefore the model name — is only readable after
   // the plan branch above has had its chance at the untouched stream.
   const keyStatus = checkKeyStatus({
     key: auth.key,
-    user: auth.user,
+    user: owner,
     requestedModel,
   });
   if (!keyStatus.ok) {
@@ -80,21 +109,10 @@ export async function handleAnthropicMessages(req: Request): Promise<Response> {
   // Shape check - after auth, before the upstream round trip. Anthropic
   // requires max_tokens, and a body without it would otherwise be forwarded
   // and reported back as a 502 for the upstream 400.
-  const shapeError = validateAnthropicBody(body);  if (shapeError) {
+  const shapeError = validateAnthropicBody(body);
+  if (shapeError) {
     const { status, ...error } = shapeError;
     return NextResponse.json({ ok: false, error }, { status });
-  }
-
-  // The owner record carries the quota pool and the model whitelist.
-  const owner = auth.user ?? (await lookupUserById(auth.key.userId));
-  if (!owner) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: { code: "user_not_found", message: "The account owning this key no longer exists" },
-      },
-      { status: 403 },
-    );
   }
 
   const requestedStream =

@@ -54,7 +54,10 @@ export default async function AssistantPage() {
    * fills in. Offering a model the proxy would refuse puts a name in front of
    * someone who cannot use it.
    */
-  const catalog = await buildModelCatalog({ visible: modelVisibility(null, owner) });
+  const catalog = await buildModelCatalog({
+    visible: modelVisibility(null, owner),
+    allowedPlanIds: owner?.allowedPlans ?? [],
+  });
   const isAdmin = sessionUser.role === "admin";
   /**
    * Whether **this** account can search.

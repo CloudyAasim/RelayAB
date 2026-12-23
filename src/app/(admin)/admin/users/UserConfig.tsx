@@ -568,7 +568,7 @@ function UserConfigModal({
             <p className="text-xs text-muted-foreground">
               {t("admin.users.allocation.noPlansConfigured")}
             </p>
-          ) : (
+          ) : allSubscriptionPlansSelected ? null : (
             <GrantChecklist
               options={subscriptionPlans.map((plan) => ({
                 id: plan.id,
@@ -612,7 +612,7 @@ function UserConfigModal({
             <p className="text-xs text-muted-foreground">
               {t("admin.users.allocation.noOthersConfigured")}
             </p>
-          ) : (
+          ) : allOtherProvidersSelected ? null : (
             <GrantChecklist
               options={otherProviders.map((plan) => ({
                 id: plan.id,

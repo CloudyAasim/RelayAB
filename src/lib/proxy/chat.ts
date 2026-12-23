@@ -11,6 +11,8 @@
 import { checkKeyStatus, reasonToHttp } from "../auth/apikey";
 import { shouldRejectBeforeRequest } from "../quota/calculator";
 import { findProvidersForModel } from "../db/providers";
+import { findAccessibleLocalPlanForModel } from "../plans/access";
+import { chooseLocalPlanTarget } from "../plans/local-target";
 import { providerFaces, type ApiKey, type Provider, type User } from "../db/types";
 import { dialectForSurface, servesSurface } from "../protocol/surface-routes";
 import { sseRewrite } from "./stream-tap";
@@ -72,6 +74,34 @@ export async function proxyChatCompletion(args: {
 
   if (!req.model) {
     return { ok: false, status: 400, error: { code: "missing_model", message: "model is required" } };
+  }
+
+  // A local plan ("其它服务商") names a public model of its own. An ordinary
+  // account key granted that plan reaches it by that name — the same routing
+  // `/v1/models` advertises — by handing off to the plan's pool with the key
+  // temporarily attributed to the plan, so settlement stays on the plan's
+  // ledger (credits 0) exactly like a plan-bound key. A plan key already has
+  // `planId` and was routed by `forwardIfPlanKey` before getting here.
+  if (!apiKey.planId) {
+    const localPlan = await findAccessibleLocalPlanForModel(user, req.model);
+    if (localPlan) {
+      const chosen = await chooseLocalPlanTarget(localPlan, "openai-chat");
+      if (!chosen.ok) {
+        return {
+          ok: false,
+          status: chosen.status,
+          error: { code: chosen.code, message: chosen.message },
+        };
+      }
+      return proxyChatCompletion({
+        req: { ...req, model: chosen.entry.model },
+        apiKey: { ...apiKey, planId: localPlan.id },
+        user,
+        signal,
+        deps,
+        provider: chosen.provider,
+      });
+    }
   }
 
   // 1. Re-validate the key (defensive: caller may have skipped).

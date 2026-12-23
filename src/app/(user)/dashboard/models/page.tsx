@@ -47,22 +47,32 @@ export default async function ModelsPage() {
   // `null` is every model; an empty list is now the opposite — nothing at all.
   const allowed = fullUser?.allowedModels ?? null;
   const visible = (id: string) => allowed === null || allowed.includes(id);
+  const allowedPlans = new Set(fullUser?.allowedPlans ?? []);
+  // Local plan models are gated by the plan grant rather than the provider
+  // model whitelist, matching what `/v1/models` and the proxy enforce.
+  const modelAvailable = (m: (typeof catalog.models)[number]) =>
+    m.planId ? allowedPlans.has(m.planId) : visible(m.id);
 
   const catalogChatModels = catalog.models
-    .filter((m) => m.kind === "chat" && visible(m.id))
+    .filter((m) => m.kind === "chat" && modelAvailable(m))
     .map((m) => m.id);
   const catalogMediaModels = catalog.models
-    .filter((m) => m.kind === "media" && visible(m.id))
+    .filter((m) => m.kind === "media" && modelAvailable(m))
     .map((m) => ({ id: m.id, capability: m.capability ?? "", provider: m.provider }));
+  // Realtime does not route local plans, so their names are not offered in
+  // the Realtime picker even though the account may chat with them.
+  const realtimeModels = catalog.models
+    .filter((m) => m.kind === "chat" && !m.planId && visible(m.id))
+    .map((m) => m.id);
 
   // Realtime model picker: only models this account may call. The initial
   // selection follows the user's saved preference, then the admin default.
   const realtimeAdminDefault = settings.realtimeDefaultModel ?? null;
   const realtimePreferred = fullUser?.realtimeModel ?? null;
   const realtimeDefaultModel =
-    realtimePreferred && catalogChatModels.includes(realtimePreferred)
+    realtimePreferred && realtimeModels.includes(realtimePreferred)
       ? realtimePreferred
-      : realtimeAdminDefault && catalogChatModels.includes(realtimeAdminDefault)
+      : realtimeAdminDefault && realtimeModels.includes(realtimeAdminDefault)
         ? realtimeAdminDefault
         : null;
 
@@ -228,7 +238,7 @@ export default async function ModelsPage() {
             search: t("dashboard.models.tabs.search"),
             realtime: t("dashboard.models.tabs.realtime"),
           }}
-          realtimeModels={catalogChatModels}
+          realtimeModels={realtimeModels}
           realtimeDefaultModel={realtimeDefaultModel}
           realtimeEnabled={settings.realtimeEnabled === true}
           mediaLabels={{

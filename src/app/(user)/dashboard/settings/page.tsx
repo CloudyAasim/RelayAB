@@ -32,7 +32,7 @@ export default async function SettingsPage() {
     const allowed = fresh?.allowedModels ?? null;
     const visible = (id: string) => allowed === null || allowed.includes(id);
     realtimeModels = catalog.models
-      .filter((model) => model.kind === "chat" && visible(model.id))
+      .filter((model) => model.kind === "chat" && !model.planId && visible(model.id))
       .map((model) => ({ id: model.id, label: model.displayName }));
     realtimeEnabled = settings.realtimeEnabled === true;
     realtimeAdminDefault = settings.realtimeDefaultModel ?? null;

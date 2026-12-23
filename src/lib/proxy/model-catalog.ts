@@ -22,6 +22,7 @@ import { getSettings } from "@/lib/db/settings";
 import { modelAllowedFor } from "@/lib/auth/model-access";
 import type { MediaProvider, MediaSpec } from "@/lib/media/spec";
 import { isSpecMode, specServingModel } from "@/lib/media/spec";
+import { listAccessibleLocalPlans } from "@/lib/plans/access";
 
 export interface OpenAIModelEntry {
   id: string;
@@ -98,8 +99,18 @@ export async function listClientModelIds(
   key: ApiKey,
   owner?: User | null,
 ): Promise<string[]> {
-  const providers = await listProviders({ enabledOnly: true });
-  return intersectClientModels(providers, key, owner);
+  const [providers, localPlans] = await Promise.all([
+    listProviders({ enabledOnly: true }),
+    key.planId ? Promise.resolve([]) : listAccessibleLocalPlans(owner),
+  ]);
+  // A granted local plan's public model name is callable through this
+  // account's ordinary key, so it belongs in the list the proxy agrees with.
+  const ids = new Set<string>();
+  for (const plan of localPlans) {
+    if (plan.localModel) ids.add(plan.localModel);
+  }
+  for (const id of intersectClientModels(providers, key, owner)) ids.add(id);
+  return Array.from(ids);
 }
 
 export function openAIModelList(ids: string[], createdAt: number): OpenAIModelEntry[] {
@@ -157,13 +168,40 @@ export async function listClientModelEntries(
   owner?: User | null,
 ): Promise<OpenAIModelEntry[]> {
   const created = Math.floor(Date.now() / 1000);
-  const [providers, settings] = await Promise.all([
+  const [providers, settings, localPlans] = await Promise.all([
     listProviders({ enabledOnly: true }),
     getSettings(),
+    key.planId ? Promise.resolve([]) : listAccessibleLocalPlans(owner),
   ]);
   const notes = settings.modelNotes ?? {};
   const chat: OpenAIModelEntry[] = [];
   const seen = new Set<string>();
+  // Local plans ("其它服务商") first: a client calling the listed name gets
+  // the plan's pooled routing before any provider with the same id, so the
+  // catalogue lists what the proxy will actually answer.
+  for (const plan of localPlans) {
+    const clientId = plan.localModel;
+    if (!clientId || seen.has(clientId)) continue;
+    seen.add(clientId);
+    const note = notes[clientId];
+    const name = note?.displayName?.trim() || clientId;
+    const description = note?.note?.trim();
+    chat.push({
+      id: clientId,
+      object: "model",
+      created,
+      owned_by: "relayab",
+      name,
+      ...(description ? { description } : {}),
+      context_length: DEFAULT_CONTEXT_LENGTH,
+      max_output_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
+      top_provider: {
+        context_length: DEFAULT_CONTEXT_LENGTH,
+        max_completion_tokens: DEFAULT_MAX_OUTPUT_TOKENS,
+      },
+      relay: { kind: "chat" },
+    });
+  }
   for (const provider of providers) {
     const faces = providerFaces(provider);
     if (!faces.openai && !faces.anthropic) continue;

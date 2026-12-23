@@ -78,7 +78,9 @@ describe("the list it offers", () => {
     // Scoped to the account, so the list cannot offer a model this person's
     // credential would be refused for — a suggestion that 403s is worse than
     // an empty list.
-    expect(PAGE).toMatch(/buildModelCatalog\(\{ visible: modelVisibility\(null, owner\) \}\)/);
+    expect(PAGE).toMatch(
+      /buildModelCatalog\(\{[\s\S]{0,200}?visible: modelVisibility\(null, owner\)[\s\S]{0,200}?allowedPlanIds: owner\?\.allowedPlans/,
+    );
     expect(PAGE).toMatch(/suggestedModels=\{suggestedModels\}/);
     expect(PAGE).toMatch(/filter\(\(m\) => m\.kind === "chat"\)/);
   });

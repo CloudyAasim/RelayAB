@@ -103,6 +103,7 @@ import {
   runAssistantMediaRequest,
 } from "./media-runtime";
 import { buildModelCatalog } from "../docs/catalog";
+import { listAccessibleLocalPlans } from "../plans/access";
 import { proxyChatCompletion } from "../proxy/chat";
 import { getAssistantArtifact } from "../db/assistant-artifacts";
 import type { ArtifactKind } from "../db/assistant-artifacts";
@@ -1609,6 +1610,17 @@ async function listGatewayModels(ctx: ToolContext): Promise<ToolResult> {
     byProvider.push({ name: p.name, baseUrl: p.baseUrl ?? null, models: ids });
   }
 
+  // Local plans ("其它服务商") granted to this account are callable by their
+  // public model name through the same credential.
+  if (!key?.planId) {
+    for (const plan of await listAccessibleLocalPlans(owner)) {
+      const id = plan.localModel;
+      if (!id) continue;
+      chatModels.add(id);
+      byProvider.push({ name: plan.name, baseUrl: null, models: [id] });
+    }
+  }
+
   // Only spec-mode providers: a passthrough provider is not callable through
   // the tools, and listing it would make the assistant suggest a 400.
   const media = (await listMediaProviders()).filter((m) => m.enabled && isSpecMode(m.mode));
@@ -1621,7 +1633,10 @@ async function listGatewayModels(ctx: ToolContext): Promise<ToolResult> {
   // name, and are what the assistant should use when any are enabled.
   const assistantMedia = assistantMediaProviderList(ctx.assistantMedia);
 
-  const catalog = await buildModelCatalog({ visible: allowed });
+  const catalog = await buildModelCatalog({
+    visible: allowed,
+    allowedPlanIds: key?.planId ? [key.planId] : owner?.allowedPlans ?? [],
+  });
   const details = catalog.models
     .filter((m) => m.kind === "chat")
     .map((m) => ({

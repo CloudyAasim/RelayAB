@@ -39,7 +39,10 @@ export async function UserDocsScreen({
     resolvePublicUrl(),
     getSettings(),
   ]);
-  const catalog = await buildModelCatalog({ visible: modelVisibility(null, owner) });
+  const catalog = await buildModelCatalog({
+    visible: modelVisibility(null, owner),
+    allowedPlanIds: owner?.allowedPlans ?? [],
+  });
 
   return (
     <IntegrationDocs

@@ -35,6 +35,9 @@ export async function GET(): Promise<Response> {
     );
   }
   const owner = await getUserById(me.id);
-  const catalog = await buildModelCatalog({ visible: modelVisibility(null, owner) });
+  const catalog = await buildModelCatalog({
+    visible: modelVisibility(null, owner),
+    allowedPlanIds: owner?.allowedPlans ?? [],
+  });
   return NextResponse.json({ ok: true, data: { catalog } });
 }
