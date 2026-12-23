@@ -204,7 +204,7 @@ describe("test page Realtime tab", () => {
     expect(page).toContain("fullUser?.realtimeModel");
   });
 
-  it("only offers callable models, supports account/key/other and saves the default", () => {
+  it("only offers callable models, supports account/key/other and live voice, and does not save a default", () => {
     const tester = read(
       "src",
       "app",
@@ -217,10 +217,14 @@ describe("test page Realtime tab", () => {
     expect(tester).toContain("OtherRealtimeProbe");
     expect(tester).toContain("/api/assistant/test-realtime");
     expect(tester).toContain("realtimeGatewayUrl");
-    expect(tester).toContain("/api/user/profile");
+    expect(tester).not.toContain("/api/user/profile");
+    expect(tester).not.toContain("saveDefault");
     expect(tester).toContain("server_vad");
     expect(tester).toContain("decodeAudioFileToPcm16");
-    expect(tester).toContain("playPcm16Base64");
+    expect(tester).toContain("useMicrophoneCapture");
+    expect(tester).toContain("useRealtimePlayback");
+    expect(tester).toContain("historyForTurn");
+    expect(tester).toContain("<InfoHint");
     expect(tester).toContain("<CallInspector");
     expect(tester).toContain("models.map");
     expect(tester).not.toContain("ModelCombobox");
@@ -261,6 +265,17 @@ describe("test page Realtime tab", () => {
     expect(probe).toContain("normalizeRealtimeUrl");
     expect(probe).toContain("runUpstreamRealtimeTurn");
   });
+
+  it("only the assistant's configured Realtime service bypasses the gateway fallback switch", () => {
+    const assistant = read("src", "app", "api", "assistant", "realtime", "route.ts");
+    expect(assistant).toContain("allowWhenGatewayDisabled: true");
+    expect(assistant).toContain("history");
+    expect(assistant).toContain("systemPrompt");
+    const tester = read("src", "app", "api", "assistant", "test-realtime", "route.ts");
+    expect(tester).not.toContain("allowWhenGatewayDisabled");
+    const bridge = read("src", "lib", "realtime", "bridge.ts");
+    expect(bridge).toContain("allowWhenGatewayDisabled");
+  });
 });
 
 describe("client protocol helpers", () => {
@@ -276,6 +291,32 @@ describe("client protocol helpers", () => {
     expect(text.events[0]).toMatchObject({
       type: "session.update",
       session: { instructions: "be brief", modalities: ["text"] },
+    });
+
+    const withHistory = buildTurnClientEvents({
+      model: "m",
+      prompt: "and now?",
+      history: [
+        { role: "user", text: "hi" },
+        { role: "assistant", text: "hello" },
+      ],
+    });
+    expect(withHistory.ok).toBe(true);
+    if (!withHistory.ok) throw new Error("unreachable");
+    expect(withHistory.events.map((e) => e.type)).toEqual([
+      "session.update",
+      "conversation.item.create",
+      "conversation.item.create",
+      "conversation.item.create",
+      "response.create",
+    ]);
+    expect(withHistory.events[1]).toMatchObject({
+      type: "conversation.item.create",
+      item: { role: "user", content: [{ type: "input_text", text: "hi" }] },
+    });
+    expect(withHistory.events[2]).toMatchObject({
+      type: "conversation.item.create",
+      item: { role: "assistant", content: [{ type: "text", text: "hello" }] },
     });
 
     const audio = buildTurnClientEvents({

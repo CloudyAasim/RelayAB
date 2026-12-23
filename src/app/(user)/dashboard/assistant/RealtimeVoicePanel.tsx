@@ -3,22 +3,22 @@
 /**
  * The AI assistant's Realtime voice conversation panel.
  *
- * Captures raw PCM from the microphone through Web Audio (instead of
- * MediaRecorder + decodeAudioData) so mobile Safari and Chrome both produce the
- * 24 kHz mono PCM16 the gateway pipeline expects, sends one turn to
- * /api/assistant/realtime and plays the returned audio.
+ * Captures raw PCM from the microphone through Web Audio (see the shared
+ * realtime audio hooks) and sends each turn to /api/assistant/realtime with
+ * the prior conversation, so follow-up questions keep their context. Replies
+ * play on one gesture-unlocked AudioContext and can be replayed or downloaded.
  */
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, ChevronDown, Keyboard, Mic, Play, Square } from "lucide-react";
+import { AudioLines, ChevronDown, Download, Keyboard, Mic, Play, Square } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { cn } from "@/lib/utils";
+import { pcm16Base64ToWavBlob } from "@/lib/realtime/browser-audio";
 import {
-  float32ToPcm16Base64,
-  playPcm16Base64On,
-  type PlaybackHandle,
-} from "@/lib/realtime/browser-audio";
+  useMicrophoneCapture,
+  useRealtimePlayback,
+} from "@/lib/realtime/use-realtime-audio";
 
 export interface RealtimeVoiceTurn {
   role: "user" | "assistant";
@@ -46,13 +46,6 @@ function formatElapsed(seconds: number): string {
   return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
-function audioContextCtor(): typeof AudioContext | undefined {
-  return (
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-  );
-}
-
 export function RealtimeVoicePanel({
   configured,
   onOpenSettings,
@@ -65,127 +58,52 @@ export function RealtimeVoicePanel({
   onTurnsChange: (next: RealtimeVoiceTurn[]) => void;
 }) {
   const t = useT();
-  const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const [elapsed, setElapsed] = useState(0);
   const [showText, setShowText] = useState(false);
-  const streamRef = useRef<MediaStream | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-  const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
-  const processorRef = useRef<ScriptProcessorNode | null>(null);
-  const pcmChunksRef = useRef<Float32Array[]>([]);
-  const playbackRef = useRef<PlaybackHandle | null>(null);
-  const playbackContextRef = useRef<AudioContext | null>(null);
   const textInputRef = useRef<HTMLInputElement | null>(null);
-
-  /** Unlock/reuse one playback context so mobile can play after an awaited fetch. */
-  function ensurePlaybackContext(): AudioContext | null {
-    const Ctor = audioContextCtor();
-    if (!Ctor) return null;
-    if (!playbackContextRef.current) playbackContextRef.current = new Ctor();
-    const ctx = playbackContextRef.current;
-    void ctx.resume?.().catch(() => {});
-    return ctx;
-  }
-
-  function stopPlayback() {
-    playbackRef.current?.stop();
-    playbackRef.current = null;
-  }
-
-  function playAudio(base64: string) {
-    const ctx = ensurePlaybackContext();
-    if (!ctx) return;
-    stopPlayback();
-    playbackRef.current = playPcm16Base64On(ctx, base64);
-  }
-
-  function releaseCapture() {
-    try {
-      processorRef.current?.disconnect();
-    } catch {
-      /* already disconnected */
-    }
-    processorRef.current = null;
-    try {
-      sourceRef.current?.disconnect();
-    } catch {
-      /* already disconnected */
-    }
-    sourceRef.current = null;
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    const context = audioContextRef.current;
-    audioContextRef.current = null;
-    if (context && context.state !== "closed") {
-      try {
-        void context.close();
-      } catch {
-        /* already closed */
-      }
-    }
-  }
-
-  function micErrorMessage(err: unknown): string {
-    const name = err instanceof Error ? err.name : "";
-    if (
-      name === "NotAllowedError" ||
-      name === "PermissionDeniedError" ||
-      name === "SecurityError"
-    ) {
-      return t("assistant.realtime.micPermission");
-    }
-    if (name === "NotFoundError" || name === "DevicesNotFoundError") {
-      return t("assistant.realtime.micNotFound");
-    }
-    return t("assistant.realtime.micDenied", {
-      reason: err instanceof Error ? err.message : String(err),
-    });
-  }
-
-  useEffect(() => {
-    return () => {
-      releaseCapture();
-      stopPlayback();
-      const ctx = playbackContextRef.current;
-      playbackContextRef.current = null;
-      if (ctx && ctx.state !== "closed") {
-        try {
-          void ctx.close();
-        } catch {
-          /* already closed */
-        }
-      }
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!recording) {
-      setElapsed(0);
-      return;
-    }
-    const startedAt = Date.now();
-    setElapsed(0);
-    const timer = setInterval(() => {
-      setElapsed(Math.floor((Date.now() - startedAt) / 1000));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [recording]);
+  const mic = useMicrophoneCapture();
+  const playback = useRealtimePlayback();
 
   useEffect(() => {
     if (showText) textInputRef.current?.focus();
   }, [showText]);
 
+  function micErrorMessage(err: { name: string; message: string }): string {
+    if (
+      err.name === "NotAllowedError" ||
+      err.name === "PermissionDeniedError" ||
+      err.name === "SecurityError"
+    ) {
+      return t("assistant.realtime.micPermission");
+    }
+    if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+      return t("assistant.realtime.micNotFound");
+    }
+    return t("assistant.realtime.micDenied", { reason: err.message });
+  }
+
+  function historyForTurn(): Array<{ role: "user" | "assistant"; text: string }> {
+    const audioPlaceholder = t("assistant.realtime.audioInput");
+    return turns
+      .map((turn) => ({ role: turn.role, text: (turn.text || turn.transcript || "").trim() }))
+      .filter((turn) => turn.text.length > 0 && turn.text !== audioPlaceholder)
+      .slice(-20);
+  }
+
   async function send(args: { audio?: string; text?: string }) {
     setBusy(true);
     setError(null);
+    const history = historyForTurn();
     try {
       const res = await fetch("/api/assistant/realtime", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(args),
+        body: JSON.stringify({
+          ...args,
+          ...(history.length > 0 ? { history } : {}),
+        }),
       });
       const json = (await res.json().catch(() => null)) as
         | { ok: boolean; data?: RealtimeReply; error?: { code?: string; message?: string } }
@@ -248,9 +166,7 @@ export function RealtimeVoicePanel({
           : []),
       ];
       onTurnsChange(nextTurns);
-      if (data.audioBase64) {
-        playAudio(data.audioBase64);
-      }
+      if (data.audioBase64) playback.play(data.audioBase64);
     } catch {
       setError(t("common.networkError"));
     } finally {
@@ -259,92 +175,43 @@ export function RealtimeVoicePanel({
   }
 
   async function startRecording() {
-    if (!configured || busy || recording) return;
+    if (!configured || busy || mic.recording) return;
     setError(null);
-    stopPlayback();
-    ensurePlaybackContext();
-    const AudioCtor = audioContextCtor();
-    if (!AudioCtor || !navigator.mediaDevices?.getUserMedia) {
-      setError(t("assistant.realtime.micDenied", { reason: "Audio capture unavailable" }));
-      return;
-    }
-    // Create and resume the context synchronously inside the tap: mobile
-    // browsers only allow it to start from a user gesture, and waiting for the
-    // permission prompt first would lose that gesture.
-    let context: AudioContext;
-    try {
-      context = new AudioCtor();
-      void context.resume?.().catch(() => {});
-    } catch (err) {
-      setError(micErrorMessage(err));
-      return;
-    }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      audioContextRef.current = context;
-      // Do not await resume here: iOS can leave the promise pending when it is
-      // called outside the original gesture, and the processor must start now.
-      void context.resume?.().catch(() => {});
-      const source = context.createMediaStreamSource(stream);
-      const processor = context.createScriptProcessor(4096, 1, 1);
-      pcmChunksRef.current = [];
-      processor.onaudioprocess = (event) => {
-        const input = event.inputBuffer.getChannelData(0);
-        pcmChunksRef.current.push(new Float32Array(input));
-      };
-      source.connect(processor);
-      processor.connect(context.destination);
-      sourceRef.current = source;
-      processorRef.current = processor;
-      setRecording(true);
-    } catch (err) {
-      releaseCapture();
-      try {
-        void context.close();
-      } catch {
-        /* already closed */
-      }
-      setError(micErrorMessage(err));
-    }
+    playback.stop();
+    // Unlock playback from the same tap that starts capture.
+    playback.ensure();
+    const started = await mic.start();
+    if (!started.ok) setError(micErrorMessage(started.error));
   }
 
   function stopRecording() {
-    if (!recording) return;
-    setRecording(false);
-    const chunks = pcmChunksRef.current;
-    pcmChunksRef.current = [];
-    const sampleRate = audioContextRef.current?.sampleRate ?? 48000;
-    releaseCapture();
-    const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
-    if (total < sampleRate * 0.15) {
+    if (!mic.recording) return;
+    const out = mic.stop();
+    if (!out) return;
+    if (!out.ok) {
       setError(t("assistant.realtime.noAudio"));
       return;
     }
-    const samples = new Float32Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      samples.set(chunk, offset);
-      offset += chunk.length;
-    }
-    try {
-      const decoded = float32ToPcm16Base64(samples, sampleRate);
-      if (!decoded.base64) {
-        setError(t("assistant.realtime.noAudio"));
-        return;
-      }
-      void send({ audio: decoded.base64 });
-    } catch {
-      setError(t("assistant.realtime.failed"));
-    }
+    void send({ audio: out.audio.base64 });
   }
 
   async function sendText() {
     const value = text.trim();
     if (!value || busy) return;
-    ensurePlaybackContext();
+    playback.ensure();
     setText("");
     await send({ text: value });
+  }
+
+  function downloadAudio(base64: string) {
+    const blob = pcm16Base64ToWavBlob(base64);
+    const url = URL.createObjectURL(blob);
+    const tagName: string = "a";
+    const anchor = document.createElement(tagName) as HTMLAnchorElement;
+    anchor.href = url;
+    anchor.download = "assistant-realtime.wav";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   if (!configured) {
@@ -363,7 +230,7 @@ export function RealtimeVoicePanel({
     );
   }
 
-  const statusText = recording
+  const statusText = mic.recording
     ? t("assistant.realtime.recording")
     : busy
       ? t("assistant.realtime.processing")
@@ -373,8 +240,10 @@ export function RealtimeVoicePanel({
     <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-center gap-2 px-5 py-2 text-center">
         <p className="text-xs text-muted-foreground">{statusText}</p>
-        {recording && (
-          <span className="font-mono text-xs text-muted-foreground">{formatElapsed(elapsed)}</span>
+        {mic.recording && (
+          <span className="font-mono text-xs text-muted-foreground">
+            {formatElapsed(mic.elapsed)}
+          </span>
         )}
       </div>
 
@@ -404,16 +273,24 @@ export function RealtimeVoicePanel({
               )}
               <p className="whitespace-pre-wrap break-words text-sm">{turn.text}</p>
               {turn.audioBase64 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    playAudio(turn.audioBase64!);
-                  }}
-                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                >
-                  <Play className="h-3 w-3" aria-hidden />
-                  {t("assistant.realtime.play")}
-                </button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => playback.play(turn.audioBase64!)}
+                    className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                  >
+                    <Play className="h-3 w-3" aria-hidden />
+                    {t("assistant.realtime.play")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => downloadAudio(turn.audioBase64!)}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground hover:underline"
+                  >
+                    <Download className="h-3 w-3" aria-hidden />
+                    {t("assistant.realtime.downloadAudio")}
+                  </button>
+                </div>
               )}
             </div>
           </div>
@@ -477,27 +354,27 @@ export function RealtimeVoicePanel({
         <div className="flex flex-col items-center gap-1.5 pt-1">
           <button
             type="button"
-            onClick={recording ? stopRecording : () => void startRecording()}
+            onClick={mic.recording ? stopRecording : () => void startRecording()}
             disabled={busy}
-            aria-label={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
-            title={recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+            aria-label={mic.recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+            title={mic.recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
             className={cn(
               "flex h-16 w-16 items-center justify-center rounded-full shadow-paper transition-colors",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               "disabled:cursor-not-allowed disabled:opacity-50",
-              recording
+              mic.recording
                 ? "bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 : "bg-primary text-primary-foreground hover:bg-primary/90",
             )}
           >
-            {recording ? (
+            {mic.recording ? (
               <Square className="h-5 w-5" fill="currentColor" aria-hidden />
             ) : (
               <Mic className="h-7 w-7" aria-hidden />
             )}
           </button>
           <span className="text-xs text-muted-foreground">
-            {recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
+            {mic.recording ? t("assistant.realtime.stop") : t("assistant.realtime.start")}
           </span>
         </div>
       </div>

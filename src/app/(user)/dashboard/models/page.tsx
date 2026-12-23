@@ -230,7 +230,6 @@ export default async function ModelsPage() {
           }}
           realtimeModels={catalogChatModels}
           realtimeDefaultModel={realtimeDefaultModel}
-          realtimeAdminDefaultModel={realtimeAdminDefault}
           realtimeEnabled={settings.realtimeEnabled === true}
           mediaLabels={{
             title: t("dashboard.models.media.title"),
@@ -286,7 +285,6 @@ export default async function ModelsPage() {
               other: t("dashboard.models.config.other"),
             },
             resultCount: t("dashboard.models.search.resultCount"),
-            limitHint: t("dashboard.models.search.limitHint"),
             serviceKey: t("dashboard.models.search.serviceKey"),
             notAdmin: t("dashboard.models.search.notAdmin"),
             configLabel: t("dashboard.models.config.label"),
@@ -298,7 +296,6 @@ export default async function ModelsPage() {
                     query: t("admin.search.test.query"),
                     placeholder: t("admin.search.test.placeholder"),
                     run: t("admin.search.test.run"),
-                    billed: t("admin.search.test.billed"),
                     // The numbers are only known after the probe runs, so the
                     // placeholders are kept as tokens and filled in the client.
                     latency: t("admin.search.test.latency", {

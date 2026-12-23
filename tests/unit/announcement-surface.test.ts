@@ -449,7 +449,6 @@ describe("the announcement words exist in both locales", () => {
   const KEYS = [
     "announcements.title",
     "announcements.empty",
-    "announcements.empty.description",
     "announcements.bannerDismiss",
     "announcements.pinnedBadge",
     "announcements.until",

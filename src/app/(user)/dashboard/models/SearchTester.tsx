@@ -35,7 +35,6 @@ export interface SearchTestLabels {
   query: string;
   placeholder: string;
   run: string;
-  billed: string;
   charged: string;
   latency: string;
   empty: string;
@@ -109,7 +108,6 @@ export function SearchTester({
   rawLabels,
   config,
   resultCount,
-  limitHint,
   serviceKey,
   notAdmin,
   configLabel,
@@ -128,7 +126,6 @@ export function SearchTester({
   /** What the three configurations are called. */
   config: { account: string; key: string; other: string };
   resultCount: string;
-  limitHint: string;
   serviceKey: string;
   notAdmin: string;
   configLabel: string;
@@ -302,7 +299,6 @@ export function SearchTester({
             <p className="text-xs text-muted-foreground">POST /v1/search</p>
             <code className="break-all text-xs text-foreground">Authorization: Bearer sk-relay-…</code>
           </div>
-          <p className="text-xs text-muted-foreground">{limitHint}</p>
           <Button type="submit" loading={testing} disabled={!query.trim() || !relayKey.trim()}>
             {labels.run}
           </Button>
@@ -356,8 +352,6 @@ export function SearchTester({
               {labels.run}
             </Button>
           </form>
-          <p className="text-xs text-muted-foreground">{labels.billed}</p>
-          <p className="text-xs text-muted-foreground">{limitHint}</p>
         </>
       )}
 

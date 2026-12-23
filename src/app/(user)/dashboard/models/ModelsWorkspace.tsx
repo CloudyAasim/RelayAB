@@ -56,7 +56,6 @@ export function ModelsWorkspace({
   searchTest,
   realtimeModels,
   realtimeDefaultModel,
-  realtimeAdminDefaultModel,
   realtimeEnabled,
 }: {
   /** API base the testers address; the panel host is only a fallback. */
@@ -67,8 +66,6 @@ export function ModelsWorkspace({
   realtimeModels: string[];
   /** Initially selected Realtime model (user preference or admin default). */
   realtimeDefaultModel: string | null;
-  /** The administrator's default Realtime model. */
-  realtimeAdminDefaultModel: string | null;
   /** Whether /v1/realtime is enabled by the administrator. */
   realtimeEnabled: boolean;
   gatewayLabels: GatewayLabels;
@@ -82,7 +79,6 @@ export function ModelsWorkspace({
   searchUi: {
     config: { account: string; key: string; other: string };
     resultCount: string;
-    limitHint: string;
     serviceKey: string;
     notAdmin: string;
     configLabel: string;
@@ -189,7 +185,6 @@ export function ModelsWorkspace({
           isAdmin={isAdmin}
           config={searchUi.config}
           resultCount={searchUi.resultCount}
-          limitHint={searchUi.limitHint}
           serviceKey={searchUi.serviceKey}
           notAdmin={searchUi.notAdmin}
           configLabel={searchUi.configLabel}
@@ -205,7 +200,6 @@ export function ModelsWorkspace({
           apiBase={apiBase}
           models={realtimeModels}
           defaultModel={realtimeDefaultModel}
-          adminDefaultModel={realtimeAdminDefaultModel}
           realtimeEnabled={realtimeEnabled}
         />
       )}

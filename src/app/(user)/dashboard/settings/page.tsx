@@ -9,7 +9,6 @@ import { RealtimeModelForm, type RealtimeModelChoice } from "./RealtimeModelForm
 import { TimezoneForm } from "./TimezoneForm";
 import { cachedBuildModelCatalog, cachedGetSettings, cachedGetUserById } from "@/lib/db/data-cache";
 import { DEFAULT_TIMEZONE } from "@/lib/db/types";
-import { getSiteBrand } from "@/lib/site";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
@@ -19,7 +18,6 @@ export default async function SettingsPage() {
   // Use cached function to avoid redundant Redis calls
   const fresh = await cachedGetUserById(user.id);
   const displayName = fresh?.displayName ?? user.displayName ?? user.username;
-  const brand = await getSiteBrand();
 
   let realtimeModels: RealtimeModelChoice[] = [];
   let realtimeEnabled = false;
@@ -53,27 +51,18 @@ export default async function SettingsPage() {
             of four full-width bands with a screen of scrolling between them. */}
         <div className="grid items-start gap-4 lg:grid-cols-2">
           <Card>
-            <CardHeader
-              title={t("settings.profile.title")}
-              description={t("settings.profile.desc")}
-            />
+            <CardHeader title={t("settings.profile.title")} />
             <DisplayNameForm
               initialDisplayName={displayName}
               username={user.username}
             />
           </Card>
           <Card>
-            <CardHeader
-              title={t("settings.timezone.title")}
-              description={t("settings.timezone.desc")}
-            />
+            <CardHeader title={t("settings.timezone.title")} />
             <TimezoneForm initialTimezone={fresh?.timezone ?? DEFAULT_TIMEZONE} />
           </Card>
           <Card>
-            <CardHeader
-              title={t("settings.realtime.title")}
-              description={t("settings.realtime.desc")}
-            />
+            <CardHeader title={t("settings.realtime.title")} />
             <RealtimeModelForm
               models={realtimeModels}
               current={fresh?.realtimeModel ?? null}
@@ -86,28 +75,6 @@ export default async function SettingsPage() {
                 新密码、确认新密码, which is the whole sentence. */}
             <CardHeader title={t("settings.password.title")} />
             <ChangePasswordForm />
-          </Card>
-          <Card>
-            <CardHeader
-              title={t("settings.site.title")}
-              description={t("settings.site.desc")}
-            />
-            <dl className="space-y-3 text-sm">
-              <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
-                <dt className="w-28 shrink-0 text-muted-foreground">
-                  {t("admin.docsSettings.siteName")}
-                </dt>
-                <dd className="font-medium text-foreground">{brand.name}</dd>
-              </div>
-              {brand.description && (
-                <div className="flex flex-col gap-0.5 sm:flex-row sm:gap-4">
-                  <dt className="w-28 shrink-0 text-muted-foreground">
-                    {t("admin.docsSettings.siteDescription")}
-                  </dt>
-                  <dd className="text-foreground">{brand.description}</dd>
-                </div>
-              )}
-            </dl>
           </Card>
         </div>
       </SectionPageLayout.Content>

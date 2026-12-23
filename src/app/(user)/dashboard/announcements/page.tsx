@@ -58,7 +58,6 @@ export default async function AnnouncementsPage() {
             <EmptyState
               icon={<Megaphone className="h-5 w-5" />}
               title={t("announcements.empty")}
-              description={t("announcements.empty.description")}
             />
           </Card>
         ) : (

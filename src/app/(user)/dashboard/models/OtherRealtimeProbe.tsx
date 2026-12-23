@@ -2,8 +2,12 @@
 
 /**
  * Direct upstream Realtime probe: connect to a vendor's WebSocket from the
- * server (browsers cannot set Authorization on a WebSocket), run one text turn
- * and show the events that came back. The key is used for this request only.
+ * server (browsers cannot set Authorization on a WebSocket), run one turn and
+ * show the events that came back. The key is used for this request only.
+ *
+ * In addition to typed text it supports a live microphone conversation: each
+ * spoken turn is sent with the prior conversation so a stateless probe keeps
+ * context across turns.
  */
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/Button";
@@ -12,10 +16,15 @@ import { EndpointLine } from "@/components/ui/EndpointLine";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { CallInspector, type CallRecord } from "./CallInspector";
+import { Mic, Square } from "lucide-react";
 import {
   summarizeRealtimeEvents,
   type RealtimeEvent,
 } from "@/lib/realtime/client-protocol";
+import {
+  useMicrophoneCapture,
+  useRealtimePlayback,
+} from "@/lib/realtime/use-realtime-audio";
 
 interface ProbeData {
   events: RealtimeEvent[];
@@ -25,24 +34,96 @@ interface ProbeData {
   model: string;
 }
 
+interface ProbeTurn {
+  role: "user" | "assistant";
+  content: string;
+  audio?: string;
+  inputAudio?: boolean;
+  transcript?: string;
+}
+
 export function OtherRealtimeProbe({ embedded = false }: { embedded?: boolean }) {
   const t = useT();
   const [baseUrl, setBaseUrl] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [model, setModel] = useState("");
+  const [voice, setVoice] = useState("");
   const [prompt, setPrompt] = useState("");
   const [instructions, setInstructions] = useState("");
   const [headersJson, setHeadersJson] = useState("");
   const [headersError, setHeadersError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [micError, setMicError] = useState<string | null>(null);
   const [data, setData] = useState<ProbeData | null>(null);
+  const [turns, setTurns] = useState<ProbeTurn[]>([]);
   const [call, setCall] = useState<CallRecord | null>(null);
+  const {
+    recording: micRecording,
+    elapsed: micElapsed,
+    start: startMicCapture,
+    stop: stopMicCapture,
+  } = useMicrophoneCapture();
+  const { ensure: ensurePlayback, play: playAudio } = useRealtimePlayback();
 
   const canRun = Boolean(baseUrl.trim() && model.trim() && prompt.trim() && !busy);
 
-  async function run() {
-    if (!canRun) return;
+  function historyForTurn(): Array<{ role: "user" | "assistant"; text: string }> {
+    return turns
+      .map((turn) => ({
+        role: turn.role,
+        text:
+          turn.role === "user" && turn.inputAudio
+            ? (turn.transcript ?? "").trim()
+            : (turn.content || turn.transcript || "").trim(),
+      }))
+      .filter((turn) => turn.text.length > 0)
+      .slice(-20);
+  }
+
+  function micErrorMessage(err: { name: string; message: string }): string {
+    if (
+      err.name === "NotAllowedError" ||
+      err.name === "PermissionDeniedError" ||
+      err.name === "SecurityError"
+    ) {
+      return t("dashboard.models.realtime.micPermission");
+    }
+    if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+      return t("dashboard.models.realtime.micNotFound");
+    }
+    return t("dashboard.models.realtime.micDenied", { reason: err.message });
+  }
+
+  async function startMic() {
+    if (busy || micRecording || !baseUrl.trim() || !model.trim()) return;
+    setMicError(null);
+    setError(null);
+    ensurePlayback();
+    const started = await startMicCapture();
+    if (!started.ok) setMicError(micErrorMessage(started.error));
+  }
+
+  function stopMic() {
+    if (!micRecording) return;
+    const out = stopMicCapture();
+    if (!out) return;
+    if (!out.ok) {
+      setMicError(t("dashboard.models.realtime.noAudio"));
+      return;
+    }
+    void run({
+      audioBase64: out.audio.base64,
+      userContent: t("dashboard.models.realtime.voiceInput"),
+    });
+  }
+
+  async function run(opts?: { audioBase64?: string; userContent?: string }) {
+    if (busy) return;
+    if (!baseUrl.trim() || !model.trim()) return;
+    const audio = opts?.audioBase64;
+    const text = prompt.trim();
+    if (!audio && !text) return;
     let headers: Record<string, string> | undefined;
     if (headersJson.trim()) {
       try {
@@ -66,33 +147,33 @@ export function OtherRealtimeProbe({ embedded = false }: { embedded?: boolean })
     setError(null);
     setData(null);
     setCall(null);
+    ensurePlayback();
     const started = Date.now();
-    const body = {
+    const history = historyForTurn();
+    const common = {
       url: baseUrl.trim(),
       ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
       ...(headers ? { headers } : {}),
       model: model.trim(),
-      prompt: prompt.trim(),
+      ...(audio ? { inputAudio: audio } : { prompt: text }),
+      ...(voice.trim() ? { voice: voice.trim() } : {}),
       ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
-      modalities: ["text"],
+      modalities: audio ? (["audio", "text"] as Array<"audio" | "text">) : (["text"] as Array<"audio" | "text">),
+      ...(history.length > 0 ? { history } : {}),
+    };
+    const callBody = {
+      ...common,
+      ...(audio ? { inputAudio: `<base64 pcm16 ${Math.floor(audio.length * 0.75)} bytes>` } : {}),
     };
     const callHeaders = {
       "Content-Type": "application/json",
       ...(apiKey.trim() ? { Authorization: `Bearer ${apiKey.trim()}` } : {}),
     };
-    const callBody = {
-      url: baseUrl.trim(),
-      ...(headers ? { headers } : {}),
-      model: model.trim(),
-      prompt: prompt.trim(),
-      ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
-      modalities: ["text"],
-    };
     try {
       const res = await fetch("/api/models/probe-realtime", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(common),
       });
       const json = (await res.json().catch(() => null)) as
         | { ok: boolean; data?: ProbeData; error?: { code?: string; message?: string } }
@@ -112,9 +193,30 @@ export function OtherRealtimeProbe({ embedded = false }: { embedded?: boolean })
         return;
       }
       setData(json.data);
-      if (json.data.summary.error) {
-        setError(json.data.summary.error.message);
-      }
+      const s = json.data.summary;
+      if (s.error) setError(s.error.message);
+      const answer = s.transcript || s.outputText;
+      const userText = s.inputTranscript?.trim() || opts?.userContent || text;
+      setTurns((prev) => [
+        ...prev,
+        {
+          role: "user",
+          content: userText,
+          ...(audio ? { inputAudio: true } : {}),
+          ...(s.inputTranscript ? { transcript: s.inputTranscript } : {}),
+        },
+        ...(answer || s.audioBase64
+          ? [
+              {
+                role: "assistant" as const,
+                content: answer,
+                ...(s.transcript ? { transcript: s.transcript } : {}),
+                ...(s.audioBase64 ? { audio: s.audioBase64 } : {}),
+              },
+            ]
+          : []),
+      ]);
+      if (s.audioBase64) playAudio(s.audioBase64);
     } catch {
       setError(t("common.networkError"));
     } finally {
@@ -152,11 +254,47 @@ export function OtherRealtimeProbe({ embedded = false }: { embedded?: boolean })
           autoComplete="off"
         />
         <Input
+          label={t("dashboard.models.realtime.voice")}
+          placeholder={t("dashboard.models.realtime.voicePlaceholder")}
+          value={voice}
+          onChange={(e) => setVoice(e.target.value)}
+          autoComplete="off"
+        />
+        <Input
           label={t("dashboard.models.realtimeOther.instructions")}
           placeholder="You are a helpful assistant."
           value={instructions}
           onChange={(e) => setInstructions(e.target.value)}
         />
+      </div>
+      <div className="space-y-2 rounded-md border border-border bg-muted/20 p-2.5">
+        <p className="text-xs font-medium text-muted-foreground">
+          {t("dashboard.models.realtime.voiceConversation")}
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={micRecording ? "destructive" : "default"}
+            onClick={micRecording ? stopMic : () => void startMic()}
+            disabled={busy || !baseUrl.trim() || !model.trim()}
+          >
+            {micRecording ? (
+              <Square className="mr-1.5 h-4 w-4" fill="currentColor" aria-hidden />
+            ) : (
+              <Mic className="mr-1.5 h-4 w-4" aria-hidden />
+            )}
+            {micRecording
+              ? t("dashboard.models.realtime.micStop")
+              : t("dashboard.models.realtime.micStart")}
+          </Button>
+          {micRecording && (
+            <span className="font-mono text-xs text-muted-foreground">
+              {String(Math.floor(micElapsed / 60)).padStart(2, "0")}:
+              {String(micElapsed % 60).padStart(2, "0")}
+            </span>
+          )}
+        </div>
+        {micError && <p className="text-xs text-destructive">{micError}</p>}
       </div>
       <div className="space-y-1.5">
         <label htmlFor="other-realtime-prompt" className="block text-sm font-medium text-foreground">
@@ -198,6 +336,38 @@ export function OtherRealtimeProbe({ embedded = false }: { embedded?: boolean })
           {error}
         </pre>
       )}
+      {turns.length > 0 && (
+        <div className="space-y-2">
+          {turns.map((turn, index) => (
+            <div
+              key={index}
+              className={
+                turn.role === "user"
+                  ? "rounded-md border border-border bg-background p-3"
+                  : "rounded-md border border-border bg-muted/30 p-3"
+              }
+            >
+              <p className="mb-1 text-xs font-medium text-muted-foreground">
+                {turn.role === "user"
+                  ? t("dashboard.models.test.you")
+                  : t("dashboard.models.test.assistant")}
+              </p>
+              <p className="whitespace-pre-wrap break-words text-sm">{turn.content}</p>
+              {turn.audio && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => playAudio(turn.audio!)}
+                >
+                  {t("dashboard.models.realtime.playAudio")}
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {data && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -215,16 +385,6 @@ export function OtherRealtimeProbe({ embedded = false }: { embedded?: boolean })
               </span>
             )}
           </div>
-          {(data.summary.transcript || data.summary.outputText) && (
-            <div className="rounded-md border border-border bg-muted/30 p-3">
-              <p className="mb-1 text-xs font-medium text-muted-foreground">
-                {t("dashboard.models.realtime.answer")}
-              </p>
-              <p className="whitespace-pre-wrap break-words text-sm">
-                {data.summary.transcript || data.summary.outputText}
-              </p>
-            </div>
-          )}
           <EventList events={data.events} />
         </div>
       )}

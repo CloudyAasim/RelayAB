@@ -116,6 +116,18 @@ describe("opening a realtime session", () => {
     expect(result.body).toContain("realtime_disabled");
   });
 
+  it("lets internal configured services bypass the gateway fallback switch", async () => {
+    const { key } = await setup({ enabled: false });
+    const result = await openRealtimeSession(
+      {
+        headers: { authorization: `Bearer ${key}`, "sec-websocket-key": WS_KEY },
+        url: "/v1/realtime?model=mock-model",
+      },
+      { allowWhenGatewayDisabled: true },
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it("uses the administrator's default Realtime model when the client omits model", async () => {
     const { key } = await setup();
     await updateSettings({ realtimeDefaultModel: "mock-model" });

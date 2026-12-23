@@ -26,8 +26,8 @@ describe("admin system settings: explanations live in (!) hints", () => {
     expect(REALTIME).toContain('labelHint={t("admin.settings.realtimeDefaultModelHint")}');
     expect(REALTIME).not.toContain("admin.settings.realtimeDefaultAudioHint");
     expect(REALTIME).not.toContain('description={t("admin.settings.realtimeEnabledHint")}');
-    expect(translate("zh-CN", "admin.settings.realtimeEnabledHint")).toBe(
-      "服务商配置了 Realtime WebSocket 地址时原样透传",
+    expect(translate("zh-CN", "admin.settings.realtimeEnabledHint")).toContain(
+      "已配置的 Realtime 服务仍可正常调用",
     );
     expect(translate("en", "admin.settings.realtimeEnabledHint")).toMatch(/passed through verbatim/i);
   });

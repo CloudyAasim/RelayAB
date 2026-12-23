@@ -22,11 +22,13 @@ describe("user dashboard settings", () => {
     expect(page).not.toContain("space-y-6");
   });
 
-  it("keeps the site information card that surfaces the operator's brand", () => {
-    expect(page).toContain('t("settings.site.title")');
-    expect(page).toContain("brand.description");
-    // Support contact lives once in the user docs, not in account settings.
+  it("does not repeat the site information card in account settings", () => {
+    expect(page).not.toContain('t("settings.site.title")');
+    expect(page).not.toContain("brand.description");
     expect(page).not.toContain("brand.supportContact");
+    expect(page).not.toContain("settings.profile.desc");
+    expect(page).not.toContain("settings.timezone.desc");
+    expect(page).not.toContain("settings.realtime.desc");
   });
 });
 

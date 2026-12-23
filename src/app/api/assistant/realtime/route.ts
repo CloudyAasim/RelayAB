@@ -15,6 +15,7 @@ import { getAssistantSettings } from "@/lib/db/assistant";
 import { resolveToolCredential } from "@/lib/assistant/credentials";
 import { consumeAssistantTurn } from "@/lib/assistant/rate-limit";
 import { decryptSecret } from "@/lib/crypto/secrets";
+import { RealtimeVoiceTurnSchema } from "@/lib/assistant/schema";
 import {
   runAccountRealtimeTurn,
   runGatewayKeyRealtimeTurn,
@@ -40,6 +41,8 @@ const BodySchema = z.object({
   instructions: z.string().max(20_000).optional(),
   model: z.string().max(200).optional(),
   voice: z.string().max(200).optional(),
+  /** Prior turns, replayed so each stateless HTTP turn keeps context. */
+  history: z.array(RealtimeVoiceTurnSchema).max(100).optional(),
 });
 
 export async function POST(req: Request): Promise<Response> {
@@ -92,6 +95,7 @@ export async function POST(req: Request): Promise<Response> {
 
   const stored = await getAssistantSettings(me.id);
   const config = stored?.realtime ?? null;
+  const customSystemPrompt = stored?.systemPrompt?.trim() ?? "";
   if (config && config.enabled === false) {
     return NextResponse.json(
       { ok: false, error: { code: "realtime_disabled", message: "实时语音已关闭，请在助手设置中开启。" } },
@@ -105,13 +109,22 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  const instructions = parsed.data.instructions?.trim() || customSystemPrompt || undefined;
+  const history = (parsed.data.history ?? [])
+    .map((turn) => ({
+      role: turn.role,
+      text: (turn.text || turn.transcript || "").trim(),
+    }))
+    .filter((turn) => turn.text.length > 0)
+    .slice(-20);
   const input = {
     model: (parsed.data.model ?? config.model).trim(),
     ...(text ? { prompt: text } : {}),
     ...(audio ? { inputAudio: audio } : {}),
     modalities: ["audio", "text"] as Array<"audio" | "text">,
     ...(config.voice || parsed.data.voice ? { voice: parsed.data.voice ?? config.voice } : {}),
-    ...(parsed.data.instructions ? { instructions: parsed.data.instructions } : {}),
+    ...(instructions ? { instructions } : {}),
+    ...(history.length > 0 ? { history } : {}),
   };
 
   let result;
@@ -132,7 +145,11 @@ export async function POST(req: Request): Promise<Response> {
         { status: 409 },
       );
     }
-    result = await runAccountRealtimeTurn({ credential: credential.account, input });
+    result = await runAccountRealtimeTurn({
+      credential: credential.account,
+      input,
+      allowWhenGatewayDisabled: true,
+    });
   } else if (config.mode === "gateway") {
     const relayKey = safeDecrypt(config.encryptedApiKey);
     if (!relayKey) {
@@ -141,7 +158,11 @@ export async function POST(req: Request): Promise<Response> {
         { status: 409 },
       );
     }
-    result = await runGatewayKeyRealtimeTurn({ relayKey, input });
+    result = await runGatewayKeyRealtimeTurn({
+      relayKey,
+      input,
+      allowWhenGatewayDisabled: true,
+    });
   } else {
     if (!config.baseUrl) {
       return NextResponse.json(

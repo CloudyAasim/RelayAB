@@ -56,13 +56,14 @@ describe("one testing page", () => {
     expect(SEARCH_TESTER).toContain("/api/admin/search/test");
   });
 
-  it("says the test is billed, because it is", () => {
-    // The old promise was "this path charges nothing". It is not true any
-    // more — the test goes through the same settlement as a real search — and
-    // a label that says otherwise would be a lie in the operator's face.
-    expect(SEARCH_TESTER).toContain("labels.billed");
+  it("does not print the billing or result-limit sentences", () => {
+    expect(SEARCH_TESTER).not.toContain("labels.billed");
     expect(SEARCH_TESTER).not.toContain("labels.unbilled");
-    expect(translate("zh-CN", "admin.search.test.billed")).toMatch(/计费/);
+    expect(SEARCH_TESTER).not.toContain("limitHint");
+    expect(translate("zh-CN", "admin.search.test.billed")).toBe("admin.search.test.billed");
+    expect(translate("zh-CN", "dashboard.models.search.limitHint")).toBe(
+      "dashboard.models.search.limitHint",
+    );
   });
 });
 

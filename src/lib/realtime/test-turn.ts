@@ -38,6 +38,12 @@ export interface RealtimeTestTurnInput {
   inputAudio?: string | null;
   turnDetection?: RealtimeTurnDetectionInput | null;
   inputAudioTranscription?: { model?: string; language?: string } | null;
+  /**
+   * Prior conversation turns. The gateway's HTTP turn paths open a fresh
+   * session per request, so the client replays the conversation to keep
+   * context; a persistent WebSocket session already holds it and omits this.
+   */
+  history?: Array<{ role: "user" | "assistant"; text: string }>;
 }
 
 export interface RealtimeTurnOutcome {
@@ -78,6 +84,24 @@ export function buildTurnClientEvents(
       ...(input.turnDetection !== undefined ? { turnDetection: input.turnDetection } : {}),
     }),
   ];
+
+  for (const item of input.history ?? []) {
+    const text = item.text.trim();
+    if (!text) continue;
+    events.push({
+      type: "conversation.item.create",
+      item: {
+        type: "message",
+        role: item.role === "assistant" ? "assistant" : "user",
+        content: [
+          {
+            type: item.role === "assistant" ? "text" : "input_text",
+            text,
+          },
+        ],
+      },
+    });
+  }
 
   if (audio) {
     for (const chunk of chunkBase64Pcm(audio, 4096)) {
@@ -241,6 +265,8 @@ export async function runAccountRealtimeTurn(args: {
   input: RealtimeTestTurnInput;
   createAudioIo?: typeof import("./pipeline").createMediaAudioIo;
   timeoutMs?: number;
+  /** Internal configured services (the AI assistant) bypass the gateway switch. */
+  allowWhenGatewayDisabled?: boolean;
 }): Promise<RealtimeTurnResult> {
   const built = buildTurnClientEvents(args.input);
   if (!built.ok) {
@@ -254,6 +280,7 @@ export async function runAccountRealtimeTurn(args: {
     {
       credential: args.credential,
       ...(args.createAudioIo ? { createAudioIo: args.createAudioIo } : {}),
+      ...(args.allowWhenGatewayDisabled ? { allowWhenGatewayDisabled: true } : {}),
     },
   );
   return driveOpenedRealtime({
@@ -268,18 +295,23 @@ export async function runGatewayKeyRealtimeTurn(args: {
   relayKey: string;
   input: RealtimeTestTurnInput;
   timeoutMs?: number;
+  /** Internal configured services (the AI assistant) bypass the gateway switch. */
+  allowWhenGatewayDisabled?: boolean;
 }): Promise<RealtimeTurnResult> {
   const built = buildTurnClientEvents(args.input);
   if (!built.ok) {
     return { ok: false, status: 400, error: { code: "bad_request", message: built.message } };
   }
-  const opened = await openRealtimeSession({
-    headers: {
-      authorization: `Bearer ${args.relayKey}`,
-      "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+  const opened = await openRealtimeSession(
+    {
+      headers: {
+        authorization: `Bearer ${args.relayKey}`,
+        "sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ==",
+      },
+      url: `/v1/realtime?model=${encodeURIComponent(args.input.model)}`,
     },
-    url: `/v1/realtime?model=${encodeURIComponent(args.input.model)}`,
-  });
+    args.allowWhenGatewayDisabled ? { allowWhenGatewayDisabled: true } : undefined,
+  );
   return driveOpenedRealtime({
     opened,
     clientEvents: built.events,

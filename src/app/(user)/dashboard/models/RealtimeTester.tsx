@@ -13,21 +13,23 @@
  *   其他服务商  an arbitrary upstream WebSocket, probed by the server because a
  *               browser cannot set the Authorization header on a WebSocket
  *
- * The model picker only offers models the signed-in account may call; the
- * chosen model can also be saved as the account's default Realtime model.
+ * The model picker only offers models the signed-in account may call. In audio
+ * mode the tab supports a live microphone conversation: each spoken turn is
+ * sent with the prior conversation and the reply plays back automatically.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { EndpointLine } from "@/components/ui/EndpointLine";
-import { CredentialChoice, type Mode } from "@/lib/assistant/CredentialPanel";
+import { InfoHint } from "@/components/ui/InfoHint";
+import { CredentialChoice } from "@/lib/assistant/CredentialPanel";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { CallInspector, type CallRecord } from "./CallInspector";
 import { OtherRealtimeProbe } from "./OtherRealtimeProbe";
+import { Mic, Square } from "lucide-react";
 import {
   buildAudioAppendEvent,
   buildAudioCommitEvent,
@@ -47,10 +49,12 @@ import {
 import {
   decodeAudioFileToPcm16,
   pcm16Base64ToWavBlob,
-  playPcm16Base64,
   type DecodedAudio,
-  type PlaybackHandle,
 } from "@/lib/realtime/browser-audio";
+import {
+  useMicrophoneCapture,
+  useRealtimePlayback,
+} from "@/lib/realtime/use-realtime-audio";
 
 interface Props {
   /** API base to address; defaults to the page's own origin. */
@@ -59,8 +63,6 @@ interface Props {
   models: string[];
   /** Initially selected model (user preference or admin default, if allowed). */
   defaultModel: string | null;
-  /** The administrator's default Realtime model, for the hint. */
-  adminDefaultModel: string | null;
   /** Whether /v1/realtime is enabled on this deployment. */
   realtimeEnabled: boolean;
   embedded?: boolean;
@@ -74,6 +76,23 @@ interface Turn {
   content: string;
   transcript?: string;
   audio?: string;
+  /** Marks a user turn whose content is an audio transcript placeholder. */
+  inputAudio?: boolean;
+}
+
+interface TurnHistoryItem {
+  role: "user" | "assistant";
+  text: string;
+}
+
+interface TurnInput {
+  model: string;
+  prompt?: string;
+  instructions?: string;
+  modalities: Array<"text" | "audio">;
+  voice?: string;
+  inputAudio?: string;
+  turnDetection?: RealtimeTurnDetectionInput | null;
 }
 
 interface TurnInput {
@@ -98,12 +117,10 @@ export function RealtimeTester({
   apiBase,
   models,
   defaultModel,
-  adminDefaultModel,
   realtimeEnabled,
   embedded = false,
 }: Props) {
   const t = useT();
-  const router = useRouter();
   const [configMode, setConfigMode] = useState<ConfigMode>("account");
   const [relayKey, setRelayKey] = useState("");
   const [model, setModel] = useState(() =>
@@ -133,16 +150,27 @@ export function RealtimeTester({
   const [latency, setLatency] = useState<number | null>(null);
   const [ttft, setTtft] = useState<number | null>(null);
   const [call, setCall] = useState<CallRecord | null>(null);
-  const [savedDefault, setSavedDefault] = useState<"idle" | "saving" | "saved" | "error">("idle");
-  const [savedError, setSavedError] = useState<string | null>(null);
+  const [micError, setMicError] = useState<string | null>(null);
+  const {
+    recording: micRecording,
+    elapsed: micElapsed,
+    start: startMicCapture,
+    stop: stopMicCapture,
+    cancel: cancelMicCapture,
+  } = useMicrophoneCapture();
+  const {
+    ensure: ensurePlayback,
+    play: playAudio,
+    stop: stopAudio,
+  } = useRealtimePlayback();
 
   const socketRef = useRef<WebSocket | null>(null);
   const socketMetaRef = useRef<{ model: string; key: string } | null>(null);
+  const socketHistorySentRef = useRef(false);
   const messageHandlerRef = useRef<((event: RealtimeEvent) => void) | null>(null);
   const closeHandlerRef = useRef<((reason?: string) => void) | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const cancelRef = useRef<(() => void) | null>(null);
-  const playbackRef = useRef<PlaybackHandle | null>(null);
   const textRef = useRef("");
   const transcriptRef = useRef("");
 
@@ -160,6 +188,7 @@ export function RealtimeTester({
     const ws = socketRef.current;
     socketRef.current = null;
     socketMetaRef.current = null;
+    socketHistorySentRef.current = false;
     messageHandlerRef.current = null;
     closeHandlerRef.current = null;
     if (ws) {
@@ -179,13 +208,17 @@ export function RealtimeTester({
       abortRef.current?.abort();
       cancelRef.current?.();
       closeSocketNow();
-      playbackRef.current?.stop();
+      stopAudio();
     };
-  }, [closeSocketNow]);
+  }, [closeSocketNow, stopAudio]);
 
   useEffect(() => {
     closeSocketNow();
   }, [configMode, model, relayKey, closeSocketNow]);
+
+  useEffect(() => {
+    if (sessionMode !== "audio") cancelMicCapture();
+  }, [sessionMode, cancelMicCapture]);
 
   const openSocket = useCallback((): Promise<WebSocket> => {
     const key = relayKey.trim();
@@ -250,16 +283,30 @@ export function RealtimeTester({
     vadInterrupt,
   ]);
 
-  function buildInput(): TurnInput {
+  function buildInput(audioOverride?: string): TurnInput {
+    const audio = sessionMode === "audio" ? audioOverride ?? decoded?.base64 : undefined;
     return {
       model,
       ...(prompt.trim() ? { prompt: prompt.trim() } : {}),
       ...(instructions.trim() ? { instructions: instructions.trim() } : {}),
       modalities: sessionMode === "audio" ? ["audio", "text"] : ["text"],
       ...(sessionMode === "audio" && voice.trim() ? { voice: voice.trim() } : {}),
-      ...(sessionMode === "audio" && decoded ? { inputAudio: decoded.base64 } : {}),
+      ...(audio ? { inputAudio: audio } : {}),
       ...(sessionMode === "audio" ? { turnDetection } : {}),
     };
+  }
+
+  function historyForTurn(): TurnHistoryItem[] {
+    return turns
+      .map((turn) => ({
+        role: turn.role,
+        text:
+          turn.role === "user" && turn.inputAudio
+            ? (turn.transcript ?? "").trim()
+            : (turn.content || turn.transcript || "").trim(),
+      }))
+      .filter((turn) => turn.text.length > 0)
+      .slice(-20);
   }
 
   function resetRun() {
@@ -283,6 +330,7 @@ export function RealtimeTester({
     nextEvents: RealtimeEvent[],
     userContent: string,
     nextCall: CallRecord | null,
+    userWasAudio: boolean,
   ) {
     setEvents(nextEvents);
     setSummary(nextSummary);
@@ -295,9 +343,15 @@ export function RealtimeTester({
       setError(t("dashboard.models.realtime.failed"));
     }
     const answer = nextSummary.transcript || nextSummary.outputText;
+    const userText = nextSummary.inputTranscript?.trim() || userContent;
     setTurns((prev) => [
       ...prev,
-      { role: "user", content: userContent },
+      {
+        role: "user",
+        content: userText,
+        ...(userWasAudio ? { inputAudio: true } : {}),
+        ...(nextSummary.inputTranscript ? { transcript: nextSummary.inputTranscript } : {}),
+      },
       ...(answer || nextSummary.audioBase64
         ? [
             {
@@ -309,38 +363,81 @@ export function RealtimeTester({
           ]
         : []),
     ]);
-    if (nextSummary.audioBase64) {
-      try {
-        playbackRef.current?.stop();
-        playbackRef.current = playPcm16Base64(nextSummary.audioBase64);
-      } catch {
-        /* playback is best-effort */
-      }
-    }
+    if (nextSummary.audioBase64) playAudio(nextSummary.audioBase64);
   }
 
-  function userContentForRun(): string {
-    if (sessionMode === "audio" && decoded) {
-      return t("dashboard.models.realtime.audioInputLabel", { name: audioName || "audio" });
+  function userContentForRun(audioOverride?: string): string {
+    if (sessionMode === "audio" && (audioOverride || decoded)) {
+      return audioOverride
+        ? t("dashboard.models.realtime.voiceInput")
+        : t("dashboard.models.realtime.audioInputLabel", { name: audioName || "audio" });
     }
     return prompt.trim();
   }
 
-  async function runAccountTurn(input: TurnInput, userContent: string, started: number) {
+  function micErrorMessage(err: { name: string; message: string }): string {
+    if (
+      err.name === "NotAllowedError" ||
+      err.name === "PermissionDeniedError" ||
+      err.name === "SecurityError"
+    ) {
+      return t("dashboard.models.realtime.micPermission");
+    }
+    if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+      return t("dashboard.models.realtime.micNotFound");
+    }
+    return t("dashboard.models.realtime.micDenied", { reason: err.message });
+  }
+
+  async function startMic() {
+    if (busy || micRecording) return;
+    setMicError(null);
+    setError(null);
+    stopAudio();
+    ensurePlayback();
+    const started = await startMicCapture();
+    if (!started.ok) setMicError(micErrorMessage(started.error));
+  }
+
+  function stopMic() {
+    if (!micRecording) return;
+    const out = stopMicCapture();
+    if (!out) return;
+    if (!out.ok) {
+      setMicError(t("dashboard.models.realtime.noAudio"));
+      return;
+    }
+    void send({
+      audioBase64: out.audio.base64,
+      userContent: t("dashboard.models.realtime.voiceInput"),
+    });
+  }
+
+  async function runAccountTurn(
+    input: TurnInput,
+    userContent: string,
+    started: number,
+    userWasAudio: boolean,
+    history: TurnHistoryItem[],
+  ) {
     const controller = new AbortController();
     abortRef.current = controller;
     cancelRef.current = () => controller.abort();
-    const callBody = {
+    const body = {
       ...input,
+      ...(history.length > 0 ? { history } : {}),
+    };
+    const callBody = {
+      ...body,
       ...(input.inputAudio
-        ? { inputAudio: `<base64 pcm16 ${decoded?.bytes ?? 0} bytes>` }
+        ? { inputAudio: `<base64 pcm16 ${Math.floor(input.inputAudio.length * 0.75)} bytes>` }
         : {}),
     };
     try {
       const res = await fetch("/api/assistant/test-realtime", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify(body),
         signal: controller.signal,
       });
       const json = (await res.json().catch(() => null)) as
@@ -382,6 +479,7 @@ export function RealtimeTester({
           latencyMs: data.latencyMs,
           responseBody: json,
         },
+        userWasAudio,
       );
     } catch (err) {
       if (!(err instanceof DOMException && err.name === "AbortError")) {
@@ -394,7 +492,13 @@ export function RealtimeTester({
     }
   }
 
-  async function runKeyTurn(input: TurnInput, userContent: string, started: number) {
+  async function runKeyTurn(
+    input: TurnInput,
+    userContent: string,
+    started: number,
+    userWasAudio: boolean,
+    history: TurnHistoryItem[],
+  ) {
     let ws: WebSocket;
     try {
       ws = await openSocket();
@@ -407,7 +511,7 @@ export function RealtimeTester({
     const callBody = {
       ...input,
       ...(input.inputAudio
-        ? { inputAudio: `<base64 pcm16 ${decoded?.bytes ?? 0} bytes>` }
+        ? { inputAudio: `<base64 pcm16 ${Math.floor(input.inputAudio.length * 0.75)} bytes>` }
         : {}),
     };
     const turnEvents: RealtimeEvent[] = [];
@@ -489,8 +593,31 @@ export function RealtimeTester({
           }),
         ),
       );
-      if (sessionMode === "audio" && decoded) {
-        for (const chunk of chunkBase64Pcm(decoded.base64, 4096)) {
+      // A fresh WebSocket has an empty session: replay prior turns so a
+      // reconnected conversation keeps its context. An existing socket
+      // already holds them.
+      if (!socketHistorySentRef.current) {
+        for (const item of history) {
+          ws.send(
+            JSON.stringify({
+              type: "conversation.item.create",
+              item: {
+                type: "message",
+                role: item.role,
+                content: [
+                  {
+                    type: item.role === "assistant" ? "text" : "input_text",
+                    text: item.text,
+                  },
+                ],
+              },
+            }),
+          );
+        }
+        socketHistorySentRef.current = true;
+      }
+      if (sessionMode === "audio" && input.inputAudio) {
+        for (const chunk of chunkBase64Pcm(input.inputAudio, 4096)) {
           ws.send(JSON.stringify(buildAudioAppendEvent(chunk)));
         }
         if (turnDetection && turnDetection.type === "server_vad") {
@@ -517,14 +644,22 @@ export function RealtimeTester({
     const elapsed = Date.now() - started;
     const nextSummary = summarizeRealtimeEvents(turnEvents);
     const nextTtft = ttftAt !== null ? ttftAt - started : null;
-    applySummary(nextSummary, elapsed, nextTtft, turnEvents, userContent, {
-      method: "WS",
-      url: displayUrl,
-      status: 101,
-      latencyMs: elapsed,
-      body: callBody,
-      responseBody: turnEvents,
-    });
+    applySummary(
+      nextSummary,
+      elapsed,
+      nextTtft,
+      turnEvents,
+      userContent,
+      {
+        method: "WS",
+        url: displayUrl,
+        status: 101,
+        latencyMs: elapsed,
+        body: callBody,
+        responseBody: turnEvents,
+      },
+      userWasAudio,
+    );
     if (!nextSummary.hasResponseDone && !nextSummary.error) {
       setError(t("dashboard.models.realtime.timeout"));
     }
@@ -533,7 +668,7 @@ export function RealtimeTester({
     setBusy(false);
   }
 
-  async function send() {
+  async function send(opts?: { audioBase64?: string; userContent?: string }) {
     if (busy) return;
     if (!model) {
       setError(t("dashboard.models.realtime.needsModel"));
@@ -543,21 +678,28 @@ export function RealtimeTester({
       setError(t("dashboard.models.realtime.needsKey"));
       return;
     }
-    const hasInput =
-      sessionMode === "audio" ? Boolean(decoded) || Boolean(prompt.trim()) : Boolean(prompt.trim());
+    const audioOverride = opts?.audioBase64;
+    const hasInput = audioOverride
+      ? true
+      : sessionMode === "audio"
+        ? Boolean(decoded) || Boolean(prompt.trim())
+        : Boolean(prompt.trim());
     if (!hasInput) {
       setError(t("dashboard.models.realtime.promptOrAudio"));
       return;
     }
-    const input = buildInput();
-    const userContent = userContentForRun();
+    ensurePlayback();
+    const input = buildInput(audioOverride);
+    const userContent = opts?.userContent ?? userContentForRun(audioOverride);
+    const userWasAudio = sessionMode === "audio" && Boolean(audioOverride || decoded);
+    const history = historyForTurn();
     resetRun();
     const started = Date.now();
     if (configMode === "key") {
-      await runKeyTurn(input, userContent, started);
+      await runKeyTurn(input, userContent, started, userWasAudio, history);
       return;
     }
-    await runAccountTurn(input, userContent, started);
+    await runAccountTurn(input, userContent, started, userWasAudio, history);
   }
 
   function stop() {
@@ -566,8 +708,8 @@ export function RealtimeTester({
     cancelRef.current?.();
     cancelRef.current = null;
     closeSocketNow();
-    playbackRef.current?.stop();
-    playbackRef.current = null;
+    cancelMicCapture();
+    stopAudio();
     setBusy(false);
   }
 
@@ -580,6 +722,7 @@ export function RealtimeTester({
     setTtft(null);
     setCall(null);
     setError(null);
+    setMicError(null);
     setStreamText("");
     setStreamTranscript("");
   }
@@ -601,34 +744,6 @@ export function RealtimeTester({
       );
     } finally {
       setDecoding(false);
-    }
-  }
-
-  async function saveDefault() {
-    if (!model || savedDefault === "saving") return;
-    setSavedDefault("saving");
-    setSavedError(null);
-    try {
-      const res = await fetch("/api/user/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ realtimeModel: model }),
-      });
-      const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (json?.ok) {
-        setSavedDefault("saved");
-        router.refresh();
-      } else {
-        setSavedDefault("error");
-        setSavedError(
-          apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
-        );
-      }
-    } catch {
-      setSavedDefault("error");
-      setSavedError(t("common.networkError"));
     }
   }
 
@@ -680,51 +795,24 @@ export function RealtimeTester({
           />
 
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-end gap-2">
-              <div className="min-w-0 flex-1">
-                <Select
-                  label={t("dashboard.models.realtime.model")}
-                  value={model}
-                  onChange={(e) => {
-                    setModel(e.target.value);
-                    setSavedDefault("idle");
-                    setSavedError(null);
-                  }}
-                  disabled={models.length === 0}
-                  hint={t("dashboard.models.realtime.modelHint", {
-                    default:
-                      adminDefaultModel ?? t("dashboard.models.realtime.modelHintNone"),
-                  })}
-                >
-                  {models.map((id) => (
-                    <option key={id} value={id}>
-                      {id}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void saveDefault()}
-                disabled={!model || savedDefault === "saving"}
+            <div className="min-w-0 flex-1">
+              <Select
+                label={t("dashboard.models.realtime.model")}
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                disabled={models.length === 0}
               >
-                {t("dashboard.models.realtime.saveDefault")}
-              </Button>
+                {models.map((id) => (
+                  <option key={id} value={id}>
+                    {id}
+                  </option>
+                ))}
+              </Select>
             </div>
             {models.length === 0 && (
               <p className="text-xs text-muted-foreground">
                 {t("dashboard.models.realtime.noModels")}
               </p>
-            )}
-            {savedDefault === "saved" && (
-              <p className="text-xs text-muted-foreground">
-                {t("dashboard.models.realtime.defaultSaved")}
-              </p>
-            )}
-            {savedDefault === "error" && savedError && (
-              <p className="text-xs text-destructive">{savedError}</p>
             )}
           </div>
 
@@ -771,13 +859,45 @@ export function RealtimeTester({
 
           {sessionMode === "audio" && (
             <div className="space-y-3 rounded-md border border-border p-3">
+              <div className="space-y-2 rounded-md border border-border bg-muted/20 p-2.5">
+                <p className="text-xs font-medium text-muted-foreground">
+                  {t("dashboard.models.realtime.voiceConversation")}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant={micRecording ? "destructive" : "default"}
+                    onClick={micRecording ? stopMic : () => void startMic()}
+                    disabled={busy}
+                  >
+                    {micRecording ? (
+                      <Square className="mr-1.5 h-4 w-4" fill="currentColor" aria-hidden />
+                    ) : (
+                      <Mic className="mr-1.5 h-4 w-4" aria-hidden />
+                    )}
+                    {micRecording
+                      ? t("dashboard.models.realtime.micStop")
+                      : t("dashboard.models.realtime.micStart")}
+                  </Button>
+                  {micRecording && (
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {String(Math.floor(micElapsed / 60)).padStart(2, "0")}:
+                      {String(micElapsed % 60).padStart(2, "0")}
+                    </span>
+                  )}
+                </div>
+                {micError && <p className="text-xs text-destructive">{micError}</p>}
+              </div>
               <div className="space-y-1.5">
-                <label
-                  htmlFor="realtime-tester-audio"
-                  className="block text-sm font-medium text-foreground"
-                >
-                  {t("dashboard.models.realtime.audioFile")}
-                </label>
+                <div className="flex items-center gap-1.5">
+                  <label
+                    htmlFor="realtime-tester-audio"
+                    className="block text-sm font-medium text-foreground"
+                  >
+                    {t("dashboard.models.realtime.audioFile")}
+                  </label>
+                  <InfoHint text={t("dashboard.models.realtime.audioFileHint")} />
+                </div>
                 <input
                   id="realtime-tester-audio"
                   type="file"
@@ -785,9 +905,6 @@ export function RealtimeTester({
                   onChange={(e) => void onAudioFile(e.target.files?.[0] ?? null)}
                   className="block w-full text-sm text-foreground file:mr-3 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:py-1.5 file:text-sm"
                 />
-                <p className="text-xs text-muted-foreground">
-                  {t("dashboard.models.realtime.audioFileHint")}
-                </p>
                 {decoding && (
                   <p className="text-xs text-muted-foreground">
                     {t("dashboard.models.realtime.audioDecoding")}
@@ -862,7 +979,7 @@ export function RealtimeTester({
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button onClick={() => void send()} disabled={busy || !model}>
+            <Button onClick={() => void send()} disabled={busy || micRecording || !model}>
               {t("dashboard.models.realtime.send")}
             </Button>
             {busy && (
@@ -918,80 +1035,6 @@ export function RealtimeTester({
             </div>
           )}
 
-          {summary && (
-            <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
-              <p className="text-xs font-medium text-muted-foreground">
-                {t("dashboard.models.realtime.result")}
-              </p>
-              {summary.inputTranscript && (
-                <div>
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">
-                    {t("dashboard.models.realtime.inputTranscript")}
-                  </p>
-                  <p className="whitespace-pre-wrap break-words text-sm">
-                    {summary.inputTranscript}
-                  </p>
-                </div>
-              )}
-              {summary.transcript && (
-                <div>
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">
-                    {t("dashboard.models.realtime.transcript")}
-                  </p>
-                  <p className="whitespace-pre-wrap break-words text-sm">{summary.transcript}</p>
-                </div>
-              )}
-              {summary.outputText && summary.outputText !== summary.transcript && (
-                <div>
-                  <p className="mb-1 text-xs font-medium text-muted-foreground">
-                    {t("dashboard.models.realtime.answer")}
-                  </p>
-                  <p className="whitespace-pre-wrap break-words text-sm">{summary.outputText}</p>
-                </div>
-              )}
-              {summary.audioBase64 && (
-                <div className="space-y-1.5">
-                  <p className="text-xs font-medium text-muted-foreground">
-                    {t("dashboard.models.realtime.audioOutput")} ·{" "}
-                    {(summary.audioBytes / 1024).toFixed(1)} KB
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        playbackRef.current?.stop();
-                        playbackRef.current = playPcm16Base64(summary.audioBase64);
-                      }}
-                    >
-                      {t("dashboard.models.realtime.playAudio")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        playbackRef.current?.stop();
-                        playbackRef.current = null;
-                      }}
-                    >
-                      {t("dashboard.models.realtime.stopAudio")}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => downloadAudio(summary.audioBase64)}
-                    >
-                      {t("dashboard.models.realtime.downloadAudio")}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
           <div className="space-y-2">
             {turns.map((turn, index) => (
               <div
@@ -1013,6 +1056,34 @@ export function RealtimeTester({
                   </p>
                 )}
                 <p className="whitespace-pre-wrap break-words text-sm">{turn.content}</p>
+                {turn.audio && (
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => playAudio(turn.audio!)}
+                    >
+                      {t("dashboard.models.realtime.playAudio")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => stopAudio()}
+                    >
+                      {t("dashboard.models.realtime.stopAudio")}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => downloadAudio(turn.audio!)}
+                    >
+                      {t("dashboard.models.realtime.downloadAudio")}
+                    </Button>
+                  </div>
+                )}
               </div>
             ))}
             {busy && (streamText || streamTranscript) && (

@@ -137,17 +137,19 @@ describe("the composer defines which controls exist", () => {
     expect(composer).toMatch(/accept="[^"]*audio\/\*/);
   });
 
-  it("audio capture now exists only in the Realtime voice panel, behind its own composer button", () => {
+  it("audio capture lives in the shared realtime audio hooks, used by the Realtime voice panel", () => {
     const runtime = walk(join(ROOT, "src")).filter((f) => /\.(ts|tsx)$/.test(f));
     const capture = runtime
       .filter((f) =>
         /MediaRecorder|getUserMedia/.test(stripComments(readFileSync(f, "utf8"))),
       )
       .map((f) => relative(ROOT, f).replace(/\\/g, "/"));
-    expect(capture).toEqual(["src/app/(user)/dashboard/assistant/RealtimeVoicePanel.tsx"]);
+    expect(capture).toEqual(["src/lib/realtime/use-realtime-audio.ts"]);
     const composer = read(COMPOSER);
     expect(composer).toContain("assistant.mode.realtime");
     expect(composer).toContain("<RealtimeVoicePanel");
+    const panel = read("src/app/(user)/dashboard/assistant/RealtimeVoicePanel.tsx");
+    expect(panel).toContain("useMicrophoneCapture");
   });
 });
 

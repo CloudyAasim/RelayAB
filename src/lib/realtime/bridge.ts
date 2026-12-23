@@ -93,6 +93,12 @@ export async function openRealtimeSession(
     createAudioIo?: typeof import("./pipeline").createMediaAudioIo;
     /** Pre-authenticated credential for in-process callers (account tests). */
     credential?: { apiKey: ApiKey; user: User };
+    /**
+     * Internal callers (the AI assistant's configured Realtime service) keep
+     * working when the administrator switches off the gateway's fallback
+     * /v1/realtime endpoint. Only the public fallback endpoint is gated.
+     */
+    allowWhenGatewayDisabled?: boolean;
   },
 ): Promise<RealtimeOpenResult> {
   const [
@@ -124,14 +130,15 @@ export async function openRealtimeSession(
     return httpError(400, "bad_request", "Missing Sec-WebSocket-Key");
   }
 
-  // 2. Realtime is opt-in. A deployment that has not explicitly enabled it
-  //    must not answer, even when a provider has no upstream realtime address.
+  // 2. The gateway fallback Realtime endpoint is opt-in. A deployment that has
+  //    not enabled it must not answer public /v1/realtime upgrades; configured
+  //    Realtime services (such as the AI assistant) pass through internally.
   const settings = await getSettings();
-  if (settings.realtimeEnabled !== true) {
+  if (settings.realtimeEnabled !== true && !deps?.allowWhenGatewayDisabled) {
     return httpError(
       403,
       "realtime_disabled",
-      "Realtime is disabled. An administrator must enable it in System Settings first.",
+      "Gateway fallback /v1/realtime is disabled. An administrator must enable it in System Settings first.",
     );
   }
 

@@ -85,7 +85,7 @@ export function realtimeConfigProblem(
   const model = (config.model ?? "").trim();
   const baseUrl = (config.baseUrl ?? "").trim();
   const hasKey = config.effectiveHasKey ?? Boolean(config.apiKey?.trim());
-  if (!model) return "Realtime 模型名不能为空（不需要可留空整段配置）。";
+  if (!model) return "实时语音模型名不能为空（不需要可留空整段配置）。";
   if (config.mode === "custom") {
     if (!normalizeRealtimeUrl(baseUrl)) {
       return "其他服务商的 Realtime 地址必须是 ws://、wss://、http:// 或 https:// URL。";

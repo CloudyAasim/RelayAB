@@ -13,6 +13,7 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { resolveToolCredential } from "@/lib/assistant/credentials";
 import { consumeAssistantTurn } from "@/lib/assistant/rate-limit";
 import { runAccountRealtimeTurn } from "@/lib/realtime/test-turn";
+import { RealtimeVoiceTurnSchema } from "@/lib/assistant/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ const BodySchema = z.object({
     })
     .nullable()
     .optional(),
+  history: z.array(RealtimeVoiceTurnSchema).max(100).optional(),
 });
 
 export async function POST(req: Request): Promise<Response> {

@@ -15,6 +15,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { normalizeRealtimeUrl } from "@/lib/realtime/url";
 import { runUpstreamRealtimeTurn } from "@/lib/realtime/test-turn";
+import { RealtimeVoiceTurnSchema } from "@/lib/assistant/schema";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,7 @@ const BodySchema = z.object({
     })
     .nullable()
     .optional(),
+  history: z.array(RealtimeVoiceTurnSchema).max(100).optional(),
 });
 
 function cleanHeaders(raw: Record<string, string> | undefined): Record<string, string> {
