@@ -234,18 +234,20 @@ export function RealtimeVoicePanel({
     ? t("assistant.realtime.recording")
     : busy
       ? t("assistant.realtime.processing")
-      : t("assistant.realtime.ready");
+      : null;
 
   return (
     <div className="mx-auto flex h-full min-h-0 w-full max-w-4xl flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-center gap-2 px-5 py-2 text-center">
-        <p className="text-xs text-muted-foreground">{statusText}</p>
-        {mic.recording && (
-          <span className="font-mono text-xs text-muted-foreground">
-            {formatElapsed(mic.elapsed)}
-          </span>
-        )}
-      </div>
+      {statusText && (
+        <div className="flex shrink-0 items-center justify-center gap-2 px-5 py-2 text-center">
+          <p className="text-xs text-muted-foreground">{statusText}</p>
+          {mic.recording && (
+            <span className="font-mono text-xs text-muted-foreground">
+              {formatElapsed(mic.elapsed)}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto border-t border-border px-4 py-3">
         {turns.length === 0 && !busy && (

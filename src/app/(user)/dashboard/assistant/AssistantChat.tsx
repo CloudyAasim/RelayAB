@@ -41,7 +41,7 @@ import { RealtimeVoicePanel, type RealtimeVoiceTurn } from "./RealtimeVoicePanel
 import type { ArtifactRef } from "@/lib/db/assistant-artifacts";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
-import { AudioLines, Code2, Globe, Pencil, Trash2, Paperclip, X, Copy, Check, Download } from "lucide-react";
+import { AudioLines, Code2, Globe, Pencil, Trash2, Paperclip, X, Copy, Check } from "lucide-react";
 import { useId } from "react";
 
 /**
@@ -528,27 +528,6 @@ export function AssistantChat({
       setCopiedId(id);
       setTimeout(() => setCopiedId((current) => (current === id ? null : current)), 1500);
     });
-  }
-
-  /** Download the visible conversation as Markdown, reasoning included. */
-  function exportConversation(): void {
-    const lines: string[] = [`# ${currentTitle || t("assistant.history")}`, ""];
-    for (const m of messages) {
-      if (m.role === "user") {
-        if (m.content) lines.push(`## ${t("dashboard.models.test.you")}`, "", m.content, "");
-      } else if (m.role === "assistant") {
-        if (m.reasoning) lines.push(`> ${t("assistant.thinkingBlock")}`, "", m.reasoning, "");
-        if (m.content) lines.push(`## AI`, "", m.content, "");
-      }
-    }
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const tagName: string = "a";
-    const anchor = document.createElement(tagName) as HTMLAnchorElement;
-    anchor.href = url;
-    anchor.download = `${(currentTitle || "assistant").replace(/[\\/:*?"<>|]+/g, "-")}.md`;
-    anchor.click();
-    URL.revokeObjectURL(url);
   }
 
   // History management. A conversation belongs to the person reading it, so
@@ -1872,20 +1851,6 @@ export function AssistantChat({
           </span>
         )}
 
-        {mode === "assistant" && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={exportConversation}
-            disabled={messages.length === 0}
-            title={t("assistant.exportMarkdown")}
-            aria-label={t("assistant.exportMarkdown")}
-          >
-            <Download className="h-4 w-4" aria-hidden />
-          </Button>
-        )}
-
         <Button
           type="button"
           variant="ghost"
@@ -2607,10 +2572,9 @@ export function AssistantChat({
       {pendingPanel && (
         <PendingErrorProvider error={pendingDecisionError} onError={setPendingDecisionError}>
           <Sheet open={pendingOpen} onOpenChange={setPendingOpen}>
-            <SheetContent side="right" className="overflow-y-auto">
+            <SheetContent side="right" className="overflow-y-auto" aria-describedby={undefined}>
               <SheetHeader>
                 <SheetTitle>{t("actions.title")}</SheetTitle>
-                <SheetDescription>{t("actions.desc")}</SheetDescription>
               </SheetHeader>
               <div className="mt-4 space-y-3">{pendingPanel}</div>
             </SheetContent>

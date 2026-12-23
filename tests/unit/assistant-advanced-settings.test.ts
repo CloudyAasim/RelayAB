@@ -156,10 +156,10 @@ describe("advanced settings reach the upstream request", () => {
 });
 
 describe("chat transcript tools", () => {
-  it("copies messages, exports Markdown and filters history", () => {
+  it("copies messages and filters history, without the Markdown export button", () => {
     expect(UI).toContain("assistant.copyMessage");
-    expect(UI).toContain("assistant.exportMarkdown");
-    expect(UI).toContain("exportConversation");
+    expect(UI).not.toContain("assistant.exportMarkdown");
+    expect(UI).not.toContain("exportConversation");
     expect(UI).toContain("assistant.searchThreadsPlaceholder");
     expect(UI).toContain("threadQuery");
   });

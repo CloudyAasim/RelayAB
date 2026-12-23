@@ -22,6 +22,13 @@ describe("user dashboard settings", () => {
     expect(page).not.toContain("space-y-6");
   });
 
+  it("folds every card by default and keeps form state, like the admin settings page", () => {
+    expect(page).toContain("CollapsibleCard");
+    expect(page).not.toMatch(/defaultOpen=\{?true\}?/);
+    expect(page).not.toContain("<Card");
+    expect((page.match(/<CollapsibleCard[\s\S]*?>/g) ?? []).filter((c) => c.includes("keepMounted")).length).toBe(4);
+  });
+
   it("does not repeat the site information card in account settings", () => {
     expect(page).not.toContain('t("settings.site.title")');
     expect(page).not.toContain("brand.description");

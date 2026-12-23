@@ -138,7 +138,7 @@ export async function openRealtimeSession(
     return httpError(
       403,
       "realtime_disabled",
-      "Gateway fallback /v1/realtime is disabled. An administrator must enable it in System Settings first.",
+      "Gateway fallback Realtime is disabled. An administrator must enable it in System Settings first.",
     );
   }
 

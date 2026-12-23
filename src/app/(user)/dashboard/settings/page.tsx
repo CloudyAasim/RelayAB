@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { Card, CardHeader } from "@/components/ui/Card";
+import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { getT } from "@/lib/i18n/server";
 import { SectionPageLayout } from "@/components/layouts";
 import { ChangePasswordForm } from "./ChangePasswordForm";
@@ -9,6 +9,7 @@ import { RealtimeModelForm, type RealtimeModelChoice } from "./RealtimeModelForm
 import { TimezoneForm } from "./TimezoneForm";
 import { cachedBuildModelCatalog, cachedGetSettings, cachedGetUserById } from "@/lib/db/data-cache";
 import { DEFAULT_TIMEZONE } from "@/lib/db/types";
+import { timezoneLabelKey } from "@/lib/timezone";
 
 export default async function SettingsPage() {
   const user = await getCurrentUser();
@@ -18,6 +19,7 @@ export default async function SettingsPage() {
   // Use cached function to avoid redundant Redis calls
   const fresh = await cachedGetUserById(user.id);
   const displayName = fresh?.displayName ?? user.displayName ?? user.username;
+  const timezone = fresh?.timezone ?? DEFAULT_TIMEZONE;
 
   let realtimeModels: RealtimeModelChoice[] = [];
   let realtimeEnabled = false;
@@ -38,44 +40,49 @@ export default async function SettingsPage() {
     // The settings card still renders with an empty model list.
   }
 
+  const realtimeMeta =
+    fresh?.realtimeModel?.trim() ||
+    (realtimeAdminDefault
+      ? t("settings.realtime.followDefaultNamed", { model: realtimeAdminDefault })
+      : t("settings.realtime.followDefault"));
+
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("settings.title")}</SectionPageLayout.Title>
-      {/* No description: the three cards below are the settings, and each one
-          is titled. The assistant's credential used to be a fourth card here;
-          it now lives in the ⋮ of its own row in the dashboard's key list,
-          beside the other credentials whose lifetime it shares. */}
+      {/* No description: the folded cards below are the settings, and each one
+          is titled; the header already carries the current value. */}
       <SectionPageLayout.Content>
-        {/* Two columns from `lg`, the same rhythm as the admin settings page:
-            four cards that each answer one question read as one grid instead
-            of four full-width bands with a screen of scrolling between them. */}
+        {/* Same rhythm as the admin settings page: a responsive grid of
+            folded cards, each opening to one form. */}
         <div className="grid items-start gap-4 lg:grid-cols-2">
-          <Card>
-            <CardHeader title={t("settings.profile.title")} />
+          <CollapsibleCard title={t("settings.profile.title")} meta={displayName} keepMounted>
             <DisplayNameForm
               initialDisplayName={displayName}
               username={user.username}
             />
-          </Card>
-          <Card>
-            <CardHeader title={t("settings.timezone.title")} />
-            <TimezoneForm initialTimezone={fresh?.timezone ?? DEFAULT_TIMEZONE} />
-          </Card>
-          <Card>
-            <CardHeader title={t("settings.realtime.title")} />
+          </CollapsibleCard>
+          <CollapsibleCard
+            title={t("settings.timezone.title")}
+            meta={t(timezoneLabelKey(timezone))}
+            keepMounted
+          >
+            <TimezoneForm initialTimezone={timezone} />
+          </CollapsibleCard>
+          <CollapsibleCard
+            title={t("settings.realtime.title")}
+            meta={realtimeMeta}
+            keepMounted
+          >
             <RealtimeModelForm
               models={realtimeModels}
               current={fresh?.realtimeModel ?? null}
               adminDefault={realtimeAdminDefault}
               enabled={realtimeEnabled}
             />
-          </Card>
-          <Card>
-            {/* No description: the three fields below are labelled 当前密码、
-                新密码、确认新密码, which is the whole sentence. */}
-            <CardHeader title={t("settings.password.title")} />
+          </CollapsibleCard>
+          <CollapsibleCard title={t("settings.password.title")} keepMounted>
             <ChangePasswordForm />
-          </Card>
+          </CollapsibleCard>
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

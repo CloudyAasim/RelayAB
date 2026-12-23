@@ -594,7 +594,8 @@ describe("assistant media provider config", () => {
     );
     expect(voicePanel).not.toContain("assistant.realtime.desc");
     expect(voicePanel).not.toContain("assistant.realtime.title");
-    expect(voicePanel).toContain("assistant.realtime.ready");
+    expect(voicePanel).not.toContain("assistant.realtime.ready");
+    expect(voicePanel).toContain("assistant.realtime.recording");
     expect(voicePanel).toContain("assistant.realtime.micPermission");
   });
 });
