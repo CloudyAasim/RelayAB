@@ -840,6 +840,8 @@ const zhCN: Dict = {
   // Plans are granted by id, because that is what the proxy matches on.
   "admin.users.allocation.plansTitle": "可访问的套餐",
   "admin.users.allocation.noPlansConfigured": "无套餐",
+  "admin.users.allocation.othersTitle": "可访问的其它服务商",
+  "admin.users.allocation.noOthersConfigured": "无其它服务商",
 
   // ===== Admin User Groups =====
   "admin.groups.title": "用户分组",
@@ -3144,6 +3146,8 @@ const en: Dict = {
   // Plans are granted by id, because that is what the proxy matches on.
   "admin.users.allocation.plansTitle": "Plan access",
   "admin.users.allocation.noPlansConfigured": "No plans",
+  "admin.users.allocation.othersTitle": "Other providers access",
+  "admin.users.allocation.noOthersConfigured": "No other providers",
 
   // ===== Admin User Groups =====
   "admin.groups.title": "User groups",

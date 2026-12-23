@@ -18,7 +18,7 @@ import { CREDIT_SCALE } from "@/lib/quota/credits";
 import { formatUserIdentity } from "@/lib/user-identity";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { PublicUser, UserGroup } from "@/lib/db/types";
-import { Layers, ListChecks, Package, Pencil, Search, Wallet } from "lucide-react";
+import { Layers, ListChecks, Package, Pencil, Search, Server, Wallet } from "lucide-react";
 
 /** A search service the administrator can grant to an account. */
 export interface SearchServiceOption {
@@ -202,6 +202,11 @@ function UserConfigModal({
 
   const grouped = groupValue !== "";
   const activeGroup = groups.find((group) => group.id === groupValue) ?? null;
+  // Local plans are the "其它服务商" entries; they share `allowedPlans` in the
+  // database but are listed apart from subscription plans so the two kinds of
+  // access are not presented as the same thing.
+  const subscriptionPlans = plans.filter((plan) => plan.kind !== "local");
+  const otherProviders = plans.filter((plan) => plan.kind === "local");
 
   const usedLabel =
     user.quotaType === "tokens"
@@ -525,13 +530,40 @@ function UserConfigModal({
             </div>
           </div>
 
-          {plans.length === 0 ? (
+          {subscriptionPlans.length === 0 ? (
             <p className="text-xs text-muted-foreground">
               {t("admin.users.allocation.noPlansConfigured")}
             </p>
           ) : (
             <GrantChecklist
-              options={plans.map((plan) => ({
+              options={subscriptionPlans.map((plan) => ({
+                id: plan.id,
+                label: plan.name,
+                meta: plan.kind,
+              }))}
+              selected={selectedPlans}
+              disabled={grouped}
+              onToggle={togglePlan}
+            />
+          )}
+        </section>
+
+        {/* ---- Other providers (local plans) ---- */}
+        <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+              <Server className="h-4 w-4 text-muted-foreground" />
+              {t("admin.users.allocation.othersTitle")}
+            </div>
+          </div>
+
+          {otherProviders.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {t("admin.users.allocation.noOthersConfigured")}
+            </p>
+          ) : (
+            <GrantChecklist
+              options={otherProviders.map((plan) => ({
                 id: plan.id,
                 label: plan.name,
                 meta: plan.kind,

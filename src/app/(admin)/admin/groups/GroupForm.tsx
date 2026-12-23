@@ -9,7 +9,7 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { UserGroup } from "@/lib/db/types";
-import { Layers, ListChecks, Package, Search } from "lucide-react";
+import { Layers, ListChecks, Package, Search, Server } from "lucide-react";
 
 interface SearchServiceOption {
   serviceId: string;
@@ -74,6 +74,10 @@ export function GroupForm({
   const [selectedPlans, setSelectedPlans] = useState<Set<string>>(
     new Set(group?.allowedPlans ?? []),
   );
+  // Local plans are the "其它服务商" entries; they share the allowedPlans
+  // grant but are shown in their own section beside subscription plans.
+  const subscriptionPlans = plans.filter((plan) => plan.kind !== "local");
+  const otherProviders = plans.filter((plan) => plan.kind === "local");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -257,13 +261,32 @@ export function GroupForm({
           <Package className="h-4 w-4 text-muted-foreground" />
           {t("admin.users.allocation.plansTitle")}
         </div>
-        {plans.length === 0 ? (
+        {subscriptionPlans.length === 0 ? (
           <p className="text-xs text-muted-foreground">
             {t("admin.users.allocation.noPlansConfigured")}
           </p>
         ) : (
           <GrantChecklist
-            options={plans.map((plan) => ({ id: plan.id, label: plan.name, meta: plan.kind }))}
+            options={subscriptionPlans.map((plan) => ({ id: plan.id, label: plan.name, meta: plan.kind }))}
+            selected={selectedPlans}
+            onToggle={togglePlan}
+          />
+        )}
+      </section>
+
+      {/* ---- Other providers (local plans) ---- */}
+      <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
+        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <Server className="h-4 w-4 text-muted-foreground" />
+          {t("admin.users.allocation.othersTitle")}
+        </div>
+        {otherProviders.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {t("admin.users.allocation.noOthersConfigured")}
+          </p>
+        ) : (
+          <GrantChecklist
+            options={otherProviders.map((plan) => ({ id: plan.id, label: plan.name, meta: plan.kind }))}
             selected={selectedPlans}
             onToggle={togglePlan}
           />
