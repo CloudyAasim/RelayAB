@@ -25,6 +25,7 @@
  */
 
 import { rowsToPayload, type ProviderModelRow } from "@/app/(admin)/admin/providers/model-rows";
+import { parseNumberShorthand } from "@/lib/format/number";
 import { type UpstreamFormat } from "@/lib/db/types";
 import {
   derivedFaceFlags,
@@ -232,7 +233,7 @@ export function buildProviderPayload(
     kind,
     baseUrl: baseUrl || null,
     ...(apiKey ? { apiKey: options.apiKey ?? apiKey } : {}),
-    priority: Number(priority) || 0,
+    priority: parseNumberShorthand(priority) ?? 0,
     enabled,
     ...(parseHeaders(headers) ? { headers: parseHeaders(headers) } : {}),
     openaiEnabled: derived.openaiEnabled,

@@ -20,6 +20,8 @@
  */
 import type { ReactNode } from "react";
 import { Input } from "@/components/ui/Input";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { parseNumberShorthand } from "@/lib/format/number";
 import { InfoHint } from "@/components/ui/InfoHint";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
@@ -170,11 +172,11 @@ export function ProviderForm({
       />
 
       <div className="grid grid-cols-2 gap-4">
-        <Input
+        <NumericInput
+          allowBlank
           label={t("admin.providers.create.priority")}
-          type="number"
-          value={values.priority}
-          onChange={(e) => patch({ priority: e.target.value })}
+          value={parseNumberShorthand(values.priority)}
+          onChange={(value) => patch({ priority: value === null ? "" : String(value) })}
         />
 
         <label htmlFor="provider-enabled" className="flex items-center gap-2 pt-6 text-sm">

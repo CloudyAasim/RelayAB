@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input, Textarea } from "@/components/ui/Input";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { parseNumberShorthand } from "@/lib/format/number";
 import { Select } from "@/components/ui/Select";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
@@ -104,7 +106,7 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
         name,
         baseUrl,
         enabled,
-        priority: Number(priority) || 1,
+        priority: parseNumberShorthand(priority) ?? 1,
         mode,
         passthroughPaths: passthroughPaths
           .split("\n")
@@ -194,11 +196,11 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
       />
 
       <div className="grid grid-cols-2 gap-4">
-        <Input
+        <NumericInput
+          allowBlank
           label={t("admin.mediaProviders.priority")}
-          type="number"
-          value={priority}
-          onChange={(e) => setPriority(e.target.value)}
+          value={parseNumberShorthand(priority)}
+          onChange={(value) => setPriority(value === null ? "" : String(value))}
         />
         <label
           htmlFor="media-provider-enabled"

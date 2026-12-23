@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input, Textarea } from "@/components/ui/Input";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { InfoHint } from "@/components/ui/InfoHint";
 import { Select } from "@/components/ui/Select";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
@@ -10,6 +11,7 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { parseNumberShorthand } from "@/lib/format/number";
 import {
   PLAN_KINDS,
   normalizeHost,
@@ -235,7 +237,7 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
     const payload: Record<string, unknown> = {
       name,
       kind: local ? "local" : kind,
-      priority: Number(priority) || 1,
+      priority: parseNumberShorthand(priority) ?? 1,
       enabled,
     };
 
@@ -272,8 +274,7 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
       }
       const weights = keptPool.map((row) => {
         // An empty box is the default share (1), not a parked entry.
-        const value = row.weight.trim() === "" ? 1 : Number(row.weight);
-        return Number.isFinite(value) ? value : 0;
+        return parseNumberShorthand(row.weight) ?? 1;
       });
       if (!weights.some((w) => w > 0)) {
         setError(t("admin.plans.pool.weight.required"));
@@ -448,14 +449,14 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
                         </option>
                       )}
                     </Select>
-                    <Input
+                    <NumericInput
                       id={`pool-weight-${row.key}`}
+                      allowBlank
                       label={t("admin.plans.pool.weight")}
-                      type="number"
-                      min={0}
-                      step="any"
-                      value={row.weight}
-                      onChange={(e) => updatePoolRow(row.key, { weight: e.target.value })}
+                      value={parseNumberShorthand(row.weight)}
+                      onChange={(value) =>
+                        updatePoolRow(row.key, { weight: value === null ? "" : String(value) })
+                      }
                     />
                     <Button
                       type="button"
@@ -602,12 +603,12 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <Input
+        <NumericInput
+          allowBlank
           label={t("admin.plans.priority")}
           labelHint={t("admin.plans.priority.hint")}
-          type="number"
-          value={priority}
-          onChange={(e) => setPriority(e.target.value)}
+          value={parseNumberShorthand(priority)}
+          onChange={(value) => setPriority(value === null ? "" : String(value))}
         />
         <label htmlFor="plan-enabled" className="flex items-center gap-2 pt-6 text-sm">
           <Switch id="plan-enabled" checked={enabled} onCheckedChange={setEnabled} />

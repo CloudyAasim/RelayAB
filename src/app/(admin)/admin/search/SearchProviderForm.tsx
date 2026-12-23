@@ -8,6 +8,7 @@ import { tOr } from "@/lib/i18n/dict";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Input, Textarea } from "@/components/ui/Input";
 import { NumericInput } from "@/components/ui/NumericInput";
+import { parseNumberShorthand } from "@/lib/format/number";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
@@ -185,8 +186,8 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
       const trimmedPriority = priority.trim();
       let parsedPriority: number | undefined;
       if (trimmedPriority !== "") {
-        const n = Number(trimmedPriority);
-        if (!Number.isInteger(n) || n < 0) {
+        const n = parseNumberShorthand(trimmedPriority);
+        if (n === null || !Number.isInteger(n) || n < 0) {
           setError(t("admin.searchProviders.priorityInvalid"));
           return;
         }
@@ -303,12 +304,11 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
       />
 
       <div className="grid grid-cols-3 gap-4">
-        <Input
+        <NumericInput
+          allowBlank
           label={t("admin.searchProviders.priority")}
-          type="number"
-          min={0}
-          value={priority}
-          onChange={(e) => setPriority(e.target.value)}
+          value={parseNumberShorthand(priority)}
+          onChange={(value) => setPriority(value === null ? "" : String(value))}
         />
         <NumericInput
           allowBlank

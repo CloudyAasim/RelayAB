@@ -2152,15 +2152,15 @@ export function AssistantChat({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => {
-                // Enter types a newline and Shift+Enter sends. The placeholder
-                // and the line under the box both say so, so this handler and
-                // those two strings have to move together — a hint describing a
-                // key that does the opposite is worse than no hint.
+                // Enter sends and Shift+Enter inserts a newline. The
+                // placeholder says the same thing, so this handler and that
+                // string have to move together — a hint describing a key that
+                // does the opposite is worse than no hint.
                 //
                 // `isComposing` guards the IME case: while a candidate is being
-                // assembled Shift+Enter belongs to the input method, and sending
-                // on it would ship half-finished text.
-                if (e.key === "Enter" && e.shiftKey && !e.nativeEvent.isComposing) {
+                // assembled Enter belongs to the input method, and sending on
+                // it would ship half-finished text.
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   void send();
                 }

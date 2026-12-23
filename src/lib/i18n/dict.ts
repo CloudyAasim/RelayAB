@@ -1969,7 +1969,7 @@ const zhCN: Dict = {
   "assistant.renameThreadHint": "回车保存，Esc 取消",
   "assistant.deleteThread": "删除",
   "assistant.confirmDeleteThread": "删除对话「{title}」？里面的消息会一起删掉，无法恢复。",
-  "assistant.placeholderHint": "问点什么，Enter 换行，Shift+Enter 发送",
+  "assistant.placeholderHint": "问点什么，Enter 发送，Shift+Enter 换行",
   "assistant.attach.hint": "添加图片、音频或视频",
   "assistant.webSearch.on": "网页搜索已开启",
   "assistant.webSearch.off": "网页搜索已关闭",
@@ -4252,7 +4252,7 @@ const en: Dict = {
   "assistant.deleteThread": "Delete",
   "assistant.confirmDeleteThread":
     "Delete the conversation \"{title}\"? Its messages go with it, and this cannot be undone.",
-  "assistant.placeholderHint": "Ask something — Enter for a new line, Shift+Enter to send",
+  "assistant.placeholderHint": "Ask something — Enter to send, Shift+Enter for a new line",
   "assistant.attach.hint": "Attach an image, audio or video file",
   "assistant.webSearch.on": "Web search is on",
   "assistant.webSearch.off": "Web search is off",

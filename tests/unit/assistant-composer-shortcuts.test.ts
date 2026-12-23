@@ -1,19 +1,16 @@
 /**
  * tests/unit/assistant-composer-shortcuts.test.ts
  *
- * Enter sends and Shift+Enter breaks the line — the usual mapping, and it was
- * what this composer used. It is now the other way round: Enter types a newline
- * and Shift+Enter sends.
+ * Enter sends and Shift+Enter breaks the line — the usual mapping, and the
+ * one this composer uses again.
  *
- * That swap is a fork, because a textarea's shortcut is described in three
- * places at once: the handler, the placeholder, and the line under the box. They
- * have to agree, and nothing in the type system, the compiler or a test
- * elsewhere would notice if they stopped. Getting it wrong does not fail — the
- * composer just quietly starts doing something other than what it says, which
- * is the same shape of defect as telling someone to press a button that was
- * removed, and as a percentage that does not match the numbers under it.
+ * The shortcut is described in the handler and the placeholder, and both have
+ * to agree. Getting it wrong does not fail — the composer just quietly starts
+ * doing something other than what it says, which is the same shape of defect as
+ * telling someone to press a button that was removed, and as a percentage that
+ * does not match the numbers under it.
  *
- * So this file pins the three together. The wording is read as *values* out of
+ * So this file pins the two together. The wording is read as *values* out of
  * the dictionary rather than by scanning the source for it, so a reworded
  * translation cannot make the guard lie about which key does what.
  */
@@ -70,28 +67,28 @@ const SENDS = { "zh-CN": ["发送"], en: ["send"] } as const;
 const BREAKS_LINE = { "zh-CN": ["换行", "新行"], en: ["new line"] } as const;
 
 describe("the composer sends on the key it says it sends on", () => {
-  it("Shift+Enter is the sending key in the handler", () => {
+  it("Enter is the sending key in the handler, Shift+Enter breaks the line", () => {
     const src = readFileSync(COMPOSER, "utf8");
-    // The sending branch must be bound to the shift modifier…
-    expect(src).toMatch(/e\.key === "Enter" && e\.shiftKey/);
-    // …and the plain-Enter branch must be gone, which is the shape the old
-    // mapping had. Asserting its absence is what stops this from passing
+    // The sending branch must be bound to plain Enter…
+    expect(src).toMatch(/e\.key === "Enter" && !e\.shiftKey/);
+    // …and the Shift+Enter sending branch must be gone, which is the shape the
+    // old mapping had. Asserting its absence is what stops this from passing
     // because some other `e.shiftKey` appears somewhere in the file.
-    expect(src).not.toMatch(/e\.key === "Enter" && !e\.shiftKey/);
+    expect(src).not.toMatch(/e\.key === "Enter" && e\.shiftKey/);
   });
 
-  it("every locale attaches the sending key to Shift+Enter, not to Enter", () => {
+  it("every locale attaches the sending key to Enter, not to Shift+Enter", () => {
     for (const locale of SUPPORTED_LOCALES) {
       const text = DICTS[locale][SHORTCUT_HINT];
       expect(text, `${locale} is missing ${SHORTCUT_HINT}`).toBeTruthy();
       expect(text, `${locale}/${SHORTCUT_HINT} does not mention Shift+Enter`).toContain("Shift+Enter");
       expect(
-        saysAbout(text, true, SENDS[locale]),
-        `${locale}/${SHORTCUT_HINT} does not say Shift+Enter sends: ${text}`,
+        saysAbout(text, false, SENDS[locale]),
+        `${locale}/${SHORTCUT_HINT} does not say Enter sends: ${text}`,
       ).toBe(true);
       expect(
-        saysAbout(text, false, BREAKS_LINE[locale]),
-        `${locale}/${SHORTCUT_HINT} does not say Enter breaks the line: ${text}`,
+        saysAbout(text, true, BREAKS_LINE[locale]),
+        `${locale}/${SHORTCUT_HINT} does not say Shift+Enter breaks the line: ${text}`,
       ).toBe(true);
     }
   });
@@ -139,7 +136,7 @@ describe("the composer sends on the key it says it sends on", () => {
 
   it("the box can show the line Enter just inserted", () => {
     const src = readFileSync(COMPOSER, "utf8");
-    // Enter no longer sends, so it is how a message is made longer than one
+    // Shift+Enter inserts a newline, so the box can be made longer than one
     // line. A textarea pinned to `rows={1}` with no resize would keep the new
     // line off screen and the caret on a line nobody can see. The cap is CSS
     // (`max-h-40`); the growth has to be scripted.

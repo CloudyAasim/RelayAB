@@ -155,6 +155,22 @@ describe("configuration forms use the shorthand-aware input", () => {
     }
   });
 
+  it("plan weights and all priority fields accept shorthand", () => {
+    for (const rel of [
+      ["src", "app", "(admin)", "admin", "plans", "PlanForm.tsx"],
+      ["src", "app", "(admin)", "admin", "providers", "form", "ProviderForm.tsx"],
+      ["src", "app", "(admin)", "admin", "media-providers", "MediaProviderForm.tsx"],
+      ["src", "app", "(admin)", "admin", "search", "SearchProviderForm.tsx"],
+    ]) {
+      const source = read(...rel);
+      expect(source).toContain("NumericInput");
+      expect(source).toContain("parseNumberShorthand");
+      expect(source).not.toContain('type="number"');
+    }
+    const planForm = read("src", "app", "(admin)", "admin", "plans", "PlanForm.tsx");
+    expect(planForm).toMatch(/id=\{`pool-weight-\$\{row\.key\}`\}[\s\S]{0,220}?NumericInput|NumericInput[\s\S]{0,220}?pool-weight/);
+  });
+
   it("account quota fields", () => {
     const config = read(
       "src",
