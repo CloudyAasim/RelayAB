@@ -173,6 +173,34 @@ describe("assistant: the admin prompt", () => {
   }
 });
 
+describe("assistant: documentation writing follows Diátaxis", () => {
+  for (const locale of LOCALES) {
+    const prompt = PROMPTS[locale];
+    const forms =
+      locale === "zh-CN"
+        ? ["教程", "操作指南", "参考", "解释"]
+        : ["Tutorial", "How-to guide", "Reference", "Explanation"];
+
+    it(`names the specification and tells the assistant to fetch it directly (${locale})`, () => {
+      for (const text of [prompt.user, prompt.admin]) {
+        expect(text).toContain("https://diataxis.fr/");
+        expect(text).toMatch(/Diátaxis/);
+        // Direct HTTP access via fetch_page — explicitly not web_search.
+        expect(text).toMatch(/fetch_page[\s\S]{0,160}https:\/\/diataxis\.fr\/|https:\/\/diataxis\.fr\/[\s\S]{0,160}fetch_page/);
+        expect(text).toMatch(locale === "zh-CN" ? /不经过\s*web_search|不是调用\s*web_search|不要.*web_search/ : /not web_search|not … web_search/i);
+      }
+    });
+
+    it(`summarises the four forms without pasting the whole framework (${locale})`, () => {
+      for (const text of [prompt.user, prompt.admin]) {
+        for (const form of forms) {
+          expect(text).toContain(form);
+        }
+      }
+    });
+  }
+});
+
 describe("assistant: the two prompts stay in step", () => {
   /** The structural facts a reader of either language can rely on. */
   function shape(prompt: string): {

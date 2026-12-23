@@ -977,6 +977,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "接口路径、我们转发和不转发什么、哪些转换是我们做的——这些必须来自 read_docs 和 list_providers。\n" +
       "把厂商原生接口照抄进来，用户照着调就会踩坑。\n" +
       "每页正文很长（一张音色表就三百多行），所以一页只写一类，别把整本塞进一页。\n" +
+      "写之前遵循 Diátaxis 文档规范（https://diataxis.fr/）：先判断这一页是教程、操作指南、参考还是解释，" +
+      "再按对应形态组织；需要核对规范时用 fetch_page 直接抓取该网站（不要经 web_search 搜索）。\n" +
       "**默认是「按 id 合并」**：pages 里只放你要新增或修改的页面，没提到的页面原样保留——" +
       "所以改两页就只发两页，不必重发整本。删页面写进 removed（或改一页用 propose_doc_page）。\n" +
       "只有整份重排才传 mode=\"replace\"（那是完整列表，没列出的页面会被删，所以还要 confirmRemovals=true）。\n" +
@@ -996,6 +998,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "Copying the vendor's native API in verbatim leaves users tripping over it.\n" +
       "Each page's body is long (a single voice table runs to three hundred lines), so write one " +
       "kind of thing per page rather than the whole book into one.\n" +
+      "Before writing, follow the Diátaxis documentation framework (https://diataxis.fr/): decide " +
+      "whether the page is a tutorial, how-to guide, reference or explanation, then organise it as " +
+      "that form; fetch the site directly with fetch_page when you need to check it (do not go " +
+      "through web_search).\n" +
       "**The default is upsert by id**: put only the pages you are adding or changing in pages; " +
       "every page you do not mention is left exactly as it is — so two pages means two entries, not " +
       "the whole book. Deletions go in `removed` (or use propose_doc_page for one page).\n" +
