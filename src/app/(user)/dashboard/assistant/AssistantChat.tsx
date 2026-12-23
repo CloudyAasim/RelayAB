@@ -1559,7 +1559,13 @@ export function AssistantChat({
   async function send() {
     const text = input.trim();
     const files = uploadFilesRef.current;
-    const picked = uploads.filter((u) => files.has(u.key));
+    // Capture the File alongside each pending upload before retiring the map:
+    // deleting first left `files.get(key)` undefined when the base64 step ran,
+    // so every attachment send threw and surfaced as a generic network error.
+    const picked = uploads.flatMap((u) => {
+      const file = files.get(u.key);
+      return file ? [{ ...u, file }] : [];
+    });
     // A turn of nothing but a picture is a normal thing to send, so it is
     // allowed; the server fills in what the model should be told about it.
     if ((!text && picked.length === 0) || busy || !canSend) return;
@@ -1610,7 +1616,7 @@ export function AssistantChat({
         picked.map(async (u) => ({
           name: u.name,
           contentType: u.contentType,
-          data: await toBase64(files.get(u.key)!),
+          data: await toBase64(u.file),
         })),
       );
 

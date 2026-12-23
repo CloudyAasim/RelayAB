@@ -232,3 +232,24 @@ describe("assistant: the column a deployed database is missing", () => {
     expect(columns).toContain("attachments");
   });
 });
+
+describe("assistant: sending attachments keeps the file bytes", () => {
+  it("captures each File before retiring the pending-upload map", async () => {
+    // Regression: `send` deleted the picked entries from `uploadFilesRef`
+    // before reading them for base64, so `files.get(key)` was undefined and
+    // every attachment send failed with the generic "network error".
+    const { readFileSync } = await import("node:fs");
+    const { join } = await import("node:path");
+    const src = readFileSync(
+      join(process.cwd(), "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
+      "utf-8",
+    );
+    const pickAt = src.indexOf("const picked = uploads.flatMap");
+    const deleteAt = src.indexOf("files.delete(u.key)");
+    expect(pickAt).toBeGreaterThan(-1);
+    expect(deleteAt).toBeGreaterThan(pickAt);
+    expect(src).toMatch(/const file = files\.get\(u\.key\)/);
+    expect(src).toContain("toBase64(u.file)");
+    expect(src).not.toContain("toBase64(files.get(");
+  });
+});
