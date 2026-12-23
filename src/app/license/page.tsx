@@ -89,6 +89,7 @@ const RUNTIME_DEPS: Dep[] = [
   { name: "@radix-ui/react-tooltip", version: "1.2.16", license: "MIT", copyright: "Radix UI Contributors" },
   { name: "class-variance-authority", version: "0.7.1", license: "Apache-2.0", repo: "https://github.com/joe-bell/cva", copyright: "Joe Bell" },
   { name: "tailwindcss-animate", version: "1.0.7", license: "MIT", repo: "https://github.com/jamiebuilds/tailwindcss-animate", copyright: "Jamie Kyle" },
+  { name: "sharp", version: "0.35.4", license: "Apache-2.0", repo: "https://github.com/lovell/sharp", copyright: "Lovell Fuller" },
   { name: "zod", version: "3.25.76", license: "MIT", repo: "https://github.com/colinhacks/zod", copyright: "Colin McDonnell" },
 ];
 

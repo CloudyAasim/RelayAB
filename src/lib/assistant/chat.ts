@@ -22,6 +22,7 @@
  *    wall-clock deadline — the two failures that would otherwise hang a request
  *    open and run up an upstream bill.
  */
+import { prepareImageForModel } from "./image-inline";
 import { callAssistantModel, UpstreamError, type ChatMessage, type ContentPart, type UpstreamTurn, type UpstreamTransport } from "./client";
 import { normalizeToolArguments } from "./tool-arguments";
 import { toolDefinitions, executeTool, type ToolContext } from "./tools";
@@ -1244,7 +1245,8 @@ async function withAttachments(
       );
       continue;
     }
-    const size = artifact.bytes.byteLength;
+    const prepared = await prepareImageForModel(artifact.bytes, attachment.contentType);
+    const size = prepared.bytes.byteLength;
     if (size > budget) {
       notes.push(
         translate(locale ?? DEFAULT_LOCALE, "assistant.message.attachmentTooLarge", {
@@ -1257,7 +1259,7 @@ async function withAttachments(
     parts.push({
       type: "image_url",
       image_url: {
-        url: `data:${attachment.contentType};base64,${Buffer.from(artifact.bytes).toString("base64")}`,
+        url: `data:${prepared.contentType};base64,${Buffer.from(prepared.bytes).toString("base64")}`,
       },
     });
   }

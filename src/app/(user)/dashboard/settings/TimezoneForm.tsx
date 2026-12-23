@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/Select";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { TIMEZONE_OPTIONS } from "@/lib/timezone";
-import { cn } from "@/lib/utils";
 import type { Timezone } from "@/lib/db/types";
 import { AlertCircle, CheckCircle2, Save } from "lucide-react";
 
@@ -57,32 +57,22 @@ export function TimezoneForm({ initialTimezone }: { initialTimezone: Timezone })
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <Select
+        id="timezone"
+        name="timezone"
+        aria-label={t("settings.timezone.title")}
+        value={timezone}
+        onChange={(e) => {
+          setTimezone(e.target.value as Timezone);
+          setSuccess(false);
+        }}
+      >
         {TIMEZONE_OPTIONS.map((option) => (
-          <label
-            key={option.value}
-            className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-md border px-3 py-2.5 text-sm transition-colors",
-              timezone === option.value
-                ? "border-primary bg-primary/5 text-foreground"
-                : "border-border text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
-          >
-            <input
-              type="radio"
-              name="timezone"
-              value={option.value}
-              checked={timezone === option.value}
-              onChange={() => {
-                setTimezone(option.value);
-                setSuccess(false);
-              }}
-              className="h-4 w-4 border-input text-primary focus:ring-ring"
-            />
-            <span>{t(option.labelKey)}</span>
-          </label>
+          <option key={option.value} value={option.value}>
+            {t(option.labelKey)}
+          </option>
         ))}
-      </div>
+      </Select>
 
       {error && (
         <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">

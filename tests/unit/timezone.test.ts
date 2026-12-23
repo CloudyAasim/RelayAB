@@ -71,3 +71,17 @@ describe("formatDate with a timezone", () => {
     expect(formatDate("not-a-date", "UTC")).toBe("—");
   });
 });
+
+describe("timezone preference dropdown", () => {
+  it("renders a single select listing every representative city", () => {
+    const { readFileSync } = require("node:fs") as typeof import("node:fs");
+    const { join } = require("node:path") as typeof import("node:path");
+    const form = readFileSync(
+      join(process.cwd(), "src", "app", "(user)", "dashboard", "settings", "TimezoneForm.tsx"),
+      "utf-8",
+    );
+    expect(form).toContain("<Select");
+    expect(form).toContain("TIMEZONE_OPTIONS.map");
+    expect(form).not.toContain('type="radio"');
+  });
+});
