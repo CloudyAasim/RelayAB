@@ -72,8 +72,6 @@ const zhCN: Dict = {
   "login.submit": "登录",
   "login.failed": "用户名或密码不对，再试一次。",
   "login.networkError": "连不上服务器，检查网络后再试。",
-  "login.noAccount": "账号由管理员创建。还没有账号的话，找管理员开一个。",
-  "login.forgotPassword": "忘记密码？同样找管理员重置。",
   "common.backToHome": "返回首页",
   "login.footnote": "RelayAB · 自托管 AI API 网关",
 
@@ -2377,8 +2375,6 @@ const en: Dict = {
   "login.submit": "Sign in",
   "login.failed": "That username and password do not match. Check them and try again.",
   "login.networkError": "Could not reach the server. Check your connection and try again.",
-  "login.noAccount": "An administrator creates accounts. Ask yours for one if you do not have it yet.",
-  "login.forgotPassword": "Lost your password? An administrator can reset it.",
   "common.backToHome": "Back to home",
   "login.footnote": "RelayAB · Self-hosted AI API gateway",
 
