@@ -328,7 +328,14 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
       );
       const data = await res.json();
       if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message));
+        const base = apiErrorMessage(t, data.error?.code, data.error?.message);
+        // `bad_request` maps to a fixed sentence; include the server's
+        // validation detail so a rejected pool row says which one and why.
+        const detail =
+          data.error?.code === "bad_request" && data.error?.message
+            ? String(data.error.message)
+            : "";
+        setError(detail ? `${base} ${detail}` : base);
         return;
       }
       setSaved(true);

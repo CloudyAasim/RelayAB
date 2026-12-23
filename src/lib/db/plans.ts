@@ -273,11 +273,20 @@ async function normalizePool(rows: PlanPoolInput[]): Promise<PlanPoolEntry[]> {
     seen.add(key);
 
     // The rotation keeps one cursor per entry id, so two entries sharing an
-    // id would share a turn instead of each getting their own.
-    const id = typeof row.id === "string" && row.id ? row.id : `pool-${index}`;
-    if (ids.has(id)) {
-      issues.push(`${label}.id "${id}" is already used by another pool entry`);
-      continue;
+    // id would share a turn instead of each getting their own. An explicit id
+    // supplied twice is a caller error; an id we mint for a new row must avoid
+    // existing ids, because deleting an earlier entry can leave an existing
+    // `pool-1` at a different index and adding a row would otherwise collide.
+    const explicitId = typeof row.id === "string" && row.id ? row.id : "";
+    let id = explicitId || `pool-${index}`;
+    if (explicitId) {
+      if (ids.has(id)) {
+        issues.push(`${label}.id "${id}" is already used by another pool entry`);
+        continue;
+      }
+    } else {
+      let suffix = 1;
+      while (ids.has(id)) id = `pool-${index}-${suffix++}`;
     }
     ids.add(id);
 

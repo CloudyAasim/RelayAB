@@ -241,6 +241,42 @@ describe("local plans in the repository", () => {
     expect(updated!.pool![1]).toMatchObject({ model: "glm-4-flash", weight: 1 });
   });
 
+  it("adds a new pool row even when an existing row already uses the generated id", async () => {
+    // Deleting the first pool entry leaves the second as `pool-1`. A newly
+    // added row has no id and used to be assigned `pool-<index>`, which for
+    // index 1 collides with that surviving `pool-1` — the save then failed
+    // with a generic "bad request" and the operator could not add rows.
+    const { deepseek, glm } = await seedProviders();
+    const plan = await createPlan({
+      name: "x",
+      kind: "local",
+      localModel: "m",
+      pool: [{ id: "pool-1", providerId: deepseek.id, model: "deepseek-chat" }],
+    });
+    const updated = await updatePlan(plan.id, {
+      pool: [
+        { id: "pool-1", providerId: deepseek.id, model: "deepseek-chat" },
+        { providerId: glm.id, model: "glm-4-flash" },
+      ],
+    });
+    expect(updated!.pool).toHaveLength(2);
+    const ids = updated!.pool!.map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(updated!.pool![0].id).toBe("pool-1");
+    expect(updated!.pool![1]).toMatchObject({ providerId: glm.id, model: "glm-4-flash" });
+
+    // An explicit id repeated by the caller is still refused.
+    await expectValidation(
+      updatePlan(plan.id, {
+        pool: [
+          { id: "same", providerId: deepseek.id, model: "deepseek-chat" },
+          { id: "same", providerId: glm.id, model: "glm-4-flash" },
+        ],
+      }),
+      'id "same" is already used',
+    );
+  });
+
   it("does not re-validate the stored pool on an unrelated patch", async () => {
     const { deepseek } = await seedProviders();
     const plan = await createPlan({

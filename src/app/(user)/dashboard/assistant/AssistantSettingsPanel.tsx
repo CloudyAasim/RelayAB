@@ -2039,7 +2039,6 @@ function ParamField({
         id={id}
         name={id}
         type="text"
-        inputMode="decimal"
         autoComplete="off"
         spellCheck={false}
         step={step}

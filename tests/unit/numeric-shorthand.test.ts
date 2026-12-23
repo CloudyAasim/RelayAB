@@ -72,7 +72,9 @@ describe("NumericInput", () => {
       h(NumericInput, { label: "Context", value: 1048576, onChange: () => {} }),
     );
     expect(html).toContain('type="text"');
-    expect(html).toContain('inputMode="decimal"');
+    // No numeric inputMode: on phones that opens a digits-only keyboard, which
+    // silently makes 1M / 128k impossible to type.
+    expect(html).not.toMatch(/inputmode="decimal"/i);
     expect(html).not.toContain('type="number"');
     expect(html).toContain("1048576");
   });
@@ -102,6 +104,7 @@ describe("configuration forms use the shorthand-aware input", () => {
     );
     expect(editor).toContain("useNumericDraft");
     expect(editor).not.toContain('type="number"');
+    expect(editor).not.toContain('inputMode="decimal"');
   });
 
   it("model-notes model configuration", () => {

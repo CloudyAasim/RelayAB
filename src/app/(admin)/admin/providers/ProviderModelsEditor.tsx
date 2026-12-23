@@ -74,7 +74,6 @@ function InlineNumberField({
       <span className="whitespace-nowrap text-xs text-muted-foreground">{label}</span>
       <input
         type="text"
-        inputMode="decimal"
         autoComplete="off"
         spellCheck={false}
         value={draft.text}

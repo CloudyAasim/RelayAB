@@ -102,7 +102,6 @@ export const NumericInput = forwardRef<HTMLInputElement, NumericInputProps>(
         ref={ref}
         {...rest}
         type="text"
-        inputMode="decimal"
         autoComplete="off"
         spellCheck={false}
         value={draft.text}
