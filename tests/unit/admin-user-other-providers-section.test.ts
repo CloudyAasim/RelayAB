@@ -26,6 +26,11 @@ describe("其它服务商 are a separate section from 套餐", () => {
       expect(src).toContain("subscriptionPlans.map");
       // The subscription checklist must not list every plan again.
       expect(src).not.toMatch(/options=\{plans\.map/);
+      // Both sections have their own select-all control.
+      expect(src).toContain("togglePlanGroup");
+      expect((src.match(/admin\.users\.allocation\.selectAll/g) ?? []).length).toBe(2);
+      expect(src).toContain("allSubscriptionPlansSelected");
+      expect(src).toContain("allOtherProvidersSelected");
     });
   }
 
@@ -34,5 +39,7 @@ describe("其它服务商 are a separate section from 套餐", () => {
     expect(translate("zh-CN", "admin.users.allocation.noOthersConfigured")).toBe("无其它服务商");
     expect(translate("en", "admin.users.allocation.othersTitle")).toBe("Other providers access");
     expect(translate("en", "admin.users.allocation.noOthersConfigured")).toBe("No other providers");
+    expect(translate("zh-CN", "admin.users.allocation.selectAll")).toBe("全选");
+    expect(translate("en", "admin.users.allocation.selectAll")).toBe("Select all");
   });
 });

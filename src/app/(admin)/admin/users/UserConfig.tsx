@@ -207,6 +207,12 @@ function UserConfigModal({
   // access are not presented as the same thing.
   const subscriptionPlans = plans.filter((plan) => plan.kind !== "local");
   const otherProviders = plans.filter((plan) => plan.kind === "local");
+  const allSubscriptionPlansSelected =
+    subscriptionPlans.length > 0 &&
+    subscriptionPlans.every((plan) => selectedPlans.has(plan.id));
+  const allOtherProvidersSelected =
+    otherProviders.length > 0 &&
+    otherProviders.every((plan) => selectedPlans.has(plan.id));
 
   const usedLabel =
     user.quotaType === "tokens"
@@ -236,6 +242,17 @@ function UserConfigModal({
       const next = new Set(prev);
       if (next.has(planId)) next.delete(planId);
       else next.add(planId);
+      return next;
+    });
+  }
+
+  function togglePlanGroup(planIds: string[], select: boolean) {
+    setSelectedPlans((prev) => {
+      const next = new Set(prev);
+      for (const planId of planIds) {
+        if (select) next.add(planId);
+        else next.delete(planId);
+      }
       return next;
     });
   }
@@ -528,6 +545,23 @@ function UserConfigModal({
               <Package className="h-4 w-4 text-muted-foreground" />
               {t("admin.users.allocation.plansTitle")}
             </div>
+            {subscriptionPlans.length > 0 && (
+              <label className="flex items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={allSubscriptionPlansSelected}
+                  disabled={grouped}
+                  onChange={() =>
+                    togglePlanGroup(
+                      subscriptionPlans.map((plan) => plan.id),
+                      !allSubscriptionPlansSelected,
+                    )
+                  }
+                  className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring disabled:opacity-50"
+                />
+                {t("admin.users.allocation.selectAll")}
+              </label>
+            )}
           </div>
 
           {subscriptionPlans.length === 0 ? (
@@ -555,6 +589,23 @@ function UserConfigModal({
               <Server className="h-4 w-4 text-muted-foreground" />
               {t("admin.users.allocation.othersTitle")}
             </div>
+            {otherProviders.length > 0 && (
+              <label className="flex items-center gap-2 text-xs text-foreground">
+                <input
+                  type="checkbox"
+                  checked={allOtherProvidersSelected}
+                  disabled={grouped}
+                  onChange={() =>
+                    togglePlanGroup(
+                      otherProviders.map((plan) => plan.id),
+                      !allOtherProvidersSelected,
+                    )
+                  }
+                  className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring disabled:opacity-50"
+                />
+                {t("admin.users.allocation.selectAll")}
+              </label>
+            )}
           </div>
 
           {otherProviders.length === 0 ? (

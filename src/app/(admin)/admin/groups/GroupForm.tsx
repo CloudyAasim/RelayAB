@@ -78,6 +78,12 @@ export function GroupForm({
   // grant but are shown in their own section beside subscription plans.
   const subscriptionPlans = plans.filter((plan) => plan.kind !== "local");
   const otherProviders = plans.filter((plan) => plan.kind === "local");
+  const allSubscriptionPlansSelected =
+    subscriptionPlans.length > 0 &&
+    subscriptionPlans.every((plan) => selectedPlans.has(plan.id));
+  const allOtherProvidersSelected =
+    otherProviders.length > 0 &&
+    otherProviders.every((plan) => selectedPlans.has(plan.id));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -115,6 +121,17 @@ export function GroupForm({
       const next = new Set(prev);
       if (next.has(planId)) next.delete(planId);
       else next.add(planId);
+      return next;
+    });
+  }
+
+  function togglePlanGroup(planIds: string[], select: boolean) {
+    setSelectedPlans((prev) => {
+      const next = new Set(prev);
+      for (const planId of planIds) {
+        if (select) next.add(planId);
+        else next.delete(planId);
+      }
       return next;
     });
   }
@@ -257,9 +274,27 @@ export function GroupForm({
 
       {/* ---- Plans ---- */}
       <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <Package className="h-4 w-4 text-muted-foreground" />
-          {t("admin.users.allocation.plansTitle")}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <Package className="h-4 w-4 text-muted-foreground" />
+            {t("admin.users.allocation.plansTitle")}
+          </div>
+          {subscriptionPlans.length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={allSubscriptionPlansSelected}
+                onChange={() =>
+                  togglePlanGroup(
+                    subscriptionPlans.map((plan) => plan.id),
+                    !allSubscriptionPlansSelected,
+                  )
+                }
+                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+              />
+              {t("admin.users.allocation.selectAll")}
+            </label>
+          )}
         </div>
         {subscriptionPlans.length === 0 ? (
           <p className="text-xs text-muted-foreground">
@@ -276,9 +311,27 @@ export function GroupForm({
 
       {/* ---- Other providers (local plans) ---- */}
       <section className="space-y-3 rounded-lg border border-border bg-muted/20 p-4">
-        <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-          <Server className="h-4 w-4 text-muted-foreground" />
-          {t("admin.users.allocation.othersTitle")}
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-foreground">
+            <Server className="h-4 w-4 text-muted-foreground" />
+            {t("admin.users.allocation.othersTitle")}
+          </div>
+          {otherProviders.length > 0 && (
+            <label className="flex items-center gap-2 text-xs text-foreground">
+              <input
+                type="checkbox"
+                checked={allOtherProvidersSelected}
+                onChange={() =>
+                  togglePlanGroup(
+                    otherProviders.map((plan) => plan.id),
+                    !allOtherProvidersSelected,
+                  )
+                }
+                className="h-3.5 w-3.5 rounded border-input text-primary focus:ring-ring"
+              />
+              {t("admin.users.allocation.selectAll")}
+            </label>
+          )}
         </div>
         {otherProviders.length === 0 ? (
           <p className="text-xs text-muted-foreground">

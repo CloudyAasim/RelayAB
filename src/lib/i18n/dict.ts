@@ -842,6 +842,7 @@ const zhCN: Dict = {
   "admin.users.allocation.noPlansConfigured": "无套餐",
   "admin.users.allocation.othersTitle": "可访问的其它服务商",
   "admin.users.allocation.noOthersConfigured": "无其它服务商",
+  "admin.users.allocation.selectAll": "全选",
 
   // ===== Admin User Groups =====
   "admin.groups.title": "用户分组",
@@ -3148,6 +3149,7 @@ const en: Dict = {
   "admin.users.allocation.noPlansConfigured": "No plans",
   "admin.users.allocation.othersTitle": "Other providers access",
   "admin.users.allocation.noOthersConfigured": "No other providers",
+  "admin.users.allocation.selectAll": "Select all",
 
   // ===== Admin User Groups =====
   "admin.groups.title": "User groups",
