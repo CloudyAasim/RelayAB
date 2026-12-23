@@ -86,22 +86,20 @@ interface NavSection {
 
 export const USER_NAV: NavSection[] = [
   {
-    labelKey: "nav.sidebar.workspace",
+    labelKey: "nav.sidebar.personal",
     items: [
       // Usage is a section of this page rather than a page beside it, so there
       // is no second entry to send the reader somewhere the balance is repeated.
       { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: LayoutDashboard, exact: true },
-      // Above the models because it answers the same question — what am I
-      // allowed to call — for the accounts that are billed upstream instead.
       { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
-      { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
       { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
-      { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
+      { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
       // The history the banner cannot show: a notice that has finished, or one
       // the reader closed and wants back. It reads as a page of its own rather
       // than a panel, because "what did this deployment tell me" is a question
       // that spans more than today.
       { href: "/dashboard/announcements", labelKey: "announcements.title", titleKey: "announcements.title", icon: Megaphone },
+      { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
       { href: "/dashboard/settings", labelKey: "nav.settings", titleKey: "settings.title", icon: Settings },
     ],
   },
@@ -112,6 +110,10 @@ export const ADMIN_NAV: NavSection[] = [
     labelKey: "nav.sidebar.admin",
     items: [
       { href: "/admin", labelKey: "nav.overview", titleKey: "admin.overview.title", icon: LayoutDashboard, exact: true },
+      // One entry: plan usage is a scope tab inside this page, not a page of its
+      // own. Its ledger is separate (paid upstream, never deducted here), but
+      // the question — what was used, by whom, over what window — is the same.
+      { href: "/admin/usage", labelKey: "nav.usage", titleKey: "usage.title", icon: BarChart3 },
       // Users, groups and keys are one hub: who may use this deployment, what
       // scope they get, and with which credential. Three sidebar entries made an
       // operator walk back to the sidebar between steps of one task; the tab bar
@@ -123,10 +125,6 @@ export const ADMIN_NAV: NavSection[] = [
         icon: Users,
         altHrefs: ["/admin/groups", "/admin/keys"],
       },
-      // One entry: plan usage is a scope tab inside this page, not a page of its
-      // own. Its ledger is separate (paid upstream, never deducted here), but
-      // the question — what was used, by whom, over what window — is the same.
-      { href: "/admin/usage", labelKey: "nav.usage", titleKey: "usage.title", icon: BarChart3 },
       {
         href: "/admin/providers",
         labelKey: "nav.providers",
@@ -136,24 +134,24 @@ export const ADMIN_NAV: NavSection[] = [
       },
       // Its own page, at the same level as the settings.
       { href: "/admin/model-notes", labelKey: "admin.modelNotes.nav", titleKey: "admin.modelNotes.title", icon: FileText },
-      { href: "/admin/docs", labelKey: "admin.docs.title", titleKey: "admin.docs.title", icon: BookOpen },
       // Publishing, not configuration.
       { href: "/admin/announcements", labelKey: "nav.announcements", titleKey: "admin.announcements.title", icon: Megaphone },
+      { href: "/admin/docs", labelKey: "admin.docs.title", titleKey: "admin.docs.title", icon: BookOpen },
       { href: "/admin/settings", labelKey: "admin.settings.title", icon: Settings },
     ],
   },
   {
-    // Same name, order and label keys as USER_NAV's workspace: an admin's own
-    // pages are the same pages a user sees, so "面板 / 套餐 / 测试 / AI 助手 /
-    // 文档 / 公告 / 设置" must read identically on both sides.
+    // Same name, order and label keys as USER_NAV: an admin's own pages are the
+    // same pages a user sees, so "面板 / 套餐 / AI 助手 / 测试 / 公告 / 文档 /
+    // 设置" must read identically on both sides.
     labelKey: "nav.sidebar.personal",
     items: [
       { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: Wallet, exact: true },
       { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
-      { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
       { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
-      { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
+      { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
       { href: "/dashboard/announcements", labelKey: "announcements.title", titleKey: "announcements.title", icon: Megaphone },
+      { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
       { href: "/dashboard/settings", labelKey: "nav.settings", titleKey: "settings.title", icon: Settings },
     ],
   },

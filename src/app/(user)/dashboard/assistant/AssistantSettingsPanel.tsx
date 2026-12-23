@@ -24,6 +24,7 @@ import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { useNumericDraft } from "@/components/ui/NumericInput";
 import { ChevronDown } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
@@ -78,19 +79,6 @@ type RefreshResponse =
     }
   | null;
 
-/**
- * Empty box → null ("do not send"), and never NaN.
- *
- * `Number("")` is 0, which here would be a temperature of zero — a real and
- * very different setting from "unset". Every one of these four treats a blank
- * as an instruction, not as a value.
- */
-function blankToNull(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (trimmed === "") return null;
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
-}
 
 export interface AssistantModelFacts {
   contextLength: number | null;
@@ -1332,6 +1320,7 @@ export function AssistantSettingsPanel({
             label={t("assistant.settings.contextLength")}
             wire="context_length"
             min={1}
+            integer
             value={contextLength}
             onChange={setContextLength}
           />
@@ -1401,6 +1390,7 @@ export function AssistantSettingsPanel({
                 label={t("assistant.settings.maxOutput")}
                 wire="max_tokens"
                 min={1}
+                integer
                 value={maxOutputTokens}
                 onChange={setMaxOutputTokens}
               />
@@ -2017,6 +2007,7 @@ function ParamField({
   step,
   min,
   max,
+  integer,
 }: {
   id: string;
   label: string;
@@ -2027,7 +2018,10 @@ function ParamField({
   step?: string;
   min?: number;
   max?: number;
+  /** Token limits are whole numbers and accept `1M` / `128k`; sampling decimals do not. */
+  integer?: boolean;
 }) {
+  const draft = useNumericDraft(value, onChange, { allowBlank: true, integer });
   return (
     <div className="space-y-1">
       {/*
@@ -2044,13 +2038,16 @@ function ParamField({
       <input
         id={id}
         name={id}
-        type="number"
+        type="text"
         inputMode="decimal"
+        autoComplete="off"
+        spellCheck={false}
         step={step}
         min={min}
         max={max}
-        value={value === null ? "" : String(value)}
-        onChange={(e) => onChange(blankToNull(e.target.value))}
+        value={draft.text}
+        onChange={(e) => draft.setText(e.target.value)}
+        onBlur={draft.blur}
         className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm tabular-nums"
       />
       <p className="font-mono text-xs text-muted-foreground">{wireName(wire)}</p>

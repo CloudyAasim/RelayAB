@@ -7,6 +7,7 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { tOr } from "@/lib/i18n/dict";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Input, Textarea } from "@/components/ui/Input";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
@@ -75,7 +76,9 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
   const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? "");
   const [apiKey, setApiKey] = useState("");
   const [priority, setPriority] = useState(String(provider?.priority ?? 1));
-  const [creditsPerCall, setCreditsPerCall] = useState(String(provider?.creditsPerCall ?? 1));
+  const [creditsPerCall, setCreditsPerCall] = useState<number | null>(
+    provider?.creditsPerCall ?? 1,
+  );
   const [enabled, setEnabled] = useState(provider?.enabled ?? true);
   const [specText, setSpecText] = useState(
     provider?.spec ? JSON.stringify(provider.spec, null, 2) : "",
@@ -166,11 +169,11 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
     setError(null);
     setSaved(false);
     try {
-      const parsedCredits = Number(creditsPerCall);
-      if (!Number.isInteger(parsedCredits) || parsedCredits < 0) {
+      if (creditsPerCall === null || !Number.isInteger(creditsPerCall) || creditsPerCall < 0) {
         setError(t("admin.searchProviders.creditsInvalid"));
         return;
       }
+      const parsedCredits = creditsPerCall;
       /**
        * The priority, read as a number **or left alone**.
        *
@@ -307,13 +310,12 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
           value={priority}
           onChange={(e) => setPriority(e.target.value)}
         />
-        <Input
+        <NumericInput
+          allowBlank
+          integer
           label={t("admin.searchProviders.creditsPerCall")}
-          type="number"
-          min={0}
-          step={1}
           value={creditsPerCall}
-          onChange={(e) => setCreditsPerCall(e.target.value)}
+          onChange={setCreditsPerCall}
         />
         <label
           htmlFor="search-provider-enabled"

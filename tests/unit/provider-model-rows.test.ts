@@ -225,6 +225,20 @@ describe("mergeFetchedModels", () => {
   });
 });
 
+describe("model names containing a slash", () => {
+  it("round-trips through rowsFromProvider and rowsToPayload unchanged", () => {
+    const rows = rowsFromProvider(
+      { "MiniMax/DeepSeek-Flash": "MiniMax/DeepSeek-Flash", "openai/gpt-4o": "openai/gpt-4o" },
+      { "MiniMax/DeepSeek-Flash": { upstreamId: "MiniMax/DeepSeek-Flash", contextLength: 1000000 } },
+    );
+    expect(rows.map((r) => r.clientId)).toEqual(["MiniMax/DeepSeek-Flash", "openai/gpt-4o"]);
+    const payload = rowsToPayload(rows);
+    expect(Object.keys(payload.modelMapping)).toEqual(["MiniMax/DeepSeek-Flash", "openai/gpt-4o"]);
+    expect(payload.modelMapping["MiniMax/DeepSeek-Flash"]).toBe("MiniMax/DeepSeek-Flash");
+    expect(payload.modelConfigs["openai/gpt-4o"].clientId).toBe("openai/gpt-4o");
+  });
+});
+
 describe("UI invariants for the model editor", () => {
   const editor = read("app/(admin)/admin/providers/ProviderModelsEditor.tsx");
 
@@ -250,9 +264,12 @@ describe("UI invariants for the model editor", () => {
     ]) {
       expect(editor, `${field} is stored but not editable`).toContain(field);
     }
-    // The two cache prices go through a blank-preserving renderer rather than
-    // the plain numeric one, because there blank and zero are different answers.
-    expect(editor).toMatch(/raw === "" \? undefined : Number\(raw\)/);
+    // The cache prices go through the blank-preserving shorthand field rather
+    // than the required one, because here blank and zero are different answers.
+    expect(editor, "the cache fields lost their blank state").toContain("allowBlank");
+    expect(editor, "numeric fields no longer accept shorthand").toContain(
+      "useNumericDraft",
+    );
     // …and the block wraps instead of overflowing, which is the whole point of
     // the change: a narrow modal gets a taller row, not a hidden price column.
     expect(editor).toContain("flex flex-wrap");

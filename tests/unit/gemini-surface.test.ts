@@ -67,6 +67,17 @@ describe("the Gemini path", () => {
     });
   });
 
+  it("keeps slashes in a vendor-prefixed model name", () => {
+    expect(parseGeminiPath("vendor/model:generateContent")).toEqual({
+      model: "vendor/model",
+      method: "generateContent",
+    });
+    expect(parseGeminiPath("models/vendor/model:streamGenerateContent?alt=sse")).toEqual({
+      model: "vendor/model",
+      method: "streamGenerateContent",
+    });
+  });
+
   it("ignores the query string", () => {
     expect(parseGeminiPath("models/gemini-2.5-flash:streamGenerateContent?alt=sse")).toEqual({
       model: "gemini-2.5-flash",

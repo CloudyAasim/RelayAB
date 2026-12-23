@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { NumericInput } from "@/components/ui/NumericInput";
+import { parseNumberShorthand } from "@/lib/format/number";
 import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
@@ -390,13 +392,11 @@ function UserConfigModal({
               </select>
             </div>
 
-            <Input
+            <NumericInput
               label={t("admin.users.allocation.quotaLimit")}
-              type="number"
-              min="0"
               required
-              value={quotaLimit}
-              onChange={(e) => setQuotaLimit(e.target.value)}
+              value={parseNumberShorthand(quotaLimit) ?? 0}
+              onChange={(value) => setQuotaLimit(String(value ?? 0))}
             />
           </div>
 
@@ -542,13 +542,12 @@ function UserConfigModal({
             />
           )}
         </section>
-        <Input
+        <NumericInput
+          integer
           label={t("admin.users.allocation.maxActiveKeysLabel")}
-          type="number"
-          min="0"
           required
-          value={maxActiveKeys}
-          onChange={(e) => setMaxActiveKeys(e.target.value)}
+          value={parseNumberShorthand(maxActiveKeys) ?? 0}
+          onChange={(value) => setMaxActiveKeys(String(value ?? 0))}
           labelHint={t("admin.users.allocation.maxActiveKeysCapHint")}
         />
 

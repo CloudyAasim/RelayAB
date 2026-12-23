@@ -33,11 +33,60 @@ import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { InfoHint } from "@/components/ui/InfoHint";
 import { useT } from "@/components/i18n/I18nProvider";
+import { useNumericDraft } from "@/components/ui/NumericInput";
 import {
   duplicateClientIds,
   newModelRow,
   type ProviderModelRow,
 } from "./model-rows";
+
+/**
+ * One labelled number in the compact per-model block.
+ *
+ * Kept as its own component so `useNumericDraft` runs once per field instead
+ * of inside a render callback, and so `1M` / `128k` can be typed into the
+ * inline boxes without changing the layout of the row.
+ */
+function InlineNumberField({
+  label,
+  value,
+  onChange,
+  integer,
+  allowBlank,
+  placeholder,
+  title,
+  boxClass,
+  cellClass,
+}: {
+  label: string;
+  value: number | undefined;
+  onChange: (value: number | null) => void;
+  integer?: boolean;
+  allowBlank?: boolean;
+  placeholder?: string;
+  title?: string;
+  boxClass: string;
+  cellClass: string;
+}) {
+  const draft = useNumericDraft(value, onChange, { allowBlank, integer });
+  return (
+    <label className="flex items-center gap-1">
+      <span className="whitespace-nowrap text-xs text-muted-foreground">{label}</span>
+      <input
+        type="text"
+        inputMode="decimal"
+        autoComplete="off"
+        spellCheck={false}
+        value={draft.text}
+        onChange={(e) => draft.setText(e.target.value)}
+        onBlur={draft.blur}
+        placeholder={placeholder}
+        title={title}
+        className={`${boxClass} ${cellClass}`}
+      />
+    </label>
+  );
+}
 
 export function ProviderModelsEditor({
   rows,
@@ -75,48 +124,49 @@ export function ProviderModelsEditor({
   /**
    * One labelled number. The label is inside the control rather than above it,
    * which is what lets the row wrap without the numbers losing their names.
+   * Token counts are whole numbers; prices may be fractional.
    */
   const numberField = (
     index: number,
     label: string,
     key_: "contextLength" | "maxOutputTokens" | "inputCost" | "outputCost",
   ) => (
-    <label key={key_} className="flex items-center gap-1">
-      <span className="whitespace-nowrap text-xs text-muted-foreground">{label}</span>
-      <input
-        type="number"
-        value={rows[index][key_]}
-        onChange={(e) => update(index, { [key_]: Number(e.target.value) })}
-        className={`${box} ${cell}`}
-      />
-    </label>
+    <InlineNumberField
+      key={key_}
+      label={label}
+      value={rows[index][key_]}
+      integer={key_ === "contextLength" || key_ === "maxOutputTokens"}
+      onChange={(value) => update(index, { [key_]: value ?? 0 })}
+      boxClass={box}
+      cellClass={cell}
+    />
   );
 
   /**
    * The cache prices, which is why this is a second function rather than a
    * third entry in the list above: blank and zero are different answers here.
-   * `Number("")` is 0, and 0 means "this cache is free", so a box nobody
-   * touched would quietly reprice every cached request to nothing.
+   * Blank has to stay blank rather than collapse to 0, because 0 means "this
+   * cache is free" and a box nobody touched would quietly reprice every
+   * cached request to nothing.
    */
   const cacheField = (
     index: number,
     label: string,
     key_: "cachedInputCost" | "cacheWriteCost",
   ) => (
-    <label key={key_} className="flex items-center gap-1">
-      <span className="whitespace-nowrap text-xs text-muted-foreground">{label}</span>
-      <input
-        type="number"
-        value={rows[index][key_] ?? ""}
-        onChange={(e) => {
-          const raw = e.target.value.trim();
-          update(index, { [key_]: raw === "" ? undefined : Number(raw) });
-        }}
-        placeholder={t("admin.providers.create.cachedInputCostSame")}
-        title={t("admin.providers.models.cacheCostHint")}
-        className={`${box} ${cell}`}
-      />
-    </label>
+    <InlineNumberField
+      key={key_}
+      label={label}
+      value={rows[index][key_]}
+      allowBlank
+      onChange={(value) =>
+        update(index, { [key_]: value === null ? undefined : value })
+      }
+      placeholder={t("admin.providers.create.cachedInputCostSame")}
+      title={t("admin.providers.models.cacheCostHint")}
+      boxClass={box}
+      cellClass={cell}
+    />
   );
 
   return (

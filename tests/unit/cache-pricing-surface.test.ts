@@ -141,9 +141,10 @@ describe("cache pricing: blank is not zero", () => {
     expect(MODEL_ROWS).toMatch(/cachedInputCost\?: number/);
     expect(MODEL_ROWS).toMatch(/row\.cachedInputCost !== undefined/);
     expect(MODEL_ROWS).not.toMatch(/if \(row\.cachedInputCost > 0\)/);
-    // The input side of the editor too: the two cache boxes are their own map
-    // precisely because they cannot use the plain numeric handler.
-    expect(PROVIDER_EDITOR).toMatch(/raw === "" \? undefined : Number\(raw\)/);
+    // The input side of the editor too: the two cache boxes are the only
+    // fields that pass `allowBlank`, so an empty box reaches the row as
+    // `undefined` rather than collapsing to the free-cache value 0.
+    expect(PROVIDER_EDITOR).toMatch(/allowBlank[\s\S]{0,180}?cachedInputCost|cachedInputCost[\s\S]{0,180}?allowBlank/);
   });
 
   it("the model-notes route can clear a price, which replacing cannot mean", () => {

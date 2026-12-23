@@ -19,7 +19,7 @@ import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Card } from "@/components/ui/Card";
-import { Input } from "@/components/ui/Input";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { Button } from "@/components/ui/Button";
 
 export function EnvFallbackPrice({
@@ -33,7 +33,7 @@ export function EnvFallbackPrice({
 }) {
   const t = useT();
   const router = useRouter();
-  const [price, setPrice] = useState(String(creditsPerCall ?? 1));
+  const [price, setPrice] = useState<number | null>(creditsPerCall ?? 1);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -44,11 +44,11 @@ export function EnvFallbackPrice({
     setError(null);
     setSaved(false);
     try {
-      const parsed = Number(price);
-      if (!Number.isInteger(parsed) || parsed < 0) {
+      if (price === null || !Number.isInteger(price) || price < 0) {
         setError(t("admin.search.priceInvalid"));
         return;
       }
+      const parsed = price;
       const res = await fetch("/api/admin/search", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -82,13 +82,12 @@ export function EnvFallbackPrice({
           </p>
         </div>
 
-        <Input
+        <NumericInput
+          allowBlank
+          integer
           label={t("admin.search.price")}
-          type="number"
-          min={0}
-          step={1}
           value={price}
-          onChange={(e) => setPrice(e.target.value)}
+          onChange={setPrice}
           hint={t("admin.search.priceHint")}
         />
 

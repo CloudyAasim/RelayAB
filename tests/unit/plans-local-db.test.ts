@@ -93,6 +93,35 @@ describe("local plans in the repository", () => {
     expect(stored).toEqual(created);
   });
 
+  it("keeps slashes in localModel and in the pool's upstream model", async () => {
+    // Providers such as OpenRouter publish ids like `openai/gpt-4o`. A slash
+    // is an ordinary character in a model name and must survive save and read.
+    const provider = await createProvider({
+      name: "OpenRouter",
+      kind: "openai",
+      baseUrl: "https://openrouter.test/v1",
+      apiKey: "sk-or",
+      modelMapping: { "MiniMax/DeepSeek-Flash": "MiniMax/DeepSeek-Flash" },
+    });
+    const created = await createPlan({
+      name: "slash",
+      kind: "local",
+      localModel: "vendor/translate-v1",
+      pool: [{ providerId: provider.id, model: "MiniMax/DeepSeek-Flash" }],
+    });
+    expect(created.localModel).toBe("vendor/translate-v1");
+    expect(created.pool![0].model).toBe("MiniMax/DeepSeek-Flash");
+    expect((await getPlanById(created.id))?.localModel).toBe("vendor/translate-v1");
+
+    const updated = await updatePlan(created.id, {
+      localModel: "a/b/c",
+      pool: [{ id: created.pool![0].id, providerId: provider.id, model: "MiniMax/DeepSeek-Flash", weight: 2 }],
+    });
+    expect(updated!.localModel).toBe("a/b/c");
+    expect(updated!.pool![0].model).toBe("MiniMax/DeepSeek-Flash");
+    expect((await getPlanById(created.id))?.localModel).toBe("a/b/c");
+  });
+
   it("refuses a local plan without a model name", async () => {
     const { deepseek } = await seedProviders();
     await expectValidation(

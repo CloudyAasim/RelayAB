@@ -64,12 +64,17 @@ export type GeminiMethod = "generateContent" | "streamGenerateContent";
  */
 export function parseGeminiPath(path: string): { model: string; method: GeminiMethod } | null {
   const withoutQuery = path.split("?")[0];
-  const slash = withoutQuery.lastIndexOf("/");
-  const tail = slash === -1 ? withoutQuery : withoutQuery.slice(slash + 1);
-  const colon = tail.lastIndexOf(":");
+  const colon = withoutQuery.lastIndexOf(":");
   if (colon <= 0) return null;
-  const model = tail.slice(0, colon).trim();
-  const method = tail.slice(colon + 1).trim();
+  // Keep slashes in the model: OpenRouter-style names such as
+  // `MiniMax/DeepSeek-Flash` are ordinary client model ids, and taking only
+  // the tail after the last slash silently routed them as `DeepSeek-Flash`.
+  const model = withoutQuery
+    .slice(0, colon)
+    .trim()
+    .replace(/^\/+/, "")
+    .replace(/^models\//, "");
+  const method = withoutQuery.slice(colon + 1).trim();
   if (!model) return null;
   if (method !== "generateContent" && method !== "streamGenerateContent") return null;
   return { model, method };

@@ -528,7 +528,11 @@ function defaultGeminiUrl(provider: Provider, upstreamModel: string, stream: boo
   const cleanBase = base.replace(/\/+$/, "");
   // Google sends SSE only when asked for it with `alt=sse`; without it the
   // streaming endpoint answers with a JSON array of chunks.
+  // Encode each path segment but keep the separators: upstream model names may
+  // contain `/`, and encoding the slash as `%2F` changes which endpoint is
+  // addressed for vendors that treat the model id as a path.
+  const modelPath = upstreamModel.split("/").map(encodeURIComponent).join("/");
   return stream
-    ? `${cleanBase}/models/${encodeURIComponent(upstreamModel)}:streamGenerateContent?alt=sse`
-    : `${cleanBase}/models/${encodeURIComponent(upstreamModel)}:generateContent`;
+    ? `${cleanBase}/models/${modelPath}:streamGenerateContent?alt=sse`
+    : `${cleanBase}/models/${modelPath}:generateContent`;
 }

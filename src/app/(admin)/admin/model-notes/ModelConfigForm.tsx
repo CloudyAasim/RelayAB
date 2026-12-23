@@ -23,6 +23,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { NumericInput } from "@/components/ui/NumericInput";
 import { InfoHint } from "@/components/ui/InfoHint";
 import { Badge } from "@/components/ui/Badge";
 import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
@@ -38,26 +39,6 @@ import {
   type ModelConfigRow,
 } from "@/lib/admin/model-config";
 import type { ModelPurpose } from "@/lib/db/types";
-
-const num = (v: string, fallback: number): number => {
-  const n = Number(v);
-  return Number.isFinite(n) ? n : fallback;
-};
-
-/**
- * A price that is allowed to be blank.
- *
- * `num("")` answers 0, which for the cache prices means "this cache is free" —
- * so a field nobody touched would quietly reprice every cached request. Blank is
- * a value here: it means "charge the input price", which is the default a model
- * configured before caching existed must keep.
- */
-const optionalNum = (v: string): number | undefined => {
-  const raw = v.trim();
-  if (raw === "") return undefined;
-  const n = Number(raw);
-  return Number.isFinite(n) ? n : undefined;
-};
 
 /**
  * A comma- or space-separated list of level names, in the order written.
@@ -321,22 +302,22 @@ export function ModelConfigForm({
                           value={row.upstreamId}
                           onChange={(e) => update(index, { upstreamId: e.target.value })}
                         />
-                        <Input
-                          type="number"
+                        <NumericInput
+                          integer
                           label={t("admin.providers.create.contextLength")}
                           labelHint={t("admin.modelConfig.factsHint")}
-                          value={String(row.contextLength)}
-                          onChange={(e) =>
-                            update(index, { contextLength: num(e.target.value, row.contextLength) })
+                          value={row.contextLength}
+                          onChange={(value) =>
+                            update(index, { contextLength: value ?? row.contextLength })
                           }
                         />
-                        <Input
-                          type="number"
+                        <NumericInput
+                          integer
                           label={t("admin.providers.create.maxOutput")}
-                          value={String(row.maxOutputTokens)}
-                          onChange={(e) =>
+                          value={row.maxOutputTokens}
+                          onChange={(value) =>
                             update(index, {
-                              maxOutputTokens: num(e.target.value, row.maxOutputTokens),
+                              maxOutputTokens: value ?? row.maxOutputTokens,
                             })
                           }
                         />
@@ -442,48 +423,45 @@ export function ModelConfigForm({
                   {row.gatewayEditable && (
                     <Group title={t("admin.modelConfig.group.pricing")}>
                       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                        <Input
-                          type="number"
+                        <NumericInput
                           label={t("admin.providers.create.inputCost")}
-                          value={String(row.inputCost)}
-                          onChange={(e) =>
-                            update(index, { inputCost: num(e.target.value, row.inputCost) })
+                          value={row.inputCost}
+                          onChange={(value) =>
+                            update(index, { inputCost: value ?? row.inputCost })
                           }
                         />
-                        <Input
-                          type="number"
+                        <NumericInput
                           label={t("admin.providers.create.outputCost")}
-                          value={String(row.outputCost)}
-                          onChange={(e) =>
-                            update(index, { outputCost: num(e.target.value, row.outputCost) })
+                          value={row.outputCost}
+                          onChange={(value) =>
+                            update(index, { outputCost: value ?? row.outputCost })
                           }
                         />
                         {/*
-                          Blank-capable, unlike the two above. `num("")`
-                          would answer 0, and here 0 means "this cache is
-                          free" — so a field the operator never touched
-                          would silently reprice every cached request.
+                          Blank-capable, unlike the two above: here 0 means
+                          "this cache is free", so a field the operator never
+                          touched would silently reprice every cached request.
                           Blank has to stay blank.
                         */}
-                        <Input
-                          type="number"
+                        <NumericInput
+                          allowBlank
                           label={t("admin.providers.create.cachedInputCost")}
                           hint={t("admin.providers.create.cachedInputCostSame")}
                           labelHint={t("admin.providers.models.cacheCostHint")}
-                          value={row.cachedInputCost === undefined ? "" : String(row.cachedInputCost)}
-                          onChange={(e) =>
+                          value={row.cachedInputCost}
+                          onChange={(value) =>
                             update(index, {
-                              cachedInputCost: optionalNum(e.target.value),
+                              cachedInputCost: value === null ? undefined : value,
                             })
                           }
                         />
-                        <Input
-                          type="number"
+                        <NumericInput
+                          allowBlank
                           label={t("admin.providers.create.cacheWriteCost")}
                           hint={t("admin.providers.create.cachedInputCostSame")}
-                          value={row.cacheWriteCost === undefined ? "" : String(row.cacheWriteCost)}
-                          onChange={(e) =>
-                            update(index, { cacheWriteCost: optionalNum(e.target.value) })
+                          value={row.cacheWriteCost}
+                          onChange={(value) =>
+                            update(index, { cacheWriteCost: value === null ? undefined : value })
                           }
                         />
                       </div>

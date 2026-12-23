@@ -17,9 +17,9 @@ function adminPersonalItems() {
   return ADMIN_NAV.find((s) => s.labelKey === "nav.sidebar.personal")?.items ?? [];
 }
 
-/** USER_NAV's workspace section (labelKey === "nav.sidebar.workspace"). */
-function userWorkspaceItems() {
-  return USER_NAV.find((s) => s.labelKey === "nav.sidebar.workspace")?.items ?? [];
+/** USER_NAV's personal section — the same label and order an admin sees. */
+function userPersonalItems() {
+  return USER_NAV.find((s) => s.labelKey === "nav.sidebar.personal")?.items ?? [];
 }
 
 function findItem(items: ReturnType<typeof adminPersonalItems>, href: string) {
@@ -27,18 +27,18 @@ function findItem(items: ReturnType<typeof adminPersonalItems>, href: string) {
 }
 
 describe("nav config: RB-001 regression guard", () => {
-  describe("USER_NAV workspace section", () => {
+  describe("USER_NAV personal section", () => {
     it("contains /dashboard/settings", () => {
-      expect(findItem(userWorkspaceItems() as any, "/dashboard/settings")).toBeDefined();
+      expect(findItem(userPersonalItems() as any, "/dashboard/settings")).toBeDefined();
     });
 
     it("every item has a non-empty labelKey", () => {
-      const missing = userWorkspaceItems().filter((i: any) => !i.labelKey);
+      const missing = userPersonalItems().filter((i: any) => !i.labelKey);
       expect(missing).toEqual([]);
     });
 
     it("every item has a non-empty titleKey", () => {
-      const missing = userWorkspaceItems().filter((i: any) => !i.titleKey);
+      const missing = userPersonalItems().filter((i: any) => !i.titleKey);
       expect(missing).toEqual([]);
     });
   });
@@ -48,8 +48,8 @@ describe("nav config: RB-001 regression guard", () => {
       expect(findItem(adminPersonalItems(), "/dashboard/settings")).toBeDefined();
     });
 
-    it("USER_NAV workspace and ADMIN_NAV personal both have /dashboard/settings", () => {
-      expect(findItem(userWorkspaceItems() as any, "/dashboard/settings")).toBeDefined();
+    it("USER_NAV and ADMIN_NAV personal both have /dashboard/settings", () => {
+      expect(findItem(userPersonalItems() as any, "/dashboard/settings")).toBeDefined();
       expect(findItem(adminPersonalItems(), "/dashboard/settings")).toBeDefined();
     });
 
@@ -70,8 +70,8 @@ describe("nav config: RB-001 regression guard", () => {
    * as RB-001, for a page that was added rather than forgotten.
    */
   describe("announcements are reachable", () => {
-    it("a user reaches /dashboard/announcements from the workspace section", () => {
-      expect(findItem(userWorkspaceItems() as any, "/dashboard/announcements")).toBeDefined();
+    it("a user reaches /dashboard/announcements from the personal section", () => {
+      expect(findItem(userPersonalItems() as any, "/dashboard/announcements")).toBeDefined();
     });
 
     it("an admin reaches /dashboard/announcements from the personal section", () => {
@@ -88,7 +88,7 @@ describe("nav config: RB-001 regression guard", () => {
     it("the publishing page is not in the reader's nav", () => {
       // `/admin/announcements` redirects a non-admin to the dashboard anyway;
       // offering the link would be a control that only refuses.
-      expect(findItem(userWorkspaceItems() as any, "/admin/announcements")).toBeUndefined();
+      expect(findItem(userPersonalItems() as any, "/admin/announcements")).toBeUndefined();
     });
 
     it("both spellings carry the label and title the sidebar prints", () => {
@@ -108,10 +108,10 @@ describe("nav config: RB-001 regression guard", () => {
 describe("admin sidebar: personal area and docs groups", () => {
   it("the admin's personal area equals the user's: same pages, same names, same order", () => {
     expect(adminPersonalItems().map((i) => i.href)).toEqual(
-      userWorkspaceItems().map((i: any) => i.href),
+      userPersonalItems().map((i: any) => i.href),
     );
     expect(adminPersonalItems().map((i) => i.labelKey)).toEqual(
-      userWorkspaceItems().map((i: any) => i.labelKey),
+      userPersonalItems().map((i: any) => i.labelKey),
     );
     // The old admin-only name for the dashboard no longer differs from the user's.
     expect(adminPersonalItems()[0].labelKey).toBe("nav.dashboard");
@@ -126,16 +126,31 @@ describe("admin sidebar: personal area and docs groups", () => {
     expect(ADMIN_NAV.some((s) => s.labelKey === "nav.sidebar.reference")).toBe(false);
   });
 
-  it("admin docs sits between model notes and announcements in the admin group", () => {
+  it("the admin group follows 概览 → 用量 → 账号 → 服务商 → 模型说明 → 公告 → 管理员文档 → 系统设置", () => {
     const adminGroup = ADMIN_NAV.find((s) => s.labelKey === "nav.sidebar.admin")?.items ?? [];
-    const hrefs = adminGroup.map((item) => item.href);
-    const modelNotes = hrefs.indexOf("/admin/model-notes");
-    const docs = hrefs.indexOf("/admin/docs");
-    const announcements = hrefs.indexOf("/admin/announcements");
-    const settings = hrefs.indexOf("/admin/settings");
-    expect(modelNotes).toBeGreaterThanOrEqual(0);
-    expect(docs).toBe(modelNotes + 1);
-    expect(announcements).toBe(docs + 1);
-    expect(settings).toBe(announcements + 1);
+    expect(adminGroup.map((item) => item.href)).toEqual([
+      "/admin",
+      "/admin/usage",
+      "/admin/users",
+      "/admin/providers",
+      "/admin/model-notes",
+      "/admin/announcements",
+      "/admin/docs",
+      "/admin/settings",
+    ]);
+  });
+
+  it("the personal group follows 面板 → 套餐 → AI 助手 → 测试 → 公告 → 文档 → 设置", () => {
+    const expected = [
+      "/dashboard",
+      "/dashboard/plans",
+      "/dashboard/assistant",
+      "/dashboard/models",
+      "/dashboard/announcements",
+      "/dashboard/docs",
+      "/dashboard/settings",
+    ];
+    expect(userPersonalItems().map((item: any) => item.href)).toEqual(expected);
+    expect(adminPersonalItems().map((item) => item.href)).toEqual(expected);
   });
 });

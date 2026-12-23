@@ -178,12 +178,12 @@ describe("the model notes are their own page, and carry the configuration too", 
     expect(NAV).not.toMatch(/href: "\/admin\/settings\/model-notes"/);
   });
 
-  it("listed next to the settings, not buried under it", () => {
+  it("listed in the admin group before the settings, not buried under it", () => {
     const at = NAV.indexOf('href: "/admin/model-notes"');
     const settings = NAV.indexOf('href: "/admin/settings"');
     expect(at).toBeGreaterThan(-1);
     expect(settings).toBeGreaterThan(-1);
-    expect(Math.abs(at - settings)).toBeLessThan(400);
+    expect(at).toBeLessThan(settings);
   });
 
   it("and the model list is gone from the system settings", () => {
