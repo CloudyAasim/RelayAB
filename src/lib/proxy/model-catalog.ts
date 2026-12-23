@@ -18,6 +18,7 @@
 import { providerFaces, type ApiKey, type Provider, type User } from "@/lib/db/types";
 import { listProviders } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
+import { getSettings } from "@/lib/db/settings";
 import { modelAllowedFor } from "@/lib/auth/model-access";
 import type { MediaProvider, MediaSpec } from "@/lib/media/spec";
 import { isSpecMode, specServingModel } from "@/lib/media/spec";
@@ -27,6 +28,24 @@ export interface OpenAIModelEntry {
   object: "model";
   created: number;
   owned_by: string;
+  /**
+   * Extended model metadata in the OpenRouter / Token Factory convention.
+   *
+   * OpenAI only defines id/object/created/owned_by; clients ignore unknown
+   * fields, while gateways like OpenRouter (and AMD Token Factory) publish the
+   * model's limits alongside them. RelayAB reads these same fields when admin
+   * probes an upstream, so publishing them makes a relay-to-relay setup
+   * preserve the operator's configured numbers instead of dropping them to ids.
+   */
+  name?: string;
+  description?: string;
+  context_length?: number;
+  max_output_tokens?: number;
+  reasoning_levels?: string[];
+  top_provider?: {
+    context_length?: number;
+    max_completion_tokens?: number;
+  };
   /**
    * Non-standard RelayAB block. OpenAI SDKs ignore unknown fields, but it is
    * what tells a client "this model is for images, it has these sizes, and its
@@ -138,12 +157,47 @@ export async function listClientModelEntries(
   owner?: User | null,
 ): Promise<OpenAIModelEntry[]> {
   const created = Math.floor(Date.now() / 1000);
-  // Tag chat models too, so `relay.kind` is a reliable discriminator rather
-  // than "has no relay block, therefore chat".
-  const chat = openAIModelList(await listClientModelIds(key, owner), created).map((entry) => ({
-    ...entry,
-    relay: { kind: "chat" },
-  }));
+  const [providers, settings] = await Promise.all([
+    listProviders({ enabledOnly: true }),
+    getSettings(),
+  ]);
+  const notes = settings.modelNotes ?? {};
+  const chat: OpenAIModelEntry[] = [];
+  const seen = new Set<string>();
+  for (const provider of providers) {
+    const faces = providerFaces(provider);
+    if (!faces.openai && !faces.anthropic) continue;
+    for (const clientId of Object.keys(provider.modelMapping)) {
+      if (seen.has(clientId)) continue;
+      if (!modelAllowedFor(clientId, key, owner)) continue;
+      seen.add(clientId);
+      const cfg = provider.modelConfigs?.[clientId];
+      const note = notes[clientId];
+      const contextLength = cfg?.contextLength ?? DEFAULT_CONTEXT_LENGTH;
+      const maxOutputTokens = cfg?.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS;
+      const reasoningLevels = (cfg?.reasoningLevels ?? [])
+        .map((level) => level.trim())
+        .filter(Boolean);
+      const name = note?.displayName?.trim() || cfg?.displayName?.trim() || clientId;
+      const description = note?.note?.trim();
+      chat.push({
+        id: clientId,
+        object: "model",
+        created,
+        owned_by: "relayab",
+        name,
+        ...(description ? { description } : {}),
+        context_length: contextLength,
+        max_output_tokens: maxOutputTokens,
+        ...(reasoningLevels.length > 0 ? { reasoning_levels: reasoningLevels } : {}),
+        top_provider: {
+          context_length: contextLength,
+          max_completion_tokens: maxOutputTokens,
+        },
+        relay: { kind: "chat" },
+      });
+    }
+  }
   const media = await listClientMediaModelEntries(key, created, owner);
   return [...chat, ...media];
 }

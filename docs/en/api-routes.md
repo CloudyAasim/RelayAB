@@ -315,11 +315,23 @@ media models.
 {
   "object": "list",
   "data": [
-    {"id": "gpt-4o-mini", "object": "model", "created": 1695273600, "owned_by": "relay-ab"},
-    {"id": "claude-3-5-sonnet", "object": "model", "created": 1695273600, "owned_by": "relay-ab"}
+    {
+      "id": "gpt-4o-mini",
+      "object": "model",
+      "created": 1695273600,
+      "owned_by": "relayab",
+      "name": "GPT-4o mini",
+      "context_length": 128000,
+      "max_output_tokens": 16384,
+      "reasoning_levels": ["low", "high"],
+      "top_provider": { "context_length": 128000, "max_completion_tokens": 16384 },
+      "relay": { "kind": "chat" }
+    }
   ]
 }
 ```
+
+Beyond OpenAI's standard fields, chat entries carry the parameters declared in the model configuration: `context_length`, `max_output_tokens`, `reasoning_levels`, plus the OpenRouter / AMD Token Factory-style `top_provider.context_length` and `top_provider.max_completion_tokens` (`name` and `description` come from model notes). These are extension fields; OpenAI SDKs ignore unknown keys and RelayAB itself reads them back when it probes an upstream's model list.
 
 ---
 

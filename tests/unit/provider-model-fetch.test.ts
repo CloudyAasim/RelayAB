@@ -75,6 +75,18 @@ describe("reading what the upstream actually said about a model", () => {
     expect(extractModelEntries([{ id: "a", context_window: 8000 }])[0].contextLength).toBe(8000);
     // JSON is untyped in practice; "200000" is a window, not junk.
     expect(extractModelEntries([{ id: "a", context_length: "200000" }])[0].contextLength).toBe(200000);
+    // vLLM / SGLang expose the window as max_model_len.
+    expect(extractModelEntries([{ id: "a", max_model_len: 131072 }])[0].contextLength).toBe(131072);
+    // OpenRouter puts both limits under top_provider.
+    expect(
+      extractModelEntries([
+        { id: "a", top_provider: { context_length: 262144, max_completion_tokens: 16384 } },
+      ])[0],
+    ).toEqual({
+      id: "a",
+      contextLength: 262144,
+      maxOutputTokens: 16384,
+    });
   });
 
   it("invents nothing when the vendor published nothing", () => {

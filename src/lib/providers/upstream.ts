@@ -193,6 +193,9 @@ const CONTEXT_KEYS = [
   "max_input_tokens",
   "context_window",
   "context",
+  /** vLLM / SGLang spelling. */
+  "max_model_len",
+  "max_sequence_length",
   /** Google's spelling. */
   "inputTokenLimit",
 ] as const;
@@ -314,11 +317,19 @@ export function extractModelEntries(raw: unknown): ModelEntryFacts[] {
     const record = row as Record<string, unknown>;
     const id = modelIdOf(record);
     if (!id) continue;
-    const contextLength = firstNumber(record, CONTEXT_KEYS);
-    const maxOutputTokens = firstNumber(record, OUTPUT_KEYS);
+    // OpenRouter and AMD Token Factory publish limits both at the top level
+    // and under `top_provider`; a value in either place is the model's limit.
+    const topProvider = isPlainRecord(record.top_provider) ? record.top_provider : null;
+    const contextLength =
+      firstNumber(record, CONTEXT_KEYS) ??
+      (topProvider ? firstNumber(topProvider, CONTEXT_KEYS) : undefined);
+    const maxOutputTokens =
+      firstNumber(record, OUTPUT_KEYS) ??
+      (topProvider ? firstNumber(topProvider, OUTPUT_KEYS) : undefined);
     const levels = reasoningLevels(record);
     const known = new Set<string>([
       "id",
+      "top_provider",
       ...CONTEXT_KEYS,
       ...OUTPUT_KEYS,
       ...REASONING_KEYS,

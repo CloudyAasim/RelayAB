@@ -98,4 +98,62 @@ describe("GET /v1/models", () => {
     const body = (await res.json()) as { data: Array<{ id: string }> };
     expect(body.data.map((m) => m.id)).toEqual(["model-a"]);
   });
+
+  it("publishes configured model limits in the extended model-list shape", async () => {
+    await createProvider({
+      name: "Configured",
+      kind: "openai",
+      baseUrl: "https://upstream.test/v1",
+      apiKey: "sk-upstream",
+      enabled: true,
+      modelMapping: { "rich-model": "upstream-rich" },
+      modelConfigs: {
+        "rich-model": {
+          upstreamId: "upstream-rich",
+          clientId: "rich-model",
+          displayName: "Rich Model",
+          purpose: "chat",
+          contextLength: 1048576,
+          maxOutputTokens: 65536,
+          reasoningLevels: ["low", "high"],
+          inputCost: 1,
+          outputCost: 2,
+          enabled: true,
+        },
+      },
+    });
+    const { updateSettings } = await import("@/lib/db/settings");
+    await updateSettings({
+      modelNotes: { "rich-model": { displayName: "Rich Model", note: "Large context model." } },
+    });
+    const user = await createUser({
+      username: "models-rich-" + Math.random().toString(36).slice(2, 6),
+      password: "x",
+      quotaType: "credits",
+      quotaLimit: 1000,
+      allowedModels: null,
+    });
+    const created = await createApiKey({ userId: user.id, label: "rich" });
+    const res = await GET(request(`Bearer ${created.plainKey}`));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      data: Array<Record<string, unknown>>;
+    };
+    const entry = body.data.find((m) => m.id === "rich-model");
+    expect(entry).toMatchObject({
+      id: "rich-model",
+      object: "model",
+      owned_by: "relayab",
+      name: "Rich Model",
+      description: "Large context model.",
+      context_length: 1048576,
+      max_output_tokens: 65536,
+      reasoning_levels: ["low", "high"],
+      top_provider: {
+        context_length: 1048576,
+        max_completion_tokens: 65536,
+      },
+      relay: { kind: "chat" },
+    });
+  });
 });
