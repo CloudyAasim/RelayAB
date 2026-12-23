@@ -49,6 +49,16 @@ import { getServerLocale } from "@/lib/i18n/server";
 import { translate, type Locale } from "@/lib/i18n/dict";
 import { getSettings } from "@/lib/db/settings";
 import { saveAssistantArtifact, artifactRef } from "@/lib/db/assistant-artifacts";
+import {
+  ATTACHMENT_KINDS,
+  MAX_ATTACHMENT_BYTES,
+  MAX_ATTACHMENTS,
+  type AttachmentKind,
+} from "@/lib/assistant/attachments";
+import {
+  deleteAssistantUpload,
+  readAssistantUploadBytes,
+} from "@/lib/db/assistant-uploads";
 import type { MessageAttachment } from "@/lib/assistant/schema";
 import { loadSearchConfig } from "@/lib/search/config";
 import { useOwnSearchService } from "@/lib/search/user";
@@ -115,39 +125,18 @@ function accountTransport(
  * equivalent ceiling on the text beside it, which is the right shape for it:
  * nobody pastes a repository, and everybody who needs to has a way out.
  */
-const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
-const MAX_ATTACHMENTS = 6;
-
 /**
- * What the browser is allowed to send.
- *
- * Only images and audio/video are stored, and only the types the artifact
- * pipeline already knows how to serve. Everything else is refused by name
- * rather than accepted and then discovered: an attachment nothing can render is
- * a row the conversation carries forever and nobody can see.
+ * What the browser is allowed to send lives in `lib/assistant/attachments`
+ * together with the chunked-upload route's limits, so an upload cannot be
+ * accepted by one and refused by the other.
  */
-const ATTACHMENT_KINDS: Record<string, "image" | "audio" | "video"> = {
-  "image/png": "image",
-  "image/jpeg": "image",
-  "image/jpg": "image",
-  "image/webp": "image",
-  "image/gif": "image",
-  "audio/mpeg": "audio",
-  "audio/mp3": "audio",
-  "audio/mp4": "audio",
-  "audio/wav": "audio",
-  "audio/x-wav": "audio",
-  "audio/webm": "audio",
-  "audio/ogg": "audio",
-  "video/mp4": "video",
-  "video/webm": "video",
-};
-
 interface UploadedFile {
   name: string;
   contentType: string;
-  kind: "image" | "audio" | "video";
+  kind: AttachmentKind;
   bytes: Uint8Array;
+  /** Set when the bytes came from a staged chunk upload to consume. */
+  uploadId?: string;
 }
 
 function badRequest(code: string, message: string, status = 400): Response {
@@ -162,10 +151,11 @@ function badRequest(code: string, message: string, status = 400): Response {
  * into a multipart form would mean a second parser for the common case that
  * has no files at all.
  */
-function readAttachments(
+async function readAttachments(
   value: unknown,
   locale: Locale,
-): { files: UploadedFile[] } | { error: Response } {
+  userId: string,
+): Promise<{ files: UploadedFile[] } | { error: Response }> {
   if (value === undefined || value === null) return { files: [] };
   if (!Array.isArray(value)) {
     return {
@@ -200,6 +190,37 @@ function readAttachments(
           }),
         ),
       };
+    }
+    if (typeof row.uploadId === "string" && row.uploadId) {
+      const staged = await readAssistantUploadBytes(row.uploadId, userId);
+      if (!staged.ok) {
+        return {
+          error: badRequest(
+            "attachment_missing",
+            translate(locale, "assistant.error.attachmentMissing", { name }),
+          ),
+        };
+      }
+      const stagedKind = ATTACHMENT_KINDS[staged.upload.contentType];
+      if (!stagedKind) {
+        return {
+          error: badRequest(
+            "unsupported_attachment",
+            translate(locale, "assistant.error.unsupportedAttachment", {
+              name,
+              type: staged.upload.contentType,
+            }),
+          ),
+        };
+      }
+      files.push({
+        name: staged.upload.name,
+        contentType: staged.upload.contentType,
+        kind: stagedKind,
+        bytes: staged.bytes,
+        uploadId: row.uploadId,
+      });
+      continue;
     }
     if (typeof row.data !== "string" || !row.data) {
       return {
@@ -332,7 +353,7 @@ export async function POST(req: Request): Promise<Response> {
 
   // Read before anything is created, so an unusable file leaves no thread and
   // no half-written turn behind.
-  const uploads = readAttachments(body.attachments, locale);
+  const uploads = await readAttachments(body.attachments, locale, me.id);
   if ("error" in uploads) return uploads.error;
 
   const message = typeof body.message === "string" ? body.message.trim() : "";
@@ -580,6 +601,7 @@ export async function POST(req: Request): Promise<Response> {
         contentType: file.contentType,
       });
       attachments.push({ ...artifactRef(saved), name: file.name });
+      if (file.uploadId) await deleteAssistantUpload(file.uploadId, me.id);
     } catch {
       // Drop this one, keep the rest.
     }

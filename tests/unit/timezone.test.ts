@@ -21,20 +21,36 @@ describe("timezone helpers", () => {
     expect(timezoneLabelKey(undefined)).toBe("timezone.shanghai");
   });
 
-  it("offers exactly the two supported timezones, default first, with distinct labels", () => {
-    expect(TIMEZONE_OPTIONS.map((option) => option.value)).toEqual([
-      "shanghai",
-      "utc",
-    ]);
-    expect(new Set(TIMEZONE_OPTIONS.map((option) => option.labelKey)).size).toBe(2);
-    expect(new Set(TIMEZONE_OPTIONS.map((option) => option.offsetMinutes))).toEqual(
-      new Set([480, 0]),
+  it("offers one city per UTC offset, including the designated representatives", () => {
+    // Every option has its own offset: two cities for the same zone would make
+    // the picker ask a question that changes nothing.
+    expect(new Set(TIMEZONE_OPTIONS.map((option) => option.offsetMinutes)).size).toBe(
+      TIMEZONE_OPTIONS.length,
     );
+    expect(new Set(TIMEZONE_OPTIONS.map((option) => option.labelKey)).size).toBe(
+      TIMEZONE_OPTIONS.length,
+    );
+    const values = TIMEZONE_OPTIONS.map((option) => option.value);
+    for (const city of [
+      "shanghai",
+      "tokyo",
+      "new-york",
+      "san-francisco",
+      "sydney",
+      "utc",
+    ]) {
+      expect(values).toContain(city);
+    }
+    // The list runs west to east.
+    const offsets = TIMEZONE_OPTIONS.map((option) => option.offsetMinutes);
+    expect(offsets).toEqual([...offsets].sort((a, b) => a - b));
   });
 
   it("maps to IANA names for Intl formatting, defaulting to Shanghai", () => {
     expect(timezoneToIana("utc")).toBe("UTC");
     expect(timezoneToIana("shanghai")).toBe("Asia/Shanghai");
+    expect(timezoneToIana("tokyo")).toBe("Asia/Tokyo");
+    expect(timezoneToIana("new-york")).toBe("Etc/GMT+5");
     expect(timezoneToIana(undefined)).toBe("Asia/Shanghai");
   });
 });

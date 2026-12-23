@@ -181,8 +181,12 @@ const UPLOADABLE = new Set([
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_UPLOADS = 6;
+/** Raw bytes per chunk request; keeps base64 JSON under the reverse proxy cap. */
+const UPLOAD_CHUNK_BYTES = 2 * 1024 * 1024;
 /** How the size cap is written in a refusal, so it cannot drift from the cap. */
 const MAX_UPLOAD_LABEL = `${MAX_UPLOAD_BYTES / 1024 / 1024}MB`;
+
+class AttachmentUploadError extends Error {}
 
 /**
  * Reattaching after a dropped connection.
@@ -272,7 +276,39 @@ interface TurnSnapshotPayload {
  * phone photo is megabyte-sized. The chunking is the fix, and the reason is
  * worth remembering the first time a 4 MB screenshot silently fails.
  */
-async function toBase64(file: File): Promise<string> {
+async function uploadAttachmentFile(file: File): Promise<string> {
+  const totalChunks = Math.max(1, Math.ceil(file.size / UPLOAD_CHUNK_BYTES));
+  const start = await fetch("/api/assistant/attachments", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: file.name,
+      contentType: file.type.toLowerCase().trim(),
+      size: file.size,
+      totalChunks,
+    }),
+  }).catch(() => null);
+  if (!start || !start.ok) throw new AttachmentUploadError("start failed");
+  const started = (await start.json().catch(() => null)) as
+    | { data?: { uploadId?: string } }
+    | null;
+  const uploadId = started?.data?.uploadId;
+  if (!uploadId) throw new AttachmentUploadError("missing upload id");
+
+  for (let index = 0; index < totalChunks; index += 1) {
+    const chunk = file.slice(index * UPLOAD_CHUNK_BYTES, (index + 1) * UPLOAD_CHUNK_BYTES);
+    const data = await toBase64(chunk);
+    const res = await fetch(`/api/assistant/attachments/${encodeURIComponent(uploadId)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ index, data }),
+    }).catch(() => null);
+    if (!res || !res.ok) throw new AttachmentUploadError("chunk failed");
+  }
+  return uploadId;
+}
+
+async function toBase64(file: Blob): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = "";
   const CHUNK = 0x8000;
@@ -1614,9 +1650,9 @@ export function AssistantChat({
     try {
       const attachments = await Promise.all(
         picked.map(async (u) => ({
+          uploadId: await uploadAttachmentFile(u.file),
           name: u.name,
           contentType: u.contentType,
-          data: await toBase64(u.file),
         })),
       );
 
@@ -1672,7 +1708,11 @@ export function AssistantChat({
         // aborted") are English and say nothing actionable, so the reader gets
         // the localized summary; the turn's own failures already arrived as
         // `sawError` above and are not routed through here.
-        setError(t("common.networkError"));
+        setError(
+          err instanceof AttachmentUploadError
+            ? t("assistant.upload.failed")
+            : t("common.networkError"),
+        );
       }
     } finally {
       connectionRef.current = null;

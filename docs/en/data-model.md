@@ -56,7 +56,7 @@ own duplicate detection.
 | `passwordHash` | `password_hash` | TEXT NOT NULL | bcryptjs hash, work factor 12 |
 | `role` | `role` | TEXT NOT NULL | `"admin" \| "user"`; admins can access `/admin/*` |
 | `displayName` | `display_name` | TEXT NOT NULL | Shown in the UI |
-| `timezone` | `timezone` | TEXT NULL | Per-user display timezone, optional. Absent = the default (`shanghai`). Only `"utc"` and `"shanghai"` are supported |
+| `timezone` | `timezone` | TEXT NULL | Per-user display timezone, optional. Absent = the default (`shanghai`). Values are representative-city timezone ids (e.g. `"shanghai"`, `"tokyo"`, `"new-york"`, `"san-francisco"`, `"sydney"`, `"utc"`), one city per UTC offset |
 | `createdAt` | `created_at` | TEXT NOT NULL | ISO string |
 | `updatedAt` | `updated_at` | TEXT NOT NULL | ISO string |
 | `lastLoginAt` | `last_login_at` | TEXT NULL | ISO string or NULL |

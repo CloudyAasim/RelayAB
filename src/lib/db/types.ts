@@ -28,13 +28,46 @@ export const QuotaTypeSchema = z.enum(["credits", "tokens"]);
 export type QuotaType = z.infer<typeof QuotaTypeSchema>;
 
 /**
- * Per-user display timezone. Both options are fixed-offset (no DST), which is
- * all this app needs: `utc` = UTC+0, `shanghai` = Asia/Shanghai (UTC+8).
+ * Per-user display timezone, represented by one city per UTC offset.
  *
- * Optional on the record so accounts created before this setting existed keep
- * parsing; readers fall back to `DEFAULT_TIMEZONE`.
+ * The offsets are fixed (no DST), matching the report's fixed-offset bucketing;
+ * `utc` is displayed as London, the representative city for Coordinated
+ * Universal Time. Optional on the record so accounts created before this
+ * setting existed keep parsing; readers fall back to `DEFAULT_TIMEZONE`.
  */
-export const TimezoneSchema = z.enum(["utc", "shanghai"]);
+export const TimezoneSchema = z.enum([
+  "pago-pago",
+  "honolulu",
+  "anchorage",
+  "san-francisco",
+  "denver",
+  "mexico-city",
+  "new-york",
+  "santiago",
+  "sao-paulo",
+  "praia",
+  "utc",
+  "paris",
+  "cairo",
+  "istanbul",
+  "tehran",
+  "dubai",
+  "kabul",
+  "karachi",
+  "new-delhi",
+  "kathmandu",
+  "dhaka",
+  "yangon",
+  "jakarta",
+  "shanghai",
+  "tokyo",
+  "adelaide",
+  "sydney",
+  "noumea",
+  "auckland",
+  "apia",
+  "kiritimati",
+]);
 export type Timezone = z.infer<typeof TimezoneSchema>;
 export const DEFAULT_TIMEZONE: Timezone = "shanghai";
 

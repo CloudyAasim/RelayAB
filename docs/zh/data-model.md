@@ -47,7 +47,7 @@
 | `passwordHash` | `password_hash` | TEXT NOT NULL | bcryptjs 散列，work factor 12 |
 | `role` | `role` | TEXT NOT NULL | `"admin" \| "user"`，admin 可访问 `/admin/*` |
 | `displayName` | `display_name` | TEXT NOT NULL | 展示用 |
-| `timezone` | `timezone` | TEXT NULL | 每用户展示时区，可选。缺省 = 采用默认值（`shanghai`）。仅支持 `"utc"` 与 `"shanghai"` |
+| `timezone` | `timezone` | TEXT NULL | 每用户展示时区，可选。缺省 = 采用默认值（`shanghai`）。取值为代表城市的时区标识（如 `"shanghai"`、`"tokyo"`、`"new-york"`、`"san-francisco"`、`"sydney"`、`"utc"` 等），每个 UTC 偏移只对应一个城市 |
 | `createdAt` | `created_at` | TEXT NOT NULL | ISO 字符串 |
 | `updatedAt` | `updated_at` | TEXT NOT NULL | ISO 字符串 |
 | `lastLoginAt` | `last_login_at` | TEXT NULL | ISO 字符串或 NULL |

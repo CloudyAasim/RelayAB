@@ -28,6 +28,10 @@ const ROUTE = readFileSync(
   join(process.cwd(), "src", "app", "api", "assistant", "chat", "route.ts"),
   "utf-8",
 );
+const ATTACHMENTS = readFileSync(
+  join(process.cwd(), "src", "lib", "assistant", "attachments.ts"),
+  "utf-8",
+);
 
 describe("the message has no ceiling", () => {
   it("and no leftover constant standing in for one", () => {
@@ -47,7 +51,8 @@ describe("the message has no ceiling", () => {
     // 25 MB is a size the upload path and the media route agree on, and it has a
     // reason. Long content belongs here rather than in the text box, which is
     // the whole reason removing the text ceiling costs nothing.
-    expect(ROUTE).toMatch(/MAX_ATTACHMENT_BYTES = 25 \* 1024 \* 1024/);
+    expect(ATTACHMENTS).toMatch(/MAX_ATTACHMENT_BYTES = 25 \* 1024 \* 1024/);
+    expect(ROUTE).toContain("MAX_ATTACHMENT_BYTES");
   });
 });
 

@@ -448,6 +448,25 @@ CREATE TABLE IF NOT EXISTS assistant_artifacts (
 );
 CREATE INDEX IF NOT EXISTS idx_assistant_artifacts_thread ON assistant_artifacts(thread_id);
 
+-- Temporary staging for chunked attachment uploads. The chat turn consumes a
+-- completed upload into assistant_artifacts with the real thread id, so these
+-- rows are short-lived and can be swept by age.
+CREATE TABLE IF NOT EXISTS assistant_uploads (
+  id           TEXT PRIMARY KEY,
+  user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name         TEXT NOT NULL,
+  content_type TEXT NOT NULL,
+  size         INTEGER NOT NULL,
+  total_chunks INTEGER NOT NULL,
+  created_at   TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS assistant_upload_chunks (
+  upload_id TEXT NOT NULL REFERENCES assistant_uploads(id) ON DELETE CASCADE,
+  idx       INTEGER NOT NULL,
+  data      BLOB NOT NULL,
+  PRIMARY KEY (upload_id, idx)
+);
+
 -- Conversations. Threads are per user so one person's history can never be
 -- read through another's id, and messages cascade with the thread.
 CREATE TABLE IF NOT EXISTS assistant_threads (

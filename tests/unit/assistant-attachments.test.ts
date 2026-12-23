@@ -30,6 +30,9 @@ import {
   saveAssistantSettings,
 } from "@/lib/db/assistant";
 import { getAssistantArtifact } from "@/lib/db/assistant-artifacts";
+import { getAssistantUpload } from "@/lib/db/assistant-uploads";
+import { POST as startUpload } from "@/app/api/assistant/attachments/route";
+import { PUT as putUploadChunk } from "@/app/api/assistant/attachments/[id]/route";
 import { InMemoryCookieStore, getSessionFromStore } from "@/lib/auth/session";
 
 /** A 1×1 PNG, the smallest thing that is genuinely a picture. */
@@ -211,6 +214,51 @@ describe("assistant: sending a file", () => {
     expect(res.headers.get("x-assistant-thread")).toBeNull();
   });
 
+  it("accepts a chunked upload reference and consumes it into an artefact", async () => {
+    const startRes = await startUpload(
+      new Request("https://api.example/api/assistant/attachments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          name: "chunked.png",
+          contentType: "image/png",
+          size: PNG.byteLength,
+          totalChunks: 1,
+        }),
+      }),
+    );
+    expect(startRes.status).toBe(200);
+    const started = (await startRes.json()) as { data: { uploadId: string } };
+    const uploadId = started.data.uploadId;
+
+    const chunkRes = await putUploadChunk(
+      new Request(`https://api.example/api/assistant/attachments/${uploadId}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ index: 0, data: PNG.toString("base64") }),
+      }),
+      { params: Promise.resolve({ id: uploadId }) },
+    );
+    expect(chunkRes.status).toBe(200);
+
+    const res = await chat({
+      message: "看图",
+      attachments: [{ uploadId, name: "chunked.png", contentType: "image/png" }],
+      ...settings,
+    });
+    expect(await accepted(res)).toBe(true);
+
+    const threadId = res.headers.get("x-assistant-thread")!;
+    const messages = await listAssistantMessages(threadId);
+    const mine = messages.find((m) => m.role === "user")!;
+    expect(mine.attachments).toHaveLength(1);
+    expect(mine.attachments![0].name).toBe("chunked.png");
+    const stored = await getAssistantArtifact(mine.attachments![0].id, user.id);
+    expect(stored?.bytes ? Buffer.from(stored.bytes).equals(PNG) : false).toBe(true);
+    // Consumed staging rows do not linger.
+    expect(await getAssistantUpload(uploadId, user.id)).toBeNull();
+  });
+
   it("needs a session", async () => {
     const empty = new InMemoryCookieStore();
     currentStore = empty;
@@ -249,7 +297,7 @@ describe("assistant: sending attachments keeps the file bytes", () => {
     expect(pickAt).toBeGreaterThan(-1);
     expect(deleteAt).toBeGreaterThan(pickAt);
     expect(src).toMatch(/const file = files\.get\(u\.key\)/);
-    expect(src).toContain("toBase64(u.file)");
+    expect(src).toContain("uploadAttachmentFile(u.file)");
     expect(src).not.toContain("toBase64(files.get(");
   });
 });
