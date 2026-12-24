@@ -952,6 +952,37 @@ const zhCN: Dict = {
   "admin.plans.localModel.hint":
     "客户端调用这个模型名即进入本服务。名称由你决定，不需要在任何服务商里定义。",
   "admin.plans.localModel.required": "请填写对外模型名称。",
+  "admin.plans.localType": "类型",
+  "admin.plans.localType.hint":
+    "标记这个其它服务商的用途；快速高并发翻译服务可额外配置思考等级等请求参数。",
+  "admin.plans.localType.translation": "快速高并发翻译",
+  "admin.plans.localType.general": "通用服务（预留）",
+  "admin.plans.parameters.title": "请求参数",
+  "admin.plans.parameters.hint":
+    "这些参数会强制合并到经过本服务的请求中，用于压低延迟（例如关闭思考）。留空则不覆盖客户端参数；model、messages、stream 等请求本身字段不会被覆盖。",
+  "admin.plans.parameters.reasoningEffort": "思考等级",
+  "admin.plans.parameters.reasoningEffort.hint":
+    "对应 reasoning_effort；留空则不发送，由模型自行决定。",
+  "admin.plans.parameters.reasoningCustom": "自定义...",
+  "admin.plans.parameters.reasoningCustomPlaceholder": "例如 low / minimal / none",
+  "admin.plans.parameters.thinkingType": "思考开关",
+  "admin.plans.parameters.thinkingType.hint":
+    "对应 thinking.type；快速翻译通常选择「关闭思考」。留空则不发送。",
+  "admin.plans.parameters.thinkingType.disabled": "关闭思考（disabled）",
+  "admin.plans.parameters.thinkingType.adaptive": "自适应（adaptive）",
+  "admin.plans.parameters.thinkingType.enabled": "开启（enabled）",
+  "admin.plans.parameters.unset": "不设置",
+  "admin.plans.parameters.temperature": "温度",
+  "admin.plans.parameters.topP": "Top P",
+  "admin.plans.parameters.maxTokens": "最大输出",
+  "admin.plans.parameters.extra": "其它参数（JSON）",
+  "admin.plans.parameters.extra.hint":
+    "JSON 对象，例如 {\"extra_body\":{\"thinking\":{\"type\":\"disabled\"}}}；与上面的字段合并，同名时以上面的字段为准。",
+  "admin.plans.parameters.invalidJson": "其它参数必须是合法的 JSON 对象。",
+  "admin.plans.parameters.protectedKey": "参数 {key} 由系统控制，不能在其它参数中设置。",
+  "admin.plans.parameters.temperatureInvalid": "温度不能小于 0。",
+  "admin.plans.parameters.topPInvalid": "Top P 必须在 0 到 1 之间。",
+  "admin.plans.parameters.maxTokensInvalid": "最大输出必须是正整数。",
   "admin.plans.pool": "上游池",
   "admin.plans.pool.hint":
     "请求按权重轮流转发给池中的服务商和模型；同一个模型名可以被多个服务商各自单独加入。权重填 0 表示暂停这一项，不删除。",
@@ -3258,6 +3289,37 @@ const en: Dict = {
   "admin.plans.localModel.hint":
     "Clients call this model name to reach this service. You choose it; no provider needs to define it.",
   "admin.plans.localModel.required": "Enter a public model name.",
+  "admin.plans.localType": "Type",
+  "admin.plans.localType.hint":
+    "Labels what this other service is for; the fast high-concurrency translation service can also force thinking levels and other request parameters.",
+  "admin.plans.localType.translation": "Fast high-concurrency translation",
+  "admin.plans.localType.general": "General service (reserved)",
+  "admin.plans.parameters.title": "Request parameters",
+  "admin.plans.parameters.hint":
+    "These parameters are forced onto every request through this service, which is how latency is kept low (for example by turning thinking off). Blank leaves the client's value alone; request fields such as model, messages and stream are never overridden.",
+  "admin.plans.parameters.reasoningEffort": "Thinking level",
+  "admin.plans.parameters.reasoningEffort.hint":
+    "Sent as reasoning_effort; blank leaves it to the model.",
+  "admin.plans.parameters.reasoningCustom": "Custom...",
+  "admin.plans.parameters.reasoningCustomPlaceholder": "e.g. low / minimal / none",
+  "admin.plans.parameters.thinkingType": "Thinking switch",
+  "admin.plans.parameters.thinkingType.hint":
+    "Sent as thinking.type; fast translation usually selects \"disabled\". Blank sends nothing.",
+  "admin.plans.parameters.thinkingType.disabled": "Thinking off (disabled)",
+  "admin.plans.parameters.thinkingType.adaptive": "Adaptive (adaptive)",
+  "admin.plans.parameters.thinkingType.enabled": "Thinking on (enabled)",
+  "admin.plans.parameters.unset": "Not set",
+  "admin.plans.parameters.temperature": "Temperature",
+  "admin.plans.parameters.topP": "Top P",
+  "admin.plans.parameters.maxTokens": "Max output",
+  "admin.plans.parameters.extra": "Other parameters (JSON)",
+  "admin.plans.parameters.extra.hint":
+    "A JSON object, e.g. {\"extra_body\":{\"thinking\":{\"type\":\"disabled\"}}}; merged with the fields above, which win on conflicts.",
+  "admin.plans.parameters.invalidJson": "Other parameters must be a valid JSON object.",
+  "admin.plans.parameters.protectedKey": "Parameter {key} is controlled by the system and cannot be set here.",
+  "admin.plans.parameters.temperatureInvalid": "Temperature must be 0 or greater.",
+  "admin.plans.parameters.topPInvalid": "Top P must be between 0 and 1.",
+  "admin.plans.parameters.maxTokensInvalid": "Max output must be a positive integer.",
   "admin.plans.pool": "Upstream pool",
   "admin.plans.pool.hint":
     "Requests rotate through the providers and models in the pool by weight; the same model name can be added once per provider. A weight of 0 parks an entry without deleting it.",

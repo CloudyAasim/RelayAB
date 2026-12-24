@@ -75,6 +75,8 @@ describe("local plans in the repository", () => {
     expect(created.encryptedApiKey).toBe("");
     expect(created.upstreams).toEqual([]);
     expect(created.localModel).toBe("web-translate");
+    expect(created.localType).toBe("translation");
+    expect(created.parameters).toEqual({});
     expect(created.pool).toHaveLength(2);
     expect(created.pool![0]).toMatchObject({
       providerId: deepseek.id,
@@ -292,8 +294,101 @@ describe("local plans in the repository", () => {
     expect(renamed!.pool).toHaveLength(1);
   });
 
-  it("switches a passthrough plan to local and back, enforcing each shape's requirements", async () => {
+  it("stores the local service type and forced request parameters", async () => {
     const { deepseek } = await seedProviders();
+    const created = await createPlan({
+      name: "快速翻译",
+      kind: "local",
+      localType: "general",
+      localModel: "fast-translate",
+      pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
+      parameters: {
+        reasoning_effort: "low",
+        thinking: { type: "disabled" },
+        temperature: 0.2,
+        top_p: 0.8,
+        max_tokens: 1024,
+        extra_body: { thinking: { type: "disabled" } },
+      },
+    });
+    expect(created.localType).toBe("general");
+    expect(created.parameters).toEqual({
+      reasoning_effort: "low",
+      thinking: { type: "disabled" },
+      temperature: 0.2,
+      top_p: 0.8,
+      max_tokens: 1024,
+      extra_body: { thinking: { type: "disabled" } },
+    });
+
+    const stored = await getPlanById(created.id);
+    expect(stored).toEqual(created);
+
+    const updated = await updatePlan(created.id, {
+      localType: "translation",
+      parameters: { thinking: { type: "disabled" } },
+    });
+    expect(updated!.localType).toBe("translation");
+    expect(updated!.parameters).toEqual({ thinking: { type: "disabled" } });
+    expect((await getPlanById(created.id))!.parameters).toEqual({
+      thinking: { type: "disabled" },
+    });
+
+    // Omitting both keeps the stored values rather than clearing them.
+    const renamed = await updatePlan(created.id, { name: "改名" });
+    expect(renamed!.localType).toBe("translation");
+    expect(renamed!.parameters).toEqual({ thinking: { type: "disabled" } });
+
+    // An explicit empty object clears the forced parameters.
+    const cleared = await updatePlan(created.id, { parameters: {} });
+    expect(cleared!.parameters).toEqual({});
+  });
+
+  it("refuses an unknown local type, malformed parameters, and protected request fields", async () => {
+    const { deepseek } = await seedProviders();
+    await expectValidation(
+      createPlan({
+        name: "x",
+        kind: "local",
+        localType: "unknown" as never,
+        localModel: "m",
+        pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
+      }),
+      "localType must be one of",
+    );
+    await expectValidation(
+      createPlan({
+        name: "x",
+        kind: "local",
+        localModel: "m",
+        pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
+        parameters: { max_tokens: 0 },
+      }),
+      "parameters.max_tokens must be a positive integer",
+    );
+    await expectValidation(
+      createPlan({
+        name: "x",
+        kind: "local",
+        localModel: "m",
+        pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
+        parameters: { model: "other-model" },
+      }),
+      'parameters cannot override "model"',
+    );
+    await expectValidation(
+      createPlan({
+        name: "x",
+        kind: "local",
+        localModel: "m",
+        pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
+        parameters: { reasoning_effort: "low", stream: true },
+      }),
+      'parameters cannot override "stream"',
+    );
+  });
+
+  it("switches a passthrough plan to local and back, enforcing each shape's requirements", async () => {    const { deepseek } = await seedProviders();
     const passthrough = await createPlan({
       name: "sub",
       baseUrl: "https://vendor.test",

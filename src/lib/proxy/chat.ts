@@ -13,6 +13,7 @@ import { shouldRejectBeforeRequest } from "../quota/calculator";
 import { findProvidersForModel } from "../db/providers";
 import { findAccessibleLocalPlanForModel } from "../plans/access";
 import { chooseLocalPlanTarget } from "../plans/local-target";
+import { applyLocalPlanParameters } from "../plans/parameters";
 import { providerFaces, type ApiKey, type Provider, type User } from "../db/types";
 import { dialectForSurface, servesSurface } from "../protocol/surface-routes";
 import { sseRewrite } from "./stream-tap";
@@ -93,8 +94,13 @@ export async function proxyChatCompletion(args: {
           error: { code: chosen.code, message: chosen.message },
         };
       }
+      const prepared = applyLocalPlanParameters(
+        req as unknown as Record<string, unknown>,
+        localPlan,
+        "openai-chat",
+      );
       return proxyChatCompletion({
-        req: { ...req, model: chosen.entry.model },
+        req: { ...prepared, model: chosen.entry.model } as unknown as typeof req,
         apiKey: { ...apiKey, planId: localPlan.id },
         user,
         signal,

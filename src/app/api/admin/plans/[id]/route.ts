@@ -23,7 +23,7 @@ import {
   type PlanPoolInput,
   type PlanUpstreamInput,
 } from "@/lib/db/plans";
-import type { PlanKind } from "@/lib/plans/types";
+import type { LocalPlanType, PlanKind } from "@/lib/plans/types";
 
 export const dynamic = "force-dynamic";
 
@@ -93,6 +93,19 @@ export async function PATCH(
       // operator emptied instead of silently keeping the old name.
       ...(typeof body.localModel === "string" ? { localModel: body.localModel } : {}),
       ...(Array.isArray(body.pool) ? { pool: body.pool as PlanPoolInput[] } : {}),
+      ...(typeof body.localType === "string"
+        ? { localType: body.localType as LocalPlanType }
+        : {}),
+      // `{}` clears the forced parameters; a non-object is refused by the
+      // repository with a named validation issue rather than silently ignored.
+      ...(body.parameters !== undefined
+        ? {
+            parameters:
+              body.parameters === null
+                ? {}
+                : (body.parameters as Record<string, unknown>),
+          }
+        : {}),
     });
     if (!plan) {
       return NextResponse.json(

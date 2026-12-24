@@ -28,7 +28,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { getT } from "@/lib/i18n/server";
-import { isLocalPlan, type PlanProviderOption } from "@/lib/plans/types";
+import { isLocalPlan, localPlanTypeOf, type PlanProviderOption } from "@/lib/plans/types";
 import { CreatePlanButton } from "../plans/CreatePlanButton";
 import { PlanActions } from "../plans/PlanActions";
 import { Languages } from "lucide-react";
@@ -71,6 +71,7 @@ export default async function OtherProvidersPage() {
             <THead>
               <TR>
                 <TH>{t("admin.plans.name")}</TH>
+                <TH>{t("admin.plans.localType")}</TH>
                 <TH>{t("admin.plans.localModel")}</TH>
                 <TH>{t("admin.plans.pool")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
@@ -88,6 +89,11 @@ export default async function OtherProvidersPage() {
                       {service.name}
                     </Link>
                     <div className="font-mono text-xs text-muted-foreground">{service.id}</div>
+                  </TD>
+                  <TD>
+                    <Badge tone="neutral">
+                      {t(`admin.plans.localType.${localPlanTypeOf(service.localType)}`)}
+                    </Badge>
                   </TD>
                   <TD className="text-muted-foreground">
                     <div

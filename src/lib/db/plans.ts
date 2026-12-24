@@ -48,17 +48,21 @@ import { generateId } from "../crypto/hashing";
 import { getAll, getOne, rowToPlan, run, toDbBool, withTransaction } from "./sqlite";
 import { listProvidersFresh } from "./providers";
 import {
+  LOCAL_PLAN_TYPES,
   PLAN_KINDS,
   defaultUpstream,
   isLocalPlan,
+  isLocalPlanType,
   normalizeHost,
   upstreamsOf,
+  type LocalPlanType,
   type Plan,
   type PlanKind,
   type PlanPoolEntry,
   type PlanUpstream,
   type PublicPlan,
 } from "../plans/types";
+import { normalizeLocalPlanParameters } from "../plans/parameters";
 
 /** One host → origin row as the admin API accepts it. */
 export interface PlanUpstreamInput {
@@ -92,6 +96,10 @@ export interface CreatePlanInput {
   localModel?: string;
   /** Where a local plan spreads its traffic; required for `kind: "local"`. */
   pool?: PlanPoolInput[];
+  /** What the local service is for; defaults to high-concurrency translation. */
+  localType?: LocalPlanType;
+  /** Request parameters forced into calls through this local service. */
+  parameters?: Record<string, unknown>;
 }
 
 export interface UpdatePlanInput {
@@ -108,6 +116,10 @@ export interface UpdatePlanInput {
   pool?: PlanPoolInput[];
   /** Replaces the client-facing model name. Omitted means "leave it alone". */
   localModel?: string;
+  /** Replaces the local service type. Omitted means "leave it alone". */
+  localType?: LocalPlanType;
+  /** Replaces the forced request parameters. Omitted means "leave it alone". */
+  parameters?: Record<string, unknown>;
 }
 
 export class PlanValidationError extends Error {
@@ -123,6 +135,20 @@ function normalizeKind(kind: PlanKind | undefined): PlanKind {
     throw new PlanValidationError([`kind must be one of: ${PLAN_KINDS.join(", ")}`]);
   }
   return kind;
+}
+
+function normalizeLocalType(value: unknown): LocalPlanType {
+  if (value === undefined || value === null || value === "") return "translation";
+  if (!isLocalPlanType(value)) {
+    throw new PlanValidationError([`localType must be one of: ${LOCAL_PLAN_TYPES.join(", ")}`]);
+  }
+  return value;
+}
+
+function normalizeParameters(value: unknown): Record<string, unknown> {
+  const result = normalizeLocalPlanParameters(value);
+  if (!result.ok) throw new PlanValidationError(result.issues);
+  return result.parameters;
 }
 
 /**
@@ -384,6 +410,8 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   const primary = mirrorPrimary(upstreams, { baseUrl: local ? "" : baseUrl, probePath });
   const localModel = local ? normalizeLocalModel(input.localModel) : "";
   const pool = local ? await normalizePool(input.pool ?? []) : [];
+  const localType = local ? normalizeLocalType(input.localType) : undefined;
+  const parameters = local ? normalizeParameters(input.parameters ?? {}) : undefined;
 
   const plan: Plan = {
     id: generateId(),
@@ -397,6 +425,7 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
     upstreams,
     localModel,
     pool,
+    ...(local ? { localType, parameters } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -404,8 +433,8 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   run(
     `INSERT INTO plans
        (id, name, kind, base_url, encrypted_api_key, enabled, priority, probe_path,
-        upstreams, local_model, pool, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        upstreams, local_model, pool, local_type, parameters, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       plan.id,
       plan.name,
@@ -418,6 +447,8 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
       JSON.stringify(upstreams),
       localModel,
       JSON.stringify(pool),
+      localType ?? "",
+      JSON.stringify(parameters ?? {}),
       plan.createdAt,
       plan.updatedAt,
     ],
@@ -487,6 +518,10 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
   if (local && pool.length === 0) {
     throw new PlanValidationError(["pool must contain at least one provider/model pair"]);
   }
+  const localType = local ? normalizeLocalType(patch.localType ?? existing.localType) : undefined;
+  const parameters = local
+    ? normalizeParameters(patch.parameters === undefined ? existing.parameters ?? {} : patch.parameters)
+    : undefined;
 
   const merged: Plan = {
     ...existing,
@@ -500,15 +535,22 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
     upstreams,
     localModel,
     pool,
+    ...(local ? { localType, parameters } : {}),
     updatedAt: new Date().toISOString(),
   };
+  if (!local) {
+    // A row switched back to passthrough must not keep local-only fields that
+    // a later switch to local would silently revive.
+    delete merged.localType;
+    delete merged.parameters;
+  }
 
   // Full-row UPDATE, one statement: a reader never sees a half-updated plan.
   run(
     `UPDATE plans SET
        name = ?, kind = ?, base_url = ?, encrypted_api_key = ?,
        enabled = ?, priority = ?, probe_path = ?, upstreams = ?,
-       local_model = ?, pool = ?, updated_at = ?
+       local_model = ?, pool = ?, local_type = ?, parameters = ?, updated_at = ?
      WHERE id = ?`,
     [
       merged.name,
@@ -521,6 +563,8 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
       JSON.stringify(upstreams),
       merged.localModel,
       JSON.stringify(pool),
+      localType ?? "",
+      JSON.stringify(parameters ?? {}),
       merged.updatedAt,
       id,
     ],

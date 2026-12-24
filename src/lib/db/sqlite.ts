@@ -43,7 +43,7 @@ import {
   type UsageLog,
 } from "./types";
 import type { MediaProvider } from "../media/spec";
-import { normalizeHost, type Plan, type PlanPoolEntry, type PlanUpstream } from "../plans/types";
+import { localPlanTypeOf, normalizeHost, type Plan, type PlanPoolEntry, type PlanUpstream } from "../plans/types";
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import {
   derivedFaceFlags,
@@ -1157,6 +1157,13 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // plan saved without one is refused at the repository, so an empty pool on a
   // local row can only mean a hand-edited database.
   { table: "plans", column: "pool", type: "TEXT NOT NULL DEFAULT '[]'" },
+  // What a local plan is for. Existing local rows are high-concurrency
+  // translation services, which is what the default names; passthrough rows
+  // leave it empty and the reader ignores it.
+  { table: "plans", column: "local_type", type: "TEXT NOT NULL DEFAULT 'translation'" },
+  // Request parameters a local plan forces into every call, as JSON. Empty on
+  // passthrough plans and on local rows that keep the client's own body.
+  { table: "plans", column: "parameters", type: "TEXT NOT NULL DEFAULT '{}'" },
   // The group an account is assigned to, if any. NULL for a hand-managed
   // account and for every row written before groups existed. No foreign key:
   // SQLite cannot add one to an existing table, so `deleteGroup` unbinds its
@@ -1638,6 +1645,14 @@ function planPool(raw: unknown): PlanPoolEntry[] {
   return pool;
 }
 
+/** The forced request parameters stored on a local plan row. */
+function planParameters(raw: unknown): Record<string, unknown> {
+  const parsed = parseJson<unknown>(String(raw ?? "{}"), {});
+  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : {};
+}
+
 export function rowToPlan(row: Record<string, unknown>): Plan {
   const baseUrl = String(row.base_url);
   const probePath =
@@ -1645,6 +1660,7 @@ export function rowToPlan(row: Record<string, unknown>): Plan {
       ? row.probe_path
       : "/v1/token_plan/remains";
   const kind = (typeof row.kind === "string" && row.kind ? row.kind : "custom") as Plan["kind"];
+  const local = kind === "local";
   return {
     id: String(row.id),
     name: String(row.name),
@@ -1658,9 +1674,15 @@ export function rowToPlan(row: Record<string, unknown>): Plan {
     // right for a pre-`upstreams` passthrough row and wrong for a local plan:
     // that plan has no address at all, and a fabricated one would make it look
     // like it could forward verbatim.
-    upstreams: kind === "local" ? [] : planUpstreams(row.upstreams, baseUrl, probePath),
+    upstreams: local ? [] : planUpstreams(row.upstreams, baseUrl, probePath),
     localModel: typeof row.local_model === "string" ? row.local_model : "",
     pool: planPool(row.pool),
+    ...(local
+      ? {
+          localType: localPlanTypeOf(row.local_type),
+          parameters: planParameters(row.parameters),
+        }
+      : {}),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

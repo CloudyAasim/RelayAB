@@ -13,12 +13,21 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { parseNumberShorthand } from "@/lib/format/number";
 import {
+  LOCAL_PLAN_TYPES,
   PLAN_KINDS,
   normalizeHost,
+  type LocalPlanType,
   type PlanKind,
   type PlanProviderOption,
   type PublicPlan,
 } from "@/lib/plans/types";
+import {
+  LOCAL_PLAN_PROTECTED_PARAMETERS,
+  LOCAL_PLAN_REASONING_LEVELS,
+  LOCAL_PLAN_THINKING_TYPES,
+  buildLocalPlanParameters,
+  readLocalPlanParameterDraft,
+} from "@/lib/plans/parameters";
 import { Activity, Plus, Save, Trash2 } from "lucide-react";
 import { ProbeFailureText, ProbeResult } from "./ProbeResult";
 import { runProbe, type ProbeFailure, type ProbeResultData } from "./probe-client";
@@ -147,7 +156,19 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
   const [kind, setKind] = useState<PlanKind>(localOnly ? "local" : plan?.kind ?? "minimax");
   const [rows, setRows] = useState<UpstreamRow[]>(() => seedRows(plan));
   const [localModel, setLocalModel] = useState(plan?.localModel ?? "");
+  const [localType, setLocalType] = useState<LocalPlanType>(plan?.localType ?? "translation");
   const [poolRows, setPoolRows] = useState<PoolRow[]>(() => seedPool(plan));
+  const [initialParameters] = useState(() => readLocalPlanParameterDraft(plan?.parameters));
+  const [reasoningEffort, setReasoningEffort] = useState(initialParameters.reasoningEffort);
+  const [reasoningCustom, setReasoningCustom] = useState(() => {
+    const value = initialParameters.reasoningEffort.trim();
+    return value !== "" && !(LOCAL_PLAN_REASONING_LEVELS as readonly string[]).includes(value);
+  });
+  const [thinkingType, setThinkingType] = useState(initialParameters.thinkingType);
+  const [temperature, setTemperature] = useState(initialParameters.temperature);
+  const [topP, setTopP] = useState(initialParameters.topP);
+  const [maxTokens, setMaxTokens] = useState(initialParameters.maxTokens);
+  const [extraJson, setExtraJson] = useState(initialParameters.extraJson);
   const [apiKey, setApiKey] = useState("");
   const [priority, setPriority] = useState(String(plan?.priority ?? 1));
   const [enabled, setEnabled] = useState(plan?.enabled ?? true);
@@ -281,12 +302,61 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
         return;
       }
       payload.localModel = wantedModel;
+      payload.localType = localType;
       payload.pool = keptPool.map((row, index) => ({
         ...(row.id ? { id: row.id } : {}),
         providerId: row.providerId,
         model: row.model,
         weight: weights[index],
       }));
+
+      // Forced request parameters: the dedicated fields cover the latency
+      // knobs; the JSON box carries anything a vendor spells differently.
+      let extra: Record<string, unknown> = {};
+      if (extraJson.trim()) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(extraJson);
+        } catch {
+          setError(t("admin.plans.parameters.invalidJson"));
+          return;
+        }
+        if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+          setError(t("admin.plans.parameters.invalidJson"));
+          return;
+        }
+        extra = parsed as Record<string, unknown>;
+      }
+      const protectedKey = Object.keys(extra).find((key) =>
+        (LOCAL_PLAN_PROTECTED_PARAMETERS as readonly string[]).includes(key),
+      );
+      if (protectedKey) {
+        setError(t("admin.plans.parameters.protectedKey", { key: protectedKey }));
+        return;
+      }
+      const temperatureValue = parseNumberShorthand(temperature);
+      const topPValue = parseNumberShorthand(topP);
+      const maxTokensValue = parseNumberShorthand(maxTokens);
+      if (temperatureValue !== null && temperatureValue < 0) {
+        setError(t("admin.plans.parameters.temperatureInvalid"));
+        return;
+      }
+      if (topPValue !== null && (topPValue < 0 || topPValue > 1)) {
+        setError(t("admin.plans.parameters.topPInvalid"));
+        return;
+      }
+      if (maxTokensValue !== null && (!Number.isInteger(maxTokensValue) || maxTokensValue <= 0)) {
+        setError(t("admin.plans.parameters.maxTokensInvalid"));
+        return;
+      }
+      payload.parameters = buildLocalPlanParameters({
+        reasoningEffort,
+        thinkingType,
+        temperature: temperatureValue,
+        topP: topPValue,
+        maxTokens: maxTokensValue,
+        extra,
+      });
     } else {
       // A row the operator added and never filled in is not an address; one with
       // a host but no address is a mistake worth naming.
@@ -377,6 +447,20 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
 
       {local ? (
         <>
+          <Select
+            id="plan-local-type"
+            label={t("admin.plans.localType")}
+            labelHint={t("admin.plans.localType.hint")}
+            value={localType}
+            onChange={(e) => setLocalType(e.target.value as LocalPlanType)}
+          >
+            {LOCAL_PLAN_TYPES.map((value) => (
+              <option key={value} value={value}>
+                {t(`admin.plans.localType.${value}`)}
+              </option>
+            ))}
+          </Select>
+
           <Input
             label={t("admin.plans.localModel")}
             labelHint={t("admin.plans.localModel.hint")}
@@ -485,6 +569,107 @@ export function PlanForm({ plan, providers, localOnly = false, onSaved }: Props)
               {t("admin.plans.pool.add")}
             </Button>
           )}
+
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <p className="flex items-center gap-1 text-sm font-medium text-foreground">
+              {t("admin.plans.parameters.title")}
+              <InfoHint
+                text={t("admin.plans.parameters.hint")}
+                label={t("admin.plans.parameters.title")}
+              />
+            </p>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Select
+                  id="plan-reasoning-effort"
+                  label={t("admin.plans.parameters.reasoningEffort")}
+                  labelHint={t("admin.plans.parameters.reasoningEffort.hint")}
+                  value={reasoningCustom ? "__custom__" : reasoningEffort}
+                  onChange={(e) => {
+                    if (e.target.value === "__custom__") {
+                      setReasoningCustom(true);
+                      return;
+                    }
+                    setReasoningCustom(false);
+                    setReasoningEffort(e.target.value);
+                  }}
+                >
+                  <option value="">{t("admin.plans.parameters.unset")}</option>
+                  {LOCAL_PLAN_REASONING_LEVELS.map((level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  ))}
+                  <option value="__custom__">
+                    {t("admin.plans.parameters.reasoningCustom")}
+                  </option>
+                </Select>
+                {reasoningCustom && (
+                  <Input
+                    id="plan-reasoning-effort-custom"
+                    className="mt-2 font-mono"
+                    value={reasoningEffort}
+                    onChange={(e) => setReasoningEffort(e.target.value)}
+                    placeholder={t("admin.plans.parameters.reasoningCustomPlaceholder")}
+                    spellCheck={false}
+                  />
+                )}
+              </div>
+
+              <Select
+                id="plan-thinking-type"
+                label={t("admin.plans.parameters.thinkingType")}
+                labelHint={t("admin.plans.parameters.thinkingType.hint")}
+                value={thinkingType}
+                onChange={(e) => setThinkingType(e.target.value)}
+              >
+                <option value="">{t("admin.plans.parameters.unset")}</option>
+                {LOCAL_PLAN_THINKING_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {t(`admin.plans.parameters.thinkingType.${type}`)}
+                  </option>
+                ))}
+              </Select>
+
+              <NumericInput
+                id="plan-temperature"
+                allowBlank
+                label={t("admin.plans.parameters.temperature")}
+                value={parseNumberShorthand(temperature)}
+                onChange={(value) =>
+                  setTemperature(value === null ? "" : String(value))
+                }
+              />
+              <NumericInput
+                id="plan-top-p"
+                allowBlank
+                label={t("admin.plans.parameters.topP")}
+                value={parseNumberShorthand(topP)}
+                onChange={(value) => setTopP(value === null ? "" : String(value))}
+              />
+              <NumericInput
+                id="plan-max-tokens"
+                allowBlank
+                integer
+                label={t("admin.plans.parameters.maxTokens")}
+                value={parseNumberShorthand(maxTokens)}
+                onChange={(value) =>
+                  setMaxTokens(value === null ? "" : String(value))
+                }
+              />
+            </div>
+
+            <Textarea
+              id="plan-extra-params"
+              label={t("admin.plans.parameters.extra")}
+              labelHint={t("admin.plans.parameters.extra.hint")}
+              value={extraJson}
+              onChange={(e) => setExtraJson(e.target.value)}
+              rows={3}
+              spellCheck={false}
+            />
+          </div>
         </>
       ) : (
         <>

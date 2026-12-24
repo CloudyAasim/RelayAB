@@ -25,6 +25,28 @@ export type PlanKind = "minimax" | "custom" | "local";
 export const PLAN_KINDS: readonly PlanKind[] = ["minimax", "custom", "local"];
 
 /**
+ * What a local plan ("其它服务商") is for.
+ *
+ * The service type is a label the admin picks now and the routing layer can
+ * branch on later. `translation` is the high-concurrency translation service
+ * every existing local plan is; `general` is reserved for other local
+ * services. Unknown stored values fall back to `translation`, so a row written
+ * before this field existed keeps working.
+ */
+export const LOCAL_PLAN_TYPES = ["translation", "general"] as const;
+export type LocalPlanType = (typeof LOCAL_PLAN_TYPES)[number];
+export const DEFAULT_LOCAL_PLAN_TYPE: LocalPlanType = "translation";
+
+export function isLocalPlanType(value: unknown): value is LocalPlanType {
+  return typeof value === "string" && (LOCAL_PLAN_TYPES as readonly string[]).includes(value);
+}
+
+/** Stored or incoming type → the value the rest of the app should use. */
+export function localPlanTypeOf(value: unknown): LocalPlanType {
+  return isLocalPlanType(value) ? value : DEFAULT_LOCAL_PLAN_TYPE;
+}
+
+/**
  * One address a plan answers on.
  *
  * A vendor splits its own protocol across hosts — MiniMax serves the Code client
@@ -96,6 +118,18 @@ export interface Plan {
   localModel?: string;
   /** Where a local plan sends its traffic. Empty on passthrough plans. */
   pool?: PlanPoolEntry[];
+  /**
+   * What a local plan is for. Present only on local plans; rows written before
+   * the field existed read back as `translation`.
+   */
+  localType?: LocalPlanType;
+  /**
+   * Request parameters the gateway forces into every call through this local
+   * plan, e.g. `reasoning_effort` or `thinking: { type: "disabled" }` to keep
+   * a high-concurrency translation service fast. Absent/empty means the
+   * client's own body is passed through unchanged.
+   */
+  parameters?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 }

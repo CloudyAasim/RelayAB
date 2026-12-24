@@ -40,6 +40,7 @@ import { validateAnthropicBody, validateChatBody } from "@/lib/proxy/validate";
 import { anthropicModelList, openAIModelList } from "@/lib/proxy/model-catalog";
 import { normalizedPublicPathOf } from "./path";
 import { chooseLocalPlanTarget } from "./local-target";
+import { applyLocalPlanParameters } from "./parameters";
 import type { Plan } from "./types";
 
 /** Parse a JSON body that has to be an object; `null` on anything else. */
@@ -97,7 +98,8 @@ async function localChat(req: Request, plan: Plan, key: ApiKey): Promise<Respons
   }
 
   // Same shape check the relay route runs before any upstream round trip.
-  const shapeError = validateChatBody(body);
+  const effectiveBody = applyLocalPlanParameters(body, plan, "openai-chat");
+  const shapeError = validateChatBody(effectiveBody);
   if (shapeError) return proxyError(shapeError.status, shapeError.code, shapeError.message);
 
   const owner = await getUserById(key.userId);
@@ -109,13 +111,13 @@ async function localChat(req: Request, plan: Plan, key: ApiKey): Promise<Respons
   if (!chosen.ok) return proxyError(chosen.status, chosen.code, chosen.message);
 
   const result = await proxyChatCompletion({
-    req: { ...body, model: chosen.entry.model } as Parameters<typeof proxyChatCompletion>[0]["req"],
+    req: { ...effectiveBody, model: chosen.entry.model } as Parameters<typeof proxyChatCompletion>[0]["req"],
     apiKey: key,
     user: owner,
     signal: req.signal,
     provider: chosen.provider,
   });
-  return proxyResultToResponse(result, { streamRequest: Boolean(body.stream) });
+  return proxyResultToResponse(result, { streamRequest: Boolean(effectiveBody.stream) });
 }
 
 async function localAnthropic(req: Request, plan: Plan, key: ApiKey): Promise<Response> {
@@ -137,7 +139,8 @@ async function localAnthropic(req: Request, plan: Plan, key: ApiKey): Promise<Re
 
   // Same shape check the relay route runs before any upstream round trip;
   // `max_tokens` stays the proxy's own more specific `missing_max_tokens`.
-  const shapeError = validateAnthropicBody(body);
+  const effectiveBody = applyLocalPlanParameters(body, plan, "anthropic-messages");
+  const shapeError = validateAnthropicBody(effectiveBody);
   if (shapeError) return anthropicError(shapeError.status, shapeError.code, shapeError.message);
 
   const owner = await getUserById(key.userId);
@@ -150,7 +153,7 @@ async function localAnthropic(req: Request, plan: Plan, key: ApiKey): Promise<Re
 
   const result = await proxyAnthropicSurface({
     req: {
-      ...body,
+      ...effectiveBody,
       model: chosen.entry.model,
     } as Parameters<typeof proxyAnthropicSurface>[0]["req"],
     apiKey: key,
@@ -161,7 +164,7 @@ async function localAnthropic(req: Request, plan: Plan, key: ApiKey): Promise<Re
   if (!result.ok) {
     return NextResponse.json({ ok: false, error: result.error }, { status: result.status });
   }
-  return proxyResultToResponse(result, { streamRequest: Boolean(body.stream) });
+  return proxyResultToResponse(result, { streamRequest: Boolean(effectiveBody.stream) });
 }
 
 /**
