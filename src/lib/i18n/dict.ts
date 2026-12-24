@@ -958,8 +958,6 @@ const zhCN: Dict = {
   "admin.plans.localType.translation": "快速高并发翻译",
   "admin.plans.localType.general": "通用服务（预留）",
   "admin.plans.parameters.title": "请求参数",
-  "admin.plans.parameters.hint":
-    "按模型单独配置：这些参数只在请求被转发到该上游模型时强制合并，用于压低延迟（例如关闭思考）；不同模型的接口不同，可各自设置。留空则不覆盖客户端参数；model、messages、stream 等请求本身字段不会被覆盖。",
   "admin.plans.parameters.reasoningEffort": "思考等级",
   "admin.plans.parameters.reasoningEffort.hint":
     "对应 reasoning_effort；留空则不发送，由模型自行决定。",
@@ -3295,8 +3293,6 @@ const en: Dict = {
   "admin.plans.localType.translation": "Fast high-concurrency translation",
   "admin.plans.localType.general": "General service (reserved)",
   "admin.plans.parameters.title": "Request parameters",
-  "admin.plans.parameters.hint":
-    "Configured per model: these parameters are forced only when the request rotates to this upstream model, which is how latency is kept low (for example by turning thinking off); each model interface differs and can be configured separately. Blank leaves the client's value alone; request fields such as model, messages and stream are never overridden.",
   "admin.plans.parameters.reasoningEffort": "Thinking level",
   "admin.plans.parameters.reasoningEffort.hint":
     "Sent as reasoning_effort; blank leaves it to the model.",

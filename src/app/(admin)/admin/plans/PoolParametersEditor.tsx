@@ -112,8 +112,6 @@ export function PoolParametersEditor({
         )}
       </summary>
 
-      <p className="mt-2 text-xs text-muted-foreground">{t("admin.plans.parameters.hint")}</p>
-
       <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <Select
