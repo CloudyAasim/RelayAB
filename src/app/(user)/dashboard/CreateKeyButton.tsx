@@ -26,6 +26,8 @@ interface Props {
    * else — the form, the cap check, the one-time plaintext dialog — is shared.
    */
   endpoint?: string;
+  /** Plan keys carry their own model binding and do not narrow models. */
+  narrowable?: boolean;
 }
 
 export function CreateKeyButton({
@@ -33,12 +35,14 @@ export function CreateKeyButton({
   primary,
   label,
   endpoint = "/api/user/keys",
+  narrowable = true,
 }: Props) {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [keyLabel, setKeyLabel] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
+  const [allowedModels, setAllowedModels] = useState("");
   const [plainKey, setPlainKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -51,6 +55,7 @@ export function CreateKeyButton({
   function reset() {
     setKeyLabel("");
     setExpiresAt("");
+    setAllowedModels("");
     setPlainKey(null);
     setError(null);
   }
@@ -66,6 +71,14 @@ export function CreateKeyButton({
         body: JSON.stringify({
           label: keyLabel,
           expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+          ...(narrowable
+            ? {
+                allowedModels: allowedModels
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              }
+            : {}),
         }),
       });
       const data = (await res.json().catch(() => null)) as
@@ -150,6 +163,14 @@ export function CreateKeyButton({
               value={expiresAt}
               onChange={(e) => setExpiresAt(e.target.value)}
             />
+            {narrowable && (
+              <Input
+                label={t("admin.keys.create.allowedModels")}
+                labelHint={t("admin.keys.create.allowedModelsHint")}
+                value={allowedModels}
+                onChange={(e) => setAllowedModels(e.target.value)}
+              />
+            )}
 
             <div className="rounded-md border border-border bg-muted/40 p-3 text-xs space-y-1.5">
               <div className="flex items-center gap-1.5 font-medium text-foreground">

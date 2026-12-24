@@ -15,7 +15,7 @@ pnpm type-check && pnpm build
 
 ### 1.1 Coverage
 
-There are currently **66 unit test files**. The table below is a **representative
+There are currently **331 unit test files**. The table below is a **representative
 sample**, not an exhaustive index — run `ls tests/unit/` for the full list.
 
 | Area | Representative files |
@@ -69,7 +69,7 @@ pnpm test:unit
 
 ### 2.2 Coverage
 
-There are currently **16 integration test files**, exercising the real Route
+There are currently **32 integration test files**, exercising the real Route
 Handlers in-process:
 
 | Test file | What it covers |

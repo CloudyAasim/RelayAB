@@ -150,7 +150,7 @@ See [`api-routes.md`](./api-routes.md) for the full definition. Summary:
 | `/api/auth/change-password` | POST | Self-service password change (old password + new password twice) |
 | `/api/config` | GET | Public runtime info (public URL, OpenAI/Anthropic-compatible endpoints) |
 | `/api/user/keys` | GET / POST | Regular user lists / creates their own keys (quota inherited from the allocation) |
-| `/api/user/keys/[id]` | PATCH / DELETE | Regular user renames / enables-disables / deletes their own keys |
+| `/api/user/keys/[id]` | GET / PATCH / DELETE | Regular user reads / edits / enables-disables / deletes their own keys |
 | `/api/admin/users` | GET / POST | User list / create (including per-user quota allocation) |
 | `/api/admin/users/[id]` | GET / PATCH / DELETE | User detail / edit / delete |
 | `/api/admin/users/[id]/reset-password` | POST | Reset password |

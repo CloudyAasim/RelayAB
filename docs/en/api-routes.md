@@ -502,9 +502,8 @@ Clears the cookie.
 #### `GET /api/admin/users`
 Query parameters: `?limit=50&cursor=xxx`
 
-> **There is no `q` search parameter.** The route's own JSDoc header still advertises
-> `?q=`, but the handler only reads `limit` and `cursor` — a `q` is silently ignored.
-> Filtering is done client-side in the admin panel.
+> `q` matches the username or display name case-insensitively as a substring and
+> composes with `cursor` / `limit` pagination.
 
 **Response**:
 ```json
@@ -835,7 +834,7 @@ at its `/api/...` path.
 | `POST /api/admin/providers/probe` | Probe an upstream endpoint before saving a provider |
 | `GET /api/admin/providers/[id]/models` | Fetch the model list an upstream offers |
 | `POST /api/admin/providers/[id]/test` | Test connectivity to a saved provider |
-| `GET /api/admin/users/[id]/delete-form` | Confirmation form before deleting a user |
+| `POST /api/admin/users/[id]/delete-form` | Delete a user (HTML form POST, 303 redirect back to the list) |
 | `GET /api/user/keys` · `GET/PATCH/DELETE /api/user/keys/[id]` | The user's own key management |
 | `GET /api/user/profile` | The signed-in user's own profile |
 | `POST/GET /v1/search` | Paid web search (Bearer `sk-relay-…`); billed at a fixed price per call. The `service` field names which of the deployment's search services to use; with no name, the service the operator marked as the default answers. `count` is another name for `limit`, and `need_content: true` asks the search service for the page bodies. **A search that found nothing is not charged** |

@@ -1,6 +1,7 @@
 /**
  * app/api/user/profile/route.ts
  *
+ * GET   /api/user/profile — the signed-in account public profile.
  * PATCH /api/user/profile — self-service profile update.
  *
  * Body: { displayName?: string, timezone?: "utc" | "shanghai" }
@@ -40,6 +41,24 @@ const BodySchema = z
       value.realtimeModel !== undefined,
     { message: "Nothing to update" },
   );
+
+export async function GET(): Promise<Response> {
+  const me = await getCurrentUser();
+  if (!me) {
+    return NextResponse.json(
+      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
+      { status: 401 },
+    );
+  }
+  const full = await getUserById(me.id);
+  if (!full) {
+    return NextResponse.json(
+      { ok: false, error: { code: "user_not_found", message: "User no longer exists" } },
+      { status: 404 },
+    );
+  }
+  return NextResponse.json({ ok: true, data: { user: toPublicUser(full) } });
+}
 
 export async function PATCH(req: Request): Promise<Response> {
   const me = await getCurrentUser();

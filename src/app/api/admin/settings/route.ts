@@ -95,8 +95,8 @@ const SiteIconSchema = z
 
 const UpdateSchema = z
   .object({
-    publicUrl: z.string().url().optional(),
-    consoleUrl: z.string().url().optional(),
+    publicUrl: z.union([z.string().url(), z.literal("")]).optional(),
+    consoleUrl: z.union([z.string().url(), z.literal("")]).optional(),
     siteName: z.string().max(120).optional(),
     siteDescription: z.string().max(500).optional(),
     supportContact: z.string().max(500).optional(),

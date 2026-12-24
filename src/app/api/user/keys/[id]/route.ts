@@ -3,13 +3,13 @@
  *
  * Self-service update / delete of the current user's own API key.
  *
- *   PATCH  /api/user/keys/[id]  body: { label?, enabled?, expiresAt? }
+ *   GET    /api/user/keys/[id]
+ *   PATCH  /api/user/keys/[id]  body: { label?, enabled?, expiresAt?, allowedModels? }
  *   DELETE /api/user/keys/[id]
  *
- * The user can ONLY touch their own keys (verified by userId).
- * They CANNOT change quota / allowedModels / quotaType — those are
- * admin-controlled via the user's allocation; only the admin can
- * override them (via /api/admin/keys).
+ * The user can ONLY touch their own keys (verified by userId). A key's
+ * allowedModels may only narrow the owner's own whitelist — the request-time
+ * intersection in checkKeyStatus() makes widening impossible either way.
  */
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -20,7 +20,36 @@ const PatchSchema = z.object({
   label: z.string().min(1).max(64).optional(),
   enabled: z.boolean().optional(),
   expiresAt: z.string().nullable().optional(),
+  allowedModels: z.array(z.string()).optional(),
 });
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  const me = await getCurrentUser();
+  if (!me) {
+    return NextResponse.json(
+      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
+      { status: 401 },
+    );
+  }
+  const { id } = await context.params;
+  const key = await getApiKeyById(id);
+  if (!key) {
+    return NextResponse.json(
+      { ok: false, error: { code: "not_found", message: "API key not found" } },
+      { status: 404 },
+    );
+  }
+  if (key.userId !== me.id) {
+    return NextResponse.json(
+      { ok: false, error: { code: "forbidden", message: "You do not own this API key" } },
+      { status: 403 },
+    );
+  }
+  return NextResponse.json({ ok: true, data: { key } });
+}
 
 export async function PATCH(
   req: Request,

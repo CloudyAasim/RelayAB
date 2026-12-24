@@ -31,6 +31,7 @@ import {
 } from "@/lib/db/assistant";
 import { getAssistantArtifact } from "@/lib/db/assistant-artifacts";
 import { getAssistantUpload } from "@/lib/db/assistant-uploads";
+import { toWireMessages } from "@/lib/assistant/chat";
 import { POST as startUpload } from "@/app/api/assistant/attachments/route";
 import { PUT as putUploadChunk } from "@/app/api/assistant/attachments/[id]/route";
 import { InMemoryCookieStore, getSessionFromStore } from "@/lib/auth/session";
@@ -257,6 +258,37 @@ describe("assistant: sending a file", () => {
     expect(stored?.bytes ? Buffer.from(stored.bytes).equals(PNG) : false).toBe(true);
     // Consumed staging rows do not linger.
     expect(await getAssistantUpload(uploadId, user.id)).toBeNull();
+  });
+
+  it("accepts a text document and inlines its contents into the model input", async () => {
+    const notes = Buffer.from("# Notes\nhello from the document", "utf-8");
+    const res = await chat({
+      message: "总结一下",
+      attachments: [
+        {
+          name: "notes.md",
+          contentType: "text/markdown",
+          data: notes.toString("base64"),
+        },
+      ],
+      ...settings,
+    });
+    expect(await accepted(res)).toBe(true);
+    const threadId = res.headers.get("x-assistant-thread")!;
+    const messages = await listAssistantMessages(threadId);
+    const mine = messages.find((m) => m.role === "user")!;
+    expect(mine.attachments[0]).toMatchObject({
+      kind: "document",
+      contentType: "text/markdown",
+      name: "notes.md",
+    });
+    const artifact = await getAssistantArtifact(mine.attachments[0].id, user.id);
+    expect(Buffer.from(artifact!.bytes!).toString("utf-8")).toContain("hello from the document");
+
+    const wire = await toWireMessages(messages, user.id, "en");
+    const userWire = wire.find((m) => m.role === "user");
+    expect(JSON.stringify(userWire?.content)).toContain("hello from the document");
+    expect(JSON.stringify(userWire?.content)).toContain("notes.md");
   });
 
   it("needs a session", async () => {

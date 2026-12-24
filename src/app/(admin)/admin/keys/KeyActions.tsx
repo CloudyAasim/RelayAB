@@ -10,13 +10,23 @@ import type { ApiKey } from "@/lib/db/types";
 import { assistantKeyLabel } from "@/lib/assistant-key-label";
 import { MoreHorizontal, Power, Trash2, Ban, Pencil } from "lucide-react";
 
+function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const tz = d.getTimezoneOffset() * 60_000;
+  return new Date(d.getTime() - tz).toISOString().slice(0, 16);
+}
+
 export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
   const t = useT();
   const [loading, setLoading] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  // Rename state
+  // Edit state: label, expiry and per-key model narrowing.
   const [renameModal, setRenameModal] = useState(false);
   const [renameValue, setRenameValue] = useState(apiKey.label);
+  const [editExpiresAt, setEditExpiresAt] = useState(toLocalInput(apiKey.expiresAt));
+  const [editModels, setEditModels] = useState(apiKey.allowedModels.join(", "));
   const [renameError, setRenameError] = useState<string | null>(null);
   const [renameLoading, setRenameLoading] = useState(false);
   /**
@@ -202,6 +212,8 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
             className="w-full justify-start"
             onClick={() => {
               setRenameValue(displayLabel);
+              setEditExpiresAt(toLocalInput(apiKey.expiresAt));
+              setEditModels(apiKey.allowedModels.join(", "));
               setRenameError(null);
               setMenuOpen(false);
               setRenameModal(true);
@@ -209,7 +221,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
             disabled={loading}
           >
             <Pencil className="mr-2 h-4 w-4" />
-            {t("admin.keys.action.rename")}
+            {t("common.edit")}
           </Button>
 
           <div className="border-t border-border pt-2">
@@ -232,7 +244,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
       <Modal
         open={renameModal}
         onClose={() => setRenameModal(false)}
-        title={t("admin.keys.rename.title")}
+        title={t("dashboard.keyActions.editTitle")}
       >
         <div className="space-y-3">
           <Input
@@ -245,6 +257,21 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
             error={renameError ?? undefined}
             maxLength={64}
           />
+          <Input
+            label={t("dashboard.createKey.expiresAt")}
+            type="datetime-local"
+            value={editExpiresAt}
+            onChange={(e) => setEditExpiresAt(e.target.value)}
+            disabled={Boolean(apiKey.planId)}
+          />
+          {!apiKey.planId && (
+            <Input
+              label={t("admin.keys.create.allowedModels")}
+              labelHint={t("admin.keys.create.allowedModelsHint")}
+              value={editModels}
+              onChange={(e) => setEditModels(e.target.value)}
+            />
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="outline" onClick={() => setRenameModal(false)}>
               {t("common.cancel")}
@@ -276,7 +303,20 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                   const res = await fetch(`/api/admin/keys/${apiKey.id}`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ label }),
+                    body: JSON.stringify({
+                      label,
+                      expiresAt: editExpiresAt
+                        ? new Date(editExpiresAt).toISOString()
+                        : null,
+                      ...(apiKey.planId
+                        ? {}
+                        : {
+                            allowedModels: editModels
+                              .split(",")
+                              .map((s) => s.trim())
+                              .filter(Boolean),
+                          }),
+                    }),
                   });
                   const json = await res.json();
                   if (!res.ok || !json.ok) {

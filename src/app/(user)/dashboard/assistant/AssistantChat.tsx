@@ -177,7 +177,16 @@ const UPLOADABLE = new Set([
   "audio/ogg",
   "video/mp4",
   "video/webm",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "text/xml",
+  "application/json",
 ]);
+
+function isUploadable(type: string): boolean {
+  return UPLOADABLE.has(type) || type.startsWith("text/");
+}
 
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_UPLOADS = 6;
@@ -1451,7 +1460,7 @@ export function AssistantChat({
 
     for (const file of Array.from(list)) {
       const type = file.type.toLowerCase().trim();
-      if (!UPLOADABLE.has(type)) {
+      if (!isUploadable(type)) {
         refused.push(
           t("assistant.upload.refusedFile", {
             name: file.name,
@@ -2156,7 +2165,7 @@ export function AssistantChat({
               <input
                 type="file"
                 multiple
-                accept="image/*,audio/*,video/mp4,video/webm"
+                accept="image/*,audio/*,video/mp4,video/webm,text/*,application/json,.md,.txt,.csv,.json,.xml,.yaml,.yml"
                 className="sr-only"
                 onChange={(e) => {
                   addFiles(e.target.files);

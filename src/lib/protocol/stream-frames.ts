@@ -390,3 +390,183 @@ export function chatFrameMapper(model?: string): {
     },
   };
 }
+
+/**
+ * Read the pivot's frames and write Anthropic Messages SSE events.
+ *
+ * The translated Anthropic face used to buffer the whole pivot stream and
+ * replay it as one message. This mapper is the streaming counterpart: each
+ * text (or thinking) delta becomes the matching `content_block_delta` event as
+ * soon as the pivot emits it, and the closing frames carry usage and the stop
+ * reason Anthropic clients expect.
+ */
+export function anthropicFrameMapper(model?: string): {
+  map: (line: string) => string | string[] | null;
+  onEnd: () => string | string[] | null;
+} {
+  const id = `msg_${Math.random().toString(36).slice(2, 12)}`;
+  const modelName = model ?? "";
+  const state = {
+    started: false,
+    finished: false,
+    nextIndex: 0,
+    reasoningIndex: null as number | null,
+    textIndex: null as number | null,
+    inputTokens: 0,
+    outputTokens: 0,
+    stopReason: "end_turn",
+  };
+
+  const event = (type: string, data: Record<string, unknown>): string[] => [
+    `event: ${type}`,
+    `data: ${JSON.stringify(data)}`,
+    // sseRewrite appends one newline per returned line; the empty line is
+    // what keeps two events returned from one pivot frame separate frames.
+    "",
+  ];
+
+  const start = (): string[] => {
+    if (state.started) return [];
+    state.started = true;
+    return event("message_start", {
+      type: "message_start",
+      message: {
+        id,
+        type: "message",
+        role: "assistant",
+        model: modelName,
+        content: [],
+        stop_reason: null,
+        stop_sequence: null,
+        usage: { input_tokens: 0, output_tokens: 0 },
+      },
+    });
+  };
+
+  const closeBlocks = (): string[] => {
+    const out: string[] = [];
+    for (const index of [state.reasoningIndex, state.textIndex]) {
+      if (index !== null) {
+        out.push(
+          ...event("content_block_stop", {
+            type: "content_block_stop",
+            index,
+          }),
+        );
+      }
+    }
+    state.reasoningIndex = null;
+    state.textIndex = null;
+    return out;
+  };
+
+  const openReasoning = (): string[] => {
+    if (state.reasoningIndex !== null) return [];
+    const out = closeBlocks();
+    const index = state.nextIndex++;
+    state.reasoningIndex = index;
+    out.push(
+      ...event("content_block_start", {
+        type: "content_block_start",
+        index,
+        content_block: { type: "thinking", thinking: "" },
+      }),
+    );
+    return out;
+  };
+
+  const openText = (): string[] => {
+    if (state.textIndex !== null) return [];
+    const out: string[] = [];
+    if (state.reasoningIndex !== null) {
+      const index = state.reasoningIndex;
+      out.push(
+        ...event("content_block_stop", {
+          type: "content_block_stop",
+          index,
+        }),
+      );
+      state.reasoningIndex = null;
+    }
+    const index = state.nextIndex++;
+    state.textIndex = index;
+    out.push(
+      ...event("content_block_start", {
+        type: "content_block_start",
+        index,
+        content_block: { type: "text", text: "" },
+      }),
+    );
+    return out;
+  };
+
+  const closing = (): string[] => {
+    if (state.finished) return [];
+    state.finished = true;
+    const out = [...start(), ...closeBlocks()];
+    out.push(
+      ...event("message_delta", {
+        type: "message_delta",
+        delta: { stop_reason: state.stopReason, stop_sequence: null },
+        usage: { output_tokens: state.outputTokens },
+      }),
+    );
+    out.push(...event("message_stop", { type: "message_stop" }));
+    return out;
+  };
+
+  return {
+    map(line: string): string | string[] | null {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) return null;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === "[DONE]") return null;
+
+      let parsed: Record<string, unknown>;
+      try {
+        parsed = JSON.parse(payload) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+
+      const type = typeof parsed.type === "string" ? parsed.type : "";
+      if (type === "response.output_text.delta" && typeof parsed.delta === "string") {
+        const out = [...start(), ...openText()];
+        out.push(
+          ...event("content_block_delta", {
+            type: "content_block_delta",
+            index: state.textIndex!,
+            delta: { type: "text_delta", text: parsed.delta },
+          }),
+        );
+        return out;
+      }
+      if (type === "response.reasoning_text.delta" && typeof parsed.delta === "string") {
+        const out = [...start(), ...openReasoning()];
+        out.push(
+          ...event("content_block_delta", {
+            type: "content_block_delta",
+            index: state.reasoningIndex!,
+            delta: { type: "thinking_delta", thinking: parsed.delta },
+          }),
+        );
+        return out;
+      }
+      if (type === "response.completed") {
+        const response = asRecord(parsed.response);
+        const usage = asRecord(response?.usage);
+        if (usage) {
+          state.inputTokens = num(usage.input_tokens) ?? state.inputTokens;
+          state.outputTokens = num(usage.output_tokens) ?? state.outputTokens;
+        }
+        if (response?.status === "incomplete") state.stopReason = "max_tokens";
+        return closing();
+      }
+      return null;
+    },
+
+    onEnd(): string[] {
+      return closing();
+    },
+  };
+}

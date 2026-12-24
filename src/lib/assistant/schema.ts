@@ -247,7 +247,7 @@ export type ToolCall = z.infer<typeof ToolCallSchema>;
  */
 export const MessageAttachmentSchema = z.object({
   id: z.string().min(1),
-  kind: z.enum(["image", "audio", "video"]),
+  kind: z.enum(["image", "audio", "video", "document"]),
   contentType: z.string(),
   url: z.string(),
   bytes: z.number().nullable(),

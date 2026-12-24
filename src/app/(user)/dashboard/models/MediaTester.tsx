@@ -119,6 +119,7 @@ interface Props {
 type Outcome =
   | { kind: "image"; urls: string[]; images: string[]; ms: number }
   | { kind: "audio"; url: string; contentType: string; ms: number }
+  | { kind: "music"; payload: unknown; urls: string[]; ms: number }
   | { kind: "video"; payload: unknown; urls: string[]; ms: number }
   | { kind: "text"; text: string; ms: number }
   | { kind: "error"; status: number; body: string; ms: number };
@@ -147,7 +148,7 @@ const MEDIA_PATHS: Record<string, string> = {
   "video.generate": "/v1/videos/generations",
   "audio.tts": "/v1/audio/speech",
   "audio.stt": "/v1/audio/transcriptions",
-  "music.generate": "/v1/music/generations",
+  "music.generate": "/v1/audio/music",
 };
 
 const DEFAULT_TTS_VOICE = "female-shaonv";
@@ -449,7 +450,9 @@ export function MediaTester({
                   duration: Number(duration) || DEFAULT_VIDEO_DURATION,
                   ...(ratio ? { ratio } : {}),
                 }
-              : {}),
+              : capability === "music.generate" && duration.trim()
+                ? { duration: Number(duration) }
+                : {}),
             ...(voice ? { voice } : {}),
             ...(capability === "audio.tts" && speedValue !== undefined ? { speed: speedValue } : {}),
             ...(Object.keys(extra).length > 0 ? { extra } : {}),
@@ -496,6 +499,21 @@ export function MediaTester({
           signal: controller.signal,
         });
         record = { method: "POST", url: `${base}/v1/videos/generations`, headers: auth, body };
+      } else if (capability === "music.generate") {
+        const body = {
+          model,
+          prompt,
+          n: 1,
+          ...(duration.trim() ? { duration: Number(duration) } : {}),
+          ...extra,
+        };
+        res = await fetch(`${base}/v1/audio/music`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${relayKey.trim()}` },
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+        record = { method: "POST", url: `${base}/v1/audio/music`, headers: auth, body };
       } else if (capability === "audio.tts") {
         const body = {
           model,
@@ -592,6 +610,8 @@ export function MediaTester({
         setOutcome({ kind: "image", urls: result.urls, images: result.images, ms });
       } else if (capability === "audio.stt") {
         setOutcome({ kind: "text", text: result.text || JSON.stringify(json), ms });
+      } else if (capability === "music.generate") {
+        setOutcome({ kind: "music", payload: json, urls: result.urls, ms });
       } else {
         setOutcome({ kind: "video", payload: json, urls: result.urls, ms });
       }
@@ -724,7 +744,7 @@ export function MediaTester({
               placeholder="1024x1024"
             />
           )}
-          {capability === "video.generate" && (
+          {(capability === "video.generate" || capability === "music.generate") && (
             <Input
               label={labels.duration}
               hint={labels.durationHint}
@@ -991,6 +1011,30 @@ export function MediaTester({
 
             {outcome.kind === "text" && (
               <p className="whitespace-pre-wrap break-words">{outcome.text || labels.empty}</p>
+            )}
+
+            {outcome.kind === "music" && (
+              <>
+                {outcome.urls.length > 0 ? (
+                  <div className="space-y-2">
+                    {outcome.urls.map((u, i) => (
+                      <div key={u} className="space-y-1">
+                        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                        <audio controls src={u} className="w-full" />
+                        <ArtifactDownload
+                          src={u}
+                          filename={downloadFileName(u, i, "mp3")}
+                          label={labels.download}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <pre className="overflow-x-auto whitespace-pre-wrap break-words text-xs">
+                    {JSON.stringify(outcome.payload, null, 2)?.slice(0, 2000) ?? labels.empty}
+                  </pre>
+                )}
+              </>
             )}
 
             {outcome.kind === "video" && (

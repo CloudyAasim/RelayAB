@@ -30,7 +30,9 @@ export async function GET(req: Request): Promise<Response> {
   const enabledOnly = url.searchParams.get("enabledOnly") === "true";
 
   const keys = userId
-    ? (await listApiKeysByUser(userId, { excludePlanKeys: true })).keys
+    ? (await listApiKeysByUser(userId, { excludePlanKeys: true })).keys.filter(
+        (key) => !enabledOnly || key.enabled,
+      )
     : await listAllApiKeys({ enabledOnly, excludePlanKeys: true });
 
   return NextResponse.json({ ok: true, data: { keys } });

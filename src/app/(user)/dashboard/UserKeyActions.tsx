@@ -31,6 +31,7 @@ export function UserKeyActions({
   const [label, setLabel] = useState(apiKey.label);
   const [enabled, setEnabled] = useState(Boolean(apiKey.enabled));
   const [expiresAt, setExpiresAt] = useState(toLocalInput(apiKey.expiresAt));
+  const [allowedModels, setAllowedModels] = useState(apiKey.allowedModels.join(", "));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +39,7 @@ export function UserKeyActions({
     setLabel(apiKey.label);
     setEnabled(Boolean(apiKey.enabled));
     setExpiresAt(toLocalInput(apiKey.expiresAt));
+    setAllowedModels(apiKey.allowedModels.join(", "));
     setError(null);
   }
 
@@ -53,6 +55,14 @@ export function UserKeyActions({
           label,
           enabled,
           expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+          ...(apiKey.planId
+            ? {}
+            : {
+                allowedModels: allowedModels
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean),
+              }),
         }),
       });
       const data = await res.json();
@@ -223,6 +233,14 @@ export function UserKeyActions({
             onChange={(e) => setExpiresAt(e.target.value)}
             hint={apiKey.expiresAt ? `${t("common.current")}: ${formatDate(apiKey.expiresAt, timeZone)}` : undefined}
           />
+          {!apiKey.planId && (
+            <Input
+              label={t("admin.keys.create.allowedModels")}
+              labelHint={t("admin.keys.create.allowedModelsHint")}
+              value={allowedModels}
+              onChange={(e) => setAllowedModels(e.target.value)}
+            />
+          )}
           <label
             htmlFor="api-key-enabled"
             className="flex items-center gap-2 text-sm text-foreground"

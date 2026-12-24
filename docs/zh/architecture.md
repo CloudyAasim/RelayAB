@@ -158,7 +158,7 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 | `/api/auth/change-password` | POST | 用户自助修改密码（需原密码 + 两次新密码） |
 | `/api/config` | GET | 公共运行时信息（公网 URL、OpenAI/Anthropic 兼容端点） |
 | `/api/user/keys` | GET / POST | 普通用户列出 / 创建自己的 Key（额度继承自分配） |
-| `/api/user/keys/[id]` | PATCH / DELETE | 普通用户改名 / 启用停用 / 删除自己的 Key |
+| `/api/user/keys/[id]` | GET / PATCH / DELETE | 普通用户查看 / 改配置 / 启停 / 删除自己的 Key |
 | `/api/admin/users` | GET / POST | 用户列表 / 创建（含每用户额度分配） |
 | `/api/admin/users/[id]` | GET / PATCH / DELETE | 用户详情 / 编辑 / 删除 |
 | `/api/admin/users/[id]/reset-password` | POST | 重置密码 |

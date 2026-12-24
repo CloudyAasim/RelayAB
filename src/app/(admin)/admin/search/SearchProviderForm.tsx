@@ -203,9 +203,10 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
         creditsPerCall: parsedCredits,
       };
       if (parsedPriority !== undefined) payload.priority = parsedPriority;
-      // A blank client name means "keep the one this row already has" — a
-      // service that cannot be named is still the deployment's service.
-      if (serviceId.trim()) payload.serviceId = serviceId.trim();
+      // A blank client name resets it to the slug derived from the service
+      // name, so an explicit custom id can be removed again.
+      if (editing) payload.serviceId = serviceId.trim();
+      else if (serviceId.trim()) payload.serviceId = serviceId.trim();
       if (hasSpec) {
         payload.spec = JSON.parse(specText);
       }
@@ -278,6 +279,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
 
       <Input
         label={t("admin.searchProviders.serviceId")}
+        labelHint={t("admin.searchProviders.serviceIdHint")}
         value={serviceId}
         onChange={(e) => setServiceId(e.target.value)}
         placeholder="searxng"

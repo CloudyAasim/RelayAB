@@ -139,6 +139,9 @@ export function anthropicToResponsesRequest(req: Record<string, unknown>): Recor
   }
 
   if (typeof req.max_tokens === "number") out.max_output_tokens = req.max_tokens;
+  // Without this the pivot asks the upstream for a buffered answer, and a
+  // client that asked for SSE gets JSON (or a parse error on an SSE body).
+  if (req.stream === true) out.stream = true;
   if (typeof req.temperature === "number") out.temperature = req.temperature;
   if (typeof req.top_p === "number") out.top_p = req.top_p;
   if (typeof req.stop_sequences === "string") out.stop = req.stop_sequences;

@@ -253,10 +253,10 @@ and encrypted exactly like any other upstream key.
 - [ ] Per-key usage detail renders
 
 ### 6.6 Security
-- [ ] Unauthenticated `GET /api/admin/users` → 401
+- [ ] Unauthenticated `GET /api/admin/users` → 403 `forbidden`
 - [ ] Disabled key → 403 `key_disabled`
 - [ ] Expired key → 403 `key_expired`
-- [ ] Exhausted quota → 403 `quota_exceeded_credits`
+- [ ] Exhausted quota → 429 `quota_exceeded_credits`
 - [ ] The database file exists and is outside the release directory: `ls -l /var/lib/relayab/relayab.db`
 - [ ] The file is not world-readable: `chmod 600 /var/lib/relayab/relayab.db`
 - [ ] `sqlite3 /var/lib/relayab/relayab.db "SELECT password_hash FROM users LIMIT 1;"` shows a bcrypt hash

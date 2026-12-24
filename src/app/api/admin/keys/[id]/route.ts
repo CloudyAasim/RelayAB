@@ -1,7 +1,8 @@
 /**
  * app/api/admin/keys/[id]/route.ts
  *
- * PATCH  /api/admin/keys/[id]  body: { label?, quotaType?, quotaLimit?, expiresAt?, allowedModels?, enabled? }
+ * GET    /api/admin/keys/[id]
+ * PATCH  /api/admin/keys/[id]  body: { label?, expiresAt?, allowedModels?, enabled? }
  * DELETE /api/admin/keys/[id]
  */
 import { NextResponse } from "next/server";
@@ -11,12 +12,32 @@ import { getCurrentUser } from "@/lib/auth/session";
 
 const PatchSchema = z.object({
   label: z.string().optional(),
-  quotaType: z.enum(["credits", "tokens"]).optional(),
-  quotaLimit: z.number().int().nonnegative().optional(),
   expiresAt: z.string().nullable().optional(),
   allowedModels: z.array(z.string()).optional(),
   enabled: z.boolean().optional(),
-});
+}).strict();
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  const me = await getCurrentUser();
+  if (!me || me.role !== "admin") {
+    return NextResponse.json(
+      { ok: false, error: { code: "forbidden", message: "Admin required" } },
+      { status: 403 },
+    );
+  }
+  const { id } = await context.params;
+  const key = await getApiKeyById(id);
+  if (!key) {
+    return NextResponse.json(
+      { ok: false, error: { code: "not_found", message: "API key not found" } },
+      { status: 404 },
+    );
+  }
+  return NextResponse.json({ ok: true, data: { key } });
+}
 
 export async function PATCH(
   req: Request,
@@ -102,6 +123,3 @@ export async function DELETE(
   }
   return NextResponse.json({ ok: true, data: { deletedKeyId: id } });
 }
-
-// Suppress unused-import warning when GET isn't defined here
-void getApiKeyById;

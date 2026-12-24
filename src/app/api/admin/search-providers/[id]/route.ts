@@ -50,7 +50,7 @@ const PatchSchema = z
     /** The row's own search spec. `null` returns the row to its template. */
     spec: z.unknown().optional(),
     /** The name clients use to ask for this service. */
-    serviceId: z.string().trim().min(1).max(64).optional(),
+    serviceId: z.string().trim().max(64).optional(),
   })
   .strict();
 

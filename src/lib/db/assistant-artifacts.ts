@@ -17,7 +17,7 @@
 import { generateId } from "../crypto/hashing";
 import { getOne, run } from "./sqlite";
 
-export type ArtifactKind = "image" | "audio" | "video";
+export type ArtifactKind = "image" | "audio" | "video" | "document";
 
 export interface AssistantArtifact {
   id: string;

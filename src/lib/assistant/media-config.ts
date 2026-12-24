@@ -25,6 +25,8 @@ export const ASSISTANT_MEDIA_CAPABILITIES = [
   "video.generate",
   "audio.tts",
   "audio.stt",
+  "audio.translate",
+  "music.generate",
 ] as const;
 
 export const AssistantMediaModelSchema = z.object({

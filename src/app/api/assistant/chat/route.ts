@@ -50,7 +50,7 @@ import { translate, type Locale } from "@/lib/i18n/dict";
 import { getSettings } from "@/lib/db/settings";
 import { saveAssistantArtifact, artifactRef } from "@/lib/db/assistant-artifacts";
 import {
-  ATTACHMENT_KINDS,
+  attachmentKindOf,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
   type AttachmentKind,
@@ -179,7 +179,7 @@ async function readAttachments(
     const row = (raw ?? {}) as Record<string, unknown>;
     const contentType = typeof row.contentType === "string" ? row.contentType.toLowerCase().trim() : "";
     const name = typeof row.name === "string" && row.name.trim() ? row.name.trim().slice(0, 200) : "upload";
-    const kind = ATTACHMENT_KINDS[contentType];
+    const kind = attachmentKindOf(contentType);
     if (!kind) {
       return {
         error: badRequest(
@@ -201,7 +201,7 @@ async function readAttachments(
           ),
         };
       }
-      const stagedKind = ATTACHMENT_KINDS[staged.upload.contentType];
+      const stagedKind = attachmentKindOf(staged.upload.contentType);
       if (!stagedKind) {
         return {
           error: badRequest(

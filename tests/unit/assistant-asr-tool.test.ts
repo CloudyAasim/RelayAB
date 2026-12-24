@@ -60,9 +60,9 @@ describe("the assistant can read an audio file it was given", () => {
   it("and it goes through the same engine and the same slot as the public route", () => {
     // One spec resolves this identically whichever door it came through, which
     // is the whole reason the public route and the assistant agree.
-    expect(TOOLS).toMatch(/capability: "audio\.stt"/);
+    expect(TOOLS).toMatch(/audioToText\(args, ctx, "audio\.stt"\)/);
     expect(TOOLS).toMatch(/image: resolved\.dataUrl/);
-    expect(TOOLS).toMatch(/extra: \{ audio: resolved\.dataUrl, filename: resolved\.name/);
+    expect(TOOLS).toMatch(/audio: resolved\.dataUrl,\s*filename: resolved\.name/);
   });
 
   it("and a missing model is answered from this deployment, not from upstream", () => {

@@ -159,8 +159,8 @@ Authorization: Bearer sk-relay-xxxxxxxxxxxxxxxxxxxxxxxxxxxx
 | 403 | `key_disabled` | Key 已禁用 |
 | 403 | `key_force_disabled` | Key 被管理员强制禁用 |
 | 403 | `key_expired` | Key 已过期 |
-| 403 | `quota_exceeded_credits` | 积分不足 |
-| 403 | `quota_exceeded_tokens` | Token 额度不足 |
+| 429 | `quota_exceeded_credits` | 积分不足 |
+| 429 | `quota_exceeded_tokens` | Token 额度不足 |
 | 403 | `model_not_allowed` | 该 Key 不允许此模型 |
 | 400 | `model_not_mapped` | 没有任何 Provider 支持此模型 |
 | 400 | `missing_model` | 请求体中没有 `model` 字段 |

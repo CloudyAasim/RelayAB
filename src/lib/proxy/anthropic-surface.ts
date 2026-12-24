@@ -35,7 +35,8 @@ import {
   anthropicToResponsesRequest,
   responsesToAnthropicResponse,
 } from "../protocol/anthropic";
-import { readStreamFacts } from "../protocol/stream-frames";
+import { anthropicFrameMapper } from "../protocol/stream-frames";
+import { sseRewrite } from "./stream-tap";
 
 export async function proxyAnthropicSurface(args: {
   req: AnthropicRequest;
@@ -132,81 +133,25 @@ export async function proxyAnthropicSurface(args: {
   if (!viaPivot.ok) return viaPivot;
 
   if (viaPivot.body) {
-    // A streamed answer: the pivot's frames are read to the end and the answer
-    // is handed over whole. The client does get a stream — the route replays
-    // the message as Anthropic's events — but not an incremental one. Turning
-    // the pivot's frames into Anthropic's events as they arrive is what this
-    // mode still owes.
-    const answer = await readPivotStream(viaPivot.body);
-    return { ok: true, status: 200, data: responsesToAnthropicResponse(answer, req) };
+    // A streamed answer: the pivot's frames are translated into Anthropic's
+    // own event stream as they arrive, so a client sees text incrementally
+    // rather than waiting for the upstream to finish.
+    const mapper = anthropicFrameMapper(model);
+    return {
+      ok: true,
+      status: 200,
+      body: sseRewrite(viaPivot.body, {
+        map: mapper.map,
+        onEnd: mapper.onEnd,
+        signal,
+      }),
+      contentType: "text/event-stream; charset=utf-8",
+    };
   }
 
   return {
     ok: true,
     status: 200,
     data: responsesToAnthropicResponse(viaPivot.data, req),
-  };
-}
-
-/**
- * Read the pivot's frames to the end and assemble the answer they carried.
- *
- * The frames are the pivot's own — `response.output_text.delta` and
- * `response.completed` — so the reader is the same one the rest of the
- * gateway uses to read a stream of any dialect.
- */
-async function readPivotStream(body: ReadableStream<Uint8Array>): Promise<Record<string, unknown>> {
-  const reader = body.getReader();
-  const decoder = new TextDecoder();
-  let pending = "";
-  let text = "";
-  let id: string | undefined;
-  let model: string | undefined;
-  let inputTokens = 0;
-  let outputTokens = 0;
-
-  for (;;) {
-    const next = await reader.read();
-    if (next.done) break;
-    pending += decoder.decode(next.value, { stream: true });
-    let newline = pending.indexOf("\n");
-    while (newline !== -1) {
-      const line = pending.slice(0, newline);
-      pending = pending.slice(newline + 1);
-      newline = pending.indexOf("\n");
-      if (!line.startsWith("data:")) continue;
-      const payload = line.slice(5).trim();
-      if (!payload || payload === "[DONE]") continue;
-      try {
-        const facts = readStreamFacts(JSON.parse(payload));
-        if (facts.text) text += facts.text;
-        if (facts.inputTokens !== undefined) inputTokens = facts.inputTokens;
-        if (facts.outputTokens !== undefined) outputTokens = facts.outputTokens;
-        if (facts.id) id = facts.id;
-        if (facts.model) model = facts.model;
-      } catch {
-        // A partial or non-JSON frame: nothing to add.
-      }
-    }
-  }
-
-  return {
-    id,
-    model,
-    output: text
-      ? [
-          {
-            type: "message",
-            role: "assistant",
-            content: [{ type: "output_text", text }],
-          },
-        ]
-      : [],
-    output_text: text,
-    usage: {
-      input_tokens: inputTokens,
-      output_tokens: outputTokens,
-      total_tokens: inputTokens + outputTokens,
-    },
   };
 }

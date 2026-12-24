@@ -469,23 +469,31 @@ export async function updateSearchProvider(
   /**
    * The client-visible name.
    *
-   * A blank one is not a request to erase it: the row keeps the name it has,
-   * because a service that cannot be named is still the deployment's service.
+   * Explicitly blank means "derive it from the current name/kind again"; a
+   * service always needs a name clients can ask for, so this resets it rather
+   * than storing an empty one (which no client could select).
    */
-  if (patch.serviceId !== undefined && patch.serviceId.trim()) {
+  if (patch.serviceId !== undefined) {
     const wanted = patch.serviceId.trim();
-    if (!SERVICE_ID_PATTERN.test(wanted)) {
-      throw new SearchProviderValidationError([
-        "service id 只能包含字母、数字、点、下划线和短横线，且必须以字母或数字开头",
-      ]);
+    if (wanted) {
+      if (!SERVICE_ID_PATTERN.test(wanted)) {
+        throw new SearchProviderValidationError([
+          "service id 只能包含字母、数字、点、下划线和短横线，且必须以字母或数字开头",
+        ]);
+      }
+      const clash = (await listSearchProviders()).some(
+        (row) => row.serviceId === wanted && row.id !== id,
+      );
+      if (clash) {
+        throw new SearchProviderValidationError([`service id "${wanted}" 已经被别的搜索服务用了`]);
+      }
+      merged.serviceId = wanted;
+    } else {
+      const taken = (await listSearchProviders())
+        .filter((row) => row.id !== id)
+        .map((row) => row.serviceId);
+      merged.serviceId = uniqueServiceIdAmong(slugifyServiceId(name, kind), taken);
     }
-    const clash = (await listSearchProviders()).some(
-      (row) => row.serviceId === wanted && row.id !== id,
-    );
-    if (clash) {
-      throw new SearchProviderValidationError([`service id "${wanted}" 已经被别的搜索服务用了`]);
-    }
-    merged.serviceId = wanted;
   }
 
   run(

@@ -43,8 +43,9 @@ export async function GET(req: Request): Promise<Response> {
   const url = new URL(req.url);
   const limit = Math.max(1, Math.min(Number(url.searchParams.get("limit") ?? "50"), 200));
   const cursor = url.searchParams.get("cursor") ?? undefined;
+  const q = url.searchParams.get("q") ?? undefined;
 
-  const { users, nextCursor } = await listUsers({ limit, cursor });
+  const { users, nextCursor } = await listUsers({ limit, cursor, q });
   return NextResponse.json({
     ok: true,
     data: { users: users.map(toPublicUser), nextCursor },

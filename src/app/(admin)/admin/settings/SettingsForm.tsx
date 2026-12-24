@@ -38,7 +38,9 @@ export function SettingsForm({
         headers: { "Content-Type": "application/json" },
         // Sending only this field keeps the two URL forms independent — saving
         // one must not rewrite the other from whatever this form is holding.
-        body: JSON.stringify({ [field]: url || undefined }),
+        // An empty string is explicit: clear the stored override so the
+        // environment (or the default) can take over again.
+        body: JSON.stringify({ [field]: url.trim() }),
       });
 
       const text = await res.text();

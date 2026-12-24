@@ -44,9 +44,12 @@ import { listUsers, getUserById } from "../db/users";
 import { getAssistantCredential } from "../db/assistant-keys";
 import {
   getApiKeyByPlaintext,
+  listAllApiKeyIdsForUsage,
   listApiKeysByUser,
   listApiKeyIdsForUsage,
 } from "../db/keys";
+import { loadUsageReportCached } from "../usage/load";
+import { resolveRange } from "../usage/report";
 import { aggregateByKeyMany, listRecentUsage } from "../db/usage";
 import {
   createAssistantAction,
@@ -596,6 +599,40 @@ function userTools(t: (key: string) => string): AssistantToolDef[] {
             type: "string",
             description: t("transcribe_audio.language"),
           },
+        },
+        required: ["audio"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "generate_music",
+      description: t("generate_music"),
+      parameters: {
+        type: "object",
+        properties: {
+          model: { type: "string", description: t("generate_music.model") },
+          prompt: { type: "string", description: t("generate_music.prompt") },
+          duration: { type: "number", description: t("generate_music.duration") },
+        },
+        required: ["model", "prompt"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "translate_audio",
+      description: t("translate_audio"),
+      parameters: {
+        type: "object",
+        properties: {
+          model: { type: "string", description: t("translate_audio.model") },
+          audio: { type: "string", description: t("translate_audio.audio") },
+          prompt: { type: "string", description: t("translate_audio.prompt") },
         },
         required: ["audio"],
         additionalProperties: false,
@@ -1385,6 +1422,32 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
   {
     type: "function",
     function: {
+      name: "get_site_usage",
+      description: t("get_site_usage"),
+      parameters: {
+        type: "object",
+        properties: {
+          range: {
+            type: "string",
+            enum: ["today", "7d", "30d", "90d", "all"],
+            description: t("get_site_usage.range"),
+          },
+          userId: {
+            type: "string",
+            description: t("get_site_usage.userId"),
+          },
+          limit: {
+            type: "integer",
+            description: t("get_site_usage.limit"),
+          },
+        },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "list_users",
       description: t("list_users"),
       parameters: { type: "object", properties: {}, additionalProperties: false },
@@ -1524,6 +1587,10 @@ export async function executeTool(
       return mediaGenerate(args, ctx, "speech");
     case "transcribe_audio":
       return transcribeAudio(args, ctx);
+    case "translate_audio":
+      return translateAudio(args, ctx);
+    case "generate_music":
+      return mediaGenerate(args, ctx, "music");
     case "generate_video":
       return mediaGenerate(args, ctx, "video");
 
@@ -1606,6 +1673,9 @@ export async function executeTool(
     case "propose_search_provider_update":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return proposeSearchProviderUpdate(args, ctx);
+    case "get_site_usage":
+      if (!isAdmin) return fail(ctx, "adminOnly");
+      return getSiteUsage(args, ctx);
     case "list_users":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return listUsersTool();
@@ -1877,7 +1947,18 @@ function artifactsFromItems(
   return items.map((item) =>
     item.kind === "url"
       ? { kind, contentType: "application/octet-stream", url: item.value }
-      : { kind, contentType: kind === "audio" ? "audio/mpeg" : "image/png", base64: item.value },
+      : {
+          kind,
+          contentType:
+            kind === "audio"
+              ? "audio/mpeg"
+              : kind === "video"
+                ? "video/mp4"
+                : kind === "document"
+                  ? "text/plain"
+                  : "image/png",
+          base64: item.value,
+        },
   );
 }
 
@@ -2139,32 +2220,40 @@ async function resolveReferenceAudioRefusal(
  * the gateway already had an `audio.stt` spec configured and the file was
  * sitting in the message it was reading.
  */
-async function transcribeAudio(
+async function audioToText(
   args: Record<string, unknown>,
   ctx: ToolContext,
+  capability: "audio.stt" | "audio.translate",
 ): Promise<ToolResult> {
+  const isTranslate = capability === "audio.translate";
+  const noModelKey = isTranslate ? "noTranslateModel" : "noSttModel";
+  const modelRequiredKey = isTranslate ? "translateModelRequired" : "sttModelRequired";
   if (!ctx.relayKey && !ctx.account && !ctx.assistantMedia?.length) {
     return fail(ctx, "noCredential");
   }
   const assistantProviders = ctx.assistantMedia?.length ? ctx.assistantMedia : null;
   const sttNames = assistantProviders
     ? assistantMediaProviderList(assistantProviders)
-        .filter((m) => m.capability === "audio.stt")
+        .filter((m) => m.capability === capability)
         .map((m) => m.name)
     : [];
+  const language =
+    !isTranslate && typeof args.language === "string" ? args.language.trim() : "";
+  const prompt =
+    isTranslate && typeof args.prompt === "string" ? args.prompt.trim() : "";
   const model = z.string().min(1).safeParse(args.model);
   if (!model.success) {
     if (assistantProviders) {
-      if (sttNames.length === 0) return fail(ctx, "noSttModel");
-      return fail(ctx, "sttModelRequired", { models: sttNames.join("、") });
+      if (sttNames.length === 0) return fail(ctx, noModelKey);
+      return fail(ctx, modelRequiredKey, { models: sttNames.join("、") });
     }
     // A missing model is a question with an answer in this deployment, not
     // something to send upstream and read a 400 about.
-    const stt = await listSttModels();
+    const stt = await listSttModels(capability);
     if (stt.length === 0) {
-      return fail(ctx, "noSttModel");
+      return fail(ctx, noModelKey);
     }
-    return fail(ctx, "sttModelRequired", { models: stt.join("、") });
+    return fail(ctx, modelRequiredKey, { models: stt.join("、") });
   }
 
   const resolved = await resolveReferenceAudioRefusal(
@@ -2175,10 +2264,9 @@ async function transcribeAudio(
 
   if (assistantProviders) {
     const target = resolveAssistantMediaTarget(assistantProviders, model.data);
-    if (!target || target.model.capability !== "audio.stt") {
-      return fail(ctx, "sttModelRequired", { models: sttNames.join("、") || "—" });
+    if (!target || target.model.capability !== capability) {
+      return fail(ctx, modelRequiredKey, { models: sttNames.join("、") || "—" });
     }
-    const language = typeof args.language === "string" ? args.language.trim() : "";
     const started = Date.now();
     const extraMeta = {
       provider: target.provider.name,
@@ -2204,6 +2292,8 @@ async function transcribeAudio(
         dataUrl: resolved.dataUrl,
         filename: resolved.name,
         language,
+        ...(prompt ? { prompt } : {}),
+        endpoint: isTranslate ? "/v1/audio/translations" : "/v1/audio/transcriptions",
         started,
         extra: extraMeta,
       });
@@ -2211,7 +2301,7 @@ async function transcribeAudio(
     if (target.provider.authMode === "account") {
       if (!ctx.account) return fail(ctx, "noCredential");
       const outcome = await executeMediaRequest({
-        capability: "audio.stt",
+        capability,
         input: {
           model: target.model.upstreamId,
           image: resolved.dataUrl,
@@ -2219,6 +2309,7 @@ async function transcribeAudio(
             audio: resolved.dataUrl,
             filename: resolved.name,
             ...(language ? { language } : {}),
+            ...(prompt ? { prompt } : {}),
           },
         },
         apiKey: ctx.account.apiKey,
@@ -2251,7 +2342,7 @@ async function transcribeAudio(
 
     const outcome = await runAssistantMediaRequest({
       target,
-      capability: "audio.stt",
+      capability,
       input: {
         model: target.model.upstreamId,
         image: resolved.dataUrl,
@@ -2259,6 +2350,7 @@ async function transcribeAudio(
           audio: resolved.dataUrl,
           filename: resolved.name,
           ...(language ? { language } : {}),
+          ...(prompt ? { prompt } : {}),
         },
       },
       signal: mediaCallSignal(ctx),
@@ -2298,17 +2390,21 @@ async function transcribeAudio(
     return fail(ctx, "noCredential");
   }
 
-  const language = typeof args.language === "string" ? args.language.trim() : "";
   const started = Date.now();
   const outcome = await executeMediaRequest({
-    capability: "audio.stt",
+    capability,
     input: {
       model: model.data,
       // The same slot and the same data URL the public
       // `/v1/audio/transcriptions` route uses, so a spec resolves this the same
       // way whichever door the request came through.
       image: resolved.dataUrl,
-      extra: { audio: resolved.dataUrl, filename: resolved.name, ...(language ? { language } : {}) },
+      extra: {
+        audio: resolved.dataUrl,
+        filename: resolved.name,
+        ...(language ? { language } : {}),
+        ...(prompt ? { prompt } : {}),
+      },
     },
     apiKey: ctx.account.apiKey,
     user: ctx.account.user,
@@ -2341,13 +2437,30 @@ async function transcribeAudio(
   });
 }
 
-/** The speech-to-text models this deployment can actually reach. */
-async function listSttModels(): Promise<string[]> {
+
+/** Speech-to-text entry point. */
+async function transcribeAudio(
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  return audioToText(args, ctx, "audio.stt");
+}
+
+/** Speech translation entry point (output in the target language). */
+async function translateAudio(
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  return audioToText(args, ctx, "audio.translate");
+}
+
+/** The speech models this deployment can actually reach. */
+async function listSttModels(capability: "audio.stt" | "audio.translate"): Promise<string[]> {
   const rows = await listMediaProviders();
   const ids = new Set<string>();
   for (const p of rows) {
     for (const spec of p.specs ?? []) {
-      if (spec.capability === "audio.stt") {
+      if (spec.capability === capability) {
         for (const m of spec.models ?? []) ids.add(m);
       }
     }
@@ -2359,7 +2472,7 @@ async function listSttModels(): Promise<string[]> {
 async function accountMediaResult(args: {
   ctx: ToolContext;
   capability: MediaCapability;
-  kind: "image" | "speech" | "video";
+  kind: "image" | "speech" | "video" | "music";
   model: string;
   prompt: string;
   speed?: number;
@@ -2399,7 +2512,7 @@ async function accountMediaResult(args: {
     }
     const items = await resultItems(outcome.value.result);
     const artifactKind: ArtifactKind =
-      kind === "image" ? "image" : kind === "speech" ? "audio" : "video";
+      kind === "image" ? "image" : kind === "speech" || kind === "music" ? "audio" : "video";
     return {
       ...ok({
         ok: true,
@@ -2425,7 +2538,7 @@ async function gatewayKeyMediaResult(args: {
   relayKey: string;
   path: string;
   capability: MediaCapability;
-  kind: "image" | "speech" | "video";
+  kind: "image" | "speech" | "video" | "music";
   payload: Record<string, unknown>;
   started: number;
   via: string;
@@ -2523,6 +2636,25 @@ async function gatewayKeyMediaResult(args: {
       };
     }
     const data = (json as { data?: Array<Record<string, unknown>> })?.data ?? [];
+    if (kind === "music") {
+      const items = data.map((d) =>
+        typeof d?.url === "string" && d.url
+          ? { kind: "url", value: d.url }
+          : { kind: "base64", value: typeof d?.b64_json === "string" ? d.b64_json : "" },
+      );
+      return {
+        ...ok({
+          ok: true,
+          via,
+          ...extra,
+          httpStatus: res.status,
+          latencyMs,
+          itemCount: items.length,
+          note: ARTIFACT_NOTE,
+        }),
+        artifacts: artifactsFromItems(items, "audio"),
+      };
+    }
     return {
       ...ok({ ok: true, via, ...extra, httpStatus: res.status, latencyMs, itemCount: data.length }),
       artifacts: artifactsFromItems(
@@ -2585,17 +2717,20 @@ async function gatewayKeyTranscribe(args: {
   dataUrl: string;
   filename: string;
   language: string;
+  prompt?: string;
+  endpoint?: string;
   started: number;
   extra?: Record<string, unknown>;
 }): Promise<ToolResult> {
-  const { ctx, relayKey, model, dataUrl, filename, language, started, extra } = args;
+  const { ctx, relayKey, model, dataUrl, filename, language, prompt, endpoint, started, extra } = args;
   try {
     const decoded = dataUrlToBlob(dataUrl);
     const form = new FormData();
     form.set("model", model);
     form.set("file", decoded.blob, filename || decoded.filename);
     if (language) form.set("language", language);
-    const res = await fetch(`${gatewayBase(ctx)}/v1/audio/transcriptions`, {
+    if (prompt) form.set("prompt", prompt);
+    const res = await fetch(`${gatewayBase(ctx)}${endpoint ?? "/v1/audio/transcriptions"}`, {
       method: "POST",
       headers: { Authorization: `Bearer ${relayKey}` },
       body: form,
@@ -2635,7 +2770,7 @@ async function gatewayKeyTranscribe(args: {
 async function mediaGenerate(
   args: Record<string, unknown>,
   ctx: ToolContext,
-  kind: "image" | "speech" | "video",
+  kind: "image" | "speech" | "video" | "music",
 ): Promise<ToolResult> {
   const model = z.string().min(1).safeParse(args.model);
   if (!model.success) return fail(ctx, "missingModel");
@@ -2665,7 +2800,13 @@ async function mediaGenerate(
   const ratio = typeof args.ratio === "string" && args.ratio.trim() ? args.ratio.trim() : DEFAULT_VIDEO_RATIO;
 
   const path =
-    kind === "image" ? "/v1/images/generations" : kind === "speech" ? "/v1/audio/speech" : "/v1/videos/generations";
+    kind === "image"
+      ? "/v1/images/generations"
+      : kind === "speech"
+        ? "/v1/audio/speech"
+        : kind === "music"
+          ? "/v1/audio/music"
+          : "/v1/videos/generations";
 
   // Image-to-image, when the caller asked for it. A spec decides what a
   // reference turns into — MiniMax wraps it in `subject_reference`, others
@@ -2720,12 +2861,27 @@ async function mediaGenerate(
             ...(references.length > 0 ? { image: references[0] } : {}),
             ...(references.length > 1 ? { images: references } : {}),
           }
-        : { model: model.data, prompt, n: 1, duration, ratio };
+        : kind === "music"
+          ? {
+              model: model.data,
+              prompt,
+              n: 1,
+              ...(typeof args.duration === "number" && args.duration > 0
+                ? { duration: args.duration }
+                : {}),
+            }
+          : { model: model.data, prompt, n: 1, duration, ratio };
 
   const started = Date.now();
 
   const baseCapability: MediaCapability =
-    kind === "image" ? "image.generate" : kind === "speech" ? "audio.tts" : "video.generate";
+    kind === "image"
+      ? "image.generate"
+      : kind === "speech"
+        ? "audio.tts"
+        : kind === "music"
+          ? "music.generate"
+          : "video.generate";
   const sizeArg = typeof args.size === "string" && args.size.trim() ? args.size.trim() : undefined;
 
   // User-configured media providers: the model argument is the local display
@@ -2871,7 +3027,8 @@ async function mediaGenerate(
       };
     }
     const items = await resultItems(outcome.result);
-    const artifactKind: ArtifactKind = kind === "image" ? "image" : "video";
+    const artifactKind: ArtifactKind =
+      kind === "image" ? "image" : kind === "music" ? "audio" : "video";
     return {
       ...ok({
         ok: true,
@@ -5527,6 +5684,61 @@ function renderSearchCreateDiff(spec: Record<string, unknown>, summary: string):
   lines.push("");
   lines.push("  apiKey：（不在这份提议里）批准时由管理员在界面上填写");
   return lines.join("\n");
+}
+
+/**
+ * Deployment-wide usage, the same report the admin usage page reads.
+ *
+ * Bounded to a range and top-N breakdowns rather than dumping every key and
+ * bucket into the transcript: the model is answering "how busy was this week
+ * and what cost the most", not exporting the ledger.
+ */
+async function getSiteUsage(
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const rangeKey = z
+    .enum(["today", "7d", "30d", "90d", "all"])
+    .catch("7d")
+    .parse(args.range);
+  const userId = z.string().trim().min(1).max(120).optional().safeParse(args.userId);
+  if (!userId.success) return fail(ctx, "callFailed", { message: "userId 不合法" });
+  const limitParsed = z.number().int().min(1).max(50).catch(10).safeParse(args.limit);
+  const limit = limitParsed.success ? limitParsed.data : 10;
+
+  const tzOffsetMinutes = 0;
+  const range = resolveRange({ key: rangeKey, from: null, to: null, tzOffsetMinutes });
+  const keyIds = await listAllApiKeyIdsForUsage({ userId: userId.data });
+  const report = await loadUsageReportCached({
+    keyIds,
+    tzOffsetMinutes,
+    range,
+    includeUsers: true,
+  });
+
+  const top = (rows: typeof report.byModel) =>
+    rows
+      .slice()
+      .sort((a, b) => b.creditsUsed - a.creditsUsed || b.requests - a.requests)
+      .slice(0, limit)
+      .map((row) => ({
+        id: row.id,
+        requests: row.requests,
+        promptTokens: row.promptTokens,
+        completionTokens: row.completionTokens,
+        totalTokens: row.totalTokens,
+        creditsUsed: row.creditsUsed,
+      }));
+
+  return ok({
+    range: rangeKey,
+    userId: userId.data ?? null,
+    summary: report.summary,
+    topModels: top(report.byModel),
+    topUsers: top(report.byUser),
+    topProviders: top(report.byProvider),
+    webSearch: report.webSearch.summary,
+  });
 }
 
 async function listUsersTool(): Promise<ToolResult> {  const { users } = await listUsers({ limit: 200 });

@@ -220,13 +220,13 @@ protocol is in [docs/文本适配协议/README.md](docs/文本适配协议/READM
 
 ### 7. The AI assistant (`/dashboard/assistant`)
 
-A conversational operations assistant with 36 tools: look up users and usage,
-read and edit documentation pages, diagnose provider configuration, test models,
-generate images / video / speech, transcribe audio, search the web and fetch
-pages — plus **proposals that need approval** (change a provider, change model
-configuration, add a media or search provider: a proposal only takes effect
-once a human confirms it, and it can be withdrawn). The assistant can read all
-three protocol documents directly.
+A conversational operations assistant with 41 tools: look up users and site/account
+usage, read and edit documentation pages, diagnose provider configuration, test
+models, generate images / video / speech / music, transcribe and translate audio,
+read text document attachments, search the web and fetch pages — plus **proposals
+that need approval** (change a provider, change model configuration, add a media
+or search provider: a proposal only takes effect once a human confirms it, and it
+can be withdrawn). The assistant can read all three protocol documents directly.
 
 ### 8. Administration and observability
 

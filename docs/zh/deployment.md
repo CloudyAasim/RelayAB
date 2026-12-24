@@ -234,10 +234,10 @@ curl -s https://你的域名/healthz | jq
 - [ ] 查看 Key 用量明细
 
 ### 6.6 安全
-- [ ] 直接访问 `/api/admin/users`（无 cookie）→ 401
+- [ ] 直接访问 `/api/admin/users`（无 cookie）→ 403 `forbidden`
 - [ ] 用 disabled 的 Key 调 `/v1/chat/completions` → 403 `key_disabled`
 - [ ] 用过期的 Key 调 → 403 `key_expired`
-- [ ] 用额度耗尽的 Key 调 → 403 `quota_exceeded_credits`
+- [ ] 用额度耗尽的 Key 调 → 429 `quota_exceeded_credits`
 - [ ] 确认数据库文件存在且在发布目录之外：`ls -l /var/lib/relayab/relayab.db`
 - [ ] 数据库文件权限收紧（只有服务用户可读）：`chmod 600 /var/lib/relayab/relayab.db`
 - [ ] 用 `sqlite3 /var/lib/relayab/relayab.db "SELECT password_hash FROM users LIMIT 1;"` 确认是 bcrypt 散列

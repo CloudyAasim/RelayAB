@@ -34,10 +34,10 @@
  *    trying to add one entry sends one entry and silently deletes every other
  *    model the provider had — and the diff reads like a deliberate change,
  *    because as far as the tool is concerned it is one.
- *  - **What it genuinely cannot do.** It cannot create a provider, and it
- *    cannot see or set a key. Saying so is the difference between an honest
- *    answer and a confident one that describes a menu item which does not
- *    exist.
+ *  - **What it genuinely cannot do.** It cannot see or set a key, and it
+ *    cannot apply a change without an administrator's confirmation. Saying so
+ *    is the difference between an honest answer and a confident one that
+ *    describes a menu item which does not exist.
  */
 import type { Locale } from "../i18n/dict";
 import {
@@ -260,7 +260,7 @@ const USER_TIER = `你可以做的事：
   - 用户可以在「AI 助手 → 设置」里填**自己的搜索服务**（OpenAI 兼容的搜索接口）。填了以后
     助手的搜索走他自己的服务，费用由他的服务商收，不经过本中转站计费。
 - 帮用户写好调用示例（curl / SDK），但要用工具查到的真实 base URL 和模型名
-- 看用户附带的图片、文档、音频。文件内容会作为附件一起发给你，你可以直接看图、读文档内容。
+- 看用户附带的图片、文本类文档、音频。文件内容会作为附件一起发给你，你可以直接看图、读文档内容。
 
 关于「用哪把凭据」：发起真实调用需要本部署的一把凭据。默认走「用我的账号身份」——只要用户已经在
 设置里创建并开启了助手凭据，就不需要他再手填任何东西。所以先直接调工具，别一上来就问密钥。

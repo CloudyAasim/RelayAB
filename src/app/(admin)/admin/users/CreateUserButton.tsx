@@ -27,6 +27,7 @@ export function CreateUserButton({
   const [groupChoice, setGroupChoice] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [generatedPassword, setGeneratedPassword] = useState<string | null>(null);
 
   const defaultGroupName = defaultGroupId
     ? groups.find((group) => group.id === defaultGroupId)?.name
@@ -43,7 +44,7 @@ export function CreateUserButton({
         body: JSON.stringify({
           username,
           displayName,
-          password,
+          ...(password ? { password } : {}),
           role,
           // Omitting `groupId` lets the server apply the default group; the
           // sentinel detaches; an id names the group explicitly.
@@ -53,12 +54,20 @@ export function CreateUserButton({
         }),
       });
       const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
+        | {
+            ok: boolean;
+            data?: { generatedPassword?: string };
+            error?: { code?: string; message?: string };
+          }
         | null;
       if (!data?.ok) {
         setError(
           apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
         );
+        return;
+      }
+      if (data.data?.generatedPassword) {
+        setGeneratedPassword(data.data.generatedPassword);
         return;
       }
       setOpen(false);
@@ -73,8 +82,40 @@ export function CreateUserButton({
   return (
     <>
       <Button onClick={() => setOpen(true)}>{t("admin.users.create")}</Button>
-      <Modal open={open} onClose={() => setOpen(false)}
-             title={t("admin.users.create")}>
+      <Modal
+        open={open}
+        onClose={() => {
+          setOpen(false);
+          if (generatedPassword) window.location.reload();
+        }}
+        title={
+          generatedPassword
+            ? t("admin.users.create.passwordGenerated")
+            : t("admin.users.create")
+        }
+      >
+        {generatedPassword ? (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">{username}</p>
+            <div className="rounded-md border border-warning/30 bg-warning/10 p-3 font-mono text-sm break-all select-all">
+              {generatedPassword}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t("admin.users.action.passwordResetHint")}
+            </p>
+            <div className="flex justify-end pt-2">
+              <Button
+                onClick={() => {
+                  setOpen(false);
+                  setGeneratedPassword(null);
+                  window.location.reload();
+                }}
+              >
+                {t("common.close")}
+              </Button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={onSubmit} className="space-y-4">
           <Input
             label={t("admin.users.create.username")}
@@ -88,7 +129,8 @@ export function CreateUserButton({
           />
           <Input
             label={t("admin.users.create.password")}
-            type="password" required value={password}
+            hint={t("admin.users.create.passwordOptional")}
+            type="password" value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
           <div>
@@ -136,6 +178,7 @@ export function CreateUserButton({
             </Button>
           </div>
         </form>
+        )}
       </Modal>
     </>
   );

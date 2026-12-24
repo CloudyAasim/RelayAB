@@ -1,6 +1,7 @@
 /**
  * app/api/admin/users/[id]/route.ts
  *
+ * GET    /api/admin/users/[id]
  * PATCH  /api/admin/users/[id]  body: { displayName?, role?, quotaType?, quotaLimit?, quotaUsed?, maxActiveKeys?, allowedModels?, allowedSearchProviders?, allowedPlans? }
  * DELETE /api/admin/users/[id]
  */
@@ -30,6 +31,28 @@ const PatchSchema = z.object({
   allowedSearchProviders: z.array(z.string()).nullable().optional(),
   allowedPlans: z.array(z.string()).optional(),
 });
+
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  const me = await getCurrentUser();
+  if (!me || me.role !== "admin") {
+    return NextResponse.json(
+      { ok: false, error: { code: "forbidden", message: "Admin required" } },
+      { status: 403 },
+    );
+  }
+  const { id } = await context.params;
+  const user = await getUserById(id);
+  if (!user) {
+    return NextResponse.json(
+      { ok: false, error: { code: "not_found", message: "User not found" } },
+      { status: 404 },
+    );
+  }
+  return NextResponse.json({ ok: true, data: { user: toPublicUser(user) } });
+}
 
 export async function PATCH(
   req: Request,

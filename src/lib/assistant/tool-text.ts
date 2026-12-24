@@ -324,6 +324,48 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "Speech rate multiplier, default 1. MiniMax speech-2.8-hd accepts 0.5–2; omit it to use the " +
       "vendor's default.",
   },
+  "generate_music": {
+    "zh-CN":
+      "生成一段音乐。传模型名和描述（prompt），走 /v1/audio/music，消耗用户自己的配额，" +
+      "返回生成的音频产物。",
+    en:
+      "Generate a piece of music from a prompt through /v1/audio/music, spending the user's own " +
+      "quota and returning audio artefacts.",
+  },
+  "generate_music.model": {
+    "zh-CN": "音乐模型名",
+    en: "The music model name",
+  },
+  "generate_music.prompt": {
+    "zh-CN": "想要的音乐风格、乐器、情绪等描述",
+    en: "Description of the music: style, instruments, mood",
+  },
+  "generate_music.duration": {
+    "zh-CN": "时长（秒），可留空",
+    en: "Duration in seconds; optional",
+  },
+  "translate_audio": {
+    "zh-CN":
+      "把一段语音翻译成英文（目标语言由翻译模型固定），走 /v1/audio/translations，" +
+      "消耗用户自己的配额，返回翻译后的文本。audio 支持 attachment（用户附的音频）、" +
+      "http(s) 音频网址或 data URL。",
+    en:
+      "Translate a piece of speech into the target language through /v1/audio/translations, " +
+      "spending the user's own quota and returning the translated text. audio takes attachment " +
+      "(the audio on this message), an http(s) audio URL or a data URL.",
+  },
+  "translate_audio.model": {
+    "zh-CN": "语音翻译模型名，例如 whisper-1",
+    en: "The speech translation model name, for example whisper-1",
+  },
+  "translate_audio.audio": {
+    "zh-CN": "attachment、http(s) 音频网址，或 data URL。",
+    en: "attachment, an http(s) audio URL, or a data URL.",
+  },
+  "translate_audio.prompt": {
+    "zh-CN": "可选的提示词，帮助模型理解术语或上下文。",
+    en: "Optional prompt to hint terminology or context.",
+  },
   "transcribe_audio": {
     "zh-CN":
       "把一段语音转成文字。传 attachment（用户这一条消息里附的音频）、一个 http(s) 音频网址，" +
@@ -687,7 +729,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "enabled switch, the parameter rules for each compatible interface (textSpecs), and " +
       "**how this vendor is reached** (upstreamFormat / openaiEnabled / anthropicEnabled / " +
       "anthropicMode — they are now a summary of the route table, so changing them changes the " +
-      "routing). It can only change a provider that already exists; it cannot create one.",
+      "routing). It can only change a provider that already exists; use propose_provider_create to add a new one.",
   },
   "propose_provider_update.providerId": {
     "zh-CN": "要修改的服务商 id",
@@ -1209,8 +1251,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "只有新增或删除整个能力 spec 时才用 specs。",
     en:
       "Propose a change to a media provider's configuration, which likewise runs only after an " +
-      "administrator confirms it. It can only change a media provider that already exists; it " +
-      "cannot create one.\n" +
+      "administrator confirms it. It can only change a media provider that already exists; use " +
+      "propose_media_provider_create to add a new one.\n" +
       "To change the fields of an existing spec use specEdits (name the index and write only the " +
       "fields you are changing); do not resend the whole specs array — it is over ten KB and " +
       "resending it is easily corrupted in transit.\n" +
@@ -1554,8 +1596,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "要改就先用 list_search_providers(full=true) 取回现状再改。",
     en:
       "Propose a change to a search provider's configuration, which likewise runs only after an " +
-      "administrator confirms it. It can only change a search provider that already exists; it " +
-      "cannot create one.\n" +
+      "administrator confirms it. It can only change a search provider that already exists; use " +
+      "propose_search_provider_create to add a new one.\n" +
       "Write only the fields you are changing and the rest are kept as they are. spec is replaced " +
       "wholesale — to change it, read the current one with list_search_providers(full=true) first " +
       "and change that.",
@@ -1571,6 +1613,25 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_search_provider_update.spec": {
     "zh-CN": "整份替换的搜索协议。传 null 表示清掉这份协议，回到内置模板。",
     en: "The search protocol, replaced wholesale. Passing null clears the protocol and goes back to the built-in template.",
+  },
+  "get_site_usage": {
+    "zh-CN":
+      "查看全站用量汇总（管理员）：指定时间范围的请求数、token、积分消耗，以及消耗最高的模型/用户/服务商，含网页搜索用量。可按 userId 筛选。",
+    en:
+      "View deployment-wide usage as an admin: requests, tokens and credits for a range, plus the " +
+      "top models/users/providers and web-search usage. Optionally filter by userId.",
+  },
+  "get_site_usage.range": {
+    "zh-CN": "统计范围：today、7d、30d、90d 或 all，默认 7d。",
+    en: "Range: today, 7d, 30d, 90d or all; defaults to 7d.",
+  },
+  "get_site_usage.userId": {
+    "zh-CN": "只统计某个用户的请求，留空则统计全站。",
+    en: "Only count one user's requests; leave empty for the whole deployment.",
+  },
+  "get_site_usage.limit": {
+    "zh-CN": "每个排行返回前多少条（1–50），默认 10。",
+    en: "How many rows per ranking (1–50); defaults to 10.",
   },
   "list_users": {
     "zh-CN": "列出所有用户及其角色、配额和密钥数。",
@@ -2074,6 +2135,14 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
   accountNotFound: {
     "zh-CN": "找不到当前账号。",
     en: "The current account could not be found.",
+  },
+  noTranslateModel: {
+    "zh-CN": "这个部署还没有可用的语音翻译模型。",
+    en: "This deployment has no speech translation model available yet.",
+  },
+  translateModelRequired: {
+    "zh-CN": "请指定模型名。可用的语音翻译模型：{models}。",
+    en: "Please name a model. Available speech translation models: {models}.",
   },
   noSttModel: {
     "zh-CN":

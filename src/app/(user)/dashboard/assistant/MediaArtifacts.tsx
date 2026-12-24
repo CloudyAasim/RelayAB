@@ -42,7 +42,10 @@ export function artifactsFromToolContent(content: string): ArtifactRef[] {
       if (!a || typeof a !== "object") return false;
       const candidate = a as Partial<ArtifactRef>;
       const kindOk =
-        candidate.kind === "image" || candidate.kind === "audio" || candidate.kind === "video";
+        candidate.kind === "image" ||
+        candidate.kind === "audio" ||
+        candidate.kind === "video" ||
+        candidate.kind === "document";
       return kindOk && typeof candidate.id === "string" && typeof candidate.url === "string";
     });
   } catch {
@@ -639,6 +642,7 @@ const KIND_KEY: Record<ArtifactRef["kind"], string> = {
   image: "assistant.artifact.kindImage",
   audio: "assistant.artifact.kindAudio",
   video: "assistant.artifact.kindVideo",
+  document: "assistant.artifact.kindDocument",
 };
 
 function sizeLabel(bytes: number | null): string | null {
@@ -752,6 +756,15 @@ function Artifact({ artifact, downloadLabel }: { artifact: ArtifactRef; download
           preload="metadata"
           className="max-h-80 w-auto max-w-full shrink-0 rounded-lg border border-border"
         />
+      ) : artifact.kind === "document" ? (
+        <a
+          href={artifact.url}
+          target="_blank"
+          rel="noreferrer"
+          className="shrink-0 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-primary underline underline-offset-2"
+        >
+          {t("assistant.artifact.kindDocument")}
+        </a>
       ) : (
         <div className="shrink-0 sm:w-72">
           <audio src={artifact.url} controls preload="metadata" className="w-full" />

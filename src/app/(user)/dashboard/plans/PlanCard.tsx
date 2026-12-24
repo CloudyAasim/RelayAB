@@ -267,6 +267,7 @@ export function PlanCard({
               <span className="ml-auto">
                 <CreateKeyButton
                   allocation={null}
+                  narrowable={false}
                   endpoint={`/api/user/plans/${id}/keys`}
                   label={labels.createKey}
                 />

@@ -1,4 +1,5 @@
 /**
+ * GET  /api/admin/providers/[id]/models  (same as POST with no body)
  * POST /api/admin/providers/[id]/models
  *
  * Body: { baseUrl?: string, encryptedApiKey?: string, path?: string }
@@ -99,3 +100,6 @@ export async function POST(
     models: extractModelEntries(result.body),
   });
 }
+
+/** Read-only alias for clients that list a provider models with GET. */
+export const GET = POST;

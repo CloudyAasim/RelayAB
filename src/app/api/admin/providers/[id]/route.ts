@@ -93,6 +93,28 @@ export const PatchSchema = z.object({
   })
   .strict();
 
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> },
+): Promise<Response> {
+  const me = await getCurrentUser();
+  if (!me || me.role !== "admin") {
+    return NextResponse.json(
+      { ok: false, error: { code: "forbidden", message: "Admin required" } },
+      { status: 403 },
+    );
+  }
+  const { id } = await context.params;
+  const provider = await getProviderById(id);
+  if (!provider) {
+    return NextResponse.json(
+      { ok: false, error: { code: "not_found", message: "Provider not found" } },
+      { status: 404 },
+    );
+  }
+  return NextResponse.json({ ok: true, data: { provider: toPublicProvider(provider) } });
+}
+
 export async function PATCH(
   req: Request,
   context: { params: Promise<{ id: string }> },
@@ -154,5 +176,3 @@ export async function DELETE(
   }
   return NextResponse.json({ ok: true, data: { deletedProviderId: id } });
 }
-
-void getProviderById;

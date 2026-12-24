@@ -167,6 +167,7 @@ function UserConfigModal({
   const t = useT();
   const locale = useLocale();
   const [displayName, setDisplayName] = useState(user.displayName);
+  const [role, setRole] = useState<"admin" | "user">(user.role);
   const [quotaType, setQuotaType] = useState<"credits" | "tokens">(user.quotaType);
   // quotaLimit is stored in units; convert to credits for form display
   const [quotaLimit, setQuotaLimit] = useState(
@@ -305,6 +306,7 @@ function UserConfigModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           displayName: trimmedName,
+          role,
           // Null detaches the account; an id attaches it and makes the group
           // the source of truth for the three access fields below. Quota and
           // the key cap are still sent and saved from this form regardless.
@@ -364,6 +366,19 @@ function UserConfigModal({
             }}
             maxLength={64}
           />
+          <div className="space-y-1.5">
+            <label className="block text-sm font-medium text-foreground">
+              {t("admin.users.create.role")}
+            </label>
+            <select
+              value={role}
+              onChange={(e) => setRole(e.target.value as "admin" | "user")}
+              className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="user">{t("admin.users.role.user")}</option>
+              <option value="admin">{t("admin.users.role.admin")}</option>
+            </select>
+          </div>
         </section>
 
         {/* ---- Group ---- */}

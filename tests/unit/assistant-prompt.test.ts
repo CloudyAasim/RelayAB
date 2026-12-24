@@ -347,7 +347,7 @@ describe("assistant: what the composer can do", () => {
   it("refuses an unuploadable file by name, before sending it", () => {
     // A turn that only fails after the bytes have crossed the network costs the
     // most when the file is the biggest one.
-    expect(CHAT).toMatch(/if \(!UPLOADABLE\.has\(type\)\)/);
+    expect(CHAT).toMatch(/if \(!isUploadable\(type\)\)/);
     // The size is written in the dictionary now: it was Chinese in the source,
     // so the English interface refused a file in Chinese.
     expect(CHAT).toMatch(/assistant\.upload\.tooLarge/);

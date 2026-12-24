@@ -169,6 +169,82 @@ describe("the Anthropic face", () => {
     expect(rows[0].completionTokens).toBe(6);
   });
 
+  it("streams Anthropic events incrementally when the vendor speaks another dialect", async () => {
+    const { plain, keyId } = await seed("translated");
+    const sep = "\n\n";
+    const SSE =
+      "data: " +
+      JSON.stringify({
+        id: "chatcmpl-stream",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "up-model",
+        choices: [{ index: 0, delta: { role: "assistant", content: "Hel" }, finish_reason: null }],
+      }) +
+      sep +
+      "data: " +
+      JSON.stringify({
+        id: "chatcmpl-stream",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "up-model",
+        choices: [{ index: 0, delta: { content: "lo" }, finish_reason: "stop" }],
+      }) +
+      sep +
+      "data: " +
+      JSON.stringify({
+        id: "chatcmpl-stream",
+        object: "chat.completion.chunk",
+        created: 1,
+        model: "up-model",
+        choices: [],
+        usage: { prompt_tokens: 4, completion_tokens: 6, total_tokens: 10 },
+      }) +
+      sep +
+      "data: [DONE]" +
+      sep;
+    calls = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: unknown, init: { headers?: Record<string, string>; body?: unknown } = {}) => {
+        calls.push({
+          url: String(url),
+          headers: init.headers ?? {},
+          body: JSON.parse(String(init.body ?? "{}")) as Record<string, unknown>,
+        });
+        return new Response(SSE, {
+          status: 200,
+          headers: { "content-type": "text/event-stream" },
+        });
+      }),
+    );
+
+    const res = await ask(plain, { stream: true });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    const text = await res.text();
+    // Anthropic's own event sequence, not the pivot's Responses events.
+    expect(text).toContain("event: message_start");
+    expect(text).toContain("event: content_block_start");
+    expect(text).not.toContain("response.output_text.delta");
+    // The two deltas arrive as separate events, each with its own text.
+    const deltas = text
+      .split("\n\n")
+      .filter((frame) => frame.includes("content_block_delta"))
+      .map((frame) => JSON.parse(frame.split("data: ")[1]) as { delta: { text: string } })
+      .map((event) => event.delta.text);
+    expect(deltas).toEqual(["Hel", "lo"]);
+    expect(text).toContain("event: message_delta");
+    expect(text).toContain("event: message_stop");
+    expect(calls[0].body.stream).toBe(true);
+
+    const rows = await listUsageByKey(keyId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].promptTokens).toBe(4);
+    expect(rows[0].completionTokens).toBe(6);
+  });
+
   it("refuses a model no Anthropic provider serves", async () => {
     const { plain } = await seed("translated");
     stubUpstream();

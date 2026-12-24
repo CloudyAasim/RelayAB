@@ -9,11 +9,10 @@
  * on receiving `text/event-stream` incrementally.
  *
  * When the client asked for `stream: true` but the proxy returned a buffered
- * payload (Batch 2 stopgap: chat/anthropic paths do not yet implement SSE
- * passthrough), we synthesize a single-frame SSE response from the buffered
- * data. Without this, streaming SDK clients see an empty response because
- * their SSE parser finds no `data:` frames. Real SSE passthrough replaces this
- * in Batch 3.
+ * payload (for example an upstream that ignored the stream flag, or a
+ * non-streaming conversion), we synthesize a single-frame SSE response from
+ * the buffered data. Without this, streaming SDK clients see an empty response
+ * because their SSE parser finds no `data:` frames.
  *
  * The Responses surface (`/v1/responses`) needs its own synthesis: Codex CLI
  * always sends `stream: true`, and a `response.*` event sequence looks nothing

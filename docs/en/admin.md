@@ -163,8 +163,8 @@ Authorization: Bearer sk-relay-xxxxxxxxxxxxxxxxxxxxxxxxxxxx
 | 403 | `key_disabled` | the key is disabled |
 | 403 | `key_force_disabled` | the key was force-disabled by an administrator |
 | 403 | `key_expired` | the key has expired |
-| 403 | `quota_exceeded_credits` | not enough credits |
-| 403 | `quota_exceeded_tokens` | not enough token quota |
+| 429 | `quota_exceeded_credits` | not enough credits |
+| 429 | `quota_exceeded_tokens` | not enough token quota |
 | 403 | `model_not_allowed` | this key is not allowed to use this model |
 | 400 | `model_not_mapped` | no provider supports this model |
 | 400 | `missing_model` | the request body has no `model` field |

@@ -1097,6 +1097,15 @@ const MODEL_VIEWABLE = new Set(["image/png", "image/jpeg", "image/webp", "image/
 const MAX_INLINE_BYTES = 16 * 1024 * 1024;
 
 /**
+ * How much of one text document is inlined into the prompt.
+ *
+ * A 25 MB attachment is a legitimate upload but not a legitimate prompt: the
+ * model would spend the whole context window on one file and every later turn
+ * would replay it. The head is kept and the cut is stated in the text.
+ */
+const MAX_DOCUMENT_CHARS = 100_000;
+
+/**
  * Stored rows → wire messages, with a user turn's attachments inlined.
  *
  * The image travels as a data URL rather than as our artefact URL. The upstream
@@ -1216,9 +1225,34 @@ async function withAttachments(
 ): Promise<ContentPart[]> {
   const parts: ContentPart[] = [];
   const notes: string[] = [];
+  const documents: string[] = [];
   let budget = MAX_INLINE_BYTES;
 
   for (const attachment of row.attachments) {
+    if (attachment.kind === "document") {
+      const artifact = await getAssistantArtifact(attachment.id, userId);
+      if (!artifact?.bytes) {
+        notes.push(
+          translate(locale ?? DEFAULT_LOCALE, "assistant.message.attachmentUnreadable", {
+            name: attachment.name,
+          }),
+        );
+        continue;
+      }
+      const decoded = new TextDecoder("utf-8").decode(artifact.bytes).replace(/\0/g, "");
+      const clipped =
+        decoded.length > MAX_DOCUMENT_CHARS
+          ? `${decoded.slice(0, MAX_DOCUMENT_CHARS)}\n${translate(locale ?? DEFAULT_LOCALE, "assistant.message.truncated")}`
+          : decoded;
+      documents.push(
+        translate(locale ?? DEFAULT_LOCALE, "assistant.message.documentBlock", {
+          name: attachment.name,
+          type: attachment.contentType,
+          text: clipped,
+        }),
+      );
+      continue;
+    }
     if (attachment.kind !== "image" || !MODEL_VIEWABLE.has(attachment.contentType)) {
       notes.push(
         translate(locale ?? DEFAULT_LOCALE, "assistant.message.attachmentNote", {
@@ -1267,6 +1301,7 @@ async function withAttachments(
   const text = [
     row.content || translate(locale ?? DEFAULT_LOCALE, "assistant.message.attachmentOnly"),
     ...notes,
+    ...documents,
   ].join("\n");
   parts.unshift({ type: "text", text });
   return parts;

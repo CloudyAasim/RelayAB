@@ -49,7 +49,7 @@ const BodySchema = z.object({
   // itself the same way, and a second shape for one capability is a second set
   // of rules to keep in step. It is refused below unless a file actually came
   // with it — a JSON transcription has nothing to transcribe.
-  capability: z.enum(["image.generate", "video.generate", "audio.tts", "audio.stt"]),
+  capability: z.enum(["image.generate", "video.generate", "audio.tts", "audio.stt", "audio.translate", "music.generate"]),
   model: z.string().min(1).max(200),
   prompt: z.string().max(8000).optional(),
   size: z.string().max(32).optional(),
@@ -71,6 +71,8 @@ interface SttUpload {
   audio: string;
   filename: string;
   language?: string;
+  prompt?: string;
+  capability: "audio.stt" | "audio.translate";
 }
 
 function badRequest(message: string, code = "bad_request"): NextResponse {
@@ -107,6 +109,8 @@ async function readSttUpload(req: Request): Promise<
   }
 
   const language = form.get("language");
+  const prompt = form.get("prompt");
+  const capabilityField = form.get("capability");
   return {
     ok: true,
     upload: {
@@ -114,6 +118,9 @@ async function readSttUpload(req: Request): Promise<
       audio: await fileToDataUrl(file),
       filename: file.name,
       ...(typeof language === "string" && language ? { language } : {}),
+      ...(typeof prompt === "string" && prompt ? { prompt } : {}),
+      capability:
+        capabilityField === "audio.translate" ? "audio.translate" : "audio.stt",
     },
   };
 }
@@ -158,7 +165,7 @@ export async function POST(req: Request): Promise<Response> {
     const read = await readSttUpload(req);
     if (!read.ok) return read.response;
     stt = read.upload;
-    body = { capability: "audio.stt", model: stt.model };
+    body = { capability: stt.capability, model: stt.model };
   } else {
     try {
       body = await req.json();
@@ -176,8 +183,8 @@ export async function POST(req: Request): Promise<Response> {
   // A transcription that arrived as JSON has no file with it, so there is
   // nothing to transcribe. Said plainly, rather than forwarded upstream as a
   // request that is certain to fail.
-  if (capability === "audio.stt" && !stt) {
-    return badRequest("语音转写需要上传音频文件，请用 multipart 提交。", "invalid_request");
+  if ((capability === "audio.stt" || capability === "audio.translate") && !stt) {
+    return badRequest("语音转写/翻译需要上传音频文件，请用 multipart 提交。", "invalid_request");
   }
 
   const credential = await resolveToolCredential({ userId: me.id, mode: "account" });
@@ -198,10 +205,13 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  // Reaching here without a file means the capability is one of the three
-  // JSON ones — the `audio.stt`-without-a-file case was refused above, so the
-  // narrowing is a fact about this point rather than a hope.
-  const jsonCapability = capability as "image.generate" | "video.generate" | "audio.tts";
+  // Reaching here without a file means the capability is one of the JSON
+  // ones — the audio.stt/audio.translate-without-a-file case was refused above.
+  const jsonCapability = capability as
+    | "image.generate"
+    | "video.generate"
+    | "audio.tts"
+    | "music.generate";
 
   const started = Date.now();
   /**
@@ -252,7 +262,7 @@ export async function POST(req: Request): Promise<Response> {
 
 /** The three JSON capabilities, which differ only in what they are asked for. */
 async function runJsonMedia(
-  capability: "image.generate" | "video.generate" | "audio.tts",
+  capability: "image.generate" | "video.generate" | "audio.tts" | "music.generate",
   data: z.infer<typeof BodySchema>,
   credential: Extract<ResolvedCredential, { kind: "account" }>,
   signal: AbortSignal,
@@ -302,7 +312,7 @@ async function runJsonMedia(
 
 /** The three JSON capabilities, which differ only in how the result is shaped. */
 async function respondToMedia(
-  capability: "image.generate" | "video.generate" | "audio.tts",
+  capability: "image.generate" | "video.generate" | "audio.tts" | "music.generate",
   outcome: { value: MediaExecutionSuccess },
   ms: number,
 ): Promise<Response> {

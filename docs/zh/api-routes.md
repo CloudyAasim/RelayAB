@@ -456,8 +456,7 @@ Realtime 客户端调到**。**只服务文本**：音频事件（`input_audio_b
 #### `GET /api/admin/users`
 查询参数：`?limit=50&cursor=xxx`
 
-> **不存在 `q` 搜索参数。** 该路由自身的 JSDoc 头仍然写着 `?q=`，但处理函数只读取
-> `limit` 和 `cursor` —— 传入 `q` 会被静默忽略。筛选在管理后台前端完成。
+> `q` 按用户名或显示名做不区分大小写的子串搜索，并与 `cursor` / `limit` 分页组合生效。
 
 **响应**：
 ```json
@@ -773,7 +772,7 @@ OpenAI 则**没有**任何列表接口，只能在 spec 里声明。同一 id �
 | `POST /api/admin/providers/probe` | 在保存 Provider 前探测上游端点 |
 | `GET /api/admin/providers/[id]/models` | 拉取上游提供的模型列表 |
 | `POST /api/admin/providers/[id]/test` | 测试与已保存 Provider 的连通性 |
-| `GET /api/admin/users/[id]/delete-form` | 删除用户前的确认表单 |
+| `POST /api/admin/users/[id]/delete-form` | 删除用户（HTML 表单提交，303 重定向回列表） |
 | `GET /api/user/keys` · `GET/PATCH/DELETE /api/user/keys/[id]` | 用户自己的 Key 管理 |
 | `GET /api/user/profile` | 已登录用户的个人资料 |
 | `POST/GET /v1/search` | 计费网页搜索（Bearer `sk-relay-…`），按次固定扣费。可用 `service` 字段点名要站点的哪一个搜索服务；不点名时由管理员指定的默认服务应答。`count` 是 `limit` 的别名，`need_content: true` 会向搜索服务要网页正文。**搜不到结果不扣费** |

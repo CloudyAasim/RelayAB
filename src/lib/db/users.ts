@@ -261,19 +261,31 @@ export async function getUserByUsername(username: string): Promise<User | null> 
  * throws WRONGTYPE. Here it is one indexed query, and pagination is a real
  * `LIMIT`/`WHERE` instead of "read everything, then slice".
  */
-export async function listUsers(opts: { limit?: number; cursor?: string } = {}): Promise<{
+export async function listUsers(
+  opts: { limit?: number; cursor?: string; q?: string } = {},
+): Promise<{
   users: User[];
   nextCursor: string | null;
 }> {
   const limit = Math.max(1, Math.min(opts.limit ?? 50, 200));
+  const q = opts.q?.trim().toLowerCase() ?? "";
 
   // Fetch one extra row to learn whether another page exists without a
-  // second COUNT query.
+  // second COUNT query. `q` matches username or display name, case-insensitively,
+  // and composes with the cursor so pages remain stable while filtering.
+  const where: string[] = [];
+  const params: unknown[] = [];
+  if (opts.cursor) {
+    where.push("username > ?");
+    params.push(opts.cursor);
+  }
+  if (q) {
+    where.push("(LOWER(username) LIKE ? OR LOWER(COALESCE(display_name, '')) LIKE ?)");
+    params.push(`%${q}%`, `%${q}%`);
+  }
   const rows = getAll(
-    opts.cursor
-      ? "SELECT * FROM users WHERE username > ? ORDER BY username ASC LIMIT ?"
-      : "SELECT * FROM users ORDER BY username ASC LIMIT ?",
-    opts.cursor ? [opts.cursor, limit + 1] : [limit + 1],
+    `SELECT * FROM users ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY username ASC LIMIT ?`,
+    [...params, limit + 1],
     rowToUser,
   );
 
