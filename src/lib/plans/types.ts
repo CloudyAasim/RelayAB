@@ -90,6 +90,12 @@ export interface PlanPoolEntry {
   model: string;
   /** Relative share of traffic. `0` parks the entry without deleting it. */
   weight: number;
+  /**
+   * Request parameters forced into calls routed to this model, e.g.
+   * `reasoning_effort` or `thinking: { type: "disabled" }`. Per entry because
+   * each model's upstream interface accepts different parameters.
+   */
+  parameters?: Record<string, unknown>;
 }
 
 export interface Plan {
@@ -123,13 +129,6 @@ export interface Plan {
    * the field existed read back as `translation`.
    */
   localType?: LocalPlanType;
-  /**
-   * Request parameters the gateway forces into every call through this local
-   * plan, e.g. `reasoning_effort` or `thinking: { type: "disabled" }` to keep
-   * a high-concurrency translation service fast. Absent/empty means the
-   * client's own body is passed through unchanged.
-   */
-  parameters?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
 }

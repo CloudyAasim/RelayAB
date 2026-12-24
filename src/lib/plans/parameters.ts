@@ -12,7 +12,7 @@
  * rule is, while the fields that describe the request itself (`model`,
  * `messages`, streaming) always stay the client's.
  */
-import { isLocalPlan, type Plan } from "./types";
+import type { PlanPoolEntry } from "./types";
 
 export type LocalPlanSurface = "openai-chat" | "anthropic-messages";
 
@@ -181,11 +181,10 @@ export function localPlanParametersForSurface(
  */
 export function applyLocalPlanParameters<T extends Record<string, unknown>>(
   body: T,
-  plan: Pick<Plan, "kind" | "parameters">,
+  entry: Pick<PlanPoolEntry, "parameters">,
   surface: LocalPlanSurface,
 ): T {
-  if (!isLocalPlan(plan)) return body;
-  const forced = localPlanParametersForSurface(plan.parameters, surface);
+  const forced = localPlanParametersForSurface(entry.parameters, surface);
   if (Object.keys(forced).length === 0) return body;
 
   const out: Record<string, unknown> = { ...body };
@@ -196,6 +195,27 @@ export function applyLocalPlanParameters<T extends Record<string, unknown>>(
     if (key in body) out[key] = body[key];
   }
   return out as T;
+}
+
+/** A compact human-readable summary for a collapsed pool row. */
+export function summarizeLocalPlanParameters(
+  parameters: Record<string, unknown> | undefined,
+): string[] {
+  const params = parameters ?? {};
+  const bits: string[] = [];
+  if (typeof params.reasoning_effort === "string" && params.reasoning_effort.trim()) {
+    bits.push(`reasoning_effort=${params.reasoning_effort.trim()}`);
+  }
+  if (isPlainObject(params.thinking) && typeof params.thinking.type === "string") {
+    bits.push(`thinking=${params.thinking.type}`);
+  }
+  if (typeof params.temperature === "number") bits.push(`temperature=${params.temperature}`);
+  if (typeof params.top_p === "number") bits.push(`top_p=${params.top_p}`);
+  if (typeof params.max_tokens === "number") bits.push(`max_tokens=${params.max_tokens}`);
+  const known = new Set(["reasoning_effort", "thinking", "temperature", "top_p", "max_tokens"]);
+  const extras = Object.keys(params).filter((key) => !known.has(key));
+  if (extras.length > 0) bits.push(`+${extras.length}`);
+  return bits;
 }
 
 /** Editor state split out of the stored parameter object. */

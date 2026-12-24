@@ -1635,11 +1635,13 @@ function planPool(raw: unknown): PlanPoolEntry[] {
     const model = typeof e.model === "string" ? e.model.trim() : "";
     if (!providerId || !model) continue;
     const weight = Number(e.weight);
+    const parameters = planParameters(e.parameters);
     pool.push({
       id: typeof e.id === "string" && e.id ? e.id : `pool-${index}`,
       providerId,
       model,
       weight: Number.isFinite(weight) && weight > 0 ? weight : 0,
+      ...(Object.keys(parameters).length > 0 ? { parameters } : {}),
     });
   }
   return pool;
@@ -1647,6 +1649,11 @@ function planPool(raw: unknown): PlanPoolEntry[] {
 
 /** The forced request parameters stored on a local plan row. */
 function planParameters(raw: unknown): Record<string, unknown> {
+  // The legacy plan-level column is JSON text; a pool entry's own value is
+  // already an object because the pool column was parsed as a whole.
+  if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
+    return raw as Record<string, unknown>;
+  }
   const parsed = parseJson<unknown>(String(raw ?? "{}"), {});
   return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
     ? (parsed as Record<string, unknown>)
@@ -1661,6 +1668,21 @@ export function rowToPlan(row: Record<string, unknown>): Plan {
       : "/v1/token_plan/remains";
   const kind = (typeof row.kind === "string" && row.kind ? row.kind : "custom") as Plan["kind"];
   const local = kind === "local";
+  const pool = planPool(row.pool);
+  if (local) {
+    // Rows written while parameters were a single plan-wide object: spread
+    // that value onto entries that carry none of their own, so the admin sees
+    // the effective configuration per model and the next save persists it
+    // there instead of dropping it.
+    const legacy = planParameters(row.parameters);
+    if (Object.keys(legacy).length > 0) {
+      for (const entry of pool) {
+        if (!entry.parameters || Object.keys(entry.parameters).length === 0) {
+          entry.parameters = { ...legacy };
+        }
+      }
+    }
+  }
   return {
     id: String(row.id),
     name: String(row.name),
@@ -1676,13 +1698,8 @@ export function rowToPlan(row: Record<string, unknown>): Plan {
     // like it could forward verbatim.
     upstreams: local ? [] : planUpstreams(row.upstreams, baseUrl, probePath),
     localModel: typeof row.local_model === "string" ? row.local_model : "",
-    pool: planPool(row.pool),
-    ...(local
-      ? {
-          localType: localPlanTypeOf(row.local_type),
-          parameters: planParameters(row.parameters),
-        }
-      : {}),
+    pool,
+    ...(local ? { localType: localPlanTypeOf(row.local_type) } : {}),
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
   };

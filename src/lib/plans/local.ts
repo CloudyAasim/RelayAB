@@ -97,11 +97,6 @@ async function localChat(req: Request, plan: Plan, key: ApiKey): Promise<Respons
     );
   }
 
-  // Same shape check the relay route runs before any upstream round trip.
-  const effectiveBody = applyLocalPlanParameters(body, plan, "openai-chat");
-  const shapeError = validateChatBody(effectiveBody);
-  if (shapeError) return proxyError(shapeError.status, shapeError.code, shapeError.message);
-
   const owner = await getUserById(key.userId);
   if (!owner) {
     return proxyError(403, "user_not_found", "The account owning this key no longer exists");
@@ -109,6 +104,13 @@ async function localChat(req: Request, plan: Plan, key: ApiKey): Promise<Respons
 
   const chosen = await chooseLocalPlanTarget(plan, "openai-chat");
   if (!chosen.ok) return proxyError(chosen.status, chosen.code, chosen.message);
+
+  // Parameters belong to the chosen pool entry: each model's upstream
+  // interface accepts a different set, so they cannot be one plan-wide object.
+  const effectiveBody = applyLocalPlanParameters(body, chosen.entry, "openai-chat");
+  // Same shape check the relay route runs before any upstream round trip.
+  const shapeError = validateChatBody(effectiveBody);
+  if (shapeError) return proxyError(shapeError.status, shapeError.code, shapeError.message);
 
   const result = await proxyChatCompletion({
     req: { ...effectiveBody, model: chosen.entry.model } as Parameters<typeof proxyChatCompletion>[0]["req"],
@@ -137,12 +139,6 @@ async function localAnthropic(req: Request, plan: Plan, key: ApiKey): Promise<Re
     );
   }
 
-  // Same shape check the relay route runs before any upstream round trip;
-  // `max_tokens` stays the proxy's own more specific `missing_max_tokens`.
-  const effectiveBody = applyLocalPlanParameters(body, plan, "anthropic-messages");
-  const shapeError = validateAnthropicBody(effectiveBody);
-  if (shapeError) return anthropicError(shapeError.status, shapeError.code, shapeError.message);
-
   const owner = await getUserById(key.userId);
   if (!owner) {
     return anthropicError(403, "user_not_found", "The account owning this key no longer exists");
@@ -150,6 +146,13 @@ async function localAnthropic(req: Request, plan: Plan, key: ApiKey): Promise<Re
 
   const chosen = await chooseLocalPlanTarget(plan, "anthropic-messages");
   if (!chosen.ok) return anthropicError(chosen.status, chosen.code, chosen.message);
+
+  // Parameters belong to the chosen pool entry (see localChat).
+  const effectiveBody = applyLocalPlanParameters(body, chosen.entry, "anthropic-messages");
+  // Same shape check the relay route runs before any upstream round trip;
+  // `max_tokens` stays the proxy's own more specific `missing_max_tokens`.
+  const shapeError = validateAnthropicBody(effectiveBody);
+  if (shapeError) return anthropicError(shapeError.status, shapeError.code, shapeError.message);
 
   const result = await proxyAnthropicSurface({
     req: {

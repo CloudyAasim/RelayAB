@@ -96,7 +96,7 @@ export async function proxyChatCompletion(args: {
       }
       const prepared = applyLocalPlanParameters(
         req as unknown as Record<string, unknown>,
-        localPlan,
+        chosen.entry,
         "openai-chat",
       );
       return proxyChatCompletion({

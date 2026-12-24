@@ -98,14 +98,6 @@ export async function PATCH(
         : {}),
       // `{}` clears the forced parameters; a non-object is refused by the
       // repository with a named validation issue rather than silently ignored.
-      ...(body.parameters !== undefined
-        ? {
-            parameters:
-              body.parameters === null
-                ? {}
-                : (body.parameters as Record<string, unknown>),
-          }
-        : {}),
     });
     if (!plan) {
       return NextResponse.json(

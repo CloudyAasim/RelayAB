@@ -103,14 +103,6 @@ export async function POST(req: Request): Promise<Response> {
       ...(typeof body.localType === "string"
         ? { localType: body.localType as LocalPlanType }
         : {}),
-      ...(body.parameters !== undefined
-        ? {
-            parameters:
-              body.parameters === null
-                ? {}
-                : (body.parameters as Record<string, unknown>),
-          }
-        : {}),
     });
     return NextResponse.json({ ok: true, data: { plan: toPublicPlan(plan) } });
   } catch (err) {

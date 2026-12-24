@@ -78,6 +78,8 @@ export interface PlanPoolInput {
   providerId: string;
   model: string;
   weight?: number;
+  /** Request parameters forced into calls routed to this model. */
+  parameters?: Record<string, unknown>;
 }
 
 export interface CreatePlanInput {
@@ -98,8 +100,6 @@ export interface CreatePlanInput {
   pool?: PlanPoolInput[];
   /** What the local service is for; defaults to high-concurrency translation. */
   localType?: LocalPlanType;
-  /** Request parameters forced into calls through this local service. */
-  parameters?: Record<string, unknown>;
 }
 
 export interface UpdatePlanInput {
@@ -118,8 +118,6 @@ export interface UpdatePlanInput {
   localModel?: string;
   /** Replaces the local service type. Omitted means "leave it alone". */
   localType?: LocalPlanType;
-  /** Replaces the forced request parameters. Omitted means "leave it alone". */
-  parameters?: Record<string, unknown>;
 }
 
 export class PlanValidationError extends Error {
@@ -145,11 +143,6 @@ function normalizeLocalType(value: unknown): LocalPlanType {
   return value;
 }
 
-function normalizeParameters(value: unknown): Record<string, unknown> {
-  const result = normalizeLocalPlanParameters(value);
-  if (!result.ok) throw new PlanValidationError(result.issues);
-  return result.parameters;
-}
 
 /**
  * A probe path must be a plain absolute path. It is appended to `baseUrl`, so
@@ -316,15 +309,25 @@ async function normalizePool(rows: PlanPoolInput[]): Promise<PlanPoolEntry[]> {
     }
     ids.add(id);
 
+    const normalizedParameters = normalizeLocalPlanParameters(row.parameters ?? {});
+    if (!normalizedParameters.ok) {
+      issues.push(
+        ...normalizedParameters.issues.map((issue) => `${label}.parameters: ${issue}`),
+      );
+      continue;
+    }
+
     // An omitted weight means the ordinary share (1); an explicit 0 or less
     // parks the entry. Treating `undefined` as 0 would have parked every entry
     // a minimal API client sent without a weight.
     const requestedWeight = row.weight === undefined || row.weight === null ? 1 : Number(row.weight);
+    const entryParameters = normalizedParameters.parameters;
     pool.push({
       id,
       providerId,
       model,
       weight: Number.isFinite(requestedWeight) && requestedWeight > 0 ? requestedWeight : 0,
+      ...(Object.keys(entryParameters).length > 0 ? { parameters: entryParameters } : {}),
     });
   }
 
@@ -411,7 +414,6 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   const localModel = local ? normalizeLocalModel(input.localModel) : "";
   const pool = local ? await normalizePool(input.pool ?? []) : [];
   const localType = local ? normalizeLocalType(input.localType) : undefined;
-  const parameters = local ? normalizeParameters(input.parameters ?? {}) : undefined;
 
   const plan: Plan = {
     id: generateId(),
@@ -425,7 +427,7 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
     upstreams,
     localModel,
     pool,
-    ...(local ? { localType, parameters } : {}),
+    ...(local ? { localType } : {}),
     createdAt: now,
     updatedAt: now,
   };
@@ -448,7 +450,7 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
       localModel,
       JSON.stringify(pool),
       localType ?? "",
-      JSON.stringify(parameters ?? {}),
+      "{}",
       plan.createdAt,
       plan.updatedAt,
     ],
@@ -519,9 +521,6 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
     throw new PlanValidationError(["pool must contain at least one provider/model pair"]);
   }
   const localType = local ? normalizeLocalType(patch.localType ?? existing.localType) : undefined;
-  const parameters = local
-    ? normalizeParameters(patch.parameters === undefined ? existing.parameters ?? {} : patch.parameters)
-    : undefined;
 
   const merged: Plan = {
     ...existing,
@@ -535,14 +534,13 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
     upstreams,
     localModel,
     pool,
-    ...(local ? { localType, parameters } : {}),
+    ...(local ? { localType } : {}),
     updatedAt: new Date().toISOString(),
   };
   if (!local) {
     // A row switched back to passthrough must not keep local-only fields that
     // a later switch to local would silently revive.
     delete merged.localType;
-    delete merged.parameters;
   }
 
   // Full-row UPDATE, one statement: a reader never sees a half-updated plan.
@@ -564,7 +562,7 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
       merged.localModel,
       JSON.stringify(pool),
       localType ?? "",
-      JSON.stringify(parameters ?? {}),
+      "{}",
       merged.updatedAt,
       id,
     ],

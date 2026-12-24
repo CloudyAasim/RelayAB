@@ -10,7 +10,8 @@ import { __resetDbForTest } from "@/lib/db/sqlite";
 import { createUser } from "@/lib/db/users";
 import { createProvider } from "@/lib/db/providers";
 import { createApiKey } from "@/lib/db/keys";
-import { createPlan } from "@/lib/db/plans";
+import { createPlan, getPlanById, updatePlan } from "@/lib/db/plans";
+import { run } from "@/lib/db/sqlite";
 import { resetPoolRotation } from "@/lib/plans/pool";
 import { forwardIfPlanKey } from "@/lib/plans/forward";
 import {
@@ -20,7 +21,7 @@ import {
   readLocalPlanParameterDraft,
 } from "@/lib/plans/parameters";
 import { proxyChatCompletion } from "@/lib/proxy/chat";
-import { isLocalPlan, type Plan } from "@/lib/plans/types";
+import type { PlanPoolEntry } from "@/lib/plans/types";
 
 interface Call {
   url: string;
@@ -91,8 +92,7 @@ async function seedChatPlan(parameters: Record<string, unknown>, grantPlans = fa
     kind: "local",
     localType: "translation",
     localModel: "web-translate",
-    pool: [{ providerId: provider.id, model: "deepseek-chat" }],
-    parameters,
+    pool: [{ providerId: provider.id, model: "deepseek-chat", parameters }],
   });
   const user = await createUser({
     username: "local-param-" + Math.random().toString(36).slice(2, 6),
@@ -174,13 +174,18 @@ describe("local plan forced parameters", () => {
       name: "翻译",
       kind: "local",
       localModel: "claude-translate",
-      pool: [{ providerId: provider.id, model: "claude-client" }],
-      parameters: {
-        reasoning_effort: "low",
-        thinking: { type: "disabled" },
-        temperature: 0.1,
-        max_tokens: 512,
-      },
+      pool: [
+        {
+          providerId: provider.id,
+          model: "claude-client",
+          parameters: {
+            reasoning_effort: "low",
+            thinking: { type: "disabled" },
+            temperature: 0.1,
+            max_tokens: 512,
+          },
+        },
+      ],
     });
     const user = await createUser({
       username: "local-ant-param-" + Math.random().toString(36).slice(2, 6),
@@ -238,19 +243,17 @@ describe("local plan forced parameters", () => {
   });
 
   it("never lets a stored parameter replace model, messages or stream", () => {
-    const plan = {
-      kind: "local",
+    const entry = {
       parameters: {
         model: "other-model",
         messages: [],
         stream: true,
         temperature: 0.1,
       },
-    } as Pick<Plan, "kind" | "parameters">;
-    expect(isLocalPlan(plan)).toBe(true);
+    } as Pick<PlanPoolEntry, "parameters">;
     const body = applyLocalPlanParameters(
       { model: "web-translate", messages: [{ role: "user", content: "hi" }], stream: false },
-      plan,
+      entry,
       "openai-chat",
     );
     expect(body).toEqual({
@@ -259,6 +262,117 @@ describe("local plan forced parameters", () => {
       stream: false,
       temperature: 0.1,
     });
+  });
+
+  it("applies each pool entry's own parameters as rotation picks it", async () => {
+    const first = await createProvider({
+      name: "DeepSeek",
+      kind: "openai",
+      baseUrl: "https://ds.test/v1",
+      apiKey: "sk-ds",
+      modelMapping: { "shared-model": "deepseek-v3" },
+    });
+    const second = await createProvider({
+      name: "GLM",
+      kind: "openai",
+      baseUrl: "https://glm.test/v1",
+      apiKey: "sk-glm",
+      modelMapping: { "shared-model": "glm-4" },
+    });
+    const plan = await createPlan({
+      name: "翻译",
+      kind: "local",
+      localModel: "web-translate",
+      pool: [
+        {
+          providerId: first.id,
+          model: "shared-model",
+          parameters: { reasoning_effort: "low", thinking: { type: "disabled" } },
+        },
+        {
+          providerId: second.id,
+          model: "shared-model",
+          parameters: { reasoning_effort: "none", temperature: 0.1 },
+        },
+      ],
+    });
+    const user = await createUser({
+      username: "local-rotate-param-" + Math.random().toString(36).slice(2, 6),
+      password: "x",
+      quotaType: "credits",
+      quotaLimit: 1000,
+    });
+    const planKey = await createApiKey({ userId: user.id, label: "plan", planId: plan.id });
+    const calls = captureFetch((call) => chatResponse(String(call.body.model)));
+
+    for (let i = 0; i < 2; i++) {
+      const res = await forwardIfPlanKey(
+        post("/api/v1/chat/completions", {
+          model: "web-translate",
+          messages: [{ role: "user", content: "hello" }],
+          reasoning_effort: "high",
+        }),
+        planKey.key,
+      );
+      expect(res!.status).toBe(200);
+    }
+    expect(calls).toHaveLength(2);
+    expect(calls[0].url).toBe("https://ds.test/v1/chat/completions");
+    expect(calls[0].body).toMatchObject({
+      model: "deepseek-v3",
+      reasoning_effort: "low",
+      thinking: { type: "disabled" },
+    });
+    expect(calls[0].body).not.toHaveProperty("temperature");
+    expect(calls[1].url).toBe("https://glm.test/v1/chat/completions");
+    expect(calls[1].body).toMatchObject({
+      model: "glm-4",
+      reasoning_effort: "none",
+      temperature: 0.1,
+    });
+    expect(calls[1].body).not.toHaveProperty("thinking");
+  });
+
+  it("migrates a legacy plan-wide parameters value onto each pool entry", async () => {
+    const provider = await createProvider({
+      name: "DeepSeek",
+      kind: "openai",
+      baseUrl: "https://ds.test/v1",
+      apiKey: "sk-ds",
+      modelMapping: { "deepseek-chat": "deepseek-v3" },
+    });
+    const plan = await createPlan({
+      name: "翻译",
+      kind: "local",
+      localModel: "web-translate",
+      pool: [{ providerId: provider.id, model: "deepseek-chat" }],
+    });
+    // Simulate a row written by the previous build, where parameters lived on
+    // the plan rather than on each pool model.
+    run("UPDATE plans SET parameters = ? WHERE id = ?", [
+      JSON.stringify({ reasoning_effort: "low", thinking: { type: "disabled" } }),
+      plan.id,
+    ]);
+
+    const read = await getPlanById(plan.id);
+    expect(read!.pool![0].parameters).toEqual({
+      reasoning_effort: "low",
+      thinking: { type: "disabled" },
+    });
+
+    // The next save persists the value per entry and clears the legacy column.
+    await updatePlan(plan.id, { name: "改名" });
+    const stored = await getPlanById(plan.id);
+    expect(stored!.name).toBe("改名");
+    expect(stored!.pool![0].parameters).toEqual({
+      reasoning_effort: "low",
+      thinking: { type: "disabled" },
+    });
+    const legacyColumn = (await import("@/lib/db/sqlite")).getOne<{ parameters: string }>(
+      "SELECT parameters FROM plans WHERE id = ?",
+      [plan.id],
+    );
+    expect(legacyColumn?.parameters).toBe("{}");
   });
 
   it("normalizes and round-trips the editor draft", () => {

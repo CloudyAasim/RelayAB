@@ -28,16 +28,27 @@ describe("其它服务商 configuration", () => {
     expect(DICTS.en["admin.plans.localType.general"]).toBeTruthy();
   });
 
-  it("exposes thinking level and other forced parameters for the translation type", () => {
-    expect(form).toContain("admin.plans.parameters.reasoningEffort");
-    expect(form).toContain("admin.plans.parameters.thinkingType");
-    expect(form).toContain("admin.plans.parameters.extra");
-    expect(form).toContain('id="plan-reasoning-effort"');
-    expect(form).toContain('id="plan-thinking-type"');
-    expect(form).toContain("buildLocalPlanParameters");
-    expect(form).toContain("readLocalPlanParameterDraft");
-    expect(form).toContain("payload.parameters");
+  it("exposes thinking level and other forced parameters per pool model", () => {
+    const editor = read(
+      "src",
+      "app",
+      "(admin)",
+      "admin",
+      "plans",
+      "PoolParametersEditor.tsx",
+    );
+    expect(editor).toContain("admin.plans.parameters.reasoningEffort");
+    expect(editor).toContain("admin.plans.parameters.thinkingType");
+    expect(editor).toContain("admin.plans.parameters.extra");
+    expect(editor).toContain("pool-${rowKey}-reasoning-effort");
+    expect(editor).toContain("pool-${rowKey}-thinking-type");
+    expect(editor).toContain("buildLocalPlanParameters");
+    expect(editor).toContain("readLocalPlanParameterDraft");
+    expect(form).toContain("PoolParametersEditor");
+    expect(form).toContain("row.parameters");
     expect(form).toContain("payload.localType");
+    expect(form).not.toContain('id="plan-reasoning-effort"');
+    expect(form).not.toContain("payload.parameters");
     expect(DICTS["zh-CN"]["admin.plans.parameters.reasoningEffort"]).toBe("思考等级");
     expect(DICTS.en["admin.plans.parameters.reasoningEffort"]).toBeTruthy();
   });
@@ -45,7 +56,7 @@ describe("其它服务商 configuration", () => {
   it("accepts and validates both fields through the admin API", () => {
     for (const source of [createRoute, patchRoute]) {
       expect(source).toContain("localType");
-      expect(source).toContain("parameters");
+      expect(source).toContain("PlanPoolInput");
     }
   });
 });

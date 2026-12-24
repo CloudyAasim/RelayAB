@@ -76,7 +76,6 @@ describe("local plans in the repository", () => {
     expect(created.upstreams).toEqual([]);
     expect(created.localModel).toBe("web-translate");
     expect(created.localType).toBe("translation");
-    expect(created.parameters).toEqual({});
     expect(created.pool).toHaveLength(2);
     expect(created.pool![0]).toMatchObject({
       providerId: deepseek.id,
@@ -294,25 +293,35 @@ describe("local plans in the repository", () => {
     expect(renamed!.pool).toHaveLength(1);
   });
 
-  it("stores the local service type and forced request parameters", async () => {
-    const { deepseek } = await seedProviders();
+  it("stores the local service type and per-model forced request parameters", async () => {
+    const { deepseek, glm } = await seedProviders();
     const created = await createPlan({
       name: "快速翻译",
       kind: "local",
       localType: "general",
       localModel: "fast-translate",
-      pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
-      parameters: {
-        reasoning_effort: "low",
-        thinking: { type: "disabled" },
-        temperature: 0.2,
-        top_p: 0.8,
-        max_tokens: 1024,
-        extra_body: { thinking: { type: "disabled" } },
-      },
+      pool: [
+        {
+          providerId: deepseek.id,
+          model: "deepseek-chat",
+          parameters: {
+            reasoning_effort: "low",
+            thinking: { type: "disabled" },
+            temperature: 0.2,
+            top_p: 0.8,
+            max_tokens: 1024,
+            extra_body: { thinking: { type: "disabled" } },
+          },
+        },
+        {
+          providerId: glm.id,
+          model: "deepseek-chat",
+          parameters: { reasoning_effort: "none" },
+        },
+      ],
     });
     expect(created.localType).toBe("general");
-    expect(created.parameters).toEqual({
+    expect(created.pool![0].parameters).toEqual({
       reasoning_effort: "low",
       thinking: { type: "disabled" },
       temperature: 0.2,
@@ -320,28 +329,50 @@ describe("local plans in the repository", () => {
       max_tokens: 1024,
       extra_body: { thinking: { type: "disabled" } },
     });
+    expect(created.pool![1].parameters).toEqual({ reasoning_effort: "none" });
 
     const stored = await getPlanById(created.id);
     expect(stored).toEqual(created);
 
     const updated = await updatePlan(created.id, {
       localType: "translation",
-      parameters: { thinking: { type: "disabled" } },
+      pool: [
+        {
+          id: created.pool![0].id,
+          providerId: deepseek.id,
+          model: "deepseek-chat",
+          parameters: { thinking: { type: "disabled" } },
+        },
+        {
+          id: created.pool![1].id,
+          providerId: glm.id,
+          model: "deepseek-chat",
+          parameters: { reasoning_effort: "low" },
+        },
+      ],
     });
     expect(updated!.localType).toBe("translation");
-    expect(updated!.parameters).toEqual({ thinking: { type: "disabled" } });
-    expect((await getPlanById(created.id))!.parameters).toEqual({
-      thinking: { type: "disabled" },
+    expect(updated!.pool![0].parameters).toEqual({ thinking: { type: "disabled" } });
+    expect(updated!.pool![1].parameters).toEqual({ reasoning_effort: "low" });
+    expect((await getPlanById(created.id))!.pool![1].parameters).toEqual({
+      reasoning_effort: "low",
     });
 
-    // Omitting both keeps the stored values rather than clearing them.
+    // Omitting the pool keeps each model's stored parameters.
     const renamed = await updatePlan(created.id, { name: "改名" });
     expect(renamed!.localType).toBe("translation");
-    expect(renamed!.parameters).toEqual({ thinking: { type: "disabled" } });
+    expect(renamed!.pool![0].parameters).toEqual({ thinking: { type: "disabled" } });
+    expect(renamed!.pool![1].parameters).toEqual({ reasoning_effort: "low" });
 
-    // An explicit empty object clears the forced parameters.
-    const cleared = await updatePlan(created.id, { parameters: {} });
-    expect(cleared!.parameters).toEqual({});
+    // Saving the pool without parameters clears that model's forced parameters.
+    const cleared = await updatePlan(created.id, {
+      pool: [
+        { id: created.pool![0].id, providerId: deepseek.id, model: "deepseek-chat" },
+        { id: created.pool![1].id, providerId: glm.id, model: "deepseek-chat" },
+      ],
+    });
+    expect(cleared!.pool![0].parameters).toBeUndefined();
+    expect(cleared!.pool![1].parameters).toBeUndefined();
   });
 
   it("refuses an unknown local type, malformed parameters, and protected request fields", async () => {
@@ -361,18 +392,28 @@ describe("local plans in the repository", () => {
         name: "x",
         kind: "local",
         localModel: "m",
-        pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
-        parameters: { max_tokens: 0 },
+        pool: [
+          {
+            providerId: deepseek.id,
+            model: "deepseek-chat",
+            parameters: { max_tokens: 0 },
+          },
+        ],
       }),
-      "parameters.max_tokens must be a positive integer",
+      "max_tokens must be a positive integer",
     );
     await expectValidation(
       createPlan({
         name: "x",
         kind: "local",
         localModel: "m",
-        pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
-        parameters: { model: "other-model" },
+        pool: [
+          {
+            providerId: deepseek.id,
+            model: "deepseek-chat",
+            parameters: { model: "other-model" },
+          },
+        ],
       }),
       'parameters cannot override "model"',
     );
@@ -381,14 +422,20 @@ describe("local plans in the repository", () => {
         name: "x",
         kind: "local",
         localModel: "m",
-        pool: [{ providerId: deepseek.id, model: "deepseek-chat" }],
-        parameters: { reasoning_effort: "low", stream: true },
+        pool: [
+          {
+            providerId: deepseek.id,
+            model: "deepseek-chat",
+            parameters: { reasoning_effort: "low", stream: true },
+          },
+        ],
       }),
       'parameters cannot override "stream"',
     );
   });
 
-  it("switches a passthrough plan to local and back, enforcing each shape's requirements", async () => {    const { deepseek } = await seedProviders();
+  it("switches a passthrough plan to local and back, enforcing each shape's requirements", async () => {
+    const { deepseek } = await seedProviders();
     const passthrough = await createPlan({
       name: "sub",
       baseUrl: "https://vendor.test",
