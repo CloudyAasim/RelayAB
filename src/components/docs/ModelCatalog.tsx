@@ -265,9 +265,7 @@ export function ModelCatalog({
           <Card key={group} className="p-3 sm:p-4">
             <CardHeader
               title={isChat ? t("docs.catalog.groupChat") : t("docs.catalog.groupMedia")}
-              description={
-                isChat ? t("docs.catalog.groupChatDesc") : t("docs.catalog.groupMediaDesc")
-              }
+              description={isChat ? undefined : t("docs.catalog.groupMediaDesc")}
             />
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
