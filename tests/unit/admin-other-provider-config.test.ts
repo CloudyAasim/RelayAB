@@ -22,6 +22,10 @@ describe("其它服务商 configuration", () => {
     expect(form).toContain("admin.plans.localType");
     expect(other).toContain("admin.plans.localType");
     expect(other).toContain("localPlanTypeOf");
+    // The pool column stays one line however many models are configured.
+    expect(other).toContain("lines.length > 1");
+    expect(other).toContain("+{lines.length - 1}");
+    expect(other).toContain("lines.join(");
     expect(DICTS["zh-CN"]["admin.plans.localType.translation"]).toBe("快速高并发翻译");
     expect(DICTS.en["admin.plans.localType.translation"]).toMatch(/Fast high-concurrency translation/);
     expect(DICTS["zh-CN"]["admin.plans.localType.general"]).toBeTruthy();

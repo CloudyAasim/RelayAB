@@ -104,21 +104,34 @@ export default async function OtherProvidersPage() {
                     </div>
                   </TD>
                   <TD className="text-muted-foreground">
-                    {(service.pool ?? []).map((entry) => {
-                      const provider = providerNames.get(entry.providerId) ?? entry.providerId;
-                      const line = `${provider} · ${entry.model}${
-                        entry.weight !== 1 ? ` ×${entry.weight}` : ""
-                      }`;
+                    {(() => {
+                      const lines = (service.pool ?? []).map((entry) => {
+                        const provider = providerNames.get(entry.providerId) ?? entry.providerId;
+                        return `${provider} · ${entry.model}${
+                          entry.weight !== 1 ? ` ×${entry.weight}` : ""
+                        }`;
+                      });
+                      if (lines.length === 0) return <span className="text-xs">—</span>;
+                      // One line, however many models the pool holds: a table
+                      // row must not grow with the pool. The rest stay in the
+                      // badge's tooltip and the editor.
+                      const full = lines.join("\n");
                       return (
-                        <div
-                          key={entry.id}
-                          className="max-w-[16rem] truncate font-mono text-xs"
-                          title={line}
-                        >
-                          {line}
+                        <div className="flex max-w-[16rem] items-center gap-1.5">
+                          <span
+                            className="min-w-0 flex-1 truncate font-mono text-xs"
+                            title={full}
+                          >
+                            {lines[0]}
+                          </span>
+                          {lines.length > 1 && (
+                            <Badge tone="neutral" className="shrink-0" title={full}>
+                              +{lines.length - 1}
+                            </Badge>
+                          )}
                         </div>
                       );
-                    })}
+                    })()}
                   </TD>
                   <TD>
                     <Badge tone={service.enabled ? "success" : "neutral"}>
