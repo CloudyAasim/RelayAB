@@ -15,6 +15,7 @@
 import { useMemo, useState } from "react";
 import { Pin } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { Card, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useT } from "@/components/i18n/I18nProvider";
 import { thinkingShape, type ThinkingShape } from "@/lib/docs/thinking";
@@ -30,6 +31,19 @@ import { cn, formatDate } from "@/lib/utils";
 interface Props {
   models: CatalogModel[];
   providers: Array<{ name: string; enabled: boolean; modelCount: number }>;
+  searchServices?: Array<{
+    id: string;
+    name: string;
+    kind: string;
+    creditsPerCall: number;
+  }>;
+  otherProviders?: Array<{
+    id: string;
+    name: string;
+    localModel: string;
+    localType: string;
+  }>;
+  plans?: Array<{ id: string; name: string; kind: string }>;
   site: { name: string; description: string; supportContact: string };
   publicUrl: string;
   /**
@@ -87,58 +101,71 @@ function reasoningText(
   return t("docs.catalog.reasoningNone");
 }
 
+type CatalogFilter = "all" | "chat" | "media" | "search" | "other" | "plans";
+
 export function ModelCatalog({
   models,
   providers,
+  searchServices = [],
+  otherProviders = [],
+  plans = [],
   site,
   publicUrl,
   announcement = null,
 }: Props) {
   const t = useT();
   const [query, setQuery] = useState("");
-  const [kind, setKind] = useState<"all" | "chat" | "media">("all");
+  const [kind, setKind] = useState<CatalogFilter>("all");
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return models.filter((m) => {
-      if (kind !== "all" && m.kind !== kind) return false;
-      if (!q) return true;
-      return (
-        m.id.toLowerCase().includes(q) ||
-        m.displayName.toLowerCase().includes(q) ||
-        m.provider.toLowerCase().includes(q) ||
-        (m.note ?? "").toLowerCase().includes(q) ||
-        (m.capability ?? "").toLowerCase().includes(q) ||
-        m.tags.some((tag) => tag.toLowerCase().includes(q))
-      );
-    });
-  }, [models, query, kind]);
+  const q = query.trim().toLowerCase();
+  const match = (...parts: Array<string | null | undefined>): boolean =>
+    !q || parts.some((part) => (part ?? "").toLowerCase().includes(q));
 
-  const chatCount = models.filter((m) => m.kind === "chat").length;
-  const mediaCount = models.length - chatCount;
+  const filteredModels = useMemo(
+    () =>
+      models.filter((m) =>
+        match(m.id, m.displayName, m.provider, m.note, m.capability, ...m.tags),
+      ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [models, q],
+  );
+  const chatModels = filteredModels.filter((m) => m.kind === "chat" && !m.planId);
+  const mediaModels = filteredModels.filter((m) => m.kind === "media");
+  const visibleSearch = searchServices.filter((s) => match(s.id, s.name, s.kind));
+  const visibleOther = otherProviders.filter((p) =>
+    match(p.id, p.name, p.localModel, p.localType),
+  );
+  const visiblePlans = plans.filter((p) => match(p.id, p.name, p.kind));
+
+  const chatCount = models.filter((m) => m.kind === "chat" && !m.planId).length;
+  const mediaCount = models.filter((m) => m.kind === "media").length;
+
+  const show = (key: Exclude<CatalogFilter, "all">) => kind === "all" || kind === key;
+  const visibleCount =
+    (show("chat") ? chatModels.length : 0) +
+    (show("media") ? mediaModels.length : 0) +
+    (show("search") ? visibleSearch.length : 0) +
+    (show("other") ? visibleOther.length : 0) +
+    (show("plans") ? visiblePlans.length : 0);
+
+  const filters: Array<{ key: CatalogFilter; label: string }> = [
+    { key: "all", label: t("docs.catalog.all") },
+    { key: "chat", label: t("docs.catalog.chat") },
+    { key: "media", label: t("docs.catalog.media") },
+    { key: "search", label: t("docs.catalog.filterSearch") },
+    { key: "other", label: t("docs.catalog.filterOther") },
+    { key: "plans", label: t("docs.catalog.filterPlans") },
+  ];
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-border p-4">
-        <h2 className="text-lg font-semibold text-foreground">{site.name}</h2>
-        {site.description && <p className="mt-1 text-sm text-muted-foreground">{site.description}</p>}
+    <div className="space-y-3">
+      <Card className="p-3 sm:p-4">
+        <CardHeader title={site.name} description={site.description || undefined} />
 
         {announcement && (
-          /*
-           * A washed region of this panel, not a bordered box inside it.
-           *
-           * The panel above already owns the hairline and the corner, so a
-           * second bordered rounded box here read as a card inside a card in a
-           * third radius. `noticeSurfaceClass` is the borderless wash: it says
-           * "this paragraph is the notice" with colour alone, which is all the
-           * block needs when it is already framed by the panel around it.
-           *
-           * No standalone `LevelIcon` either — `LevelChip` is the mark plus the
-           * word, and drawing both put the same level on screen twice.
-           */
           <div
             className={cn(
-              "mt-3 rounded-md p-3 text-sm",
+              "mb-3 rounded-md p-3 text-sm",
               noticeSurfaceClass(announcement.level),
             )}
           >
@@ -164,7 +191,7 @@ export function ModelCatalog({
           </div>
         )}
 
-        <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <dt className="text-muted-foreground">{t("docs.catalog.baseUrl")}</dt>
             <dd className="mt-0.5 break-all font-mono text-xs">{publicUrl}/v1</dd>
@@ -177,62 +204,71 @@ export function ModelCatalog({
             <dt className="text-muted-foreground">{t("docs.catalog.mediaModels")}</dt>
             <dd className="mt-0.5 font-medium">{mediaCount}</dd>
           </div>
+          <div>
+            <dt className="text-muted-foreground">{t("docs.catalog.searchServices")}</dt>
+            <dd className="mt-0.5 font-medium">{searchServices.length}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{t("docs.catalog.otherProviders")}</dt>
+            <dd className="mt-0.5 font-medium">{otherProviders.length}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">{t("docs.catalog.plans")}</dt>
+            <dd className="mt-0.5 font-medium">{plans.length}</dd>
+          </div>
         </dl>
+      </Card>
 
-      </div>
-
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-        <div className="flex-1">
-          <Input
-            label={t("docs.catalog.search")}
-            placeholder={t("docs.catalog.searchPlaceholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+      <Card className="p-3 sm:p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <Input
+              label={t("docs.catalog.search")}
+              placeholder={t("docs.catalog.searchPlaceholder")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <div
+            className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1"
+            role="group"
+            aria-label={t("docs.catalog.filter")}
+          >
+            {filters.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                onClick={() => setKind(f.key)}
+                aria-pressed={kind === f.key}
+                className={cn(
+                  "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                  kind === f.key
+                    ? "bg-card text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2" role="group" aria-label={t("docs.catalog.filter")}>
-          {(["all", "chat", "media"] as const).map((k) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setKind(k)}
-              aria-pressed={kind === k}
-              className={`h-9 rounded-md border px-3 text-sm transition-colors ${
-                kind === k
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-input bg-background hover:bg-accent"
-              }`}
-            >
-              {k === "all" ? t("docs.catalog.all") : k === "chat" ? t("docs.catalog.chat") : t("docs.catalog.media")}
-            </button>
-          ))}
-        </div>
-      </div>
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t("docs.catalog.count", { n: String(visibleCount) })}
+        </p>
+      </Card>
 
-      <p className="text-xs text-muted-foreground">{t("docs.catalog.count", { n: filtered.length })}</p>
-
-      {/*
-        Two tables, not one table with a filter chip.
-
-        The columns are not the same for the two kinds, and pretending they are
-        is what made the old single table half dashes: a media row showed "—"
-        for a context window that does not exist, and a chat row had nowhere to
-        put the capability that distinguishes one image model from another.
-      */}
       {(["chat", "media"] as const).map((group) => {
-        const rows = filtered.filter((m) => m.kind === group);
-        if (rows.length === 0) return null;
+        const rows = group === "chat" ? chatModels : mediaModels;
+        if (!show(group) || rows.length === 0) return null;
         const isChat = group === "chat";
         return (
-          <section key={group} className="space-y-2">
-            <div>
-              <h3 className="text-sm font-semibold text-foreground">
-                {isChat ? t("docs.catalog.groupChat") : t("docs.catalog.groupMedia")}
-              </h3>
-              <p className="text-xs text-muted-foreground">
-                {isChat ? t("docs.catalog.groupChatDesc") : t("docs.catalog.groupMediaDesc")}
-              </p>
-            </div>
+          <Card key={group} className="p-3 sm:p-4">
+            <CardHeader
+              title={isChat ? t("docs.catalog.groupChat") : t("docs.catalog.groupMedia")}
+              description={
+                isChat ? t("docs.catalog.groupChatDesc") : t("docs.catalog.groupMediaDesc")
+              }
+            />
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -295,14 +331,121 @@ export function ModelCatalog({
                 </tbody>
               </table>
             </div>
-          </section>
+          </Card>
         );
       })}
 
-      {filtered.length === 0 && (
-        <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+      {show("search") && visibleSearch.length > 0 && (
+        <Card className="p-3 sm:p-4">
+          <CardHeader
+            title={t("docs.catalog.searchServices")}
+            description={t("docs.catalog.groupSearchDesc")}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.otherProviderName")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.searchServiceId")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.kind")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.creditsPerCall")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleSearch.map((service) => (
+                  <tr key={service.id} className="border-b border-border/60 align-top">
+                    <td className="py-2 pr-3 text-xs font-medium text-foreground">
+                      {service.name}
+                    </td>
+                    <td className="py-2 pr-3 font-mono text-xs">{service.id}</td>
+                    <td className="py-2 pr-3 text-xs">
+                      <Badge tone="neutral">{service.kind}</Badge>
+                    </td>
+                    <td className="py-2 pr-3 text-xs">{service.creditsPerCall}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {show("other") && visibleOther.length > 0 && (
+        <Card className="p-3 sm:p-4">
+          <CardHeader
+            title={t("docs.catalog.otherProviders")}
+            description={t("docs.catalog.groupOtherDesc")}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.model")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.otherProviderName")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.kind")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleOther.map((provider) => (
+                  <tr key={provider.id} className="border-b border-border/60 align-top">
+                    <td className="py-2 pr-3">
+                      <code className="font-mono text-xs">{provider.localModel}</code>
+                    </td>
+                    <td className="py-2 pr-3 text-xs">
+                      <span className="font-medium text-foreground">{provider.name}</span>
+                      <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+                        {provider.id}
+                      </p>
+                    </td>
+                    <td className="py-2 pr-3 text-xs">
+                      <Badge tone="neutral">
+                        {t(`admin.plans.localType.${provider.localType}`)}
+                      </Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {show("plans") && visiblePlans.length > 0 && (
+        <Card className="p-3 sm:p-4">
+          <CardHeader
+            title={t("docs.catalog.plans")}
+            description={t("docs.catalog.groupPlansDesc")}
+          />
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.planName")}</th>
+                  <th className="py-2 pr-3 font-medium">{t("docs.catalog.kind")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visiblePlans.map((plan) => (
+                  <tr key={plan.id} className="border-b border-border/60 align-top">
+                    <td className="py-2 pr-3 text-xs">
+                      <span className="font-medium text-foreground">{plan.name}</span>
+                      <p className="mt-0.5 font-mono text-xs text-muted-foreground">{plan.id}</p>
+                    </td>
+                    <td className="py-2 pr-3 text-xs">
+                      <Badge tone="neutral">{t(`admin.plans.kind.${plan.kind}`)}</Badge>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {visibleCount === 0 && (
+        <Card className="p-6 text-center text-sm text-muted-foreground">
           {t("docs.catalog.empty")}
-        </p>
+        </Card>
       )}
 
       <ProviderList providers={providers} />
@@ -524,7 +667,7 @@ function ProviderList({
   ];
 
   return (
-    <div className="rounded-lg border border-border p-4">
+    <Card className="p-3 sm:p-4">
       <h3 className="text-sm font-medium text-foreground">{t("docs.catalog.providerGroup")}</h3>
       {groups.map((g) => {
         if (g.rows.length === 0) return null;
@@ -547,6 +690,6 @@ function ProviderList({
           </div>
         );
       })}
-    </div>
+    </Card>
   );
 }

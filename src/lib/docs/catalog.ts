@@ -22,7 +22,9 @@ import { listProviders, getModelCreditCost } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
 import { listPlans } from "@/lib/db/plans";
 import { providerFaces } from "@/lib/db/types";
-import { isLocalPlan, type Plan } from "@/lib/plans/types";
+import { listSearchProviders } from "@/lib/db/search-providers";
+import { searchServices } from "@/lib/search/resolve";
+import { isLocalPlan, localPlanTypeOf } from "@/lib/plans/types";
 import { getSettings, type ModelNote } from "@/lib/db/settings";
 import { siteNameFromSettings } from "@/lib/site";
 import { isSpecMode, type MediaProvider } from "@/lib/media/spec";
@@ -122,6 +124,26 @@ export interface ModelCatalog {
     enabled: boolean;
     modelCount: number;
   }>;
+  /** Search services the reader may name on /v1/search. */
+  searchServices: Array<{
+    id: string;
+    name: string;
+    kind: string;
+    creditsPerCall: number;
+  }>;
+  /** Local plans ("其它服务商") the reader may use, shown separately from chat. */
+  otherProviders: Array<{
+    id: string;
+    name: string;
+    localModel: string;
+    localType: string;
+  }>;
+  /** Subscription plans the reader may use; presence only, never bundled models. */
+  plans: Array<{
+    id: string;
+    name: string;
+    kind: string;
+  }>;
   site: {
     name: string;
     description: string;
@@ -161,17 +183,33 @@ export async function buildModelCatalog(
      * applied without running the provider model whitelist over it.
      */
     allowedPlanIds?: readonly string[];
+    /**
+     * Search services the caller may use (`allowedSearchProviders`): null or
+     * omitted means unrestricted, an array narrows to those service ids.
+     */
+    allowedSearchProviders?: readonly string[] | null;
   } = {},
 ): Promise<ModelCatalog> {
   const visible = options.visible;
   const allowedPlanIds = options.allowedPlanIds;
-  const [providers, mediaProviders, settings, plans] = await Promise.all([
+  const [providers, mediaProviders, settings, plans, searchRows] = await Promise.all([
     listProviders(),
     listMediaProviders(),
     getSettings(),
     listPlans({ enabledOnly: true }),
+    listSearchProviders(),
   ]);
   const notes = settings.modelNotes ?? {};
+  const searchRowsByServiceId = new Map(searchRows.map((row) => [row.serviceId, row]));
+  const searchServiceRows = searchServices(
+    searchRows,
+    options.allowedSearchProviders ?? null,
+  ).map((service) => ({
+    id: service.id,
+    name: service.name,
+    kind: service.kind,
+    creditsPerCall: searchRowsByServiceId.get(service.id)?.creditsPerCall ?? 1,
+  }));
 
   const applyNote = (id: string, fallback: string): Pick<CatalogModel, "displayName" | "note" | "tags"> => {
     const n: ModelNote = notes[id] ?? {};
@@ -338,13 +376,24 @@ export async function buildModelCatalog(
     }
   }
 
-  // Local plans ("其它服务商"): each enabled plan contributes its public model
-  // name. They are gated by `allowedPlanIds`, not by the provider model
-  // whitelist, because the account holder reaches them through the plan grant.
-  const includedPlans: Plan[] = [];
+  // Plans ("其它服务商" local plans and subscription plans): gated by
+  // `allowedPlanIds`, not by the provider model whitelist, because the account
+  // holder reaches them through the plan grant.
+  const otherProviders: ModelCatalog["otherProviders"] = [];
+  const planRows: ModelCatalog["plans"] = [];
   for (const plan of plans) {
-    if (!isLocalPlan(plan) || !plan.enabled || !plan.localModel) continue;
     if (allowedPlanIds !== undefined && !allowedPlanIds.includes(plan.id)) continue;
+    if (!isLocalPlan(plan)) {
+      if (plan.enabled) planRows.push({ id: plan.id, name: plan.name, kind: plan.kind });
+      continue;
+    }
+    if (!plan.enabled || !plan.localModel) continue;
+    otherProviders.push({
+      id: plan.id,
+      name: plan.name,
+      localModel: plan.localModel,
+      localType: localPlanTypeOf(plan.localType),
+    });
     if (isHidden(plan.localModel)) continue;
     const note = applyNote(plan.localModel, plan.localModel);
     models.push({
@@ -377,8 +426,6 @@ export async function buildModelCatalog(
       displayLabel: null,
       planId: plan.id,
     });
-    count("chat", plan.id);
-    includedPlans.push(plan);
   }
 
   // Newest and longest-context first, so the page opens on what matters.
@@ -433,10 +480,10 @@ export async function buildModelCatalog(
       ...mediaProviders.map((p) =>
         providerRow(p.id, p.name, "media", p.baseUrl ?? null, p.enabled, Object.keys(p.models ?? {}).length),
       ),
-      ...includedPlans.map((p) =>
-        providerRow(p.id, p.name, "chat", null, p.enabled, 1),
-      ),
     ].filter((row): row is ModelCatalog["providers"][number] => row !== null),
+    searchServices: searchServiceRows,
+    otherProviders,
+    plans: planRows,
     site: {
       name: siteNameFromSettings(settings),
       description: settings.siteDescription?.trim() || "",

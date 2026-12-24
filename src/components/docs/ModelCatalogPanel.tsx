@@ -17,6 +17,19 @@ import type { PublicAnnouncement } from "@/lib/announcements/types";
 interface Props {
   models: CatalogModel[];
   providers: Array<{ name: string; enabled: boolean; modelCount: number }>;
+  searchServices: Array<{
+    id: string;
+    name: string;
+    kind: string;
+    creditsPerCall: number;
+  }>;
+  otherProviders: Array<{
+    id: string;
+    name: string;
+    localModel: string;
+    localType: string;
+  }>;
+  plans: Array<{ id: string; name: string; kind: string }>;
   site: { name: string; description: string; supportContact: string };
   publicUrl: string;
   announcement?: PublicAnnouncement | null;

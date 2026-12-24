@@ -38,6 +38,7 @@ export async function GET(): Promise<Response> {
   const catalog = await buildModelCatalog({
     visible: modelVisibility(null, owner),
     allowedPlanIds: owner?.allowedPlans ?? [],
+    allowedSearchProviders: owner?.allowedSearchProviders ?? null,
   });
   return NextResponse.json({ ok: true, data: { catalog } });
 }

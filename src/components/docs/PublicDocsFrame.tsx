@@ -116,15 +116,19 @@ export async function PublicDocsFrame({
  * `UserDocsScreen` passes no notice at all.
  */
 async function PublicCatalogue() {
-  const [{ models, providers, site }, publicUrl, active] = await Promise.all([
-    buildModelCatalog(),
-    resolvePublicUrl(),
-    listActiveAnnouncements(),
-  ]);
+  const [{ models, providers, searchServices, otherProviders, plans, site }, publicUrl, active] =
+    await Promise.all([
+      buildModelCatalog(),
+      resolvePublicUrl(),
+      listActiveAnnouncements(),
+    ]);
   return (
     <ModelCatalogPanel
       models={models}
       providers={providers}
+      searchServices={searchServices}
+      otherProviders={otherProviders}
+      plans={plans}
       site={site}
       publicUrl={publicUrl}
       announcement={active.length ? toPublicAnnouncement(active[0]) : null}

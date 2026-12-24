@@ -42,6 +42,7 @@ export async function UserDocsScreen({
   const catalog = await buildModelCatalog({
     visible: modelVisibility(null, owner),
     allowedPlanIds: owner?.allowedPlans ?? [],
+    allowedSearchProviders: owner?.allowedSearchProviders ?? null,
   });
 
   return (
@@ -55,6 +56,9 @@ export async function UserDocsScreen({
         <ModelCatalog
           models={catalog.models}
           providers={catalog.providers}
+          searchServices={catalog.searchServices}
+          otherProviders={catalog.otherProviders}
+          plans={catalog.plans}
           site={catalog.site}
           publicUrl={publicUrl}
         />
