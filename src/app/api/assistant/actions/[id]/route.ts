@@ -38,6 +38,8 @@ import {
   setAssistantActionStatus,
 } from "@/lib/db/assistant";
 import { createProvider, getProviderById, updateProvider } from "@/lib/db/providers";
+import { getPlanById, updatePlan } from "@/lib/db/plans";
+import { isLocalPlan, type PlanPoolEntry } from "@/lib/plans/types";
 import { withTransaction } from "@/lib/db/sqlite";
 import { auditModelConfigs, renderFindingsRefusal } from "@/lib/providers/config-audit";
 import { createMediaProvider, updateMediaProvider, MediaProviderValidationError } from "@/lib/db/media-providers";
@@ -50,6 +52,7 @@ import {
   DocPagesArgsSchema,
   MediaArgsSchema,
   MediaProviderCreateSchema,
+  LocalPlanArgsSchema,
   ProviderArgsSchema,
   ProviderCreateSchema,
   SearchProviderArgsSchema,
@@ -299,6 +302,67 @@ export async function POST(
         "applied",
       );
       return NextResponse.json({ ok: true, data: { status: "applied", providerId: updated.id } });
+    }
+
+    if (claimed.kind === "local_plan.update") {
+      if (!claimed.targetId) throw new Error("变更缺少目标其它服务商 id");
+      const patch = payload as z.infer<typeof LocalPlanArgsSchema>;
+      const updated = await withTransaction(async () => {
+        const current = await getPlanById(claimed.targetId!);
+        if (!current) throw new Error("找不到该其它服务商，可能已被删除");
+        if (!isLocalPlan(current)) throw new Error("该记录不是其它服务商");
+
+        let pool: PlanPoolEntry[] = current.pool ?? [];
+        if (patch.modelParameters) {
+          const updates = new Map(
+            patch.modelParameters.map((change) => [change.entryId, change.parameters]),
+          );
+          const missing = [...updates.keys()].filter(
+            (entryId) => !pool.some((entry) => entry.id === entryId),
+          );
+          if (missing.length > 0) {
+            throw new Error(`模型池条目已不存在：${missing.join("、")}`);
+          }
+          pool = pool.map((entry) => {
+            const next = updates.get(entry.id);
+            if (!next) return entry;
+            if (Object.keys(next).length === 0) {
+              const { parameters: _drop, ...rest } = entry;
+              void _drop;
+              return rest;
+            }
+            return { ...entry, parameters: next };
+          });
+        }
+
+        return updatePlan(claimed.targetId!, {
+          ...(patch.localModel !== undefined ? { localModel: patch.localModel } : {}),
+          ...(patch.localType !== undefined ? { localType: patch.localType } : {}),
+          ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
+          ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
+          ...(patch.modelParameters
+            ? {
+                pool: pool.map((entry) => ({
+                  id: entry.id,
+                  providerId: entry.providerId,
+                  model: entry.model,
+                  weight: entry.weight,
+                  ...(entry.parameters ? { parameters: entry.parameters } : {}),
+                })),
+              }
+            : {}),
+        });
+      });
+      if (!updated) throw new Error("找不到该其它服务商，可能已被删除");
+      await revalidateCatalog();
+      await setAssistantActionStatus(
+        me.id,
+        id,
+        "applied",
+        `已更新其它服务商 ${updated.name}（${Object.keys(patch).join(", ") || "无字段"}）`,
+        "applied",
+      );
+      return NextResponse.json({ ok: true, data: { status: "applied", planId: updated.id } });
     }
 
     if (claimed.kind === "provider.create") {

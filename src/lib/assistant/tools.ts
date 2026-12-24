@@ -35,6 +35,7 @@ import { SEARCH_TEMPLATES } from "../search/templates";
 import { readSearchProtocolDoc } from "../docs/search-protocol-doc";
 import { readTextProtocolDoc } from "../docs/text-protocol-doc";
 import { getProviderById, listProviders } from "../db/providers";
+import { getPlanById, listPlans } from "../db/plans";
 import { MODEL_PURPOSES, providerFaces, type ApiKey, type User } from "../db/types";
 import { modelVisibility } from "../auth/model-access";
 import { collectVoiceCatalogue } from "../media/voices";
@@ -70,7 +71,13 @@ import { readProtocolDoc } from "../docs/protocol-doc";
 import { getPublicUrl } from "../config";
 import { knownModelOrDefault } from "../providers/known-models";
 import { decryptSecret } from "../crypto/secrets";
-import { renderProviderDiff, renderMediaDiff, renderSearchProviderDiff, renderDocPagesDiff } from "./diff";
+import {
+  renderProviderDiff,
+  renderMediaDiff,
+  renderSearchProviderDiff,
+  renderDocPagesDiff,
+  renderLocalPlanDiff,
+} from "./diff";
 import { ASSISTANT_PAGE_READ_LIMIT } from "./docs-reader";
 import { getSettings } from "../db/settings";
 import { parseTextSpec, readTextSpec } from "../protocol/text-spec";
@@ -104,6 +111,8 @@ import {
 } from "./media-runtime";
 import { buildModelCatalog } from "../docs/catalog";
 import { listAccessibleLocalPlans } from "../plans/access";
+import { normalizeLocalPlanParameters } from "../plans/parameters";
+import { LOCAL_PLAN_TYPES, isLocalPlan, localPlanTypeOf } from "../plans/types";
 import { proxyChatCompletion } from "../proxy/chat";
 import { getAssistantArtifact } from "../db/assistant-artifacts";
 import type { ArtifactKind } from "../db/assistant-artifacts";
@@ -745,6 +754,14 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
   {
     type: "function",
     function: {
+      name: "list_other_providers",
+      description: t("list_other_providers"),
+      parameters: { type: "object", properties: {}, additionalProperties: false },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "probe_provider_host",
       description: t("probe_provider_host"),
       parameters: {
@@ -871,6 +888,53 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
           },
         },
         required: ["providerId", "summary"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "propose_other_provider_update",
+      description: t("propose_other_provider_update"),
+      parameters: {
+        type: "object",
+        properties: {
+          planId: { type: "string", description: t("propose_other_provider_update.planId") },
+          summary: { type: "string", description: t("propose_other_provider_update.summary") },
+          localModel: { type: "string", description: t("propose_other_provider_update.localModel") },
+          localType: {
+            type: "string",
+            enum: ["translation", "general"],
+            description: t("propose_other_provider_update.localType"),
+          },
+          enabled: { type: "boolean" },
+          priority: {
+            type: "integer",
+            description: t("propose_other_provider_update.priority"),
+          },
+          modelParameters: {
+            type: "array",
+            description: t("propose_other_provider_update.modelParameters"),
+            items: {
+              type: "object",
+              properties: {
+                entryId: {
+                  type: "string",
+                  description: t("propose_other_provider_update.modelParameters.entryId"),
+                },
+                parameters: {
+                  type: "object",
+                  description: t("propose_other_provider_update.modelParameters.parameters"),
+                  additionalProperties: true,
+                },
+              },
+              required: ["entryId", "parameters"],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ["planId", "summary"],
         additionalProperties: false,
       },
     },
@@ -1479,6 +1543,9 @@ export async function executeTool(
     case "list_providers":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return listProvidersTool();
+    case "list_other_providers":
+      if (!isAdmin) return fail(ctx, "adminOnly");
+      return listOtherProvidersTool();
     case "list_text_protocols":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return listTextProtocolsTool();
@@ -1508,6 +1575,9 @@ export async function executeTool(
     case "propose_provider_update":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return proposeProviderUpdate(args, ctx);
+    case "propose_other_provider_update":
+      if (!isAdmin) return fail(ctx, "adminOnly");
+      return proposeOtherProviderUpdate(args, ctx);
     case "propose_model_config_update":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return proposeModelConfigUpdate(args, ctx);
@@ -2999,6 +3069,127 @@ async function listMyProposals(args: Record<string, unknown>, ctx: ToolContext):
       // which would claim a rejected proposal was applied.
       resolvedAt: a.resolvedAt ?? null,
     })),
+  });
+}
+
+async function listOtherProvidersTool(): Promise<ToolResult> {
+  const [plans, providers] = await Promise.all([listPlans(), listProviders()]);
+  const providerNames = new Map(providers.map((p) => [p.id, p.name]));
+  return ok(
+    plans.filter(isLocalPlan).map((plan) => ({
+      id: plan.id,
+      name: plan.name,
+      localModel: plan.localModel ?? "",
+      localType: localPlanTypeOf(plan.localType),
+      enabled: plan.enabled,
+      priority: plan.priority,
+      pool: (plan.pool ?? []).map((entry) => ({
+        id: entry.id,
+        providerId: entry.providerId,
+        providerName: providerNames.get(entry.providerId) ?? entry.providerId,
+        model: entry.model,
+        weight: entry.weight,
+        parameters: entry.parameters ?? {},
+      })),
+    })),
+  );
+}
+
+async function proposeOtherProviderUpdate(
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const planId = z.string().min(1).safeParse(args.planId);
+  if (!planId.success) return fail(ctx, "planIdRequired");
+
+  const plan = await getPlanById(planId.data);
+  if (!plan) return fail(ctx, "otherProviderNotFound", { planId: planId.data });
+  if (!isLocalPlan(plan)) {
+    return fail(ctx, "notOtherProvider", { name: plan.name, kind: plan.kind });
+  }
+
+  const patch: Record<string, unknown> = {};
+  if (args.localType !== undefined) {
+    if (
+      typeof args.localType !== "string" ||
+      !(LOCAL_PLAN_TYPES as readonly string[]).includes(args.localType)
+    ) {
+      return fail(ctx, "localPlanTypeInvalid", { allowed: LOCAL_PLAN_TYPES.join(", ") });
+    }
+    patch.localType = args.localType;
+  }
+  if (typeof args.localModel === "string") patch.localModel = args.localModel.trim();
+  if (typeof args.enabled === "boolean") patch.enabled = args.enabled;
+  if (typeof args.priority === "number" && Number.isInteger(args.priority)) {
+    patch.priority = args.priority;
+  }
+
+  if (args.modelParameters !== undefined) {
+    if (!Array.isArray(args.modelParameters)) {
+      return fail(ctx, "localPlanParametersInvalid", { errors: "modelParameters 必须是数组" });
+    }
+    if (args.modelParameters.length === 0) {
+      return fail(ctx, "noFieldsToChange");
+    }
+    const pool = plan.pool ?? [];
+    const changes: Array<{ entryId: string; parameters: Record<string, unknown> }> = [];
+    const seen = new Set<string>();
+    for (const raw of args.modelParameters) {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return fail(ctx, "localPlanParametersInvalid", { errors: "modelParameters 的每一项必须是对象" });
+      }
+      const item = raw as Record<string, unknown>;
+      const entryId = typeof item.entryId === "string" ? item.entryId.trim() : "";
+      if (!entryId) return fail(ctx, "localPlanParametersInvalid", { errors: "缺少 entryId" });
+      if (seen.has(entryId)) {
+        return fail(ctx, "duplicatePoolEntryParameter", { entryId });
+      }
+      seen.add(entryId);
+      const entry = pool.find((candidate) => candidate.id === entryId);
+      if (!entry) {
+        return fail(ctx, "otherProviderPoolEntryNotFound", {
+          entryId,
+          existing: pool.map((candidate) => candidate.id).join(", ") || "（无）",
+        });
+      }
+      const normalized = normalizeLocalPlanParameters(item.parameters ?? {});
+      if (!normalized.ok) {
+        return fail(ctx, "localPlanParametersInvalid", {
+          errors: normalized.issues.join("；"),
+        });
+      }
+      changes.push({ entryId, parameters: normalized.parameters });
+    }
+    patch.modelParameters = changes;
+  }
+
+  if (Object.keys(patch).length === 0) return fail(ctx, "noFieldsToChange");
+
+  const summary =
+    typeof args.summary === "string" && args.summary.trim() ? args.summary.trim() : "未说明的变更";
+
+  const providers = await listProviders();
+  const providerNames = new Map(providers.map((p) => [p.id, p.name]));
+  const diff = renderLocalPlanDiff(plan, patch, summary, providerNames);
+
+  const gate = checkProposal("local_plan.update" as ProposalKind, patch);
+  if (!gate.ok) return fail(ctx, "proposalRejected", { reason: gate.message! });
+
+  const action = await createAssistantAction({
+    userId: ctx.user.id,
+    kind: "local_plan.update",
+    targetId: plan.id,
+    summary,
+    args: patch,
+    diff,
+  });
+
+  return ok({
+    ...(gate.warnings.length > 0 ? { warnings: gate.warnings } : {}),
+    actionId: action.id,
+    status: "pending",
+    message: "变更已生成，等待管理员在界面上确认后才会生效。请把下面这份对比原样告诉用户。",
+    diff,
   });
 }
 

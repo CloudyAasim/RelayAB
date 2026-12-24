@@ -29,6 +29,8 @@ import { MediaProviderValidationError } from "../db/media-providers";
 import { validateMediaSpecs } from "../media/spec";
 import { validateSearchSpec } from "../search/spec";
 import { validatePage } from "../docs/custom";
+import { normalizeLocalPlanParameters } from "../plans/parameters";
+import { LOCAL_PLAN_TYPES } from "../plans/types";
 
 export type ProposalKind =
   | "provider.update"
@@ -37,6 +39,7 @@ export type ProposalKind =
   | "media_provider.create"
   | "search_provider.update"
   | "search_provider.create"
+  | "local_plan.update"
   | "doc_pages.update";
 
 export interface ProposalCheck {
@@ -186,6 +189,34 @@ export const ProviderArgsSchema = z
   })
   .strict();
 
+/**
+ * A local plan ("其它服务商") patch.
+ *
+ * Only the fields an operator changes from the 其它服务商 panel are here.
+ * `modelParameters` addresses pool entries by their stable id and carries the
+ * per-model forced parameters (thinking level/switch, temperature, …); the
+ * apply path merges each one into the live pool rather than replacing the
+ * whole pool, so concurrent edits to other entries survive.
+ */
+export const LocalPlanArgsSchema = z
+  .object({
+    localModel: z.string().min(1).max(200).optional(),
+    localType: z.enum(LOCAL_PLAN_TYPES).optional(),
+    enabled: z.boolean().optional(),
+    priority: z.number().int().optional(),
+    modelParameters: z
+      .array(
+        z.object({
+          entryId: z.string().min(1).max(200),
+          parameters: z.record(z.string(), z.unknown()),
+        }),
+      )
+      .min(1)
+      .max(200)
+      .optional(),
+  })
+  .strict();
+
 /** The operator's documentation chapter, as one replacement list. */
 export const DocPagesArgsSchema = z
   .object({
@@ -317,6 +348,7 @@ const SCHEMA_FOR: Record<ProposalKind, z.ZodType> = {
   "media_provider.create": MediaProviderCreateSchema,
   "search_provider.update": SearchProviderArgsSchema,
   "search_provider.create": SearchProviderCreateSchema,
+  "local_plan.update": LocalPlanArgsSchema,
   "doc_pages.update": DocPagesArgsSchema,
 };
 
@@ -430,6 +462,32 @@ export function checkProposal(kind: ProposalKind, args: unknown): ProposalCheck 
     }
     const warnings = data.spec ? validateSearchSpec(data.spec).warnings : [];
     return { ok: true, data, warnings };
+  }
+
+  if (kind === "local_plan.update") {
+    const changes = Array.isArray(data.modelParameters)
+      ? (data.modelParameters as Array<{ entryId: string; parameters: Record<string, unknown> }>)
+      : [];
+    const issues: string[] = [];
+    const seen = new Set<string>();
+    for (const change of changes) {
+      if (seen.has(change.entryId)) {
+        issues.push(`池条目 ${change.entryId} 在本次变更里出现了多次`);
+      }
+      seen.add(change.entryId);
+      const checked = normalizeLocalPlanParameters(change.parameters);
+      if (!checked.ok) {
+        issues.push(`池条目 ${change.entryId} 的参数不合法：${checked.issues.join("；")}`);
+      }
+    }
+    if (issues.length > 0) {
+      return {
+        ok: false,
+        warnings: [],
+        message: `这份模型参数变更不合法，我先没有生成提案：\n${issues.map((i, n) => `${n + 1}. ${i}`).join("\n")}`,
+      };
+    }
+    return { ok: true, data, warnings: [] };
   }
 
   if (kind === "doc_pages.update") {

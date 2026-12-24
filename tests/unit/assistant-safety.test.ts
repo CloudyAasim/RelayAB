@@ -111,7 +111,9 @@ describe("assistant: tool surface", () => {
     expect(userTools).toContain("get_deployment_notes");
 
     expect(userTools).not.toContain("list_providers");
+    expect(userTools).not.toContain("list_other_providers");
     expect(userTools).not.toContain("propose_provider_update");
+    expect(userTools).not.toContain("propose_other_provider_update");
     expect(userTools).not.toContain("list_users");
 
     // Admin is a superset, not a different set.

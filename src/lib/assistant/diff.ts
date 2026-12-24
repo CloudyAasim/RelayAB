@@ -10,6 +10,7 @@
  * to the model so it can explain exactly what it wants changed.
  */
 import type { Provider } from "../db/types";
+import type { Plan } from "../plans/types";
 import type { MediaProvider } from "../media/spec";
 import type { DocPage } from "../docs/custom";
 import { activeModeOf, surfaceOf } from "../protocol/text-specs";
@@ -298,6 +299,75 @@ function sameValue(a: unknown, b: unknown): boolean {
   // the other "set to nothing" — so they are not the same value here.
   if (a === null || b === null || a === undefined || b === undefined) return false;
   return false;
+}
+
+/**
+ * What a `propose_other_provider_update` would do to a local plan.
+ *
+ * The plan's own fields are shown before/after, and every per-model parameter
+ * change names the pool entry (provider · model) and each parameter's old and
+ * new value, because "thinking off" on one model is the whole change and a
+ * diff that only said "parameters changed" would hide what an admin is
+ * approving.
+ */
+export function renderLocalPlanDiff(
+  plan: Plan,
+  patch: Record<string, unknown>,
+  summary?: string,
+  providerNames?: ReadonlyMap<string, string>,
+): string {
+  const out: string[] = [
+    `其它服务商：${plan.name}  (${plan.id})`,
+    `变更摘要：${summary ?? "(未填写)"}`,
+    "",
+  ];
+
+  out.push(
+    ...section("字段变更", [
+      patchedLine(patch, "localModel", plan.localModel ?? ""),
+      patchedLine(patch, "localType", plan.localType ?? "translation"),
+      patchedLine(patch, "enabled", plan.enabled),
+      patchedLine(patch, "priority", plan.priority),
+    ]),
+  );
+
+  const changes = Array.isArray(patch.modelParameters)
+    ? (patch.modelParameters as Array<{ entryId: string; parameters: Record<string, unknown> }>)
+    : [];
+  if (changes.length > 0) {
+    out.push("模型参数（按上游模型）：");
+    const pool = plan.pool ?? [];
+    for (const change of changes) {
+      const entry = pool.find((e) => e.id === change.entryId);
+      if (!entry) {
+        out.push(`  ? ${change.entryId}：（当前池里已找不到这个条目）`);
+        continue;
+      }
+      const provider = providerNames?.get(entry.providerId) ?? entry.providerId;
+      out.push(`  ${change.entryId}  ${provider} · ${entry.model}`);
+      const before = entry.parameters ?? {};
+      const after = change.parameters ?? {};
+      const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
+      const changed = keys.filter((key) => !sameValue(before[key], after[key]));
+      if (changed.length === 0) {
+        out.push("    （无变化）");
+        continue;
+      }
+      for (const key of changed) {
+        if (!(key in before)) out.push(`    + ${key}: ${fmtModelValue(after[key])}`);
+        else if (!(key in after)) out.push(`    - ${key}: ${fmtModelValue(before[key])}`);
+        else {
+          out.push(
+            `    ~ ${key}: ${fmtModelValue(before[key])} → ${fmtModelValue(after[key])}`,
+          );
+        }
+      }
+    }
+    out.push("");
+  }
+
+  out.push("注意：本次变更不触碰模型池的其它条目，也不触碰加密密钥。");
+  return out.join("\n");
 }
 
 /** Same shape, for a media provider. */

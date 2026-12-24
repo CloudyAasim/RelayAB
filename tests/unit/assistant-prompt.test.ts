@@ -134,9 +134,11 @@ describe("assistant: the admin prompt", () => {
         "list_gateway_models",
         "test_gateway_model",
         "list_providers",
+        "list_other_providers",
         "list_media_providers",
         "probe_provider_host",
         "propose_provider_update",
+        "propose_other_provider_update",
         "propose_media_provider_update",
         "list_users",
       ]) {

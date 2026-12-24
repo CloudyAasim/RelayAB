@@ -583,6 +583,22 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "List the configuration of every chat provider (keys are never returned). Use it first when " +
       "diagnosing \"which upstream does this model route to\" \"why does this model not work\".",
   },
+  "list_other_providers": {
+    "zh-CN":
+      "列出「其它服务商」（本地套餐，管理台「服务商 → 其它」里的高并发翻译等服务），" +
+      "包括 id、名称、对外模型名、类型、上游池里每个模型条目的 id、服务商、模型、权重，" +
+      "以及每个模型条目已经配置的请求参数（思考等级 reasoning_effort、thinking.type 等）。" +
+      "用户提到「其它服务商」「Translate-Free」这类不在普通聊天服务商列表里的服务时先调它；" +
+      "要改其它服务商或其中的模型参数，用拿到的 plan id 和池条目 id 调 propose_other_provider_update。",
+    en:
+      "List \"other providers\" (local plans such as the high-concurrency translation " +
+      "services under Providers → Other), including the id, name, public model name, type, and " +
+      "every upstream-pool model entry with its id, provider, model, weight and configured request " +
+      "parameters (reasoning_effort, thinking.type, etc.). When the user mentions an \"other " +
+      "provider\" such as Translate-Free that is not in the ordinary chat provider list, call this " +
+      "first; to change it or one of its model parameters, call propose_other_provider_update with " +
+      "the plan id and pool entry ids returned here.",
+  },
   "probe_provider_host": {
     "zh-CN":
       "用某个服务商已存的密钥去探测候选 base URL 是否认证通过，返回上游真实模型列表。" +
@@ -764,6 +780,86 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "Only write it when a model newly added in modelMapping really is free (the vendor's " +
       "documentation or official pricing page says so). Models already in the table are not " +
       "repriced by this change, so their zero prices do not need to be declared here.",
+  },
+  "propose_other_provider_update": {
+    "zh-CN":
+      "提出一次「其它服务商」（本地套餐，如高并发翻译服务）的配置变更；不会立刻生效，" +
+      "管理员在界面上确认后才执行。可改：管理工作台里对应的对外模型名、服务类型、启用开关、优先级，" +
+      "以及按上游模型分别配置的请求参数（modelParameters）。\n" +
+      "每个模型接口不同，思考等级/思考开关等参数必须按池条目单独设置；\n" +
+      "先用 list_other_providers 拿到 planId 和池条目 id，再只提交要改的条目。" +
+      "每个条目的 parameters 会替换该模型原有的整组强制参数（不是字段级合并），" +
+      "所以改之前要基于 list_other_providers 返回的现有 parameters 合并出完整对象再提交；" +
+      "参数会强制合并到该模型收到的请求中（reasoning_effort、thinking、temperature、top_p、" +
+      "max_tokens 以及任意透传 JSON 字段）；传入空对象 {} 表示清除该模型之前配置的参数。\n" +
+      "只改已存在的其它服务商，不能新建或删除；model、messages、stream 等请求核心字段不可覆盖。" +
+      "配置前如需确认厂商支持的参数名或取值，先用 web_search/fetch_page 查官方文档，不要凭印象编。",
+    en:
+      "Propose a change to an \"other provider\" (a local plan such as the high-concurrency " +
+      "translation service); it takes effect only after an administrator confirms it in the UI. " +
+      "It can change the public model name, service type, enabled switch and priority, and the " +
+      "per-upstream-model request parameters (modelParameters).\n" +
+      "Model interfaces differ, so thinking level/switch and other parameters must be configured " +
+      "per pool entry; use list_other_providers first to obtain the planId and pool entry ids, then " +
+      "submit only the entries to change. Each entry's parameters replace that model's whole forced " +
+      "parameter object (not a field-level merge), so read the existing parameters from " +
+      "list_other_providers and merge into a complete object before submitting. Parameters are " +
+      "forced onto requests routed to that model (reasoning_effort, thinking, temperature, top_p, " +
+      "max_tokens and arbitrary passthrough JSON fields); an empty object {} clears that model's " +
+      "previously configured parameters.\n" +
+      "It can only update an existing other provider, not create or delete one; request core fields " +
+      "such as model, messages and stream cannot be overridden. If you need to confirm a vendor's " +
+      "parameter names or accepted values, look up the official documentation with " +
+      "web_search/fetch_page rather than inventing them.",
+  },
+  "propose_other_provider_update.planId": {
+    "zh-CN": "其它服务商（本地套餐）的 id，用 list_other_providers 查",
+    en: "The id of the other provider (local plan); look it up with list_other_providers",
+  },
+  "propose_other_provider_update.summary": {
+    "zh-CN": "一句话说明这次变更的目的",
+    en: "One sentence saying what this change is for",
+  },
+  "propose_other_provider_update.localModel": {
+    "zh-CN": "新的对外模型名称（客户端调用这个模型名进入本服务）",
+    en: "The new public model name clients call to reach this service",
+  },
+  "propose_other_provider_update.localType": {
+    "zh-CN": "服务类型：translation（快速高并发翻译）或 general（通用服务，预留）",
+    en: "Service type: translation (fast high-concurrency translation) or general (general service, reserved)",
+  },
+  "propose_other_provider_update.priority": {
+    "zh-CN": "列表优先级，数字越小越靠前",
+    en: "List priority; lower sorts first",
+  },
+  "propose_other_provider_update.modelParameters": {
+    "zh-CN":
+      "按上游模型条目修改请求参数的列表。每个条目用 list_other_providers 返回的池条目 id，" +
+      "并且只传要改参数的条目；未列出的池条目原样保留。\n" +
+      "例如把某个模型的思考等级设为 low 并关闭思考：" +
+      '{"entryId":"pool-0","parameters":{"reasoning_effort":"low","thinking":{"type":"disabled"}}}。',
+    en:
+      "A list of per-upstream-model request parameter changes. Address each entry by the pool entry " +
+      "id returned by list_other_providers and include only entries whose parameters change; " +
+      "omitted pool entries are left intact.\n" +
+      "For example, setting one model's thinking level to low and turning thinking off: " +
+      '{"entryId":"pool-0","parameters":{"reasoning_effort":"low","thinking":{"type":"disabled"}}}.',
+  },
+  "propose_other_provider_update.modelParameters.entryId": {
+    "zh-CN": "上游池条目 id（list_other_providers 返回的 pool[].id）",
+    en: "The upstream pool entry id (pool[].id returned by list_other_providers)",
+  },
+  "propose_other_provider_update.modelParameters.parameters": {
+    "zh-CN":
+      "这个上游模型要强制使用的【完整】请求参数对象（会替换该模型原有参数，不是字段级合并），" +
+      "例如 reasoning_effort、thinking: {type: \"disabled\"}、temperature、top_p、max_tokens 或厂商自定义字段；" +
+      "请先读 list_other_providers 里的现有参数并合并保留未改字段；传 {} 清除该模型已配置的参数。",
+    en:
+      "The **complete** request parameter object forced for this upstream model (it replaces the " +
+      "model's existing parameters, not a field-level merge), such as reasoning_effort, " +
+      "thinking: {type: \"disabled\"}, temperature, top_p, max_tokens or vendor-specific fields. " +
+      "Read the existing parameters from list_other_providers and merge before submitting; pass {} " +
+      "to clear this model's configured parameters.",
   },
   "list_text_protocols": {
     "zh-CN":
@@ -1594,6 +1690,38 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
   searchProviderNotFound: {
     "zh-CN": "找不到搜索服务商 {providerId}。",
     en: "No search provider with the id {providerId}.",
+  },
+  planIdRequired: {
+    "zh-CN": "需要 planId，先用 list_other_providers 查。",
+    en: "planId is required — look it up with list_other_providers first.",
+  },
+  otherProviderNotFound: {
+    "zh-CN": "找不到其它服务商 {planId}，先用 list_other_providers 确认 id。",
+    en: "No other provider with the id {planId}; check the id with list_other_providers first.",
+  },
+  notOtherProvider: {
+    "zh-CN": "「{name}」不是其它服务商（类型是 {kind}），不能按其它服务商修改。",
+    en: "\"{name}\" is not an other provider (kind is {kind}) and cannot be edited as one.",
+  },
+  localPlanTypeInvalid: {
+    "zh-CN": "服务类型只能是：{allowed}。",
+    en: "The service type can only be: {allowed}.",
+  },
+  otherProviderPoolEntryNotFound: {
+    "zh-CN":
+      "其它服务商里找不到上游池条目 {entryId}。现有条目：{existing}。" +
+      "请先用 list_other_providers 重新读取。",
+    en:
+      "The other provider has no upstream pool entry {entryId}. Existing entries: {existing}. " +
+      "Read it again with list_other_providers first.",
+  },
+  duplicatePoolEntryParameter: {
+    "zh-CN": "池条目 {entryId} 在同一次变更里重复出现。",
+    en: "The pool entry {entryId} appears more than once in the same change.",
+  },
+  localPlanParametersInvalid: {
+    "zh-CN": "模型参数不合法：{errors}",
+    en: "The model parameters are invalid: {errors}",
   },
   noProviders: {
     "zh-CN": "没有任何服务商。",

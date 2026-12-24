@@ -286,6 +286,10 @@ export const AssistantActionKindSchema = z.enum([
   // two of them manageable is an inconsistency, not a design.
   "search_provider.update",
   "search_provider.create",
+  // A local plan ("其它服务商"): the high-concurrency translation services.
+  // Its per-model forced parameters are edited here rather than through the
+  // ordinary provider tools, which have no concept of a plan pool.
+  "local_plan.update",
   // The operator's own documentation chapter. A whole-list replacement like the
   // others, and for the same reason: the diff is the only thing between the
   // model and somebody's own writing disappearing.
