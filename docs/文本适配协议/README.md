@@ -7,15 +7,20 @@
 > **不配协议 = 原样透传。** 没有条目、空列表、或者这一条对应的接口没有配置——三种情况
 > 都是「客户端的请求体原封不动送到上游」，这是透明网关该有的默认行为。
 >
-> **在哪里配。** 服务商编辑器（`/admin/providers` → 新建或编辑）顶部是**三选一**：
+> **在哪里配。** 服务商编辑器（`/admin/providers` → 新建或编辑）顶部「接入模式」：
 >
-> | 模式 | 配什么 | 适合 |
+> | 模式 | 配什么 | 定位 |
 > |---|---|---|
-> | **预设（preset）** | 声明上游会说的方言，所有客户端接口自动路由 | 绝大多数 OpenAI 兼容中转 |
-> | **自定义（custom）** | 接口路由表 + 参数规则（见下，可配**多条**） | 厂商和 OpenAI 不一样时 |
-> | **透传（passthrough）** | 所有接口按自己的协议原样发给上游 | 网关不翻译 |
+> | **透传（passthrough）** | 只服务上游声明（`upstreamDialects`）的协议，请求体原样转发 | **默认、推荐、主用** |
+> | **协议模式 · 预设（preset）** | 声明上游会说的方言，所有客户端接口自动路由/转换 | **测试版**，可选 |
+> | **协议模式 · 自定义（custom）** | 接口路由表 + 参数规则（见下，可配**多条**） | **测试版**，可选 |
+>
+> 透传模式不做协议转换和参数改写，厂商特有参数全部保留；协议模式用于客户端协议与上游
+> 不一致时的跨协议转换，可能丢失厂商特有参数，因此标为测试版。
 >
 > **参数规则只在自定义模式执行**；预设和透传模式下规则可以保留，但不会生效。
+>
+> 参数调研与跨厂商差异速查见 [`parameters.md`](./parameters.md)。
 >
 > **自定义模式是列表，不是一份文档。** 一个同时提供 `/v1/chat/completions` 和
 > `/anthropic/v1/messages` 的厂商，参数词表是两套：后者叫 `stop_sequences`、
@@ -209,12 +214,13 @@
 
 | 协议 | 它替你做了什么 |
 |---|---|
-| `openai-chat` | 透传全部；`temperature` 钳制 0–2；`max_tokens` 钳制到 131072 |
-| `openai-responses` | `reasoning` 原样；`max_output_tokens` 原样 |
-| `anthropic-messages` | `stop` → `stop_sequences`；`max_completion_tokens` → `max_tokens`；`temperature` 钳制 0–1；529 → `overloaded` |
-| `gemini-generate` | 采样参数全部搬进 `generationConfig.*`；`reasoning_effort` 丢弃 |
+| `openai-chat` | 透传全部（含 `reasoning_effort`、`thinking`、`reasoning_split`、`enable_thinking`、`thinking_budget`、`chat_template_kwargs` 等厂商扩展）；`temperature` clamp 0–2、`top_p` clamp 0–1、`frequency_penalty`/`presence_penalty` clamp -2–2、`top_logprobs` clamp 0–20 |
+| `openai-responses` | `reasoning`、`text`、`reasoning_effort`、`tools`、`previous_response_id`、`conversation`、`background` 等原样；`temperature` / `top_p` / `top_logprobs` clamp 对应范围 |
+| `anthropic-messages` | `stop` → `stop_sequences`；`max_completion_tokens` → `max_tokens`；`reasoning_effort` → `output_config.effort`；`temperature`/`top_p` clamp 0–1；`stream_options` 丢弃；529 → `overloaded` |
+| `gemini-generate` | 采样参数全部搬进 `generationConfig.*`；`thinking_budget` / `thinking_level` / `include_thoughts` / `reasoning_effort` 搬进 `generationConfig.thinkingConfig.*` |
 
-预设只是**填好的 spec**，随时可以改。
+预设只是**填好的 spec**，随时可以改。逐参数的调研与厂商差异见
+[`parameters.md`](./parameters.md)。
 
 ---
 

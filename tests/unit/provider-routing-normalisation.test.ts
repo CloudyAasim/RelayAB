@@ -182,17 +182,27 @@ describe("the write boundary", () => {
     expect(routesOf(updated!)["openai-responses"]).toEqual({ kind: "route", dialect: "gemini" });
   });
 
-  it("and passthrough mode means every surface in its own vocabulary", async () => {
+  it("and passthrough mode serves only the declared upstream dialects", async () => {
     const created = await createProvider({
       name: "V",
       kind: "openai",
       apiKey: "sk-x",
       modelMapping: { m: "m" },
     });
+    // The default dialect for an OpenAI-kind row is chat.
     const updated = await updateProvider(created.id, { protocolMode: "passthrough" });
-    for (const surface of Object.keys(emptyRoutes()) as Array<keyof SurfaceRoutes>) {
-      expect(routesOf(updated!)[surface], surface).toEqual({ kind: "passthrough" });
-    }
+    expect(routesOf(updated!)["openai-chat"]).toEqual({ kind: "passthrough" });
+    expect(routesOf(updated!)["openai-responses"]).toEqual({ kind: "unsupported" });
+    expect(routesOf(updated!)["anthropic-messages"]).toEqual({ kind: "unsupported" });
+    expect(routesOf(updated!)["gemini-generate"]).toEqual({ kind: "unsupported" });
+
+    const both = await updateProvider(created.id, {
+      protocolMode: "passthrough",
+      upstreamDialects: ["chat", "responses"],
+    });
+    expect(routesOf(both!)["openai-chat"]).toEqual({ kind: "passthrough" });
+    expect(routesOf(both!)["openai-responses"]).toEqual({ kind: "passthrough" });
+    expect(routesOf(both!)["anthropic-messages"]).toEqual({ kind: "unsupported" });
   });
 });
 
@@ -251,23 +261,33 @@ describe("the migration", () => {
     );
   }
 
-  it("gives every row a table, without changing how it is reached", async () => {
+  it("gives every row a passthrough table for the dialect it was serving", async () => {
     await open();
     insertLegacyRow("r1", "chat", 0);
 
-    // Pretend the database is still at the version before the migration.
+    // Pretend the database is still at the version before the migrations.
     run("DELETE FROM schema_version WHERE version > 3");
     await open();
 
-    const row = getOne<{ surface_routes: string }>(
-      "SELECT surface_routes FROM providers WHERE id = 'r1'",
+    const row = getOne<{
+      surface_routes: string;
+      protocol_mode: string;
+      upstream_dialects: string;
+    }>(
+      "SELECT surface_routes, protocol_mode, upstream_dialects FROM providers WHERE id = 'r1'",
     );
     expect(row).toBeTruthy();
-    const routes = routesOf({ surfaceRoutes: JSON.parse(row!.surface_routes) });
-    // A Chat vendor: the Chat surface is native, the Responses one is reached
-    // by translating into Chat — which is what the row was doing before.
+    expect(row!.protocol_mode).toBe("passthrough");
+    expect(JSON.parse(row!.upstream_dialects)).toEqual(["chat"]);
+    const routes = routesOf({
+      protocolMode: row!.protocol_mode,
+      upstreamDialects: JSON.parse(row!.upstream_dialects),
+      surfaceRoutes: JSON.parse(row!.surface_routes),
+    });
+    // v12 turns the row into raw passthrough: the Chat surface is native and
+    // the other surfaces are no longer translated.
     expect(routes["openai-chat"]).toEqual({ kind: "passthrough" });
-    expect(routes["openai-responses"]).toEqual({ kind: "route", dialect: "chat" });
+    expect(routes["openai-responses"]).toEqual({ kind: "unsupported" });
     expect(routes["anthropic-messages"]).toEqual({ kind: "unsupported" });
   });
 
@@ -292,7 +312,41 @@ describe("the migration", () => {
     expect(routes["anthropic-messages"]).toEqual({ kind: "unsupported" });
   });
 
-  it("folds the retired protocol modes onto preset / custom", async () => {
+  it("keeps a pre-v12 passthrough row serving the surfaces its table carried", async () => {
+    await open();
+    insertLegacyRow("r5", "chat", 0);
+    const allFour = [
+      { surface: "openai-chat", kind: "passthrough" },
+      { surface: "openai-responses", kind: "passthrough" },
+      { surface: "anthropic-messages", kind: "passthrough" },
+      { surface: "gemini-generate", kind: "passthrough" },
+    ].map((entry) => JSON.stringify(entry));
+    run(
+      "UPDATE providers SET protocol_mode = 'passthrough', surface_routes = ? WHERE id = 'r5'",
+      [JSON.stringify(allFour)],
+    );
+    run("DELETE FROM schema_version WHERE version > 11");
+    await open();
+
+    const row = getOne<{ protocol_mode: string; upstream_dialects: string; surface_routes: string }>(
+      "SELECT protocol_mode, upstream_dialects, surface_routes FROM providers WHERE id = 'r5'",
+    );
+    expect(row!.protocol_mode).toBe("passthrough");
+    expect(JSON.parse(row!.upstream_dialects).sort()).toEqual([
+      "anthropic",
+      "chat",
+      "gemini",
+      "responses",
+    ]);
+    const routes = routesOf({
+      protocolMode: row!.protocol_mode,
+      upstreamDialects: JSON.parse(row!.upstream_dialects),
+      surfaceRoutes: JSON.parse(row!.surface_routes),
+    });
+    for (const route of Object.values(routes)) expect(route).toEqual({ kind: "passthrough" });
+  });
+
+  it("folds the retired protocol modes onto passthrough with their dialects", async () => {
     await open();
     insertLegacyRow("r3", "chat", 0);
     insertLegacyRow("r4", "chat", 0);
@@ -303,13 +357,15 @@ describe("the migration", () => {
     run("DELETE FROM schema_version WHERE version > 10");
     await open();
 
-    const r3 = getOne<{ protocol_mode: string }>(
-      "SELECT protocol_mode FROM providers WHERE id = 'r3'",
+    const r3 = getOne<{ protocol_mode: string; upstream_dialects: string }>(
+      "SELECT protocol_mode, upstream_dialects FROM providers WHERE id = 'r3'",
     );
-    const r4 = getOne<{ protocol_mode: string }>(
-      "SELECT protocol_mode FROM providers WHERE id = 'r4'",
+    const r4 = getOne<{ protocol_mode: string; upstream_dialects: string }>(
+      "SELECT protocol_mode, upstream_dialects FROM providers WHERE id = 'r4'",
     );
-    expect(r3!.protocol_mode).toBe("custom");
-    expect(r4!.protocol_mode).toBe("preset");
+    expect(r3!.protocol_mode).toBe("passthrough");
+    expect(JSON.parse(r3!.upstream_dialects)).toEqual(["chat"]);
+    expect(r4!.protocol_mode).toBe("passthrough");
+    expect(JSON.parse(r4!.upstream_dialects)).toEqual(["chat"]);
   });
 });

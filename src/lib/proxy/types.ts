@@ -41,6 +41,12 @@ export interface ProxyDeps {
   fetchImpl?: typeof fetch;
   /** Override the upstream URL (for tests). */
   upstreamUrlFor?: (provider: Provider) => string;
+  /**
+   * The incoming request's headers, so protocol negotiation headers
+   * (`anthropic-beta`, `OpenAI-Beta`, …) can travel upstream. Credentials are
+   * never read from here; each dialect sets its own upstream key.
+   */
+  clientHeaders?: Headers | Record<string, string>;
 }
 
 // ---------------------------------------------------------------------------

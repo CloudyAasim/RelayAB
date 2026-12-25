@@ -75,14 +75,16 @@ describe("but the fields that would confuse an upstream are still gone", () => {
     "instructions",
     "include",
     "previous_response_id",
-    "store",
     "truncation",
-    "prompt_cache_key",
     "text",
     "max_tool_calls",
   ])("%s is Responses-only and is not forwarded", (field) => {
     const out = convert({ [field]: "x" });
     expect(out[field], `${field} reached a Chat Completions upstream`).toBeUndefined();
+  });
+
+  it.each(["store", "prompt_cache_key"])("%s is a Chat field too and survives", (field) => {
+    expect(convert({ [field]: "x" })[field]).toBe("x");
   });
 
   it("the token cap is written once, in the spelling the upstream understands", () => {

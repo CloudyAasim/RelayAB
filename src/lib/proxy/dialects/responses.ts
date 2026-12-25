@@ -17,6 +17,7 @@ import { applyParameterPolicy } from "../../protocol/parameter-policy";
 import { activeSpecFor } from "../../protocol/text-specs";
 import { upstreamDeadline } from "../../http/upstream-deadline";
 import { upstreamRefusal } from "../errors";
+import { upstreamHeaders } from "../upstream-headers";
 import type { ProxyDeps, ProxyResult, ResponseAPIRequest, StreamUsage } from "../types";
 import { isEventStream, recordFailure, usageFromSsePayload } from "./shared";
 
@@ -53,9 +54,11 @@ export async function proxyResponsesNative(args: {
   // 4. Decrypt upstream key
   const upstreamKey = decryptSecret(provider.encryptedApiKey);
 
-  // Strip OpenAI-only fields the upstream may reject (e.g. stream_options).
+  // `stream_options` without a stream is rejected by some upstreams; raw
+  // passthrough keeps the rest of the client's body untouched.
+  const rawPassthrough = provider.protocolMode === "passthrough";
   const forwardable: Record<string, unknown> = { ...req };
-  delete forwardable.stream_options;
+  if (!rawPassthrough || req.stream !== true) delete forwardable.stream_options;
 
   // The Responses surface's policy, chosen the same way the OpenAI one is: the
   // entry that governs the surface the client actually called.
@@ -82,10 +85,14 @@ export async function proxyResponsesNative(args: {
   try {
     response = await fetchImpl(upstreamUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${upstreamKey}`,
-      },
+      headers: upstreamHeaders({
+        defaults: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${upstreamKey}`,
+        },
+        provider,
+        client: deps?.clientHeaders,
+      }),
       body: JSON.stringify({ ...policed, model: upstreamModel }),
       ...(deadline.signal ? { signal: deadline.signal } : {}),
     });

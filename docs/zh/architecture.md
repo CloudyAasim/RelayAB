@@ -362,15 +362,16 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 |---|---|
 | `kind` | **协议家族**（模板决定）。`anthropic` 表示这条 Provider 说的是 Anthropic Messages 协议 |
 | `baseUrl` | **上游根地址**。代理在其后拼接端点路径（`/chat/completions`、`/responses`、`/v1/messages`、`/models/<模型名>:generateContent`） |
-| `protocolMode` | **配置模式**。`preset` = 声明上游方言，所有客户端面自动路由（匹配的透传，其余转换到第一个方言）；`custom` = 自己写接口路由表和参数规则；`passthrough` = 每个面都用自己的词汇原样发出 |
+| `protocolMode` | **配置模式**。`passthrough`（默认推荐）= 只服务 `upstreamDialects` 声明的协议，请求原样透传；`preset`（测试版）= 声明上游方言，所有客户端面自动路由（匹配的透传，其余转换到第一个方言）；`custom`（测试版）= 自己写接口路由表和参数规则 |
 | `surfaceRoutes` | **路由表**（仅 `custom` 模式读）。每个客户端面一行，每行说三件事之一：不支持 / 原样透传 / 路由到某个方言（`chat` / `responses` / `anthropic` / `gemini`） |
-| `upstreamDialects` | **上游方言**（仅 `preset` 模式读）。厂商自己的 API 会说哪几种方言 |
+| `upstreamDialects` | **上游方言**（`passthrough` 与 `preset` 读）。厂商自己的 API 会说哪几种方言；透传只服务这些协议，协议模式把其余接口转换到第一个声明的方言 |
 | `textSpecs` | **参数规则**（仅 `custom` 模式执行）。其他模式下保存但不执行 |
 
 旧的 `upstream_format` / `openai_enabled` / `anthropic_enabled` / `anthropic_mode`
 四列现在是**从路由表推导出来的摘要**，不再决定路由，实体和 API 也不再暴露它们。旧行在
-迁移 v4 中补齐路由表、在迁移 v11 中把旧的 `simple` / `advanced` 折叠到
-`custom` / `preset`。这四列仍然写着，因为那些不是文本生成的端点（embeddings / rerank /
+迁移 v4 中补齐路由表、迁移 v11 把旧的 `simple` / `advanced` 折叠到
+`custom` / `preset`，迁移 v12 把已有服务商切到透传并保留它们原本服务的所有方言
+（协议转换与参数规则作为测试版备选保留）。这四列仍然写着，因为那些不是文本生成的端点（embeddings / rerank /
 moderation / 模型目录）要读它们，而它们没有自己的逐面表。`upstream_format` 现在说的是
 「厂商自己的协议」；`anthropic_mode` 是 `native`（厂商自己的 `/v1/messages`）还是
 `translated`（网关转换）。

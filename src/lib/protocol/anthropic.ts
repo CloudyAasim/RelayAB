@@ -164,8 +164,28 @@ export function anthropicToResponsesRequest(req: Record<string, unknown>): Recor
   if (choice) {
     if (choice.type === "any") out.tool_choice = "required";
     else if (choice.type === "none") out.tool_choice = "none";
-    else if (choice.type === "tool") out.tool_choice = "required";
+    else if (choice.type === "tool" && typeof choice.name === "string" && choice.name) {
+      out.tool_choice = { type: "function", name: choice.name };
+    } else if (choice.type === "tool") out.tool_choice = "required";
     else if (choice.type === "auto") out.tool_choice = "auto";
+  }
+
+  // Thinking / effort: Anthropic keeps effort in output_config.effort, the
+  // pivot in reasoning.effort. `thinking: { type: "disabled" }` is the one
+  // switch with a direct equivalent (`effort: "none"`).
+  const outputConfig = isPlainObject(req.output_config) ? req.output_config : undefined;
+  const effort =
+    typeof outputConfig?.effort === "string"
+      ? outputConfig.effort
+      : typeof req.reasoning_effort === "string"
+        ? req.reasoning_effort
+        : undefined;
+  const thinking = isPlainObject(req.thinking) ? req.thinking : undefined;
+  if (effort) out.reasoning = { effort };
+  else if (thinking?.type === "disabled") out.reasoning = { effort: "none" };
+
+  for (const key of ["metadata", "service_tier"] as const) {
+    if (req[key] !== undefined) out[key] = req[key];
   }
 
   return out;

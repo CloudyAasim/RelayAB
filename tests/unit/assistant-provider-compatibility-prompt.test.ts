@@ -80,7 +80,8 @@ describe("the prompt states the compatibility principle", () => {
     expect(text).toMatch(/枢纽/);
     expect(text).toContain("upstreamDialects");
     expect(text).toContain("surfaceRoutes");
-    expect(text).toMatch(/只有需要逐接口精确控制时才用 custom/);
+    expect(text).toMatch(/默认用 passthrough/);
+    expect(text).toMatch(/测试版/);
   });
 
   it("passes vendor-specific parameters through by default", () => {

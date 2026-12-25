@@ -3,13 +3,17 @@
 /**
  * src/app/(admin)/admin/providers/ProviderModeSwitch.tsx
  *
- * Which protocol configuration the provider editor shows:
- * 预设模式 / 自定义模式 / 透传模式.
+ * Which protocol configuration the provider editor shows.
+ *
+ * Raw passthrough is the primary, recommended mode. Protocol translation
+ * (preset / custom) is offered as an opt-in beta alternative because it can
+ * drop vendor-specific parameters or fail on strict validation.
  */
 import type { ReactNode } from "react";
 import { Select } from "@/components/ui/Select";
+import { Badge } from "@/components/ui/Badge";
 import { useT } from "@/components/i18n/I18nProvider";
-import type { ProtocolMode } from "@/lib/protocol/surface-routes";
+import { isBetaProtocolMode, type ProtocolMode } from "@/lib/protocol/surface-routes";
 
 export function ProviderModeSwitch({
   mode,
@@ -24,32 +28,38 @@ export function ProviderModeSwitch({
   const t = useT();
 
   const bodies: Record<ProtocolMode, ReactNode> = {
+    passthrough: t("admin.providers.mode.passthroughBody"),
     preset: t("admin.providers.mode.presetBody"),
     custom: t("admin.providers.mode.customBody"),
-    passthrough: (
-      <>
-        {t("admin.providers.mode.passthroughBody")}
-        <br />
-        {t("admin.providers.routes.passthroughNote")}
-      </>
-    ),
   };
 
   return (
-    <Select
-      label={t("admin.providers.modeLabel")}
-      value={mode}
-      onChange={(e) => onChange(e.target.value as ProtocolMode)}
-      labelHint={bodies[mode]}
-    >
-      <option value="preset">{t("admin.providers.mode.preset")}</option>
-      <option value="custom">
-        {t("admin.providers.mode.custom")}
-        {interfaceCount > 0
-          ? ` · ${t("admin.textSpec.mode.configured", { n: interfaceCount })}`
-          : ""}
-      </option>
-      <option value="passthrough">{t("admin.providers.mode.passthrough")}</option>
-    </Select>
+    <div className="space-y-2">
+      <Select
+        label={t("admin.providers.modeLabel")}
+        value={mode}
+        onChange={(e) => onChange(e.target.value as ProtocolMode)}
+        labelHint={bodies[mode]}
+      >
+        <optgroup label={t("admin.providers.mode.groupPassthrough")}>
+          <option value="passthrough">{t("admin.providers.mode.passthrough")}</option>
+        </optgroup>
+        <optgroup label={t("admin.providers.mode.groupProtocol")}>
+          <option value="preset">{t("admin.providers.mode.preset")}</option>
+          <option value="custom">
+            {t("admin.providers.mode.custom")}
+            {interfaceCount > 0
+              ? ` · ${t("admin.textSpec.mode.configured", { n: interfaceCount })}`
+              : ""}
+          </option>
+        </optgroup>
+      </Select>
+      {isBetaProtocolMode(mode) && (
+        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground dark:text-warning">
+          <Badge tone="warning">{t("admin.providers.mode.beta")}</Badge>
+          <span>{t("admin.providers.mode.betaNotice")}</span>
+        </div>
+      )}
+    </div>
   );
 }

@@ -24,6 +24,7 @@ import { planProviderId } from "../plans/usage";
 import { extractCacheBuckets, type CacheBuckets } from "../quota/rates";
 import { ssePassthrough } from "./stream-tap";
 import { upstreamDeadline } from "../http/upstream-deadline";
+import { upstreamHeaders } from "./upstream-headers";
 import { providerFaces, type ApiKey, type Provider, type User } from "../db/types";
 import { applyParameterPolicy } from "../protocol/parameter-policy";
 import { readTextSpecs, specForSurface, activeSpecFor } from "../protocol/text-specs";
@@ -46,6 +47,7 @@ export interface AnthropicProxyResult {
 export interface AnthropicProxyDeps {
   fetchImpl?: typeof fetch;
   upstreamUrlFor?: (provider: Provider) => string;
+  clientHeaders?: Headers | Record<string, string>;
 }
 
 export interface AnthropicRequest {
@@ -208,11 +210,15 @@ async function doProxy(args: {
   try {
     response = await fetchImpl(upstreamUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": upstreamKey,
-        "anthropic-version": "2023-06-01",
-      },
+      headers: upstreamHeaders({
+        defaults: {
+          "Content-Type": "application/json",
+          "x-api-key": upstreamKey,
+          "anthropic-version": "2023-06-01",
+        },
+        provider,
+        client: deps?.clientHeaders,
+      }),
       body: JSON.stringify(forwardBody),
       ...(deadline.signal ? { signal: deadline.signal } : {}),
     });

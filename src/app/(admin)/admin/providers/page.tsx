@@ -2,7 +2,12 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listProviders } from "@/lib/db/providers";
 import { SURFACES } from "@/lib/protocol/text-specs";
-import { routesOf, type SurfaceRoute, type SurfaceRoutes } from "@/lib/protocol/surface-routes";
+import {
+  isBetaProtocolMode,
+  routesOf,
+  type SurfaceRoute,
+  type SurfaceRoutes,
+} from "@/lib/protocol/surface-routes";
 import { Card } from "@/components/ui/Card";
 import {
   Table,
@@ -221,7 +226,14 @@ export default async function ProvidersPage() {
               {providers.map((p) => (
                 <TR key={p.id}>
                   <TD>
-                    <div className="font-medium text-foreground">{p.name}</div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-medium text-foreground">{p.name}</span>
+                      <Badge tone={isBetaProtocolMode(p.protocolMode) ? "warning" : "success"}>
+                        {isBetaProtocolMode(p.protocolMode)
+                          ? t("admin.providers.table.modeBeta")
+                          : t("admin.providers.table.modePassthrough")}
+                      </Badge>
+                    </div>
                     <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
                   </TD>
                   <TD>

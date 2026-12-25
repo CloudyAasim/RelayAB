@@ -366,21 +366,24 @@ There is only one thing actually to judge: **what the upstream really provides**
 
 Every text provider has one of three protocol modes (\`protocolMode\`):
 
-- **preset**: declare the dialects the upstream speaks (\`upstreamDialects\`, multi-select). Every
-  client surface is routed automatically: matching surfaces pass through, the rest are translated
-  to the first declared dialect. This is the default and the least configuration.
-- **custom**: write the per-surface route table (\`surfaceRoutes\`, one row per client surface:
-  unsupported / passthrough / route to a dialect). Only this mode executes parameter rules
-  (\`textSpecs\`).
-- **passthrough**: every client surface is forwarded to the upstream in its own protocol; the
-  gateway translates nothing.
+- **passthrough (default, recommended, primary)**: only serve the client protocols declared in
+  \`upstreamDialects\`, forwarding requests as-is with no translation and no parameter rewriting.
+  Vendor-specific parameters are preserved. Prefer this whenever a compatibility issue appears.
+- **preset (protocol mode · preset, beta)**: declare the dialects the upstream speaks
+  (\`upstreamDialects\`, multi-select). Every client surface is routed automatically: matching
+  surfaces pass through, the rest are translated to the first declared dialect. May lose
+  vendor-specific parameters.
+- **custom (protocol mode · custom, beta)**: write the per-surface route table (\`surfaceRoutes\`,
+  one row per client surface: unsupported / passthrough / route to a dialect). Only this mode
+  executes parameter rules (\`textSpecs\`).
 
 The four client surfaces: Chat Completions (\`/v1/chat/completions\`), Responses (\`/v1/responses\`),
 Anthropic Messages (\`/anthropic/v1/messages\`) and Gemini
 (\`/v1beta/models/{model}:generateContent\`).
 
-**When the upstream speaks only one shape, use preset with that dialect** — the other surfaces are
-translated automatically. Use custom only when you need per-surface control.
+**Default to passthrough with the upstream's declared dialects**; use beta preset or custom only
+when the client protocol genuinely differs from the upstream and cross-protocol translation is
+required.
 
 ### 2. Passed through or routed — the difference is what gets lost
 

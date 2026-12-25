@@ -18,6 +18,7 @@ import { applyParameterPolicy } from "../../protocol/parameter-policy";
 import { activeSpecFor } from "../../protocol/text-specs";
 import { upstreamDeadline } from "../../http/upstream-deadline";
 import { pivotFrameMapper } from "../../protocol/stream-frames";
+import { upstreamHeaders } from "../upstream-headers";
 import { upstreamRefusal } from "../errors";
 import type {
   ChatCompletionRequest,
@@ -90,32 +91,38 @@ export async function proxyChatDirect(args: {
   // 4. Decrypt the upstream API key.
   const upstreamKey = decryptSecret(provider.encryptedApiKey);
 
-  // Strip fields that the OpenAI Chat Completions spec defines but every
-  // non-streaming upstream rejects as 400. `stream_options` is the common
-  // one — OpenAI SDK clients set it by default to ask for a final usage
-  // frame. We drop it before forwarding because we never set `stream: true`
-  // here, and the upstream's validation surfaces it as a bad parameter.
+  /**
+   * Raw passthrough keeps the client's body intact — every vendor-specific
+   * parameter (`thinking`, `reasoning_effort`, `reasoning_split`,
+   * `enable_thinking`, `chat_template_kwargs`, …) survives. The only edits are
+   * the gateway's model mapping and stream framing it has to understand.
+   */
+  const rawPassthrough = provider.protocolMode === "passthrough";
+  const wantStream = Boolean(req.stream);
+
+  // `stream_options` is only meaningful with `stream: true` and several
+  // non-streaming upstreams reject it with 400, so it is dropped there even in
+  // passthrough. On a stream, passthrough leaves whatever the client sent
+  // untouched instead of injecting `include_usage` for billing.
   const forwardable: Record<string, unknown> = { ...req };
-  delete forwardable.stream_options;
+  if (!rawPassthrough || !wantStream) delete forwardable.stream_options;
 
   // The policy for *this* surface. A provider may carry several, one per
   // compatibility interface it serves, and the one that applies is the one the
   // client called — not whichever entry happens to be first in the list.
-  // No entry for this surface means no policy, which is the correct default and
-  // why an unconfigured deployment loses nothing.
+  // No entry for this surface (or passthrough mode) means no policy.
   const spec = activeSpecFor(provider, "openai-chat") ?? undefined;
   const { body: policed } = applyParameterPolicy(forwardable, spec);
 
-  // 5. Forward the request. Streaming clients get stream=true with the
-  // `include_usage` flag so the upstream emits a final usage frame; buffered
-  // clients get stream=false so the upstream returns a single JSON body.
-  const wantStream = Boolean(req.stream);
+  // 5. Forward the request. Streaming clients get stream=true; in the beta
+  // protocol mode the gateway also asks for a usage frame so billing is exact.
+  // Raw passthrough never adds `stream_options` the client did not send.
   const forwardBody = wantStream
     ? {
         ...policed,
         model: upstreamModel,
         stream: true,
-        stream_options: { include_usage: true },
+        ...(rawPassthrough ? {} : { stream_options: { include_usage: true } }),
       }
     : { ...policed, model: upstreamModel, stream: false };
 
@@ -131,10 +138,14 @@ export async function proxyChatDirect(args: {
   try {
     response = await fetchImpl(upstreamUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${upstreamKey}`,
-      },
+      headers: upstreamHeaders({
+        defaults: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${upstreamKey}`,
+        },
+        provider,
+        client: deps?.clientHeaders,
+      }),
       body: JSON.stringify(forwardBody),
       // Passed at all only since 2026-11-13: this call had no signal, so a client
       // that hung up left the upstream request running.

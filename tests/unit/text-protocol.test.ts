@@ -170,8 +170,12 @@ describe("the four presets", () => {
       mode: "rename",
       to: "generationConfig.temperature",
     });
-    // And a parameter Gemini has no notion of is dropped rather than invented.
-    expect(spec.parameters?.reasoning_effort).toEqual({ mode: "drop" });
+    // Effort maps to Gemini 3's thinking level (beta; Gemini 2.5 callers use
+    // thinking_budget instead).
+    expect(spec.parameters?.reasoning_effort).toEqual({
+      mode: "rename",
+      to: "generationConfig.thinkingConfig.thinkingLevel",
+    });
   });
 
   it("a preset handed out is a copy, so editing one provider does not edit the other", () => {

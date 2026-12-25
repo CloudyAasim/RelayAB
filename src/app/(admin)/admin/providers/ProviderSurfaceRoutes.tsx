@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/Input";
 import { SURFACES } from "@/lib/protocol/text-specs";
 import {
   ownDialectOf,
+  passthroughRoutes,
   presetRoutes,
   type Dialect,
   type SurfaceId,
@@ -251,13 +252,16 @@ export function ProviderAnthropicBaseUrl({
  */
 export function ProviderPresetPreview({
   dialects,
+  mode = "preset",
   className,
 }: {
   dialects: readonly Dialect[];
+  /** Passthrough serves only matching dialects; preset translates the rest. */
+  mode?: "preset" | "passthrough";
   className?: string;
 }) {
   const t = useT();
-  const routes = presetRoutes(dialects);
+  const routes = mode === "passthrough" ? passthroughRoutes(dialects) : presetRoutes(dialects);
   const dialectLabel = (dialect: Dialect): string =>
     t(
       dialect === "chat"

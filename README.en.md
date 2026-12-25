@@ -200,8 +200,13 @@ declarative specs too: the full protocol is in
 
 Each compatibility surface (OpenAI / Anthropic / Gemini) can carry its own
 parameter rules (which fields to accept, how to rename them, what to drop), in
-the provider's `textSpecs` — again, no code change and no redeploy. The full
-protocol is in [docs/文本适配协议/README.md](docs/文本适配协议/README.md).
+the provider's `textSpecs` — again, no code change and no redeploy. **Passthrough
+is the default** (serve only the declared upstream protocols and forward requests
+as-is, compatibility first); cross-protocol translation and parameter rules are
+an optional **beta** protocol mode. The full protocol is in
+[docs/文本适配协议/README.md](docs/文本适配协议/README.md); the cross-vendor
+parameter matrix is in
+[docs/文本适配协议/parameters.md](docs/文本适配协议/parameters.md).
 
 ### 6. Accounts, keys and credits
 
@@ -337,18 +342,22 @@ immediately, or reset it to a new strong one.
 
 ## Upstream provider configuration
 
-Add providers at `/admin/providers`. The routing is decided by the **route table**:
-one row per client surface, and each row says one of three things — not served /
-passed through / routed to a dialect.
+Add providers at `/admin/providers`. The default is **passthrough** (recommended): only
+the protocols the upstream declares are served, and requests are forwarded as-is so every
+vendor-specific parameter survives. Protocol translation (preset / custom) is an optional
+**beta** alternative, used only when the client protocol differs from the upstream.
 
 | Field | What it does |
 |---|---|
 | **kind** | Protocol family (determined by the template). `anthropic` = this provider speaks the Anthropic Messages protocol |
 | **API base URL** (`baseUrl`) | The upstream root URL; endpoint paths are appended after it |
-| **Configuration mode** (`protocolMode`) | `preset` = declare the upstream dialects and every client surface is routed automatically (matching ones pass through, the rest are translated to the first dialect); `custom` = write the route table and parameter rules yourself; `passthrough` = every surface goes out in its own vocabulary |
+| **Configuration mode** (`protocolMode`) | `passthrough` = default/recommended: serve only the declared `upstreamDialects` and forward requests as-is; `preset` = protocol mode (beta): declare upstream dialects and route every client surface automatically (matching ones pass through, the rest are translated to the first dialect); `custom` = protocol mode (beta): write the route table and parameter rules yourself |
+| **Upstream interfaces** (`upstreamDialects`) | Which dialects the vendor's own API speaks (`chat` / `responses` / `anthropic` / `gemini`). Passthrough serves only these; protocol mode translates the other client interfaces into the first declared dialect |
 | **Interface routing** (`surfaceRoutes`) | Custom mode only: one row per client surface: `openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate` |
-| **Upstream interfaces** (`upstreamDialects`) | Preset mode: which dialects the vendor's own API speaks |
 | **Parameter rules** (`textSpecs`) | Executed in custom mode only: rewrite request parameters per interface |
+
+See [docs/文本适配协议/parameters.md](docs/文本适配协议/parameters.md) for the
+cross-vendor parameter matrix and preset mappings.
 
 `baseUrl` must be paired with the endpoint — this is the most common
 configuration mistake:

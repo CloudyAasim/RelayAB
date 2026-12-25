@@ -81,7 +81,7 @@ export function ProviderForm({
       ? values.routes
       : protocolMode === "preset"
         ? presetRoutes(values.upstreamDialects.length > 0 ? values.upstreamDialects : ["chat"])
-        : passthroughRoutes();
+        : passthroughRoutes(values.upstreamDialects);
   const anthropicNative = effectiveRoutes["anthropic-messages"].kind === "passthrough";
 
   return (
@@ -105,6 +105,7 @@ export function ProviderForm({
           />
           <ProviderPresetPreview
             dialects={values.upstreamDialects}
+            mode="preset"
             className="mb-4 rounded-md border border-border px-3 py-2"
           />
           {anthropicNative && (
@@ -130,13 +131,27 @@ export function ProviderForm({
           </div>
         </>
       )}
-      {protocolMode === "passthrough" && anthropicNative && (
-        <div className="mb-4">
-          <ProviderAnthropicBaseUrl
-            value={values.anthropicBaseUrl}
-            onChange={(next) => patch({ anthropicBaseUrl: next })}
+      {protocolMode === "passthrough" && (
+        <>
+          <ProviderUpstreamDialects
+            dialects={values.upstreamDialects}
+            onChange={setUpstreamDialects}
+            className="mb-4"
           />
-        </div>
+          <ProviderPresetPreview
+            dialects={values.upstreamDialects}
+            mode="passthrough"
+            className="mb-4 rounded-md border border-border px-3 py-2"
+          />
+          {anthropicNative && (
+            <div className="mb-4">
+              <ProviderAnthropicBaseUrl
+                value={values.anthropicBaseUrl}
+                onChange={(next) => patch({ anthropicBaseUrl: next })}
+              />
+            </div>
+          )}
+        </>
       )}
 
       {aboveFields}

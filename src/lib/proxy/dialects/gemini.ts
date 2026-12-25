@@ -28,6 +28,7 @@ import {
   type GeminiGenerateRequest,
 } from "../../protocol/gemini";
 import { upstreamRefusal } from "../errors";
+import { upstreamHeaders } from "../upstream-headers";
 import type { ProxyDeps, ProxyResult, ResponseAPIRequest, StreamUsage } from "../types";
 import { isEventStream, recordFailure } from "./shared";
 import { pivotInputText } from "./responses";
@@ -89,10 +90,14 @@ export async function proxyResponsesViaGemini(args: {
   try {
     response = await fetchImpl(upstreamUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": upstreamKey,
-      },
+      headers: upstreamHeaders({
+        defaults: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": upstreamKey,
+        },
+        provider,
+        client: deps?.clientHeaders,
+      }),
       body: JSON.stringify(geminiRequest),
       ...(deadline.signal ? { signal: deadline.signal } : {}),
     });
@@ -241,10 +246,14 @@ export async function proxyGeminiDirect(args: {
   try {
     response = await fetchImpl(upstreamUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": upstreamKey,
-      },
+      headers: upstreamHeaders({
+        defaults: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": upstreamKey,
+        },
+        provider,
+        client: deps?.clientHeaders,
+      }),
       body: JSON.stringify(policed),
       ...(deadline.signal ? { signal: deadline.signal } : {}),
     });

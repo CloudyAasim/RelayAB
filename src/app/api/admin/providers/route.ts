@@ -147,9 +147,9 @@ export async function POST(req: Request): Promise<Response> {
       headers: parsed.data.headers,
       anthropicBaseUrl: parsed.data.anthropicBaseUrl ?? null,
       textSpecs: parsed.data.textSpecs ?? [],
-      surfaceRoutes: parsed.data.surfaceRoutes ?? [],
-      protocolMode: parsed.data.protocolMode ?? "preset",
-      upstreamDialects: parsed.data.upstreamDialects ?? [],
+      surfaceRoutes: parsed.data.surfaceRoutes,
+      protocolMode: parsed.data.protocolMode ?? "passthrough",
+      upstreamDialects: parsed.data.upstreamDialects,
       realtimeUrl: parsed.data.realtimeUrl ?? null,
     });
     return NextResponse.json({

@@ -3,52 +3,77 @@
  *
  * The four shapes a text provider can speak, as ready-made specs.
  *
- * This is the answer to "the configuration is fairly uniform". It is not
- * uniform enough to have no configuration at all — vendors rename things,
- * nest things under `extra_body`, and disagree about where the token cap goes —
- * but it *is* uniform enough that the common case should be one dropdown.
+ * A preset is an ordinary spec with `parameters` filled in. An operator who
+ * picks `openai-chat` and changes nothing gets a transparent relay; one whose
+ * vendor deviates edits the mapping, and the spec-check contract still applies.
  *
- * A preset is an ordinary spec with `parameters` and `request` filled in. An
- * operator who picks `openai-chat` and changes nothing gets a transparent
- * relay; one whose vendor deviates edits the mapping, and the spec-check
- * contract still applies.
+ * The parameter lists below are assembled from the official API references and
+ * major vendor documentation (OpenAI, Anthropic, Google, DeepSeek, MiniMax,
+ * Qwen/DashScope, Moonshot/Kimi, Zhipu, xAI, Groq, OpenRouter, Mistral, Ollama,
+ * vLLM, Together, Fireworks). The matrix, sources and vendor quirks live in
+ * `docs/文本适配协议/parameters.md`.
+ *
+ * **Undeclared parameters always pass through.** The declarations exist so the
+ * operator (and the assistant) can see the vocabulary and so obvious range
+ * violations are trapped; absence is never a drop.
  */
 import type { TextProtocol, TextSpec } from "./text-spec";
 
 const OPENAI_CHAT: TextSpec = {
   specVersion: 1,
   protocol: "openai-chat",
-  // Already the shape we speak, so nothing needs rebuilding — the params are
-  // declared so the background page can show them, not so they are enforced.
   parameters: {
+    // Reasoning and thinking: OpenAI's flat reasoning_effort/verbosity plus
+    // the extensions vendors accept on the same OpenAI-compatible endpoint.
     reasoning_effort: { mode: "passthrough" },
-    /**
-     * The switch, on the vendors that have one — and the parameter whose absence
-     * from this list is why an operator could not find it.
-     *
-     * `reasoning_effort` is *how hard to think*; on MiniMax it is not even that
-     * for some models. `thinking` is *whether to think*, and it is the only
-     * spelling MiniMax accepts for it: `{"type":"adaptive"}` or
-     * `{"type":"disabled"}`. A client that only ever sends `reasoning_effort`
-     * cannot turn thinking off on those vendors, and the spec is the page that
-     * is supposed to say so.
-     *
-     * Undeclared parameters already pass through, so nothing was broken here.
-     * What was missing was the operator being able to *see* the switch, which is
-     * the same reason a closed list costs more than it saves.
-     */
-    thinking: { mode: "passthrough" },
-    /**
-     * Where the thinking content is returned, not whether there is any.
-     *
-     * `true` moves it to a separate field; `false` leaves it inside the content
-     * wrapped in tags. A reader that looks only at the separated field concludes
-     * a model that is thinking is not — which is a false negative about the
-     * vendor, made by the gateway.
-     */
-    reasoning_split: { mode: "passthrough" },
+    reasoning: { mode: "passthrough" },
+    verbosity: { mode: "passthrough" },
+    thinking: { mode: "passthrough" }, // DeepSeek, MiniMax, Kimi, GLM, …
+    reasoning_split: { mode: "passthrough" }, // MiniMax
+    enable_thinking: { mode: "passthrough" }, // Qwen / vLLM / SGLang
+    thinking_budget: { mode: "passthrough" }, // Qwen / DashScope
+    think: { mode: "passthrough" }, // Ollama-compatible shims
+    chat_template_kwargs: { mode: "passthrough" }, // vLLM / SGLang
+    reasoning_format: { mode: "passthrough" }, // Groq
+    include_reasoning: { mode: "passthrough" }, // Groq / vLLM
+    prompt_mode: { mode: "passthrough" }, // Mistral Magistral
+
+    // Sampling. Bounds follow the OpenAI Chat Completions reference; max_tokens
+    // is model-dependent, so it stays untouched rather than clipped.
     temperature: { mode: "clamp", min: 0, max: 2 },
-    max_tokens: { mode: "clamp", max: 131072 },
+    top_p: { mode: "clamp", min: 0, max: 1 },
+    frequency_penalty: { mode: "clamp", min: -2, max: 2 },
+    presence_penalty: { mode: "clamp", min: -2, max: 2 },
+    max_tokens: { mode: "passthrough" },
+    max_completion_tokens: { mode: "passthrough" },
+    stop: { mode: "passthrough" },
+    seed: { mode: "passthrough" },
+    n: { mode: "passthrough" },
+    logit_bias: { mode: "passthrough" },
+    logprobs: { mode: "passthrough" },
+    top_logprobs: { mode: "clamp", min: 0, max: 20 },
+
+    // Tools, structured output and multimodal fields.
+    tools: { mode: "passthrough" },
+    tool_choice: { mode: "passthrough" },
+    parallel_tool_calls: { mode: "passthrough" },
+    functions: { mode: "passthrough" },
+    function_call: { mode: "passthrough" },
+    response_format: { mode: "passthrough" },
+    modalities: { mode: "passthrough" },
+    audio: { mode: "passthrough" },
+    prediction: { mode: "passthrough" },
+    web_search_options: { mode: "passthrough" },
+    search_parameters: { mode: "passthrough" }, // xAI
+
+    // Caching, routing and metadata.
+    service_tier: { mode: "passthrough" },
+    store: { mode: "passthrough" },
+    metadata: { mode: "passthrough" },
+    prompt_cache_key: { mode: "passthrough" },
+    prompt_cache_retention: { mode: "passthrough" },
+    safety_identifier: { mode: "passthrough" },
+    user: { mode: "passthrough" },
   },
   limits: { timeoutMs: 600000 },
 };
@@ -57,18 +82,38 @@ const OPENAI_RESPONSES: TextSpec = {
   specVersion: 1,
   protocol: "openai-responses",
   parameters: {
-    /**
-     * Nested here, flat on Chat Completions — and on some vendors the object
-     * carries a real off switch. `"effort": "none"` is how a client asks a model
-     * not to think, which is the one case where a level and a switch are the
-     * same field, and the reason the rename to an identical name is written out
-     * rather than left implicit: an operator reading this list is told the
-     * parameter exists, which is the point of declaring one that changes
-     * nothing.
-     */
-    reasoning: { mode: "rename", to: "reasoning" },
+    // OpenAI nests effort in `reasoning`; flat `reasoning_effort` is kept for
+    // clients that reuse the Chat spelling on this surface.
+    reasoning: { mode: "passthrough" },
+    reasoning_effort: { mode: "passthrough" },
+    text: { mode: "passthrough" }, // { format, verbosity }
+    verbosity: { mode: "passthrough" },
+    max_output_tokens: { mode: "passthrough" },
+    max_tokens: { mode: "passthrough" },
     temperature: { mode: "clamp", min: 0, max: 2 },
-    max_output_tokens: { mode: "rename", to: "max_output_tokens" },
+    top_p: { mode: "clamp", min: 0, max: 1 },
+    top_logprobs: { mode: "clamp", min: 0, max: 20 },
+    truncation: { mode: "passthrough" },
+
+    tools: { mode: "passthrough" },
+    tool_choice: { mode: "passthrough" },
+    parallel_tool_calls: { mode: "passthrough" },
+    previous_response_id: { mode: "passthrough" },
+    conversation: { mode: "passthrough" },
+    background: { mode: "passthrough" },
+    include: { mode: "passthrough" },
+    instructions: { mode: "passthrough" },
+    input: { mode: "passthrough" },
+    metadata: { mode: "passthrough" },
+    store: { mode: "passthrough" },
+    prompt: { mode: "passthrough" },
+    prompt_cache_key: { mode: "passthrough" },
+    safety_identifier: { mode: "passthrough" },
+    service_tier: { mode: "passthrough" },
+    max_tool_calls: { mode: "passthrough" },
+    moderation: { mode: "passthrough" },
+    context_management: { mode: "passthrough" },
+    extra_body: { mode: "passthrough" },
   },
   limits: { timeoutMs: 600000 },
 };
@@ -77,28 +122,35 @@ const ANTHROPIC_MESSAGES: TextSpec = {
   specVersion: 1,
   protocol: "anthropic-messages",
   parameters: {
-    // The client says `max_tokens`; Anthropic requires it, Chat Completions
-    // treats it as optional. Renaming rather than dropping is what stops a
-    // default being invented for a field the protocol requires.
-    max_tokens: { mode: "rename", to: "max_tokens" },
+    // Anthropic requires max_tokens; Chat clients send max_completion_tokens,
+    // so that spelling is forwarded as max_tokens rather than dropped.
+    max_tokens: { mode: "passthrough" },
     max_completion_tokens: { mode: "rename", to: "max_tokens" },
     temperature: { mode: "clamp", min: 0, max: 1 },
+    top_p: { mode: "clamp", min: 0, max: 1 },
+    top_k: { mode: "passthrough" },
     stop: { mode: "rename", to: "stop_sequences" },
-    // Anthropic rejects `temperature` alongside extended thinking, so an
-    // operator who enables thinking has to drop it deliberately rather than
-    // discovering the 400 in production.
+    stop_sequences: { mode: "passthrough" },
+
+    // Claude's current effort control is output_config.effort; cross-protocol
+    // clients speak reasoning_effort, so it is moved there. `thinking` itself
+    // is passed through unchanged (adaptive / enabled / disabled by model).
     thinking: { mode: "passthrough" },
-    /**
-     * Thinking depth on this surface, and the only place it can be set.
-     *
-     * A vendor that publishes depth levels on its OpenAI surface does not
-     * necessarily publish them on its Anthropic surface under the same name —
-     * MiniMax puts them in `output_config.effort` here, so `reasoning_effort`
-     * reaches an endpoint that has never heard of it and the client believes it
-     * asked for `high`. Named here so the mismatch is something an operator can
-     * see and fix in the spec rather than discover in production.
-     */
     output_config: { mode: "passthrough" },
+    reasoning_effort: { mode: "rename", to: "output_config.effort" },
+
+    service_tier: { mode: "passthrough" },
+    speed: { mode: "passthrough" },
+    inference_geo: { mode: "passthrough" },
+    metadata: { mode: "passthrough" },
+    tools: { mode: "passthrough" },
+    tool_choice: { mode: "passthrough" },
+    mcp_servers: { mode: "passthrough" },
+    container: { mode: "passthrough" },
+    context_management: { mode: "passthrough" },
+    cache_control: { mode: "passthrough" },
+    // OpenAI-only streaming field some SDKs attach; Anthropic rejects it.
+    stream_options: { mode: "drop" },
   },
   errors: [{ httpStatus: 529, code: "overloaded" }],
   limits: { timeoutMs: 600000 },
@@ -108,11 +160,29 @@ const GEMINI_GENERATE: TextSpec = {
   specVersion: 1,
   protocol: "gemini-generate",
   parameters: {
+    // Google's native shape nests generation knobs under generationConfig; the
+    // flat aliases below let a Chat-shaped body reach it without hand-writing
+    // a mapping. A client that already sends `generationConfig` is untouched.
     max_tokens: { mode: "rename", to: "generationConfig.maxOutputTokens" },
+    max_output_tokens: { mode: "rename", to: "generationConfig.maxOutputTokens" },
     temperature: { mode: "rename", to: "generationConfig.temperature" },
     top_p: { mode: "rename", to: "generationConfig.topP" },
+    top_k: { mode: "rename", to: "generationConfig.topK" },
     stop: { mode: "rename", to: "generationConfig.stopSequences" },
-    reasoning_effort: { mode: "drop" },
+    stop_sequences: { mode: "rename", to: "generationConfig.stopSequences" },
+    presence_penalty: { mode: "rename", to: "generationConfig.presencePenalty" },
+    frequency_penalty: { mode: "rename", to: "generationConfig.frequencyPenalty" },
+    seed: { mode: "rename", to: "generationConfig.seed" },
+    candidate_count: { mode: "rename", to: "generationConfig.candidateCount" },
+    response_mime_type: { mode: "rename", to: "generationConfig.responseMimeType" },
+    response_schema: { mode: "rename", to: "generationConfig.responseSchema" },
+    response_modalities: { mode: "rename", to: "generationConfig.responseModalities" },
+    // Gemini 2.5 uses a token budget; Gemini 3+ uses a discrete thinking level.
+    // `reasoning_effort` is mapped to the level (beta; model-dependent).
+    thinking_budget: { mode: "rename", to: "generationConfig.thinkingConfig.thinkingBudget" },
+    thinking_level: { mode: "rename", to: "generationConfig.thinkingConfig.thinkingLevel" },
+    include_thoughts: { mode: "rename", to: "generationConfig.thinkingConfig.includeThoughts" },
+    reasoning_effort: { mode: "rename", to: "generationConfig.thinkingConfig.thinkingLevel" },
   },
   limits: { timeoutMs: 600000 },
 };
@@ -146,22 +216,22 @@ export const TEXT_PROTOCOL_LABELS: Record<TextProtocol, { zh: string; en: string
   "openai-chat": {
     zh: "OpenAI Chat Completions",
     en: "OpenAI Chat Completions",
-    hint: "大多数厂商（含 MiniMax、OpenAI 兼容中转）都是这个。选它通常什么都不用改。已声明 reasoning_effort（思考深度）、thinking（思考开关）、reasoning_split（思考内容放哪）。",
+    hint: "大多数厂商（含 MiniMax、DeepSeek、Qwen、Kimi、GLM、OpenRouter）都是这个。已声明 reasoning_effort、thinking、reasoning_split、enable_thinking、thinking_budget、chat_template_kwargs 等思考参数，以及采样、工具、结构化输出、缓存与路由参数。",
   },
   "openai-responses": {
     zh: "OpenAI Responses",
     en: "OpenAI Responses",
-    hint: "上游原生支持 /v1/responses。Codex CLI 直连这种上游时选它。思考控制在嵌套的 reasoning 对象里。",
+    hint: "上游原生支持 /v1/responses。思考控制在嵌套的 reasoning 对象里，已声明 text、max_output_tokens、tools、previous_response_id、conversation、background 等参数。",
   },
   "anthropic-messages": {
     zh: "Anthropic Messages",
     en: "Anthropic Messages",
-    hint: "Anthropic 官方或任何 /v1/messages 兼容上游。token 上限叫 max_tokens，停词叫 stop_sequences。部分厂商把思考深度放在 output_config 而不是 reasoning_effort。",
+    hint: "Anthropic 官方或任何 /v1/messages 兼容上游。max_completion_tokens → max_tokens、stop → stop_sequences、reasoning_effort → output_config.effort；thinking 与 output_config 原样透传。",
   },
   "gemini-generate": {
     zh: "Google Gemini",
     en: "Google Gemini",
-    hint: "Gemini 的 generateContent，参数都塞在 generationConfig 下面。",
+    hint: "Gemini 的 generateContent，采样参数搬进 generationConfig.*，thinking_budget / thinking_level / reasoning_effort 搬进 generationConfig.thinkingConfig.*。",
   },
 };
 

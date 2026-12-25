@@ -338,9 +338,9 @@ const RESPONSES_ONLY_FIELDS = [
   "instructions",
   "include",
   "previous_response_id",
-  "store",
+  "conversation",
+  "background",
   "truncation",
-  "prompt_cache_key",
   "text",
   "prompt",
   "max_tool_calls",
@@ -635,23 +635,77 @@ export function chatToResponsesRequest(
   if (instructions.length > 0) out.instructions = instructions.join("\n\n");
   // The stream flag travels: a client that asked for a stream gets one.
   if (chatReq.stream === true) out.stream = true;
+  if (chatReq.stream_options !== undefined) out.stream_options = chatReq.stream_options;
 
   const maxTokens = chatReq.max_completion_tokens ?? chatReq.max_tokens;
   if (typeof maxTokens === "number") out.max_output_tokens = maxTokens;
   if (typeof chatReq.temperature === "number") out.temperature = chatReq.temperature;
   if (typeof chatReq.top_p === "number") out.top_p = chatReq.top_p;
+  if (typeof chatReq.top_logprobs === "number") out.top_logprobs = chatReq.top_logprobs;
   if (typeof chatReq.stop === "string" || Array.isArray(chatReq.stop)) out.stop = chatReq.stop;
 
-  if (Array.isArray(chatReq.tools) && chatReq.tools.length > 0) {
-    out.tools = chatReq.tools;
+  // Reasoning/thinking and text output configuration.
+  const reasoning = chatReq.reasoning as { effort?: unknown } | undefined;
+  const effort =
+    typeof chatReq.reasoning_effort === "string"
+      ? chatReq.reasoning_effort
+      : typeof reasoning?.effort === "string"
+        ? reasoning.effort
+        : undefined;
+  if (effort) out.reasoning = { effort };
+  else if (
+    chatReq.thinking &&
+    typeof chatReq.thinking === "object" &&
+    (chatReq.thinking as { type?: unknown }).type === "disabled"
+  ) {
+    out.reasoning = { effort: "none" };
   }
-  if (chatReq.tool_choice !== undefined) out.tool_choice = chatReq.tool_choice;
+  if (typeof chatReq.verbosity === "string") out.text = { verbosity: chatReq.verbosity };
 
-  // Structured output: the Chat spelling and the pivot's are the same
-  // instruction in two vocabularies, and the instruction is not optional — a
-  // client that asked for JSON and got prose has been answered wrongly.
+  // Tools: Chat nests the function under `function`; Responses flattens it.
+  const tools: unknown[] = [];
+  for (const raw of Array.isArray(chatReq.tools) ? chatReq.tools : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const tool = raw as Record<string, unknown>;
+    const fn =
+      tool.function && typeof tool.function === "object"
+        ? (tool.function as Record<string, unknown>)
+        : tool;
+    if (typeof fn.name !== "string" || !fn.name) continue;
+    tools.push({
+      type: "function",
+      name: fn.name,
+      ...(typeof fn.description === "string" ? { description: fn.description } : {}),
+      ...(fn.parameters !== undefined ? { parameters: fn.parameters } : {}),
+      ...(fn.strict !== undefined ? { strict: fn.strict } : {}),
+    });
+  }
+  if (tools.length > 0) out.tools = tools;
+  if (typeof chatReq.tool_choice === "string") {
+    out.tool_choice = chatReq.tool_choice;
+  } else if (chatReq.tool_choice && typeof chatReq.tool_choice === "object") {
+    const c = chatReq.tool_choice as Record<string, unknown>;
+    const fn = c.function && typeof c.function === "object" ? (c.function as Record<string, unknown>) : c;
+    if (fn.name !== undefined) out.tool_choice = { type: "function", name: fn.name };
+  }
+
+  // Structured output and verbosity share the pivot's `text` object.
   const format = chatResponseFormat(chatReq.response_format);
-  if (format) out.text = { format };
+  if (format) out.text = { ...(out.text as Record<string, unknown> | undefined), format };
+
+  // Routing, caching and metadata fields both surfaces share.
+  for (const key of [
+    "parallel_tool_calls",
+    "user",
+    "metadata",
+    "store",
+    "service_tier",
+    "prompt_cache_key",
+    "safety_identifier",
+    "seed",
+  ] as const) {
+    if (chatReq[key] !== undefined) out[key] = chatReq[key];
+  }
 
   return out;
 }

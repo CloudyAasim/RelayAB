@@ -174,7 +174,10 @@ Anthropic 面同样由协议模式决定：厂商自己说 Anthropic 时原样�
 
 每个兼容接口（OpenAI / Anthropic / Gemini）可以各写一份参数规则（认哪些字段、怎么
 改名、丢掉什么），写在服务商配置的 `textSpecs` 里 —— 同样不改代码、不重新部署。
-协议全文见 [docs/文本适配协议/README.md](docs/文本适配协议/README.md)。
+**默认使用透传模式**（只服务上游声明的协议、请求原样转发，兼容性优先）；跨协议转换与
+参数规则作为**测试版**协议模式按需启用。协议全文见
+[docs/文本适配协议/README.md](docs/文本适配协议/README.md)，跨厂商参数矩阵见
+[docs/文本适配协议/parameters.md](docs/文本适配协议/parameters.md)。
 
 ### 六、账号、密钥与额度
 
@@ -287,17 +290,21 @@ pnpm dev          # → http://localhost:3000
 
 ## 上游 Provider 配置
 
-在 `/admin/providers` 添加 Provider。路由由**路由表**决定：每个客户端面一行，每行说
-三件事之一 —— 不支持 / 原样透传 / 路由到某个方言。
+在 `/admin/providers` 添加 Provider。默认使用**透传模式**（推荐）：只服务上游声明的协议，
+请求体原样转发，保留全部厂商特有参数。协议转换（预设 / 自定义）作为**测试版**备选，仅在
+客户端协议与上游不一致时启用。
 
 | 字段 | 作用 |
 |---|---|
 | **kind** | 协议家族（模板决定）。`anthropic` = 这条 Provider 说 Anthropic Messages 协议 |
 | **API 请求地址**（baseUrl） | 上游根地址，代理在其后拼端点路径 |
-| **配置模式**（protocolMode） | `preset` = 声明上游会说的方言，所有客户端面自动路由（匹配的透传，其余转换到第一个方言）；`custom` = 自己写接口路由表和参数规则；`passthrough` = 每个面都用自己的词汇原样发 |
+| **配置模式**（protocolMode） | `passthrough` = 默认推荐：只服务 `upstreamDialects` 声明的协议，请求原样透传；`preset` = 协议模式（测试版）：声明上游方言，所有客户端面自动路由（匹配的透传，其余转换到第一个方言）；`custom` = 协议模式（测试版）：自己写接口路由表和参数规则 |
+| **上游接口**（upstreamDialects） | 厂商自己的 API 会说哪几种方言（`chat` / `responses` / `anthropic` / `gemini`）。透传模式只服务这些协议；协议模式会把其余客户端接口转换到第一个声明的协议 |
 | **接口路由**（surfaceRoutes） | 仅 `custom` 模式用：四个客户端面各一行：`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate` |
-| **上游接口**（upstreamDialects） | `preset` 模式用：厂商自己的 API 会说哪几种方言 |
 | **参数规则**（textSpecs） | 仅 `custom` 模式执行：按接口改写请求参数 |
+
+各厂商思考 / 推理等参数的差异与预设映射见
+[docs/文本适配协议/parameters.md](docs/文本适配协议/parameters.md)。
 
 `baseUrl` 必须和端点配对，这是最常见的配置错误：
 

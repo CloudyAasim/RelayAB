@@ -290,7 +290,7 @@ export function getTemplateById(id: string): ProviderTemplate | undefined {
 export function templateValues(tpl: ProviderTemplate): {
   kind: string;
   baseUrl?: string;
-  protocolMode: "preset";
+  protocolMode: "passthrough";
   upstreamDialects: Dialect[];
 } {
   return {
@@ -298,7 +298,9 @@ export function templateValues(tpl: ProviderTemplate): {
     // OpenAI-compatible vendor with an address of its own.
     kind: tpl.kind === "azure" ? "custom-openai" : tpl.kind,
     ...(tpl.defaultBaseUrl ? { baseUrl: tpl.defaultBaseUrl } : {}),
-    protocolMode: "preset",
+    // Template routing is the recommended raw-passthrough mode; the declared
+    // dialects still travel so switching to the beta protocol mode is one click.
+    protocolMode: "passthrough",
     upstreamDialects: [...tpl.upstreamDialects],
   };
 }

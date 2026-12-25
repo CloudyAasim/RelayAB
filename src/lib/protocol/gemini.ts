@@ -70,11 +70,18 @@ export interface GeminiGenerateRequest {
     topK?: number;
     maxOutputTokens?: number;
     stopSequences?: string[];
+    presencePenalty?: number;
+    frequencyPenalty?: number;
     candidateCount?: number;
     seed?: number;
     responseMimeType?: string;
     responseSchema?: unknown;
-    thinkingConfig?: { thinkingBudget?: number; includeThoughts?: boolean };
+    responseModalities?: string[];
+    thinkingConfig?: {
+      thinkingBudget?: number;
+      includeThoughts?: boolean;
+      thinkingLevel?: string;
+    };
   };
   tools?: { functionDeclarations?: GeminiFunctionDeclaration[] }[];
   toolConfig?: {
@@ -506,15 +513,60 @@ export function responsesToGeminiRequest(
   const cfg: NonNullable<GeminiGenerateRequest["generationConfig"]> = {};
   if (typeof req.temperature === "number") cfg.temperature = req.temperature;
   if (typeof req.top_p === "number") cfg.topP = req.top_p;
+  if (typeof req.top_k === "number") cfg.topK = req.top_k;
+  if (typeof req.candidate_count === "number") cfg.candidateCount = req.candidate_count;
   if (typeof req.max_output_tokens === "number") cfg.maxOutputTokens = req.max_output_tokens;
+  if (typeof req.presence_penalty === "number") cfg.presencePenalty = req.presence_penalty;
+  if (typeof req.frequency_penalty === "number") cfg.frequencyPenalty = req.frequency_penalty;
+  if (typeof req.seed === "number") cfg.seed = req.seed;
   const stop = req.stop;
   if (typeof stop === "string" && stop) cfg.stopSequences = [stop];
   else if (Array.isArray(stop) && stop.length > 0) cfg.stopSequences = stop.map(String);
 
-  // A thinking budget of zero is "do not think", which is exactly what the
-  // pivot's `effort: "none"` says. It is the one budget with an equivalent.
+  /**
+   * Thinking controls. Gemini 2.5 takes a token budget and Gemini 3+ takes a
+   * level; `effort: "none"` is the one budget with a universal equivalent.
+   * Vendor extensions may arrive under `extra_body` (as the OpenAI SDKs do)
+   * or as top-level flat fields from a translated surface.
+   */
+  const extra = (
+    req.extra_body && typeof req.extra_body === "object"
+      ? (req.extra_body as Record<string, unknown>)
+      : {}
+  );
+  const thinkingConfig: NonNullable<
+    NonNullable<GeminiGenerateRequest["generationConfig"]>["thinkingConfig"]
+  > = {};
   const effort = (req.reasoning as { effort?: unknown } | undefined)?.effort;
-  if (effort === "none") cfg.thinkingConfig = { thinkingBudget: 0 };
+  if (effort === "none") thinkingConfig.thinkingBudget = 0;
+  else if (typeof effort === "string" && effort) thinkingConfig.thinkingLevel = effort;
+  const budget =
+    typeof req.thinking_budget === "number"
+      ? req.thinking_budget
+      : typeof extra.thinking_budget === "number"
+        ? extra.thinking_budget
+        : typeof (req.reasoning as { max_tokens?: unknown } | undefined)?.max_tokens === "number"
+          ? (req.reasoning as { max_tokens: number }).max_tokens
+          : undefined;
+  if (budget !== undefined) thinkingConfig.thinkingBudget = budget;
+  const level =
+    typeof req.thinking_level === "string"
+      ? req.thinking_level
+      : typeof extra.thinking_level === "string"
+        ? extra.thinking_level
+        : undefined;
+  if (level) thinkingConfig.thinkingLevel = level;
+  const includeThoughts =
+    typeof req.include_thoughts === "boolean"
+      ? req.include_thoughts
+      : typeof extra.include_thoughts === "boolean"
+        ? extra.include_thoughts
+        : typeof (req.reasoning as { include_thoughts?: unknown } | undefined)?.include_thoughts ===
+            "boolean"
+          ? (req.reasoning as { include_thoughts: boolean }).include_thoughts
+          : undefined;
+  if (includeThoughts !== undefined) thinkingConfig.includeThoughts = includeThoughts;
+  if (Object.keys(thinkingConfig).length > 0) cfg.thinkingConfig = thinkingConfig;
 
   // A structured-output request in the pivot's vocabulary is a JSON-schema
   // request in Gemini's.

@@ -144,7 +144,7 @@ describe("the two modes are exclusive, and say so", () => {
     // mode of the switch rather than a branch in the form: its explanation is
     // reference text on the select, so the form never renders it.
     expect(MODE).toContain("admin.providers.mode.passthroughBody");
-    expect(MODE).toContain("admin.providers.routes.passthroughNote");
+    expect(MODE).toContain("admin.providers.mode.betaNotice");
     expect(MODE).toMatch(/labelHint=\{bodies\[mode\]\}/);
     expect(FORM).not.toContain("admin.providers.routes.passthroughNote");
   });
@@ -367,10 +367,11 @@ describe("the mode belongs to whoever is editing", () => {
     expect(MODE).toMatch(/admin\.textSpec\.mode\.configured/);
   });
 
-  it("while a new provider starts simple, because that is right for almost all of them", () => {
+  it("while a new provider starts in passthrough, the compatibility-first default", () => {
     // The new-provider form, not the edit form: an existing row is told what it
-    // is, and a row that has never been saved has no opinion to report.
-    expect(HOOK).toMatch(/protocolMode: "preset",\s*\n\s*upstreamDialects: \["chat"\],/);
+    // is, and a row that has never been saved starts in the recommended mode.
+    expect(HOOK).toMatch(/protocolMode: "passthrough",\s*\n\s*upstreamDialects: \["chat"\],/);
+    expect(HOOK).toMatch(/routes: passthroughRoutes\(\["chat"\]\)/);
   });
 });
 

@@ -28,6 +28,10 @@ async function setup(): Promise<{ key: Awaited<ReturnType<typeof createApiKey>>[
     baseUrl: "https://upstream.test/v1",
     apiKey: "sk-upstream",
     enabled: true,
+    // Protocol mode injects stream_options.include_usage for exact billing; the
+    // passthrough-specific behaviour is covered in the passthrough suite.
+    protocolMode: "preset",
+    upstreamDialects: ["chat"],
     modelMapping: { "client-m": "upstream-m" },
   });
   const user = await getUserById(u.id);

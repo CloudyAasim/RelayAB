@@ -49,8 +49,11 @@ async function setup(opts: { cachedInputCost?: number; cacheWriteCost?: number }
       },
     },
     modelMapping: { chat: "chat-upstream" },
+    // The beta protocol mode is the one that translates the Anthropic surface
+    // onto this Chat-speaking vendor; passthrough would only serve chat.
+    protocolMode: "preset",
+    upstreamDialects: ["chat"],
   });
-  // Both faces on, so the Anthropic path can be exercised on the same row.
   const withAnthropic = await updateProvider(p.id, {
     anthropicBaseUrl: null,
   });

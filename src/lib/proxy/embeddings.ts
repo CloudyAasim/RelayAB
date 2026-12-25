@@ -27,6 +27,7 @@ import { checkKeyStatus, reasonToHttp } from "../auth/apikey";
 import { shouldRejectBeforeRequest } from "../quota/calculator";
 import { settleUsage } from "./billing";
 import { providerFaces, type ApiKey, type Provider, type User } from "../db/types";
+import { upstreamHeaders } from "./upstream-headers";
 import type { ProxyDeps, ProxyResult } from "./types";
 
 export interface EmbeddingsRequest {
@@ -180,10 +181,14 @@ export async function proxyEmbeddings(args: {
   try {
     response = await fetchImpl(upstreamUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${upstreamKey}`,
-      },
+      headers: upstreamHeaders({
+        defaults: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${upstreamKey}`,
+        },
+        provider,
+        client: deps?.clientHeaders,
+      }),
       body: JSON.stringify(body),
     });
   } catch (err) {

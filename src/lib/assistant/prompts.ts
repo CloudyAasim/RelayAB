@@ -399,17 +399,18 @@ list_providers 里没有就说这个服务商不存在。
 
 每个文本服务商有三种协议模式（\`protocolMode\`）：
 
-- **preset（预设）**：声明上游厂商会说的协议（\`upstreamDialects\`，可多选）。所有客户端接口自动路由：
-  匹配的接口原样透传，其余接口转换到第一个声明的协议。多数情况下用这个，配置最少。
-- **custom（自定义）**：显式写接口路由表（\`surfaceRoutes\`，每个客户端接口一行：不支持 / 原样透传 /
+- **passthrough（透传，默认推荐、主用）**：只服务 \`upstreamDialects\` 声明的客户端协议，请求体原样转发，
+  不转换协议、不改写参数；厂商特有参数完整保留。绝大多数兼容问题优先用它。
+- **preset（协议模式 · 预设，测试版）**：声明上游厂商会说的协议（\`upstreamDialects\`，可多选）。
+  所有客户端接口自动路由：匹配的接口原样透传，其余接口转换到第一个声明的协议。可能丢失厂商特有参数。
+- **custom（协议模式 · 自定义，测试版）**：显式写接口路由表（\`surfaceRoutes\`，每个客户端接口一行：不支持 / 原样透传 /
   路由到某个方言），并且只有这个模式会执行参数规则（\`textSpecs\`）。
-- **passthrough（透传）**：所有客户端接口按自己的协议原样发给上游，网关不翻译。
 
 四个客户端接口：Chat Completions（\`/v1/chat/completions\`）、Responses（\`/v1/responses\`）、
 Anthropic Messages（\`/anthropic/v1/messages\`）、Gemini（\`/v1beta/models/{model}:generateContent\`）。
 
-**上游只会一种形状时，用 preset 声明那一种** —— 其余接口会自动转换，客户端怎么写都能到。
-只有需要逐接口精确控制时才用 custom。
+**默认用 passthrough 并声明上游会说的方言**；只有客户端协议确实与上游不一致、必须跨协议转换时，
+才启用测试版的 preset 或 custom。
 
 ### 2. 原样透传还是路由到，差别在「丢什么」
 

@@ -54,13 +54,13 @@ export function routesAfterPatch(
     hasRoutes: (provider.surfaceRoutes ?? []).length > 0,
     upstreamDialects: provider.upstreamDialects,
   }) as ProtocolMode;
-  if (mode === "passthrough") return passthroughRoutes();
+  const dialects = (
+    (patch.upstreamDialects as Dialect[] | undefined) ?? provider.upstreamDialects ?? []
+  ).filter((d): d is Dialect =>
+    d === "chat" || d === "responses" || d === "anthropic" || d === "gemini",
+  );
+  if (mode === "passthrough") return passthroughRoutes(dialects);
   if (mode === "preset") {
-    const dialects = (
-      (patch.upstreamDialects as Dialect[] | undefined) ?? provider.upstreamDialects ?? []
-    ).filter((d): d is Dialect =>
-      d === "chat" || d === "responses" || d === "anthropic" || d === "gemini",
-    );
     return presetRoutes(dialects.length > 0 ? dialects : ["chat"]);
   }
   return (

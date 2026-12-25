@@ -3537,9 +3537,12 @@ function listTextProtocolsTool(): ToolResult {
       };
     }),
     protocolModes: {
-      preset: "preset：声明上游方言（upstreamDialects），所有客户端接口自动路由；不执行 textSpecs",
-      custom: "custom：自己写接口路由表（surfaceRoutes）和参数规则（textSpecs）",
-      passthrough: "passthrough：所有接口按自己的协议原样发给上游，不翻译、不执行 textSpecs",
+      passthrough:
+        "passthrough（默认推荐）：只服务 upstreamDialects 声明的协议，请求原样发给上游，不翻译、不执行 textSpecs",
+      preset:
+        "preset（测试版）：声明上游方言（upstreamDialects），所有客户端接口自动路由/转换；不执行 textSpecs",
+      custom:
+        "custom（测试版）：自己写接口路由表（surfaceRoutes）和参数规则（textSpecs）",
     },
     faces: {
       note:
@@ -4910,7 +4913,7 @@ async function proposeProviderUpdate(
       const modeAfter = (patch.protocolMode as string | undefined) ?? provider.protocolMode;
       const modeIssue =
         list.length > 0 && modeAfter !== "custom"
-          ? `这个服务商的协议模式是 ${modeAfter}，这 ${list.length} 条参数规则写进去也不会执行。` +
+          ? `这个服务商的协议模式是 ${modeAfter}，这 ${list.length} 条参数规则写进去也不会执行（协议模式为测试版，默认透传不读取参数规则）。` +
             `在同一份提案里带上 protocolMode: "custom"（或之后单独切换）才会生效。`
           : null;
 
@@ -5280,10 +5283,20 @@ async function proposeProviderCreate(
     spec.textSpecs = specs;
   }
 
+  // New providers default to raw passthrough (the recommended mode); protocol
+  // translation is the opt-in beta path. Explicit rules or routes still imply
+  // custom so the caller gets the mode they clearly asked for.
   const protocolMode =
     requestedMode ??
-    (surfaceRoutes !== undefined || specs.length > 0 ? "custom" : "preset");
-  if (protocolMode === "preset" && dialects.length === 0) dialects = ["chat"];
+    (surfaceRoutes !== undefined || specs.length > 0 ? "custom" : "passthrough");
+  if (dialects.length === 0) {
+    if (protocolMode === "preset") {
+      dialects = ["chat"];
+    } else {
+      const kind = typeof args.kind === "string" ? args.kind : "openai";
+      dialects = [kind === "anthropic" ? "anthropic" : kind === "gemini" ? "gemini" : "chat"];
+    }
+  }
   spec.protocolMode = protocolMode;
   spec.upstreamDialects = dialects;
   if (surfaceRoutes !== undefined) spec.surfaceRoutes = surfaceRoutes;
@@ -5291,7 +5304,7 @@ async function proposeProviderCreate(
     return ok({
       status: "needs_attention",
       message:
-        `这 ${specs.length} 条参数规则写进去也不会执行：协议模式是 ${protocolMode}，只有自定义模式会读取参数规则。` +
+        `这 ${specs.length} 条参数规则写进去也不会执行：协议模式是 ${protocolMode}（测试版），只有自定义（custom）模式会读取参数规则。` +
         `在同一份提案里带上 protocolMode: "custom" 才会生效。`,
       patch: {},
     });

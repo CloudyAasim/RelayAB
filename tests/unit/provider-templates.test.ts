@@ -125,11 +125,11 @@ describe("the templates that were wrong before", () => {
 });
 
 describe("picking a template", () => {
-  it("puts the vendor's dialects and preset mode on the form", () => {
+  it("puts the vendor's dialects and passthrough mode on the form", () => {
     const picked = templateValues(getTemplateById("google-gemini")!);
     expect(picked.baseUrl).toBe("https://generativelanguage.googleapis.com/v1beta");
     expect(picked.kind).toBe("gemini");
-    expect(picked.protocolMode).toBe("preset");
+    expect(picked.protocolMode).toBe("passthrough");
     expect(picked.upstreamDialects).toEqual(["gemini"]);
   });
 

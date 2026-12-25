@@ -250,12 +250,12 @@ describe("neither modal keeps its own copy of the form", () => {
     expect(FORM).toMatch(
       /protocolMode === "custom"[\s\S]{0,600}<ProviderSurfaceRoutes[\s\S]{0,500}<ProviderInterfacesList/,
     );
-    for (const name of [
-      "ProviderUpstreamDialects",
-      "ProviderPresetPreview",
-      "ProviderSurfaceRoutes",
-      "ProviderInterfacesList",
-    ]) {
+    // Both passthrough and preset show the dialect picker and its preview;
+    // the explicit table and rule list belong to custom only.
+    for (const name of ["ProviderUpstreamDialects", "ProviderPresetPreview"]) {
+      expect((FORM.match(new RegExp(`<${name}[\\s>]`, "g")) ?? []).length, name).toBe(2);
+    }
+    for (const name of ["ProviderSurfaceRoutes", "ProviderInterfacesList"]) {
       expect((FORM.match(new RegExp(`<${name}[\\s>]`, "g")) ?? []).length, name).toBe(1);
     }
     const custom = FORM.slice(

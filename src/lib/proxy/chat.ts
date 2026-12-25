@@ -160,7 +160,7 @@ export async function proxyChatCompletion(args: {
    */
   let sources: WebSearchSource[] = [];
   let chatReq: ChatCompletionRequest = req;
-  if (wantsHostedChatSearch(req)) {
+  if (provider.protocolMode !== "passthrough" && wantsHostedChatSearch(req)) {
     const prepared = await prepareHostedChatSearch({ req, user, apiKey });
     if ("error" in prepared) return prepared.error;
     chatReq = prepared.req;

@@ -72,6 +72,7 @@ export async function POST(
     apiKey: auth.key as ApiKey,
     user: owner,
     signal: req.signal,
+    deps: { clientHeaders: req.headers },
   });
 
   if (!result.ok) {

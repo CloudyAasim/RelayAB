@@ -195,11 +195,22 @@ describe("a stored table is the answer", () => {
 });
 
 describe("the three protocol modes", () => {
-  it("passthrough answers every surface in its own vocabulary", () => {
-    const routes = routesOf({ protocolMode: "passthrough" });
+  it("passthrough answers every declared surface in its own vocabulary", () => {
+    const routes = routesOf({
+      protocolMode: "passthrough",
+      upstreamDialects: ["chat", "responses", "anthropic", "gemini"],
+    });
     expect(targets(routes)).toEqual(["chat", "responses", "anthropic", "gemini"]);
     // And the dialects are the four the vendor would have to speak.
     expect(dialectsOf(routes).sort()).toEqual(["anthropic", "chat", "gemini", "responses"]);
+    // With no dialect declared, nothing is served — the vendor has said it
+    // speaks none of the four.
+    expect(targets(routesOf({ protocolMode: "passthrough", upstreamDialects: [] }))).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 
   it("preset derives the routes from the upstream's own declaration", () => {
@@ -275,7 +286,7 @@ describe("the shape of the thing itself", () => {
   });
 
   it("and a table round-trips", () => {
-    const routes = passthroughRoutes();
+    const routes = passthroughRoutes(["chat", "responses", "anthropic", "gemini"]);
     expect(targets(parseRoutes(serializeRoutes(routes))!)).toEqual(targets(routes));
   });
 });

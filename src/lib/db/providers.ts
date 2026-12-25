@@ -137,10 +137,14 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
   const id = generateId();
   const now = new Date().toISOString();
   const encryptedApiKey = encryptSecret(input.apiKey);
-  // A caller that hands over an explicit route table means custom mode, even
-  // when it did not also spell out the mode.
+  // New providers default to raw passthrough, the compatibility-first mode.
+  // A caller that hands over an explicit route table or parameter rules means
+  // custom mode even when it did not also spell out the mode.
   const protocolMode: ProtocolMode =
-    input.protocolMode ?? (input.surfaceRoutes !== undefined ? "custom" : "preset");
+    input.protocolMode ??
+    (input.surfaceRoutes !== undefined || (input.textSpecs?.length ?? 0) > 0
+      ? "custom"
+      : "passthrough");
   // With no dialect declared, a provider still defaults to the protocol its
   // kind names — an Anthropic row is native Anthropic, not a Chat vendor.
   const defaultDialects: Dialect[] =
@@ -380,7 +384,7 @@ export async function updateProvider(
         : patch.upstreamDialects.filter(isDialect);
     let routes;
     if (protocolMode === "passthrough") {
-      routes = passthroughRoutes();
+      routes = passthroughRoutes(upstreamDialects);
     } else if (protocolMode === "preset") {
       routes = presetRoutes(upstreamDialects.length > 0 ? upstreamDialects : ["chat"]);
     } else {

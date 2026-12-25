@@ -1199,22 +1199,30 @@ const zhCN: Dict = {
   "admin.providers.routes.unsupported": "不支持",
   "admin.providers.routes.passthrough": "原样透传",
   "admin.providers.routes.route": "路由到",
-  "admin.providers.mode.preset": "预设模式",
+  "admin.providers.mode.groupPassthrough": "透传（推荐）",
+  "admin.providers.mode.groupProtocol": "协议模式（测试版）",
+  "admin.providers.mode.passthrough": "透传模式（推荐）",
+  "admin.providers.mode.passthroughBody":
+    "默认模式。只服务下游协议与上游声明一致（upstreamDialects）的客户端接口，请求体原样转发，保留全部厂商特有参数，不做协议转换或参数改写。",
+  "admin.providers.mode.preset": "协议模式 · 预设（测试版）",
   "admin.providers.mode.presetBody":
-    "选择上游支持的协议，网关自动为每个客户端接口安排路由：匹配的原样透传，不匹配的转成第一个协议。",
-  "admin.providers.mode.custom": "自定义模式",
+    "测试版。声明上游支持的协议，网关自动为每个客户端接口安排路由：匹配的原样透传，不匹配的转换成第一个协议。可能丢失厂商特有参数。",
+  "admin.providers.mode.custom": "协议模式 · 自定义（测试版）",
   "admin.providers.mode.customBody":
-    "逐个客户端接口指定不支持 / 原样透传 / 路由到某个协议，并可按接口编写请求参数改写规则。",
-  "admin.providers.mode.passthrough": "透传模式",
-  "admin.providers.mode.passthroughBody": "所有接口都按自己的协议原样发给上游，网关不翻译协议。",
+    "测试版。逐个客户端接口指定不支持 / 原样透传 / 路由到某个协议，并按接口编写请求参数改写规则。可能丢失厂商特有参数。",
+  "admin.providers.mode.beta": "测试版",
+  "admin.providers.mode.betaNotice":
+    "协议模式仍在测试：跨协议转换和参数改写可能丢失厂商特有参数或触发上游校验错误。默认请使用透传模式；仅当客户端协议与上游不一致时再启用。",
   "admin.providers.routes.preview": "路由预览",
   "admin.providers.routes.mode.passthrough": "透传模式",
   "admin.providers.routes.mode.passthroughBody": "所有接口都按自己的协议原样发给上游，网关不翻译协议。",
   "admin.providers.routes.passthroughNote":
-    "透传模式：每个接口按自己的协议原样发给上游；厂家少会说一种，那个接口就调不通。",
+    "透传模式：只服务上游声明支持的协议，请求原样转发不翻译；未声明的客户端协议不会被服务。",
+  "admin.providers.table.modePassthrough": "透传",
+  "admin.providers.table.modeBeta": "协议 · 测试版",
   "admin.providers.routes.upstream.title": "上游接口",
   "admin.providers.routes.upstream.hint":
-    "厂家自己的 API 会说哪几种协议。会说的直接走，不会的由网关改写；声明一种就能连上。",
+    "厂家自己的 API 会说哪几种协议。透传模式只服务这里声明的协议；协议模式会把其余客户端接口转换成第一个声明的协议。",
   "admin.providers.routes.upstream.none":
     "还没选任何协议 —— 这样这条 Provider 不会响应任何请求。",
 
@@ -1352,8 +1360,8 @@ const zhCN: Dict = {
   "admin.docs.provider.headers": "请求头：附加在上游请求上的固定头，仅部分厂商需要。",
   "admin.docs.provider.routes": "接口路由：每个客户端接口选「不支持」「原样透传」或「路由到某个方言」。上游原生提供的形状填原样透传。",
   "admin.docs.provider.routesTrap": "路由表是唯一依据；上游格式只是摘要。旧行没有路由表时按旧列推导。",
-  "admin.docs.provider.modes": "三种模式：简易（按路由表）、高级（按协议声明）、透传（全部转发）；切换不会丢失配置。",
-  "admin.docs.provider.specs": "上游协议：按兼容接口各写一条规则（/v1/chat/completions、/v1/responses、/v1/messages、:generateContent）；不写即透传。",
+  "admin.docs.provider.modes": "默认透传（推荐）：只服务上游声明的协议，请求原样转发；协议模式（测试版）分预设与自定义，用于跨协议转换和参数改写；切换不会丢失配置。",
+  "admin.docs.provider.specs": "上游协议：协议模式（测试版）的 custom 下按兼容接口各写一条参数规则（/v1/chat/completions、/v1/responses、/v1/messages、:generateContent）；不写即透传。",
   "admin.docs.provider.realtime": "Realtime 地址（可选）：填写上游 OpenAI Realtime 的 WebSocket 地址（如 wss://api.openai.com/v1/realtime）后，/v1/realtime 帧原样透传到该上游；留空则由网关处理（需先在系统设置里启用网关兜底 Realtime，并在媒体服务商配置 audio.stt 与 audio.tts 模型）。",
   "admin.docs.provider.textProtocol": "文本适配协议原文（同仓库文件），可直接复制给 AI。",
   "admin.docs.textProtocol.title": "文本适配协议全文",
@@ -3589,22 +3597,30 @@ const en: Dict = {
   "admin.providers.routes.unsupported": "Not supported",
   "admin.providers.routes.passthrough": "Passed through",
   "admin.providers.routes.route": "Routed to",
-  "admin.providers.mode.preset": "Preset",
+  "admin.providers.mode.groupPassthrough": "Passthrough (recommended)",
+  "admin.providers.mode.groupProtocol": "Protocol mode (beta)",
+  "admin.providers.mode.passthrough": "Passthrough (recommended)",
+  "admin.providers.mode.passthroughBody":
+    "The default. Only client surfaces whose protocol matches the declared upstream dialects are served; requests are forwarded as-is, keeping every vendor-specific parameter, with no translation or parameter rewriting.",
+  "admin.providers.mode.preset": "Protocol · Preset (beta)",
   "admin.providers.mode.presetBody":
-    "Pick the protocols the upstream speaks; the gateway routes every client interface automatically: matching ones pass through, the rest go to the first protocol.",
-  "admin.providers.mode.custom": "Custom",
+    "Beta. Declare the protocols the upstream speaks; the gateway routes every client interface automatically: matching ones pass through, the rest are translated to the first protocol. May lose vendor-specific parameters.",
+  "admin.providers.mode.custom": "Protocol · Custom (beta)",
   "admin.providers.mode.customBody":
-    "Set each client interface to unsupported / passthrough / route to a protocol, and write per-interface parameter rules.",
-  "admin.providers.mode.passthrough": "Passthrough",
-  "admin.providers.mode.passthroughBody": "Every interface goes out in its own protocol, with no translation by the gateway.",
+    "Beta. Set each client interface to unsupported / passthrough / route to a protocol, and write per-interface parameter rules. May lose vendor-specific parameters.",
+  "admin.providers.mode.beta": "Beta",
+  "admin.providers.mode.betaNotice":
+    "Protocol mode is still in beta: cross-protocol translation and parameter rewriting may drop vendor-specific parameters or trigger upstream validation errors. Use passthrough by default; enable this only when the client protocol differs from the upstream.",
   "admin.providers.routes.preview": "Route preview",
   "admin.providers.routes.mode.passthrough": "Passthrough",
   "admin.providers.routes.mode.passthroughBody": "Every interface goes out in its own protocol, with no translation by the gateway.",
   "admin.providers.routes.passthroughNote":
-    "Passthrough: every interface goes out in its own protocol, untouched. A vendor that misses one protocol leaves that interface unreachable.",
+    "Passthrough: only the declared upstream protocols are served, forwarded as-is; undeclared client protocols are not answered.",
+  "admin.providers.table.modePassthrough": "Passthrough",
+  "admin.providers.table.modeBeta": "Protocol · Beta",
   "admin.providers.routes.upstream.title": "Upstream interfaces",
   "admin.providers.routes.upstream.hint":
-    "Which protocols this vendor's own API speaks. Interfaces it speaks are served directly, the rest rewritten by the gateway; one declared is enough to connect.",
+    "Which protocols this vendor's own API speaks. Passthrough serves only the declared protocols; protocol mode translates the other client interfaces into the first declared dialect.",
   "admin.providers.routes.upstream.none":
     "No protocol declared yet — this provider would answer nothing.",
 
@@ -3741,8 +3757,8 @@ const en: Dict = {
   "admin.docs.provider.headers": "Headers: fixed headers added upstream; only some vendors need them.",
   "admin.docs.provider.routes": "Route table: per client interface choose unsupported, passthrough or route to a dialect. Pass through the shape the upstream natively provides.",
   "admin.docs.provider.routesTrap": "The route table is authoritative; the upstream-format column is only a summary. Legacy rows without a table use the old columns.",
-  "admin.docs.provider.modes": "Three modes: simple (route table), advanced (declared protocols) and passthrough (forward everything); switching keeps all settings.",
-  "admin.docs.provider.specs": "Upstream protocols: one rule per interface (/v1/chat/completions, /v1/responses, /v1/messages, :generateContent); none means passthrough.",
+  "admin.docs.provider.modes": "Passthrough is the default and recommended mode: only declared upstream protocols are served, requests are forwarded as-is. Protocol mode (beta) has preset and custom variants for cross-protocol translation and parameter rewriting; switching keeps all settings.",
+  "admin.docs.provider.specs": "Upstream protocols: in protocol mode (beta) custom, one parameter rule per interface (/v1/chat/completions, /v1/responses, /v1/messages, :generateContent); none means passthrough.",
   "admin.docs.provider.realtime": "Realtime URL (optional): set an upstream OpenAI Realtime WebSocket URL (e.g. wss://api.openai.com/v1/realtime) to relay /v1/realtime frames verbatim; leave empty for the gateway to handle it (enable gateway fallback Realtime in System Settings first, and configure audio.stt and audio.tts models under Media providers).",
   "admin.docs.provider.textProtocol": "The text adapter protocol (same as the repository file); copy it to an AI if needed.",
   "admin.docs.textProtocol.title": "Full text adapter protocol",

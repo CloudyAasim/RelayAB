@@ -60,7 +60,7 @@ describe("the chosen mode survives a render the operator did not ask for", () =>
     // `protocolMode: "preset"` through the one `setValues` — asserted below, so
     // that a future edit cannot quietly drop the reset along with the call.
     expect(HOOK).toMatch(
-      /export function emptyFormValues\(\)[\s\S]{0,700}protocolMode: "preset",/,
+      /export function emptyFormValues\(\)[\s\S]{0,700}protocolMode: "passthrough",/,
     );
     expect(HOOK).toMatch(
       /const reset = useCallback\(\(next: ProviderFormValues = emptyFormValues\(\)\) => \{[\s\S]{0,200}setValues\(next\)/,

@@ -371,16 +371,17 @@ responsibilities differ and must not substitute for one another:
 |---|---|
 | `kind` | **Protocol family** (determined by the template). `anthropic` means this provider speaks the Anthropic Messages protocol |
 | `baseUrl` | **Upstream root address**. The proxy appends the endpoint path to it (`/chat/completions`, `/responses`, `/v1/messages`, `/models/<model>:generateContent`) |
-| `protocolMode` | **Configuration mode**. `preset` = declare the upstream dialects and every client surface is routed automatically (matching ones pass through, the rest are translated to the first dialect); `custom` = write the route table and parameter rules yourself; `passthrough` = every surface is answered in its own vocabulary |
+| `protocolMode` | **Configuration mode**. `passthrough` (default/recommended) = serve only the protocols declared in `upstreamDialects` and forward requests as-is; `preset` (beta) = declare the upstream dialects and route every client surface automatically (matching ones pass through, the rest are translated to the first dialect); `custom` (beta) = write the route table and parameter rules yourself |
 | `surfaceRoutes` | **The route table** (read by `custom` only). One row per client surface, each saying one of three things: not served / passed through / routed to a dialect (`chat` / `responses` / `anthropic` / `gemini`) |
-| `upstreamDialects` | **Upstream dialects** (read by `preset` only). Which dialects the vendor's own API speaks |
+| `upstreamDialects` | **Upstream dialects** (read by `passthrough` and `preset`). Which dialects the vendor's own API speaks; passthrough serves only these, protocol mode translates the other interfaces into the first declared dialect |
 | `textSpecs` | **Parameter rules** (executed by `custom` only). Stored but not applied in the other modes |
 
 The old `upstream_format` / `openai_enabled` / `anthropic_enabled` /
 `anthropic_mode` columns are now a **summary derived from the route table**, and no
-longer decide the routing; the entity and API no longer expose them. Old rows get a
-complete route table in migration v4, and migration v11 folds the retired
-`simple` / `advanced` modes onto `custom` / `preset`. The four columns are still
+longer decide the routing; the entity and API no longer expose them. Old rows get a complete route table in migration v4, migration v11 folds the
+retired `simple` / `advanced` modes onto `custom` / `preset`, and migration v12
+switches existing providers to passthrough with the dialects they were serving
+(protocol translation and parameter rules remain as the beta alternative). The four columns are still
 written because the endpoints that are not text generation (embeddings / rerank /
 moderation / the model catalogue) read them, and they have no per-surface table of
 their own. `upstream_format` now means "the vendor's own protocol";

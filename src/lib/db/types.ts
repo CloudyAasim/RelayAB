@@ -565,7 +565,7 @@ export const ProviderSchema = z.object({
    *                     per-interface `textSpecs`.
    *   - `passthrough` — every client surface is forwarded as it arrived.
    */
-  protocolMode: z.enum(["preset", "custom", "passthrough"]).default("preset"),
+  protocolMode: z.enum(["preset", "custom", "passthrough"]).default("passthrough"),
   /**
    * The dialects the vendor's own API speaks. Preset mode reads this; custom
    * mode stores its own route table instead.

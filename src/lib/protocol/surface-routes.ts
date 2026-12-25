@@ -74,6 +74,21 @@ export type ProtocolMode = "preset" | "custom" | "passthrough";
 export const PROTOCOL_MODES: readonly ProtocolMode[] = ["preset", "custom", "passthrough"];
 
 /**
+ * The primary mode: forward each client surface in its own protocol, to an
+ * upstream that declares it speaks that protocol. No translation and no
+ * parameter rewriting, so vendor-specific parameters survive untouched.
+ */
+export const DEFAULT_PROTOCOL_MODE: ProtocolMode = "passthrough";
+
+/**
+ * Protocol translation (preset / custom) is the optional beta path; callers
+ * use this to label it consistently in the admin UI, docs and the assistant.
+ */
+export function isBetaProtocolMode(mode: ProtocolMode): boolean {
+  return mode !== "passthrough";
+}
+
+/**
  * Normalise a stored mode onto the new vocabulary.
  *
  * The old `simple` / `advanced` values are folded onto `custom` / `preset` so a
@@ -90,11 +105,10 @@ export function normalizeProtocolMode(
   }
   if (mode === "simple") return "custom";
   // Null / absent: an old row with a route table is custom; one with only
-  // upstream dialects is preset; otherwise custom (the route table fallback
-  // produces the OpenAI-compatible default).
+  // upstream dialects is preset; otherwise the primary passthrough mode.
   if (opts.hasRoutes) return "custom";
   if ((opts.upstreamDialects?.length ?? 0) > 0) return "preset";
-  return "custom";
+  return DEFAULT_PROTOCOL_MODE;
 }
 
 /**
@@ -361,7 +375,9 @@ export function resolveRoutes(input: {
   /** Legacy columns; only used to keep a pre-upgrade row routable. */
   legacy?: LegacyRouteShape | null;
 }): SurfaceRoutes | null {
-  if (input.protocolMode === "passthrough") return passthroughRoutes();
+  if (input.protocolMode === "passthrough") {
+    return passthroughRoutes((input.upstreamDialects ?? []).filter(isDialect));
+  }
   if (input.protocolMode === "preset") {
     const dialects = (input.upstreamDialects ?? []).filter(isDialect);
     return presetRoutes(dialects.length > 0 ? dialects : ["chat"]);
@@ -441,16 +457,21 @@ export function derivedFaceFlags(routes: SurfaceRoutes): DerivedFaceFlags {
 }
 
 /**
- * The routes of a provider in passthrough mode: every surface answered in its
- * own vocabulary.
+ * The routes of a provider in passthrough mode.
  *
- * The vendor has to speak all four for this to be honest, which is exactly
- * what the mode says: nothing is translated, so a vendor that speaks two of
- * them cannot be in this mode.
+ * Only the matching declared client surfaces are served — each in its own
+ * protocol, forwarded as it arrived. Declaring one dialect therefore makes a
+ * chat-only vendor answer Chat Completions natively and nothing else; it does
+ * not pretend to speak the other three. No declared dialect means nothing is
+ * answered, matching the editor's warning.
  */
-export function passthroughRoutes(): SurfaceRoutes {
+export function passthroughRoutes(dialects: readonly Dialect[] = []): SurfaceRoutes {
   const out = emptyRoutes();
-  for (const surface of ROUTE_SURFACES) out[surface] = { kind: "passthrough" };
+  for (const surface of ROUTE_SURFACES) {
+    if (dialects.includes(ownDialectOf(surface))) {
+      out[surface] = { kind: "passthrough" };
+    }
+  }
   return out;
 }
 
@@ -508,10 +529,15 @@ export function routesOf(provider: {
   const stored = parseRoutes(provider.surfaceRoutes);
   const dialects = (provider.upstreamDialects ?? []).filter(isDialect);
   const mode = normalizeProtocolMode(provider.protocolMode, {
-    hasRoutes: stored !== null,
+    // A legacy row (no mode) that carries a broken table still means "custom,
+    // with a broken table" — not "passthrough with no dialects", which would
+    // take a working provider offline over one malformed entry.
+    hasRoutes:
+      stored !== null ||
+      (provider.protocolMode == null && (provider.surfaceRoutes?.length ?? 0) > 0),
     upstreamDialects: dialects,
   });
-  if (mode === "passthrough") return passthroughRoutes();
+  if (mode === "passthrough") return passthroughRoutes(dialects);
   if (mode === "preset") return presetRoutes(dialects.length > 0 ? dialects : ["chat"]);
   if (stored) return stored;
   return presetRoutes(["chat"]);

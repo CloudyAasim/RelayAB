@@ -86,18 +86,98 @@ export function responsesToAnthropicRequest(req: ResponseAPIRequest): Record<str
   const maxTokens =
     typeof req.max_output_tokens === "number" ? req.max_output_tokens : 1024;
   const system = typeof req.instructions === "string" ? req.instructions : undefined;
-
-  return {
+  const out: Record<string, unknown> = {
     model: req.model,
     max_tokens: maxTokens,
     messages,
     ...(system ? { system } : {}),
     ...(typeof req.temperature === "number" ? { temperature: req.temperature } : {}),
     ...(typeof req.top_p === "number" ? { top_p: req.top_p } : {}),
+    ...(typeof req.top_k === "number" ? { top_k: req.top_k } : {}),
     // The stream flag travels: the upstream's frames are translated rather
     // than arriving as one whole answer at the end.
     stream: req.stream === true,
   };
+
+  const stop = req.stop;
+  if (typeof stop === "string" && stop) out.stop_sequences = [stop];
+  else if (Array.isArray(stop) && stop.length > 0) out.stop_sequences = stop.map(String);
+
+  /**
+   * Anthropic's effort control lives under `output_config.effort`; Responses
+   * nests the same thing as `reasoning.effort`. "none" has no direct Anthropic
+   * value and is left out rather than mapped to a level the client did not ask
+   * for.
+   */
+  const reasoning = req.reasoning as { effort?: unknown } | undefined;
+  const effort =
+    typeof reasoning?.effort === "string"
+      ? reasoning.effort
+      : typeof req.reasoning_effort === "string"
+        ? req.reasoning_effort
+        : undefined;
+  if (effort && effort !== "none") out.output_config = { effort };
+
+  // Fields Anthropic shares with the pivot, or that a caller explicitly
+  // addressed to this face through extra_body.
+  for (const key of [
+    "metadata",
+    "service_tier",
+    "speed",
+    "inference_geo",
+    "thinking",
+    "output_config",
+    "mcp_servers",
+    "container",
+    "context_management",
+  ] as const) {
+    if (req[key] !== undefined) out[key] = req[key];
+  }
+  const extra = req.extra_body;
+  if (extra && typeof extra === "object" && !Array.isArray(extra)) {
+    for (const [key, value] of Object.entries(extra as Record<string, unknown>)) {
+      if (value !== undefined) out[key] = value;
+    }
+  }
+
+  // Tools: the pivot's flat function list becomes Anthropic's input_schema
+  // shape. Nested `function` objects (the Chat spelling) are accepted too.
+  const tools: unknown[] = [];
+  for (const raw of Array.isArray(req.tools) ? req.tools : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const tool = raw as Record<string, unknown>;
+    const fn =
+      tool.function && typeof tool.function === "object"
+        ? (tool.function as Record<string, unknown>)
+        : tool;
+    if (typeof fn.name !== "string" || !fn.name) continue;
+    tools.push({
+      name: fn.name,
+      ...(typeof fn.description === "string" ? { description: fn.description } : {}),
+      input_schema:
+        fn.parameters !== undefined
+          ? fn.parameters
+          : fn.input_schema !== undefined
+            ? fn.input_schema
+            : { type: "object", properties: {} },
+    });
+  }
+  if (tools.length > 0) out.tools = tools;
+
+  const choice = req.tool_choice;
+  if (typeof choice === "string") {
+    if (choice === "auto") out.tool_choice = { type: "auto" };
+    else if (choice === "required") out.tool_choice = { type: "any" };
+    else if (choice === "none") out.tool_choice = { type: "none" };
+  } else if (choice && typeof choice === "object") {
+    const c = choice as Record<string, unknown>;
+    const fn = c.function && typeof c.function === "object" ? (c.function as Record<string, unknown>) : c;
+    if (typeof fn.name === "string" && fn.name) {
+      out.tool_choice = { type: "tool", name: fn.name };
+    }
+  }
+
+  return out;
 }
 
 /**

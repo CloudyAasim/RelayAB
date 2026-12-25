@@ -41,9 +41,9 @@ export function emptyFormValues(): ProviderFormValues {
     anthropicBaseUrl: "",
     modelRows: EMPTY_MODEL_ROWS,
     textSpecs: [],
-    protocolMode: "preset",
+    protocolMode: "passthrough",
     upstreamDialects: ["chat"],
-    routes: presetRoutes(["chat"]),
+    routes: passthroughRoutes(["chat"]),
     realtimeUrl: "",
   };
 }
@@ -85,7 +85,7 @@ export function useProviderForm(
       if (next === prev.protocolMode) return prev;
       let routes: SurfaceRoutes;
       if (next === "passthrough") {
-        routes = passthroughRoutes();
+        routes = passthroughRoutes(prev.upstreamDialects);
       } else if (next === "preset") {
         routes = presetRoutes(prev.upstreamDialects.length > 0 ? prev.upstreamDialects : ["chat"]);
       } else {
@@ -95,7 +95,7 @@ export function useProviderForm(
           prev.protocolMode === "custom"
             ? prev.routes
             : prev.protocolMode === "passthrough"
-              ? passthroughRoutes()
+              ? passthroughRoutes(prev.upstreamDialects)
               : presetRoutes(prev.upstreamDialects.length > 0 ? prev.upstreamDialects : ["chat"]);
       }
       return { ...prev, protocolMode: next, routes };
@@ -113,7 +113,9 @@ export function useProviderForm(
       routes:
         prev.protocolMode === "preset"
           ? presetRoutes(upstreamDialects.length > 0 ? upstreamDialects : ["chat"])
-          : prev.routes,
+          : prev.protocolMode === "passthrough"
+            ? passthroughRoutes(upstreamDialects)
+            : prev.routes,
     }));
   }, []);
 

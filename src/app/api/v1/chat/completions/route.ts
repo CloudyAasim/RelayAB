@@ -115,6 +115,7 @@ export async function POST(req: Request): Promise<Response> {
     user: owner,
     // Let a client disconnect settle the usage row instead of dropping it.
     signal: req.signal,
+    deps: { clientHeaders: req.headers },
   });
 
   if (!result.ok) {

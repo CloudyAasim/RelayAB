@@ -47,11 +47,15 @@ import { localPlanTypeOf, normalizeHost, type Plan, type PlanPoolEntry, type Pla
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import {
   derivedFaceFlags,
+  dialectsOf,
   normalizeProtocolMode,
   parseRoutes,
+  passthroughRoutes,
   resolveRoutes,
   routesFor,
+  routesOf,
   serializeRoutes,
+  type Dialect,
 } from "../protocol/surface-routes";
 
 /**
@@ -1006,6 +1010,115 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
         UPDATE media_providers SET mode = 'passthrough'
          WHERE mode = 'restricted';
       `);
+    },
+  },
+  {
+    /**
+     * v12 — raw passthrough becomes the default, protocol translation is beta.
+     *
+     * Every provider that answered at least one surface keeps answering the
+     * same client protocols, but now natively: its route table is turned into
+     * the matching passthrough routes and those dialects are stored in
+     * `upstream_dialects`. Translation and parameter rules remain available as
+     * the opt-in beta mode. Providers that answered nothing are left alone so
+     * "all interfaces off" is not silently turned into a working provider.
+     */
+    version: 12,
+    apply: (conn) => {
+      const rows = conn
+        .prepare(
+          `SELECT id, kind, protocol_mode, upstream_dialects, surface_routes,
+                  upstream_format, openai_enabled, anthropic_enabled, anthropic_mode
+             FROM providers`,
+        )
+        .all() as Array<{
+        id: string;
+        kind: string;
+        protocol_mode: string | null;
+        upstream_dialects: string | null;
+        surface_routes: string | null;
+        upstream_format: string | null;
+        openai_enabled: number | null;
+        anthropic_enabled: number | null;
+        anthropic_mode: string | null;
+      }>;
+
+      for (const row of rows) {
+        const storedDialects = parseJson<string[]>(String(row.upstream_dialects ?? "[]"), []);
+        const storedRoutes = parseJson<string[]>(String(row.surface_routes ?? "[]"), []);
+        const parsedStored = parseRoutes(storedRoutes);
+        /**
+         * A row that was already in passthrough before v12 used the old
+         * "empty dialects = all four surfaces" spelling, and its stored table
+         * carries all four passthrough entries. Read those entries before the
+         * new empty-is-nothing rule would silently take the row offline.
+         */
+        const wasPassthrough = row.protocol_mode === "passthrough";
+        const inferredFromStored = parsedStored ? dialectsOf(parsedStored) : [];
+        const before = wasPassthrough
+          ? parsedStored
+            ? parsedStored
+            : routesFor(
+                {
+                  upstreamFormat: row.upstream_format,
+                  openaiEnabled: row.openai_enabled === null ? null : row.openai_enabled === 1,
+                  anthropicEnabled: row.anthropic_enabled === null ? null : row.anthropic_enabled === 1,
+                  anthropicMode: row.anthropic_mode,
+                  kind: row.kind,
+                },
+                null,
+              )
+          : routesOf({
+              protocolMode: row.protocol_mode,
+              upstreamDialects: storedDialects,
+              surfaceRoutes: storedRoutes,
+              upstreamFormat: row.upstream_format,
+              openaiEnabled: row.openai_enabled === null ? null : row.openai_enabled === 1,
+              anthropicEnabled: row.anthropic_enabled === null ? null : row.anthropic_enabled === 1,
+              anthropicMode: row.anthropic_mode,
+              kind: row.kind,
+            });
+        const served = Object.values(before).some((route) => route.kind !== "unsupported");
+        if (!served) continue;
+        let dialects: Dialect[] = wasPassthrough
+          ? storedDialects.length > 0
+            ? (storedDialects as Dialect[])
+            : inferredFromStored.length > 0
+              ? inferredFromStored
+              : dialectsOf(before)
+          : dialectsOf(before);
+        if (dialects.length === 0) {
+          dialects = storedDialects as Dialect[];
+        }
+        if (dialects.length === 0) {
+          dialects = [
+            row.kind === "anthropic"
+              ? "anthropic"
+              : row.kind === "gemini"
+                ? "gemini"
+                : "chat",
+          ];
+        }
+        const after = passthroughRoutes(dialects);
+        const flags = derivedFaceFlags(after);
+        conn
+          .prepare(
+            `UPDATE providers
+                SET protocol_mode = 'passthrough', upstream_dialects = ?,
+                    surface_routes = ?, upstream_format = ?, openai_enabled = ?,
+                    anthropic_enabled = ?, anthropic_mode = ?
+              WHERE id = ?`,
+          )
+          .run(
+            JSON.stringify(dialects),
+            JSON.stringify(serializeRoutes(after)),
+            flags.upstreamFormat,
+            flags.openaiEnabled ? 1 : 0,
+            flags.anthropicEnabled ? 1 : 0,
+            flags.anthropicMode,
+            row.id,
+          );
+      }
     },
   },
 ];

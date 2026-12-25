@@ -719,15 +719,16 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     "zh-CN":
       "提出一次聊天服务商配置变更。这不会立刻生效 —— 它生成一份 before/after 对比，" +
       "等管理员在界面上确认后才执行。可改：API 地址、Anthropic 基址、请求头、优先级、模型映射、启用开关、" +
-      "协议模式（protocolMode：preset 预设 / custom 自定义 / passthrough 透传）、" +
+      "协议模式（protocolMode：passthrough 透传默认推荐 / preset 预设测试版 / custom 自定义测试版）、" +
       "上游协议（upstreamDialects）、自定义接口路由（surfaceRoutes）和参数规则（textSpecs）。" +
       "只有 custom 模式会执行 textSpecs。只能改已存在的服务商，不能新建。",
     en:
       "Propose a change to a chat provider's configuration. It does not take effect immediately — " +
       "it produces a before/after comparison that runs once an administrator confirms it in the " +
       "interface. It can change: the API address, Anthropic base URL, request headers, priority, " +
-      "the model mapping, the enabled switch, the protocol mode (protocolMode: preset / custom / " +
-      "passthrough), upstream dialects (upstreamDialects), custom surface routes (surfaceRoutes) " +
+      "the model mapping, the enabled switch, the protocol mode (protocolMode: passthrough " +
+      "default/recommended, preset beta, custom beta), upstream dialects (upstreamDialects), " +
+      "custom surface routes (surfaceRoutes) " +
       "and parameter rules (textSpecs). Only custom mode executes textSpecs. It can only change a " +
       "provider that already exists; use propose_provider_create to add a new one.",
   },
@@ -745,21 +746,24 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_provider_update.protocolMode": {
     "zh-CN":
-      "协议模式：preset（声明上游协议，自动路由所有客户端接口）、custom（自定义接口路由表和参数规则）、" +
-      "passthrough（所有接口原样透传）。只有 custom 模式会执行 textSpecs。",
+      "协议模式：passthrough（默认推荐：只服务 upstreamDialects 声明的协议，请求原样转发，保留全部厂商参数）、" +
+      "preset（测试版：声明上游协议，自动路由并转换其余客户端接口）、custom（测试版：自定义接口路由表和参数规则）。" +
+      "只有 custom 模式会执行 textSpecs。",
     en:
-      "Protocol mode: preset (declare upstream dialects and route every client surface " +
-      "automatically), custom (explicit route table and parameter rules), passthrough (forward " +
-      "every surface as it arrived). Only custom mode executes textSpecs.",
+      "Protocol mode: passthrough (default/recommended: only serve the declared upstreamDialects, " +
+      "forward requests as-is and keep every vendor parameter), preset (beta: declare upstream " +
+      "dialects and translate the other client surfaces), custom (beta: explicit route table and " +
+      "parameter rules). Only custom mode executes textSpecs.",
   },
   "propose_provider_update.upstreamDialects": {
     "zh-CN":
-      "preset 模式下上游厂商自己会说的协议（chat / responses / anthropic / gemini，可多选）。" +
-      "匹配的客户端接口原样透传，其余接口转换到第一个声明的协议。",
+      "上游厂商自己会说的协议（chat / responses / anthropic / gemini，可多选）。passthrough 模式只服务这些协议" +
+      "（原样透传）；preset（测试版）模式下匹配的客户端接口原样透传，其余接口转换到第一个声明的协议。",
     en:
-      "In preset mode, the dialects the vendor's own API speaks (chat / responses / anthropic / " +
-      "gemini, multi-select). Matching client surfaces pass through; the rest are translated to " +
-      "the first declared dialect.",
+      "The dialects the vendor's own API speaks (chat / responses / anthropic / gemini, " +
+      "multi-select). Passthrough serves only these protocols as-is; in preset mode (beta) " +
+      "matching client surfaces pass through and the rest are translated to the first declared " +
+      "dialect.",
   },
   "propose_provider_update.surfaceRoutes": {
     "zh-CN":
@@ -1373,20 +1377,24 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_provider_create.protocolMode": {
     "zh-CN":
-      "协议模式：preset（声明上游协议并自动路由所有接口）、custom（自定义路由表和参数规则）、" +
-      "passthrough（全部原样透传）；不传时，给了 textSpecs 或 surfaceRoutes 按 custom，否则 preset。",
+      "协议模式：passthrough（默认推荐：只服务 upstreamDialects 声明的协议，请求原样转发）、" +
+      "preset（测试版：声明上游协议并转换其余接口）、custom（测试版：自定义路由表和参数规则）；" +
+      "不传时，给了 textSpecs 或 surfaceRoutes 按 custom，否则 passthrough。",
     en:
-      "Protocol mode: preset (declare upstream dialects and route every surface automatically), " +
-      "custom (explicit route table and parameter rules), passthrough (forward everything as it " +
-      "arrived). When omitted, textSpecs or surfaceRoutes imply custom; otherwise preset.",
+      "Protocol mode: passthrough (default/recommended: only serve the declared upstreamDialects " +
+      "and forward requests as-is), preset (beta: declare upstream dialects and translate the " +
+      "other surfaces), custom (beta: explicit route table and parameter rules). When omitted, " +
+      "textSpecs or surfaceRoutes imply custom; otherwise passthrough.",
   },
   "propose_provider_create.upstreamDialects": {
     "zh-CN":
-      "preset 模式下上游会说的协议（chat / responses / anthropic / gemini，可多选）；" +
-      "不传默认 [\"chat\"]。",
+      "上游会说的协议（chat / responses / anthropic / gemini，可多选）。passthrough 模式只服务这些协议；" +
+      "preset（测试版）模式会把其余客户端接口转换到第一个声明的协议。不传时按 kind 默认（Anthropic → anthropic，Gemini → gemini，其余 → chat）。",
     en:
-      "In preset mode, the dialects the upstream speaks (chat / responses / anthropic / gemini, " +
-      "multi-select); defaults to [\"chat\"].",
+      "The dialects the upstream speaks (chat / responses / anthropic / gemini, multi-select). " +
+      "Passthrough serves only these protocols; preset (beta) translates the other client " +
+      "surfaces to the first declared dialect. Defaults by kind when omitted (Anthropic → " +
+      "anthropic, Gemini → gemini, otherwise chat).",
   },
   "propose_provider_create.surfaceRoutes": {
     "zh-CN":
@@ -1415,11 +1423,11 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_provider_create.textSpecs": {
     "zh-CN":
       "每个兼容接口的参数规则，建库时一并写入。只有厂商和 OpenAI 兼容接口确实不同时才需要。" +
-      "参数规则只在 custom 模式下执行；提供 textSpecs 时未指定 protocolMode 会自动使用 custom。",
+      "参数规则只在 custom 模式（测试版）下执行；提供 textSpecs 时未指定 protocolMode 会自动使用 custom。",
     en:
       "The parameter rules for each compatible interface, written into the row on creation. Only " +
       "needed when the vendor really does differ from the OpenAI-compatible interface. Rules are " +
-      "executed only in custom mode; providing textSpecs without protocolMode implies custom.",
+      "executed only in custom mode (beta); providing textSpecs without protocolMode implies custom.",
   },
   "propose_provider_create.confirmFindings": {
     "zh-CN":
@@ -1853,8 +1861,8 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
     en: "upstreamDialects must be chat, responses, anthropic or gemini (or an array of them).",
   },
   upstreamDialectsRequired: {
-    "zh-CN": "preset 模式至少要声明一个上游协议（例如 chat）。",
-    en: "preset mode needs at least one upstream dialect (for example chat).",
+    "zh-CN": "preset 模式（测试版）至少要声明一个上游协议（例如 chat）。",
+    en: "preset mode (beta) needs at least one upstream dialect (for example chat).",
   },
   surfaceRoutesInvalid: {
     "zh-CN": "surfaceRoutes 不合法：{reason}",

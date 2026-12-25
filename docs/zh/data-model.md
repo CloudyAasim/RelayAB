@@ -211,8 +211,8 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 | `anthropicBaseUrl` | `anthropic_base_url` | TEXT NULL | Anthropic 面**原样透传**时的 base URL。`NULL` = 由 `base_url` 推导（会去掉一个结尾的 `/v1`）。当厂商的 Anthropic 端点是子路径时需显式设置，如 `https://api.deepseek.com/anthropic` |
 | `anthropicMode` | `anthropic_mode` | TEXT NOT NULL DEFAULT `'native'` | **由路由表推导**：`native` = Anthropic 面原样透传（厂商自己的 `/v1/messages`）；`translated` = 网关把请求改写成厂商说的那种方言 |
 | `surfaceRoutes` | `surface_routes` | TEXT NULL | **路由表**：每个客户端面一行（`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`），每行说三件事之一：不支持 / 原样透传 / 路由到某个方言。JSON 数组文本（每个面一个 JSON 文档，四个面都写全）。`NULL` = 这一行写在路由表之前，路由由旧列推导 |
-| `protocolMode` | `protocol_mode` | TEXT NULL | 生效的配置模式：`preset`（声明上游方言，所有客户端面自动路由）/ `custom`（路由表和参数规则说了算）/ `passthrough`（每个面都用自己的词汇）。旧值 `simple` / `advanced` 由迁移 v11 折叠 |
-| `upstreamDialects` | `upstream_dialects` | TEXT NULL | 厂商自己的 API 会说哪几种方言（`chat` / `responses` / `anthropic` / `gemini`），JSON 数组文本。**只有 `preset` 模式读它** |
+| `protocolMode` | `protocol_mode` | TEXT NULL | 生效的配置模式：`passthrough`（默认推荐：只服务声明的上游协议，原样转发）/ `preset`（协议模式 · 预设，测试版：声明上游方言，所有客户端面自动路由）/ `custom`（协议模式 · 自定义，测试版：路由表和参数规则说了算）。旧值由迁移 v11 折叠，迁移 v12 将已有行切到透传 |
+| `upstreamDialects` | `upstream_dialects` | TEXT NULL | 厂商自己的 API 会说哪几种方言（`chat` / `responses` / `anthropic` / `gemini`），JSON 数组文本。**`passthrough` 与 `preset` 模式都读它** |
 | `textSpecs` | `text_specs` | TEXT NOT NULL DEFAULT `'[]'` | 每个兼容接口的参数规则，JSON 字符串数组。**只有 `custom` 模式执行** |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | 路由优先级（数字小优先） |
