@@ -299,9 +299,10 @@ describe("§0 quick reference is in sync with the code", () => {
     }
   });
 
-  it("shows the two-JSON-block output format", () => {
-    expect(section0).toContain("【第一块：models");
-    expect(section0).toContain("【第二块：specs");
+  it("shows the specs-array output format", () => {
+    expect(section0).toContain("【specs");
+    // Models are edited in the table now, not emitted as a JSON block.
+    expect(section0).toContain("模型在后台表格里逐行填");
   });
 
   it("tells the AI to run the judge before delivering", () => {

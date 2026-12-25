@@ -46,12 +46,15 @@ describe("the prompt states the compatibility principle", () => {
   });
 
   it("says how each client interface reaches the vendor", () => {
-    // The route table replaced the two protocol faces: one row per client
-    // interface, three answers each. The prompt has to teach that — the
-    // assistant's tools still submit in the old vocabulary and the gateway
-    // folds it into the table, so the model has to know that is what it is
-    // doing when it changes one of those values.
+    // The protocol model has three modes: preset declares upstream dialects,
+    // custom writes the per-surface route table and parameter rules,
+    // passthrough forwards everything untouched. The prompt has to teach all
+    // three and name the four client interfaces.
     const text = section();
+    expect(text).toContain("protocolMode");
+    expect(text).toContain("preset");
+    expect(text).toContain("custom");
+    expect(text).toContain("passthrough");
     expect(text).toContain("原样透传");
     expect(text).toContain("路由到");
     expect(text).toContain("不支持");
@@ -64,9 +67,8 @@ describe("the prompt states the compatibility principle", () => {
     ]) {
       expect(text, path).toContain(path);
     }
-    // And the reason one interface being off is not a small thing: the other
-    // half of the clients get a 404, and the interface list does not show it.
-    expect(text).toMatch(/只开一个接口.{0,20}404/);
+    // And only custom mode executes textSpecs.
+    expect(text).toMatch(/只有.{0,20}custom.{0,20}textSpecs/);
   });
 
   it("picks the answer by what the upstream has, not by preference", () => {
@@ -76,13 +78,9 @@ describe("the prompt states the compatibility principle", () => {
     const text = section();
     expect(text).toMatch(/上游自己(就)?提供/);
     expect(text).toMatch(/枢纽/);
-    // The old vocabulary is named as the old vocabulary, so the assistant does
-    // not read it as the answer — it is the table's summary now.
-    expect(text).toMatch(/旧的说法/);
-    expect(text).toMatch(/摘要/);
-    // And changing one of those values is changing the routing, which is the
-    // sentence that keeps the assistant honest about what it is doing.
-    expect(text).toMatch(/改这几个值等于改路由/);
+    expect(text).toContain("upstreamDialects");
+    expect(text).toContain("surfaceRoutes");
+    expect(text).toMatch(/只有需要逐接口精确控制时才用 custom/);
   });
 
   it("passes vendor-specific parameters through by default", () => {

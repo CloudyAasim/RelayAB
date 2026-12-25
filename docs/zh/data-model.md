@@ -211,8 +211,9 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 | `anthropicBaseUrl` | `anthropic_base_url` | TEXT NULL | Anthropic 面**原样透传**时的 base URL。`NULL` = 由 `base_url` 推导（会去掉一个结尾的 `/v1`）。当厂商的 Anthropic 端点是子路径时需显式设置，如 `https://api.deepseek.com/anthropic` |
 | `anthropicMode` | `anthropic_mode` | TEXT NOT NULL DEFAULT `'native'` | **由路由表推导**：`native` = Anthropic 面原样透传（厂商自己的 `/v1/messages`）；`translated` = 网关把请求改写成厂商说的那种方言 |
 | `surfaceRoutes` | `surface_routes` | TEXT NULL | **路由表**：每个客户端面一行（`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`），每行说三件事之一：不支持 / 原样透传 / 路由到某个方言。JSON 数组文本（每个面一个 JSON 文档，四个面都写全）。`NULL` = 这一行写在路由表之前，路由由旧列推导 |
-| `protocolMode` | `protocol_mode` | TEXT NULL | 生效的配置模式：`simple`（路由表说了算）/ `advanced`（上游声明的方言说了算）/ `passthrough`（每个面都用自己的词汇）。`NULL` = 这一行写在模式之前，保持它原来的做法 |
-| `upstreamDialects` | `upstream_dialects` | TEXT NULL | 厂商自己的 API 会说哪几种方言（`chat` / `responses` / `anthropic` / `gemini`），JSON 数组文本。**只有高级模式读它** |
+| `protocolMode` | `protocol_mode` | TEXT NULL | 生效的配置模式：`preset`（声明上游方言，所有客户端面自动路由）/ `custom`（路由表和参数规则说了算）/ `passthrough`（每个面都用自己的词汇）。旧值 `simple` / `advanced` 由迁移 v11 折叠 |
+| `upstreamDialects` | `upstream_dialects` | TEXT NULL | 厂商自己的 API 会说哪几种方言（`chat` / `responses` / `anthropic` / `gemini`），JSON 数组文本。**只有 `preset` 模式读它** |
+| `textSpecs` | `text_specs` | TEXT NOT NULL DEFAULT `'[]'` | 每个兼容接口的参数规则，JSON 字符串数组。**只有 `custom` 模式执行** |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | 路由优先级（数字小优先） |
 | `createdAt` | `created_at` | TEXT NOT NULL | ISO 字符串 |
@@ -309,9 +310,10 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 | `encryptedApiKey` | `encrypted_api_key` | TEXT NOT NULL | AES-256-GCM 加密的上游 Key |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | 路由优先级（数字小优先） |
-| `mode` | `mode` | TEXT NOT NULL DEFAULT `'spec'` | 接入模式：`spec`（客户端按 OpenAI 形状调用，由 spec 翻译）或 `passthrough`（原样透传，走 `/v1/raw`）。历史值仍按语义读取：`advanced`/`simple` → `spec`，`restricted` → `passthrough` |
-| `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | 仅 `passthrough` 使用：允许的路径前缀，JSON 数组文本。留空 = 不限制；`spec` 忽略 |
-| `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | 客户端模型名 → `MediaModelConfig`（含 `pricePerItem`），JSON 对象文本 |
+| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | 接入模式：`preset`（选内置厂商模板，specs 由模板派生）、`custom`（自己写 spec）或 `passthrough`（原样透传，走 `/v1/raw`）。旧值 `spec`/`advanced`/`simple` 由迁移 v11 折叠为 `custom`，`restricted` 折叠为 `passthrough` |
+| `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | 仅 `preset` 使用：内置模板 id（如 `openai-images`）；保存时从模板派生 `specs` |
+| `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | 仅 `passthrough` 使用：允许的路径前缀，JSON 数组文本。留空 = 不限制；其他模式忽略 |
+| `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | 客户端模型名 → `MediaModelConfig`（含 `upstreamId` / `pricePerItem` / `enabled`），JSON 对象文本。后台按行编辑，不直接写 JSON |
 | `specs` | `specs` | TEXT NOT NULL DEFAULT `'[]'` | `MediaSpec[]`，JSON 数组文本 —— 协议格式见 [模型适配协议/README.md](../模型适配协议/README.md) |
 | `createdAt` | `created_at` | TEXT NOT NULL | ISO 字符串 |
 | `updatedAt` | `updated_at` | TEXT NOT NULL | ISO 字符串 |

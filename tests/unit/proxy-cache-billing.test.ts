@@ -52,8 +52,6 @@ async function setup(opts: { cachedInputCost?: number; cacheWriteCost?: number }
   });
   // Both faces on, so the Anthropic path can be exercised on the same row.
   const withAnthropic = await updateProvider(p.id, {
-    openaiEnabled: true,
-    anthropicEnabled: true,
     anthropicBaseUrl: null,
   });
   return {

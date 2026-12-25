@@ -1,15 +1,15 @@
 /**
  * tests/unit/provider-mode-switch.test.ts
  *
- * The provider editor: two mutually exclusive modes, and a list of protocols
- * underneath the advanced one.
+ * The provider editor: three protocol modes (preset / custom / passthrough),
+ * and a list of per-interface parameter rules underneath the custom one.
  *
  * Three things have to hold, and each has a way of quietly failing:
  *
- *  - the modes are **exclusive and legible**. The complaint was that you could
- *    not tell which one you were in; a two-segment pill with a background tint
- *    is not a thing anybody reads.
- *  - the advanced half is a **list**. A provider that serves Chat Completions
+ *  - the modes are **exclusive and legible**: preset declares upstream
+ *    dialects, custom edits the route table and parameter rules, passthrough
+ *    forwards everything untouched.
+ *  - the custom half is a **list**. A provider that serves Chat Completions
  *    and Anthropic Messages has two parameter vocabularies, and one document
  *    could only ever describe one of them.
  *  - the modes configure **different fields of the same row**, so neither save
@@ -56,7 +56,7 @@ const ANTHROPIC = read("src", "lib", "proxy", "anthropic.ts");
 
 const spec = (protocol: string) => JSON.stringify(protocolPreset(protocol as never));
 
-describe("which interfaces are on is the simple mode's business", () => {
+describe("which interfaces are on is the custom mode's business", () => {
   it("each surface decides for itself, so one provider can serve several", () => {
     // This predates the modes and is the actual answer to "can one provider
     // take OpenAI-compatible and Anthropic calls": one row, one key and one
@@ -92,7 +92,7 @@ describe("which interfaces are on is the simple mode's business", () => {
     expect(ROUTES).toMatch(/SURFACES\.map\(/);
   });
 
-  it("advanced mode does not render it, so nothing on screen can contradict it", () => {
+  it("the other modes do not render it, so nothing on screen can contradict it", () => {
     // The blocks are alternatives, not halves of one form. Rendering them
     // together is what let a switch say a set was off beside a list offering to
     // configure the same set; a branch makes that arrangement impossible.
@@ -101,11 +101,11 @@ describe("which interfaces are on is the simple mode's business", () => {
     // `<ProviderSurfaceRoutesGone`, so renaming the tag to hide it would sail
     // straight past a plain substring search.
     const at = (src: string, tag: string) => src.search(new RegExp(`${tag}[\\s>]`));
-    expect(FORM, "the mode branch is gone").toMatch(
-      /protocolMode === "simple"[\s\S]{0,240}<ProviderSurfaceRoutes/,
+    expect(FORM, "the preset branch is gone").toMatch(
+      /protocolMode === "preset"[\s\S]{0,400}<ProviderUpstreamDialects/,
     );
-    expect(FORM, "the advanced branch is gone").toMatch(
-      /protocolMode === "advanced"[\s\S]{0,400}<ProviderInterfacesList/,
+    expect(FORM, "the custom branch is gone").toMatch(
+      /protocolMode === "custom"[\s\S]{0,600}<ProviderSurfaceRoutes[\s\S]{0,500}<ProviderInterfacesList/,
     );
     expect(at(FORM, "<ProviderModeSwitch"), "no mode switch").toBeGreaterThan(-1);
 
@@ -118,14 +118,15 @@ describe("which interfaces are on is the simple mode's business", () => {
     }
   });
 
-  it("and the face flags are a summary of it, saved whichever mode is open", () => {
-    // They are still columns the proxy routes on — the endpoints that are not
-    // text generation read them, and they have no per-surface table of their
-    // own — so they are written from the routes rather than left behind.
+  it("and the retired face columns are derived by the repository, not sent by the editor", () => {
+    // The endpoints that are not text generation still read the legacy columns,
+    // and they have no per-surface table of their own — so the repository
+    // derives them from the routes rather than leaving them behind.
     const payload = read("src", "lib", "admin", "provider-payload.ts");
-    expect(payload).toMatch(/openaiEnabled: derived\.openaiEnabled/);
-    expect(payload).toMatch(/anthropicEnabled: derived\.anthropicEnabled/);
-    expect(payload).toMatch(/export function facesFromRoutes/);
+    expect(payload).not.toMatch(/openaiEnabled/);
+    expect(payload).not.toMatch(/anthropicEnabled/);
+    expect(payload).toMatch(/surfaceRoutes: serializeRoutes\(values\.routes\)/);
+    expect(DB).toMatch(/derivedFaceFlags\(routes\)/);
   });
 });
 
@@ -142,7 +143,7 @@ describe("the two modes are exclusive, and say so", () => {
     // The third configuration — everything passed through untouched — is a
     // mode of the switch rather than a branch in the form: its explanation is
     // reference text on the select, so the form never renders it.
-    expect(MODE).toContain("admin.providers.routes.mode.passthroughBody");
+    expect(MODE).toContain("admin.providers.mode.passthroughBody");
     expect(MODE).toContain("admin.providers.routes.passthroughNote");
     expect(MODE).toMatch(/labelHint=\{bodies\[mode\]\}/);
     expect(FORM).not.toContain("admin.providers.routes.passthroughNote");
@@ -157,8 +158,8 @@ describe("the two modes are exclusive, and say so", () => {
     expect(MODE).toMatch(/value=\{mode\}/);
     expect(MODE).toMatch(/admin\.providers\.modeLabel/);
     expect(MODE).not.toMatch(/admin\.textSpec\.mode\.current/);
-    expect(MODE).toMatch(/admin\.textSpec\.mode\.simpleBody/);
-    expect(MODE).toMatch(/admin\.textSpec\.mode\.advancedBody/);
+    expect(MODE).toMatch(/admin\.providers\.mode\.presetBody/);
+    expect(MODE).toMatch(/admin\.providers\.mode\.customBody/);
   });
 
   it("and does not bring back the paragraphs the cards replaced", () => {
@@ -305,32 +306,29 @@ describe("the modes configure different fields of the same row", () => {
     // table, advanced renders the rules. The fields are outside it, so
     // neither mode can hide the API key.
     expect(FORM).toMatch(
-      /protocolMode === "simple"[\s\S]{0,240}<ProviderSurfaceRoutes/,
+      /protocolMode === "custom"[\s\S]{0,600}<ProviderSurfaceRoutes/,
     );
     for (const field of ["admin.providers.create.apiKey", "admin.providers.create.baseUrl"]) {
       expect(FORM, `the ${field} field is not rendered by the form`).toContain(field);
     }
   });
 
-  it("an invalid spec blocks the save and sends you to the mode that shows it", () => {
-    // Otherwise the button reports a protocol problem while the simple form is
-    // on screen, and the operator has no idea which box is wrong.
+  it("an invalid spec blocks the save in custom mode, where the box is visible", () => {
+    // Preset and passthrough ignore the rules list, so a malformed rule parked
+    // from before must not block a save in those modes.
     for (const src of [EDIT, CREATE]) {
-      expect(src).toMatch(/if \(!specVerdict\.ok\) \{[\s\S]*?setMode\("advanced"\)/);
+      expect(src).toMatch(/if \(values\.protocolMode === "custom" && !specVerdict\.ok\)/);
     }
   });
 
   it("an empty list is how you go back to plain forwarding", () => {
-    // `""` is not a valid spec; `[]` is the documented "no policy" state.
-    expect(EDIT).toMatch(/textSpecs: values\.textSpecs/);
+    // `""` is not a valid spec; `[]` is the documented "no policy" state, and
+    // both modals send it so an existing rule can be cleared.
+    expect(PAYLOAD).toMatch(/textSpecs: values\.textSpecs/);
     expect(API_PATCH).toMatch(/textSpecs: z\s*\.array/);
-  });
-
-  it("a create with no protocol does not send the field at all", () => {
-    // Two calls on one builder, differing only in this option — which is why
-    // the two cannot drift: there is one body, and the difference is named.
-    expect(CREATE).toMatch(/textSpecs: values\.textSpecs\.length \? values\.textSpecs : undefined/);
-    expect(PAYLOAD).toMatch(/\.\.\.\(options\.textSpecs \? \{ textSpecs: options\.textSpecs \} : \{\}\)/);
+    for (const src of [EDIT, CREATE]) {
+      expect(src).toMatch(/buildPayload\(/);
+    }
   });
 });
 
@@ -346,11 +344,11 @@ describe("the mode belongs to whoever is editing", () => {
     // engine uses, and sent on save. So a provider switched to simple reopens in
     // simple because that is what it was saved as — not because the rules were
     // counted, and not because a default overrode the last choice.
-    expect(HOOK).toMatch(/activeMode: activeModeOf\(provider\),/);
+    expect(HOOK).toMatch(/protocolMode = normalizeProtocolMode\(provider\.protocolMode,/);
     // The derivation that made it impossible to leave: a count of rules standing
     // in for a decision.
     expect(HOOK).not.toMatch(/setMode\((modeForProvider|activeModeOf)\(/);
-    expect(HOOK).not.toMatch(/activeMode:\s*provider\.textSpecs\?\.length/);
+    expect(HOOK).not.toMatch(/activeMode:/);
   });
 
   it("and it does not move under the operator while the form is open", () => {
@@ -372,7 +370,7 @@ describe("the mode belongs to whoever is editing", () => {
   it("while a new provider starts simple, because that is right for almost all of them", () => {
     // The new-provider form, not the edit form: an existing row is told what it
     // is, and a row that has never been saved has no opinion to report.
-    expect(HOOK).toMatch(/textSpecs: \[\],\s*\n\s*activeMode: "simple",/);
+    expect(HOOK).toMatch(/protocolMode: "preset",\s*\n\s*upstreamDialects: \["chat"\],/);
   });
 });
 

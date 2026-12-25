@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listMediaProviders, toPublicMediaProvider } from "@/lib/db/media-providers";
 import { MEDIA_TEMPLATES } from "@/lib/media/seeds";
-import { canonicalMediaProviderMode, isPassthroughMode, servedCapabilities } from "@/lib/media/spec";
+import { isPassthroughMode, normalizeMediaProviderMode, servedCapabilities } from "@/lib/media/spec";
 import { Card } from "@/components/ui/Card";
 import {
   Table,
@@ -80,20 +80,18 @@ export default async function MediaProvidersPage() {
                       {p.name}
                       {/* Only a passthrough provider is worth a badge: it is the
                           one whose routes a client may use differ. */}
-                      {isPassthroughMode(p.mode) && (
-                        <Badge
-                          tone="neutral"
-                          title={
-                            p.passthroughPaths.length > 0
-                              ? p.passthroughPaths.join(t("common.listSeparator"))
-                              : undefined
-                          }
-                        >
-                          {t(
-                            `admin.mediaProviders.mode.${canonicalMediaProviderMode(p.mode)}`,
-                          )}
-                        </Badge>
-                      )}
+                      <Badge
+                        tone={isPassthroughMode(p.mode) ? "neutral" : "info"}
+                        title={
+                          isPassthroughMode(p.mode) && p.passthroughPaths.length > 0
+                            ? p.passthroughPaths.join(t("common.listSeparator"))
+                            : undefined
+                        }
+                      >
+                        {normalizeMediaProviderMode(p.mode) === "preset" && p.presetId
+                          ? `${t("admin.mediaProviders.mode.preset")} · ${p.presetId}`
+                          : t(`admin.mediaProviders.mode.${normalizeMediaProviderMode(p.mode)}`)}
+                      </Badge>
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
                   </TD>
@@ -150,7 +148,7 @@ export default async function MediaProvidersPage() {
                     </Badge>
                   </TD>
                   <TD>
-                    <MediaProviderActions provider={p} />
+                    <MediaProviderActions provider={p} templates={templates} />
                   </TD>
                 </TR>
               ))}

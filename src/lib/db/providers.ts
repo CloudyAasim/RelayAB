@@ -21,7 +21,6 @@
  */
 import {
   ProviderSchema,
-  defaultFaceFlags,
   providerFaces,
   type Provider,
   type ProviderKind,
@@ -43,13 +42,14 @@ import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
 import {
   derivedFaceFlags,
+  isDialect,
   parseRoutes,
+  passthroughRoutes,
+  presetRoutes,
   resolveRoutes,
-  routesFor,
   serializeRoutes,
-  type DerivedFaceFlags,
-  type LegacyRouteShape,
-  type SurfaceRoutes,
+  type Dialect,
+  type ProtocolMode,
 } from "../protocol/surface-routes";
 
 // ---------------------------------------------------------------------------
@@ -85,43 +85,19 @@ export interface CreateProviderInput {
   enabled?: boolean;
   priority?: number;
   headers?: Record<string, string>;
-  upstreamFormat?: "responses" | "chat" | "anthropic" | "gemini";
-  /** OpenAI-side face (Responses/Chat). Defaults to on. */
-  openaiEnabled?: boolean;
-  /** Anthropic Messages face, sharing this provider's key and models. */
-  anthropicEnabled?: boolean;
-  /** Base URL for the Anthropic face; empty derives it from `baseUrl`. */
+  /** Base URL for the Anthropic surface; empty derives it from `baseUrl`. */
   anthropicBaseUrl?: string | null;
   /**
-   * How the Anthropic face is served: the vendor's own `/v1/messages`, or the
-   * gateway's translation. Defaults to `native`, which is what the face has
-   * always meant.
-   */
-  anthropicMode?: "native" | "translated";
-  /**
-   * One protocol document per compatibility interface. An empty list is the
-   * default and means "forward the client's request as sent" — so a new
-   * provider needs none of this to be a working one.
+   * One protocol document per compatibility interface. Only custom mode
+   * applies them; an empty list is the default.
    */
   textSpecs?: string[];
-  /**
-   * Which configuration is live. Omitted means "whatever it has always done":
-   * `activeModeOf` reads an absent value as advanced-when-there-are-rules.
-   */
-  activeMode?: "simple" | "advanced" | null;
-  /**
-   * How each client surface reaches this provider — one entry per surface.
-   * Empty means "this row predates the table", and the older columns are read
-   * instead.
-   */
+  /** Which protocol mode is in effect. */
+  protocolMode?: ProtocolMode;
+  /** The dialects the vendor's own API speaks. Preset mode reads it. */
+  upstreamDialects?: Dialect[];
+  /** Explicit per-surface routes for custom mode. */
   surfaceRoutes?: string[];
-  /**
-   * Which configuration is in effect. Omitted means "whatever it has always
-   * done".
-   */
-  protocolMode?: "simple" | "advanced" | "passthrough" | null;
-  /** The dialects the vendor's own API speaks. Advanced mode reads it. */
-  upstreamDialects?: string[];
   /** Optional WebSocket address for OpenAI Realtime passthrough. */
   realtimeUrl?: string | null;
 }
@@ -136,38 +112,19 @@ export interface UpdateProviderInput {
   enabled?: boolean;
   priority?: number;
   headers?: Record<string, string>;
-  upstreamFormat?: "responses" | "chat" | "anthropic" | "gemini";
-  openaiEnabled?: boolean;
-  anthropicEnabled?: boolean;
   anthropicBaseUrl?: string | null;
-  /** How the Anthropic face is served. Defaults to `native`. */
-  anthropicMode?: "native" | "translated";
   /**
    * One protocol document per compatibility interface. An empty list is the
    * default and means "forward the client's request as sent" — which is also how
    * every protocol is removed.
    */
   textSpecs?: string[];
-  /**
-   * Which configuration is live. `undefined` leaves the stored choice alone; an
-   * explicit `null` hands the row back to "follow the rules if it has any",
-   * which is what a row written before the field existed reads as.
-   */
-  activeMode?: "simple" | "advanced" | null;
-  /**
-   * How each client surface reaches this provider — one entry per surface.
-   * Empty means "this row predates the table", and the older columns are read
-   * instead.
-   */
+  /** Which protocol mode is in effect. */
+  protocolMode?: ProtocolMode;
+  /** The dialects the vendor's own API speaks. Preset mode reads it. */
+  upstreamDialects?: Dialect[];
+  /** Explicit per-surface routes for custom mode. */
   surfaceRoutes?: string[];
-  /**
-   * Which configuration is in effect. `undefined` leaves the stored choice
-   * alone; an explicit `null` hands the row back to "whatever it has always
-   * done".
-   */
-  protocolMode?: "simple" | "advanced" | "passthrough" | null;
-  /** The dialects the vendor's own API speaks. Advanced mode reads it. */
-  upstreamDialects?: string[];
   /** Optional WebSocket address for OpenAI Realtime passthrough. */
   realtimeUrl?: string | null;
 }
@@ -176,76 +133,28 @@ export interface UpdateProviderInput {
 // Create
 // ---------------------------------------------------------------------------
 
-/**
- * The routing a row ends up with, and the columns that summarise it.
- *
- * **The route table is the answer.** The columns that came before it are
- * derived from it and are never written by hand, so the two cannot disagree —
- * whichever way the writer phrased the routing. A writer that only knows the
- * old vocabulary (the assistant does) still lands on a table, because
- * {@link resolveRoutes} folds the two together.
- *
- * **What the writer said now decides.** A writer that mentions the old
- * columns is changing the routing, and the table the row happened to have must
- * not outvote it — that is how the assistant's changes to a provider's
- * protocol were saved and then ignored. A writer that says nothing about the
- * routing keeps the row's current answer.
- */
-function resolveRowRouting(input: {
-  /** The table the writer gave. Undefined: the writer said nothing about it. */
-  routes?: readonly string[] | null;
-  /** The mode the writer gave. Undefined: the writer said nothing about it. */
-  protocolMode?: string | null;
-  /** The dialects the writer gave. */
-  upstreamDialects?: readonly string[] | null;
-  /** The columns the writer gave. Null: the writer said nothing about them. */
-  legacy?: LegacyRouteShape | null;
-  /** The row's current answer, kept when the writer said nothing at all. */
-  current: SurfaceRoutes | null;
-  /** The row's columns, the last resort when it has no table. */
-  currentLegacy: LegacyRouteShape;
-}): { routes: SurfaceRoutes; flags: DerivedFaceFlags } {
-  const routes =
-    resolveRoutes({
-      routes: input.routes,
-      protocolMode: input.protocolMode,
-      upstreamDialects: input.upstreamDialects,
-      legacy: input.legacy,
-    }) ??
-    input.current ??
-    routesFor(input.currentLegacy, null);
-  return { routes, flags: derivedFaceFlags(routes) };
-}
-
 export async function createProvider(input: CreateProviderInput): Promise<Provider> {
   const id = generateId();
   const now = new Date().toISOString();
   const encryptedApiKey = encryptSecret(input.apiKey);
-  // Absent flags follow the legacy shape: an Anthropic-kind / Anthropic-format
-  // provider is Anthropic-only, anything else is OpenAI-only.
-  const faceDefaults = defaultFaceFlags(input.kind, input.upstreamFormat ?? "responses");
-
-  /**
-   * The routing, and the columns that summarise it.
-   *
-   * The route table is the answer and the columns are derived from it, so the
-   * two cannot disagree — whichever way the writer phrased the routing.
-   */
-  const legacy: LegacyRouteShape = {
-    upstreamFormat: input.upstreamFormat ?? "responses",
-    openaiEnabled: input.openaiEnabled ?? faceDefaults.openaiEnabled,
-    anthropicEnabled: input.anthropicEnabled ?? faceDefaults.anthropicEnabled,
-    anthropicMode: input.anthropicMode ?? "native",
-    kind: input.kind,
-  };
-  const routing = resolveRowRouting({
-    routes: input.surfaceRoutes,
-    protocolMode: input.protocolMode,
-    upstreamDialects: input.upstreamDialects,
-    legacy,
-    current: null,
-    currentLegacy: legacy,
-  });
+  // A caller that hands over an explicit route table means custom mode, even
+  // when it did not also spell out the mode.
+  const protocolMode: ProtocolMode =
+    input.protocolMode ?? (input.surfaceRoutes !== undefined ? "custom" : "preset");
+  // With no dialect declared, a provider still defaults to the protocol its
+  // kind names — an Anthropic row is native Anthropic, not a Chat vendor.
+  const defaultDialects: Dialect[] =
+    input.kind === "anthropic" ? ["anthropic"] : input.kind === "gemini" ? ["gemini"] : ["chat"];
+  const upstreamDialects = (input.upstreamDialects ?? defaultDialects).filter(isDialect);
+  const routes =
+    resolveRoutes({
+      protocolMode,
+      upstreamDialects,
+      routes: input.surfaceRoutes,
+    }) ?? presetRoutes(["chat"]);
+  // The legacy columns remain in the table for older readers; they are derived
+  // from the route table and never read back into the entity.
+  const flags = derivedFaceFlags(routes);
 
   const provider: Provider = ProviderSchema.parse({
     id,
@@ -258,27 +167,16 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
     enabled: input.enabled ?? true,
     priority: input.priority ?? 1,
     headers: input.headers ?? {},
-    upstreamFormat: routing.flags.upstreamFormat,
-    openaiEnabled: routing.flags.openaiEnabled,
-    anthropicEnabled: routing.flags.anthropicEnabled,
     anthropicBaseUrl: input.anthropicBaseUrl ?? null,
-    // How the Anthropic face is served. Absent means the vendor's own
-    // endpoint, which is what the face has always meant.
-    anthropicMode: routing.flags.anthropicMode,
     textSpecs: input.textSpecs ?? [],
-    activeMode: input.activeMode ?? null,
-    surfaceRoutes: serializeRoutes(routing.routes),
-    protocolMode: input.protocolMode ?? null,
-    upstreamDialects: input.upstreamDialects ?? [],
+    protocolMode,
+    upstreamDialects,
+    surfaceRoutes: serializeRoutes(routes),
     realtimeUrl: input.realtimeUrl?.trim() || null,
     createdAt: now,
     updatedAt: now,
   });
 
-  // NULL is now a real value rather than a stand-in for "empty string": the
-  // Redis hash stored `baseUrl: ""` and `anthropicBaseUrl: ""` and the reader
-  // translated "" back to null, so an intentionally blank URL and an absent
-  // one were indistinguishable in the store.
   run(
     `INSERT INTO providers
        (id, name, kind, base_url, encrypted_api_key, model_mapping,
@@ -291,10 +189,6 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
       provider.id,
       provider.name,
       provider.kind,
-      // `node:sqlite` refuses to bind `undefined` ("Provided value cannot be
-      // bound to SQLite parameter 4"), and a provider is legitimately created
-      // with only a key pasted in — the base URL is filled in afterwards from
-      // the admin panel. NULL is the column's "not configured yet".
       provider.baseUrl ?? null,
       provider.encryptedApiKey,
       JSON.stringify(provider.modelMapping),
@@ -302,15 +196,15 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
       toDbBool(provider.enabled),
       provider.priority,
       JSON.stringify(provider.headers ?? {}),
-      provider.upstreamFormat,
-      toDbBool(provider.openaiEnabled),
-      toDbBool(provider.anthropicEnabled),
+      flags.upstreamFormat,
+      toDbBool(flags.openaiEnabled),
+      toDbBool(flags.anthropicEnabled),
       provider.anthropicBaseUrl ?? null,
-      provider.anthropicMode,
+      flags.anthropicMode,
       JSON.stringify(provider.textSpecs ?? []),
-      provider.activeMode ?? null,
+      null,
       JSON.stringify(provider.surfaceRoutes ?? []),
-      provider.protocolMode ?? null,
+      provider.protocolMode,
       JSON.stringify(provider.upstreamDialects ?? []),
       provider.realtimeUrl ?? null,
       provider.createdAt,
@@ -318,7 +212,6 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
     ],
   );
 
-  // Revalidate the providers cache
   revalidateTag("providers");
 
   return provider;
@@ -410,9 +303,8 @@ export async function findProvidersForModel(clientModel: string): Promise<Provid
  * Providers that can serve `clientModel` on the OpenAI-facing endpoints
  * (`/v1/chat/completions`, `/v1/responses`).
  *
- * A provider with `upstreamFormat: "anthropic"` is Anthropic-only, and one with
- * `openaiEnabled: false` opted out — both are excluded here even though they
- * still map the model on their Anthropic face.
+ * A provider whose route table answers no OpenAI-shaped surface is excluded
+ * here even though it still maps the model on its Anthropic face.
  */
 export async function findOpenAIProvidersForModel(clientModel: string): Promise<Provider[]> {
   const all = await findProvidersForModel(clientModel);
@@ -476,45 +368,29 @@ export async function updateProvider(
       ? encryptSecret(patch.apiKey)
       : existing.encryptedApiKey;
 
-    /**
-     * The routing, and the columns that summarise it.
-     *
-     * The route table is the answer and the columns are derived from it, so the
-     * two cannot disagree — whichever way the writer phrased the routing. That
-     * includes the writer who only knows the columns that came before the
-     * table: the assistant's tools speak that vocabulary, and before this their
-     * changes were saved and then **ignored**, because the table won.
-     *
-     * A patch that says nothing about the routing keeps the row's current
-     * answer.
-     */
-    const legacyPatched =
-      patch.upstreamFormat !== undefined ||
-      patch.openaiEnabled !== undefined ||
-      patch.anthropicEnabled !== undefined ||
-      patch.anthropicMode !== undefined;
-    const routing = resolveRowRouting({
-      routes: patch.surfaceRoutes,
-      protocolMode: patch.protocolMode,
-      upstreamDialects: patch.upstreamDialects,
-      legacy: legacyPatched
-        ? {
-            upstreamFormat: patch.upstreamFormat ?? existing.upstreamFormat,
-            openaiEnabled: patch.openaiEnabled ?? existing.openaiEnabled,
-            anthropicEnabled: patch.anthropicEnabled ?? existing.anthropicEnabled,
-            anthropicMode: patch.anthropicMode ?? existing.anthropicMode,
-            kind: patch.kind ?? existing.kind,
-          }
-        : null,
-      current: parseRoutes(existing.surfaceRoutes ?? []),
-      currentLegacy: {
-        upstreamFormat: existing.upstreamFormat,
-        openaiEnabled: existing.openaiEnabled,
-        anthropicEnabled: existing.anthropicEnabled,
-        anthropicMode: existing.anthropicMode,
-        kind: existing.kind,
-      },
-    });
+    // Sending only a route table is the old writer's way of saying "custom".
+    const protocolMode: ProtocolMode =
+      patch.protocolMode ??
+      (patch.surfaceRoutes !== undefined && patch.upstreamDialects === undefined
+        ? "custom"
+        : existing.protocolMode);
+    const upstreamDialects =
+      patch.upstreamDialects === undefined
+        ? (existing.upstreamDialects ?? []).filter(isDialect)
+        : patch.upstreamDialects.filter(isDialect);
+    let routes;
+    if (protocolMode === "passthrough") {
+      routes = passthroughRoutes();
+    } else if (protocolMode === "preset") {
+      routes = presetRoutes(upstreamDialects.length > 0 ? upstreamDialects : ["chat"]);
+    } else {
+      const stored =
+        patch.surfaceRoutes !== undefined
+          ? parseRoutes(patch.surfaceRoutes)
+          : parseRoutes(existing.surfaceRoutes ?? []);
+      routes = stored ?? presetRoutes(["chat"]);
+    }
+    const flags = derivedFaceFlags(routes);
 
     const merged: Provider = ProviderSchema.parse({
       ...existing,
@@ -527,28 +403,14 @@ export async function updateProvider(
       enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
       priority: patch.priority ?? existing.priority,
       headers: patch.headers ?? existing.headers,
-      upstreamFormat: routing.flags.upstreamFormat,
-      openaiEnabled: routing.flags.openaiEnabled,
-      anthropicEnabled: routing.flags.anthropicEnabled,
       anthropicBaseUrl:
         patch.anthropicBaseUrl === undefined
           ? existing.anthropicBaseUrl
           : patch.anthropicBaseUrl,
-      // `undefined` means "leave it alone"; an explicit `null` is how the
-      // background page says "no protocol, forward everything as sent".
       textSpecs: patch.textSpecs ?? existing.textSpecs ?? [],
-      // `undefined` leaves the choice as it is, which is how a PATCH that only
-      // touches the name does not silently reset it.
-      activeMode: patch.activeMode === undefined ? existing.activeMode : patch.activeMode,
-      // The table is written whole, every time. It is the answer, and a row
-      // whose every surface is switched off has to be able to say so.
-      surfaceRoutes: serializeRoutes(routing.routes),
-      protocolMode:
-        patch.protocolMode === undefined ? existing.protocolMode : patch.protocolMode,
-      upstreamDialects:
-        patch.upstreamDialects === undefined
-          ? existing.upstreamDialects ?? []
-          : patch.upstreamDialects,
+      protocolMode,
+      upstreamDialects,
+      surfaceRoutes: serializeRoutes(routes),
       realtimeUrl:
         patch.realtimeUrl === undefined
           ? existing.realtimeUrl ?? null
@@ -556,9 +418,6 @@ export async function updateProvider(
       updatedAt: new Date().toISOString(),
     });
 
-    // Every column is written, not just the patched ones: the entity is the
-    // authority on the merged state, and one whole-row UPDATE is atomic in SQL
-    // whereas a partial HSET in Redis could interleave with another writer.
     run(
       `UPDATE providers SET
          name = ?, kind = ?, base_url = ?, encrypted_api_key = ?,
@@ -578,15 +437,15 @@ export async function updateProvider(
         toDbBool(merged.enabled),
         merged.priority,
         JSON.stringify(merged.headers ?? {}),
-        merged.upstreamFormat,
-        toDbBool(merged.openaiEnabled),
-        toDbBool(merged.anthropicEnabled),
+        flags.upstreamFormat,
+        toDbBool(flags.openaiEnabled),
+        toDbBool(flags.anthropicEnabled),
         merged.anthropicBaseUrl,
-        merged.anthropicMode,
+        flags.anthropicMode,
         JSON.stringify(merged.textSpecs ?? []),
-        merged.activeMode ?? null,
+        null,
         JSON.stringify(merged.surfaceRoutes ?? []),
-        merged.protocolMode ?? null,
+        merged.protocolMode,
         JSON.stringify(merged.upstreamDialects ?? []),
         merged.realtimeUrl ?? null,
         merged.updatedAt,
@@ -594,16 +453,7 @@ export async function updateProvider(
       ],
     );
 
-    // A model dropped from the mapping is no longer in the catalogue, so the
-    // grants that still name it have to go with it — otherwise the account
-    // keeps advertising a model no provider serves, under a bucket the user
-    // page cannot uncheck. Same transaction as the mapping that orphaned them:
-    // a half-applied edit would leave exactly that state behind. Runs on every
-    // edit rather than only when `modelMapping` is patched, because the prune
-    // is a fixed point and repairs grants orphaned by any other path.
     pruneUnknownModels(getDb());
-
-    // Revalidate the providers cache
     revalidateTag("providers");
 
     return merged;

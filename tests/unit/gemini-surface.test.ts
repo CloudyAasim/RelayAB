@@ -42,7 +42,8 @@ async function setupProvider(
     kind: "openai",
     apiKey: "sk-upstream-test",
     priority: 1,
-    upstreamFormat,
+    protocolMode: "preset",
+    upstreamDialects: [upstreamFormat],
     modelConfigs: {
       [model]: {
         clientId: model,

@@ -72,7 +72,8 @@ async function seed(
     baseUrl: "https://upstream.test/v1",
     apiKey: "sk-upstream",
     enabled: true,
-    upstreamFormat: "responses",
+    protocolMode: "preset",
+    upstreamDialects: ["responses"],
     modelMapping: { "omni-moderation-latest": "omni-moderation-latest" },
     ...over,
   });
@@ -166,8 +167,8 @@ describe("the moderation endpoint", () => {
     // nothing to translate a verdict into.
     const { plain } = await seed({
       kind: "anthropic",
-      upstreamFormat: "anthropic",
-      anthropicEnabled: true,
+      protocolMode: "preset",
+      upstreamDialects: ["anthropic"],
     });
     stubUpstream();
 

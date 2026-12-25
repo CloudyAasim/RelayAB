@@ -362,57 +362,54 @@ One principle governs every configuration action below: **accept every client sh
 These two are often treated as a trade-off, but mostly they are not — unless the upstream really will reject a given parameter, they can both hold.
 There is only one thing actually to judge: **what the upstream really provides**, not which one is less work.
 
-### 1. Each client interface decides for itself how it reaches the vendor
+### 1. The protocol mode decides the routing
 
-The route table is the answer: **one row per client interface, three answers**.
+Every text provider has one of three protocol modes (\`protocolMode\`):
 
-| Answer | When to use it |
-| --- | --- |
-| **Not supported** | The upstream does not speak that shape at all. A client calling it gets "no provider configured for this model" |
-| **Passed through** | The upstream publishes that exact protocol itself (\`/v1/chat/completions\`, \`/v1/responses\`, \`/v1/messages\`, \`:generateContent\`) — the request goes out as it arrived and the answer comes back as it arrived |
-| **Routed to…** | The upstream speaks a different protocol — the gateway rewrites the request into that shape and the answer back |
+- **preset**: declare the dialects the upstream speaks (\`upstreamDialects\`, multi-select). Every
+  client surface is routed automatically: matching surfaces pass through, the rest are translated
+  to the first declared dialect. This is the default and the least configuration.
+- **custom**: write the per-surface route table (\`surfaceRoutes\`, one row per client surface:
+  unsupported / passthrough / route to a dialect). Only this mode executes parameter rules
+  (\`textSpecs\`).
+- **passthrough**: every client surface is forwarded to the upstream in its own protocol; the
+  gateway translates nothing.
 
-The four interfaces: Chat Completions (\`/v1/chat/completions\`), Responses (\`/v1/responses\`),
-Anthropic Messages (\`/anthropic/v1/messages\`) and Gemini (\`/v1beta/models/\{model\}:generateContent\`).
+The four client surfaces: Chat Completions (\`/v1/chat/completions\`), Responses (\`/v1/responses\`),
+Anthropic Messages (\`/anthropic/v1/messages\`) and Gemini
+(\`/v1beta/models/{model}:generateContent\`).
 
-**Turn on only one interface and the other half of the clients get a 404**, and this does not show up in the interface: the provider's row says "enabled",
-and which interfaces are actually on you have to go in and check one by one. An interface that is off costs nothing — when no client takes it, it is a route that does not exist.
-
-The premise is that the upstream really provides that shape. If the vendor does not provide it, do not turn it on; that would only make an interface that always 404s look as though it had been configured.
-
-**When the upstream speaks only one shape, route the other interfaces to it** — the gateway converts, so the client reaches it whatever shape it speaks.
-A vendor that only provides \`/v1/chat/completions\`: the Chat interface is "passed through", and the Responses and Anthropic interfaces are "routed to Chat".
+**When the upstream speaks only one shape, use preset with that dialect** — the other surfaces are
+translated automatically. Use custom only when you need per-surface control.
 
 ### 2. Passed through or routed — the difference is what gets lost
 
-Both paths work; the difference is that **a routed request goes through the hub (Responses)**, and the vendor's own parameters (a thinking budget, safety settings) can be lost on that trip. A passed-through request does not lose them. So **let the interface the upstream provides natively be passed through**.
+Both paths work; the difference is that **a routed request goes through the hub (Responses)**, and
+the vendor's own parameters (a thinking budget, safety settings) can be lost on that trip. A
+passed-through request does not lose them. So **let the surface the upstream provides natively be
+passed through**.
 
-\`upstreamFormat\` / \`openaiEnabled\` / \`anthropicEnabled\` / \`anthropicMode\` are the **old vocabulary**:
-they are now a **summary of the route table**, derived from it and no longer written by hand. Your tools still submit in that vocabulary and the gateway folds it into the table — so **changing one of those values changes the routing**. Read the current table with \`list_providers\` before you write; to say exactly how each interface is reached, have the operator set the route table in the panel.
+### 3. Parameter rules default to passthrough and only run in custom mode
 
-### 3. Parameter rules default to passthrough
+\`textSpecs\` is how the request parameters of each compatible endpoint are handled. Vendor-specific
+fields — reasoning levels, the thinking switch, vendor-defined extensions — are **passthrough by
+default**: if the client sends them, they go up unchanged.
 
-\`textSpecs\` is how the request parameters of each compatible endpoint are handled. Vendor-specific fields — reasoning levels, the thinking switch,
-vendor-defined extensions — are **passthrough by default**: if the client sends them, they go up unchanged.
+**Only \`protocolMode: "custom"\` executes \`textSpecs\`.** In preset or passthrough mode the rules
+are stored but never applied — when writing rules, set \`protocolMode\` to \`custom\` or confirm it is
+already custom. \`list_providers\` reports the current mode, the rule count and \`specsActive\`.
 
-The field names of the rules, the semantics of the parameter modes and the order of adjudication follow the **protocol text**: before writing, read it once with
+The field names of the rules, the semantics of the parameter modes and the order of adjudication
+follow the **protocol text**: before writing, read it once with
 **get_text_spec_reference(what="protocol")**, and do not write a mode from impression.
 
-\`drop\` is the exception, **not the default**. Only drop after you have checked the vendor's documentation and confirmed that it will error on that parameter.
-Every drop switches off a capability on the user's behalf, and that decision does not appear anywhere in the interface.
+\`drop\` is the exception, **not the default**. Only drop after you have checked the vendor's
+documentation and confirmed that it will error on that parameter. Every drop switches off a
+capability on the user's behalf, and that decision does not appear anywhere in the interface.
 
-When you are unsure, the answer leans towards passthrough: **if you pass it wrongly the upstream will error, and you can learn from the error;
-if you dropped it in advance, the user only sees a silent result of "the parameter does nothing".**
-
-### 3.1 Having written the rules, confirm the engine is reading them
-
-\`activeMode\` decides which set the engine reads: \`advanced\` rewrites requests according to \`textSpecs\`, while \`simple\` executes nothing at all
-(the rules are still saved and still shown in the interface; it is simply that no request is rewritten). \`null\` means "infer from whether there are rules".
-
-So **writing \`textSpecs\` for a \`simple\` provider amounts to doing nothing**. When you write the rules, also pass
-\`activeMode\` as \`"advanced"\`, or first confirm that it is already advanced — \`list_providers\`
-tells you the currently stored mode, how many rules there are, and which set the engine actually reads. Conversely, switching a provider that has no rules to
-\`advanced\` changes no behaviour either; the tool refuses such an empty switch.
+When you are unsure, the answer leans towards passthrough: **if you pass it wrongly the upstream
+will error, and you can learn from the error; if you dropped it in advance, the user only sees a
+silent result of "the parameter does nothing".**
 
 ### 4. Declare honestly the thinking capabilities the upstream has
 

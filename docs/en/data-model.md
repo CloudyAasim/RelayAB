@@ -230,8 +230,9 @@ routing and rotation, ordered by `priority`.
 | `anthropicBaseUrl` | `anthropic_base_url` | TEXT NULL | Base URL for the Anthropic surface when it is **passed through**. `NULL` = derive it from `base_url` (one trailing `/v1` is stripped). Set it explicitly when the vendor's Anthropic endpoint is a sub-path, e.g. `https://api.deepseek.com/anthropic` |
 | `anthropicMode` | `anthropic_mode` | TEXT NOT NULL DEFAULT `'native'` | **Derived from the route table**: `native` = the Anthropic surface is passed through (the vendor's own `/v1/messages`); `translated` = the gateway rewrites the request into the dialect the vendor does speak |
 | `surfaceRoutes` | `surface_routes` | TEXT NULL | **The route table**: one row per client surface (`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`), each saying one of three things: not served / passed through / routed to a dialect. JSON array text (one JSON document per surface, all four written). `NULL` = this row predates the table, and its routing is derived from the old columns |
-| `protocolMode` | `protocol_mode` | TEXT NULL | Which configuration is in effect: `simple` (the route table decides) / `advanced` (the upstream's declared dialects decide) / `passthrough` (every surface in its own vocabulary). `NULL` = this row predates the mode, and keeps doing what it did |
-| `upstreamDialects` | `upstream_dialects` | TEXT NULL | Which dialects the vendor's own API speaks (`chat` / `responses` / `anthropic` / `gemini`), as a JSON array. **Only advanced mode reads it** |
+| `protocolMode` | `protocol_mode` | TEXT NULL | Which configuration is in effect: `preset` (declare upstream dialects; every client surface is routed automatically) / `custom` (the route table and parameter rules decide) / `passthrough` (every surface in its own vocabulary). Legacy `simple` / `advanced` are folded by migration v11 |
+| `upstreamDialects` | `upstream_dialects` | TEXT NULL | Which dialects the vendor's own API speaks (`chat` / `responses` / `anthropic` / `gemini`), as a JSON array. **Only preset mode reads it** |
+| `textSpecs` | `text_specs` | TEXT NOT NULL DEFAULT `'[]'` | Per-interface parameter rules, as a JSON array of strings. **Only custom mode executes them** |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | Routing priority (lower number wins) |
 | `createdAt` | `created_at` | TEXT NOT NULL | ISO string |
@@ -334,9 +335,10 @@ instead carries an array of declarative specs.
 | `encryptedApiKey` | `encrypted_api_key` | TEXT NOT NULL | Upstream key encrypted with AES-256-GCM |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | Routing priority (lower number wins) |
-| `mode` | `mode` | TEXT NOT NULL DEFAULT `'spec'` | How the provider is spoken to: `spec` (the client speaks the OpenAI shape and a spec translates it) or `passthrough` (the vendor's own paths under `/v1/raw`). Legacy values still read: `advanced`/`simple` → `spec`, `restricted` → `passthrough` |
-| `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | `passthrough` only: the allowed path prefixes as a JSON array. Empty = any path. Ignored by `spec` |
-| `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | Client model name → `MediaModelConfig` (which carries `pricePerItem`), as a JSON object |
+| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | How the provider is spoken to: `preset` (pick a built-in vendor template; specs come from it), `custom` (write the spec yourself) or `passthrough` (the vendor's own paths under `/v1/raw`). Legacy `spec`/`advanced`/`simple` are folded to `custom` and `restricted` to `passthrough` by migration v11 |
+| `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | `preset` only: the built-in template id (e.g. `openai-images`); saving derives `specs` from it |
+| `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | `passthrough` only: the allowed path prefixes as a JSON array. Empty = any path. Ignored by the other modes |
+| `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | Client model name → `MediaModelConfig` (which carries `upstreamId` / `pricePerItem` / `enabled`), as a JSON object. Edited as rows in the admin panel, never as raw JSON |
 | `specs` | `specs` | TEXT NOT NULL DEFAULT `'[]'` | `MediaSpec[]` as a JSON array — see [模型适配协议/README.md](../模型适配协议/README.md) |
 | `createdAt` | `created_at` | TEXT NOT NULL | ISO string |
 | `updatedAt` | `updated_at` | TEXT NOT NULL | ISO string |

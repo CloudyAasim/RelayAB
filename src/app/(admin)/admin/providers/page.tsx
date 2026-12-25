@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listProviders } from "@/lib/db/providers";
-import { activeModeOf, SURFACES } from "@/lib/protocol/text-specs";
+import { SURFACES } from "@/lib/protocol/text-specs";
 import { routesOf, type SurfaceRoute, type SurfaceRoutes } from "@/lib/protocol/surface-routes";
 import { Card } from "@/components/ui/Card";
 import {
@@ -29,18 +29,14 @@ import type { Provider } from "@/lib/db/types";
  * worse than a list that says less.
  *
  * **The column answers the live configuration's question, in that mode's own
- * words.** They are two different questions and they are not the same list:
+ * words.** The three modes are different questions and not the same list:
  *
- *  - Simple asks *which client interfaces answer, and how* — the route table
- *    row by row. It shows one badge per served interface: not served is left
- *    out, passed through says so, and routed says which dialect it is
- *    rewritten into.
- *  - Advanced keeps the same list and marks the interfaces a rule is written
+ *  - Preset and passthrough ask *which client interfaces answer, and how* —
+ *    the route table row by row. They show one badge per served interface: not
+ *    served is left out, passed through says so, and routed says which dialect
+ *    it is rewritten into.
+ *  - Custom keeps the same list and marks the interfaces a rule is written
  *    for — unchanged, because a rule is addressed to an interface by name.
- *
- * Marking those endpoints with rules while simple was in effect was advanced's
- * vocabulary in simple's column, so the two branches are separate: neither one
- * reaches for the other's words.
  *
  * **The list comes from the route table, not from the face flags.** The flags
  * are the table's summary — one dialect for three interfaces — and the summary
@@ -48,9 +44,9 @@ import type { Provider } from "@/lib/db/types";
  * takes the request as it arrived is not "translated to Gemini", and a badge
  * that says so would be wrong rather than merely old.
  *
- * The branch follows `activeModeOf`, not `textSpecs`, because a provider
- * switched to simple still holds every rule it was given, and the column would
- * then be describing the database rather than the traffic.
+ * The branch follows `protocolMode`, not `textSpecs`, because a provider in
+ * preset or passthrough still holds every rule it was given, and the column
+ * would then be describing the database rather than the traffic.
  *
  * The labels arrive as props. This file is a server component — it reads the
  * session and the providers — so it cannot reach for a client-side translation
@@ -65,7 +61,7 @@ function InterfaceCell({
 }: {
   routes: SurfaceRoutes;
   textSpecs: string[];
-  mode: "simple" | "advanced";
+  mode: "preset" | "custom" | "passthrough";
   labels: {
     none: string;
     hasRule: string;
@@ -104,7 +100,7 @@ function InterfaceCell({
       }
     });
 
-  const advanced = mode === "advanced";
+  const advanced = mode === "custom";
 
   /**
    * How one interface is answered, in the words the route table uses.
@@ -235,7 +231,7 @@ export default async function ProvidersPage() {
                     <InterfaceCell
                       routes={routesOf(p)}
                       textSpecs={p.textSpecs ?? []}
-                      mode={activeModeOf(p)}
+                      mode={p.protocolMode}
                       labels={{
                         none: t("admin.providers.table.noInterface"),
                         hasRule: t("admin.providers.table.hasRule"),

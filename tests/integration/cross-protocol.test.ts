@@ -89,9 +89,8 @@ async function seed(): Promise<{ plain: string; keyId: string }> {
     baseUrl: "https://api.anthropic.com",
     apiKey: "sk-ant-upstream",
     enabled: true,
-    upstreamFormat: "anthropic",
-    openaiEnabled: true,
-    anthropicEnabled: true,
+    protocolMode: "preset",
+    upstreamDialects: ["anthropic"],
     modelMapping: { "client-m": "claude-up" },
   });
   return { plain: created.plainKey, keyId: created.key.id };

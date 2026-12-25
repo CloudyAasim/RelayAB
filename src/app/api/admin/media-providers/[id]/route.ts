@@ -66,7 +66,7 @@ export async function PATCH(
   }
 
   let specWarnings: string[] = [];
-  if (Array.isArray(body.specs)) {
+  if (body.mode !== "preset" && Array.isArray(body.specs)) {
     const { errors: issues, warnings } = validateMediaSpecs(body.specs);
     specWarnings = warnings;
     if (issues.length > 0) {
@@ -85,6 +85,7 @@ export async function PATCH(
       ...(typeof body.enabled === "boolean" ? { enabled: body.enabled } : {}),
       ...(typeof body.priority === "number" ? { priority: body.priority } : {}),
       ...(typeof body.mode === "string" ? { mode: body.mode as MediaProvider["mode"] } : {}),
+      ...(typeof body.presetId === "string" ? { presetId: body.presetId } : {}),
       ...(Array.isArray(body.passthroughPaths)
         ? {
             passthroughPaths: body.passthroughPaths.filter(

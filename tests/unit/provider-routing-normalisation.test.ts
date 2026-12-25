@@ -102,28 +102,44 @@ describe("the write boundary", () => {
         "gemini-generate": { kind: "unsupported" },
       }),
     });
-    // The column names the vendor's own protocol — which is the Responses
-    // surface's dialect, not the Chat surface's.
-    expect(updated!.upstreamFormat).toBe("responses");
-    expect(updated!.openaiEnabled).toBe(true);
-    expect(updated!.anthropicEnabled).toBe(false);
+    // Sending only a route table implies custom mode.
+    expect(updated!.protocolMode).toBe("custom");
+    expect(routesOf(updated!)["openai-responses"]).toEqual({ kind: "passthrough" });
+    // The legacy columns the non-text endpoints still read are derived from the
+    // routes: the vendor's own protocol is the Responses surface's dialect, not
+    // the Chat surface's.
+    const flags = getOne<{
+      upstream_format: string;
+      openai_enabled: number;
+      anthropic_enabled: number;
+    }>("SELECT upstream_format, openai_enabled, anthropic_enabled FROM providers WHERE id = ?", [
+      created.id,
+    ]);
+    expect(flags!.upstream_format).toBe("responses");
+    expect(flags!.openai_enabled).toBe(1);
+    expect(flags!.anthropic_enabled).toBe(0);
   });
 
-  it("lets a writer that speaks the old vocabulary change the routing", async () => {
-    // This is what the assistant's tools do, and what used to be saved and
-    // then ignored: the row had a table, the table outvoted the change.
+  it("lets an explicit route table replace the previous one", async () => {
+    // The route table is the single answer; writing a new one replaces it
+    // wholesale instead of being outvoted by a stale table.
     const created = await createProvider({
       name: "V",
       kind: "openai",
       apiKey: "sk-x",
       modelMapping: { m: "m" },
+      protocolMode: "custom",
     });
     const updated = await updateProvider(created.id, {
-      anthropicEnabled: true,
-      anthropicMode: "native",
+      surfaceRoutes: serializeRoutes({
+        "openai-chat": { kind: "unsupported" },
+        "openai-responses": { kind: "unsupported" },
+        "anthropic-messages": { kind: "passthrough" },
+        "gemini-generate": { kind: "unsupported" },
+      }),
     });
     expect(routesOf(updated!)["anthropic-messages"]).toEqual({ kind: "passthrough" });
-    expect(updated!.anthropicEnabled).toBe(true);
+    expect(routesOf(updated!)["openai-chat"]).toEqual({ kind: "unsupported" });
   });
 
   it("keeps the table when the patch says nothing about the routing", async () => {
@@ -156,7 +172,7 @@ describe("the write boundary", () => {
       modelMapping: { m: "m" },
     });
     const updated = await updateProvider(created.id, {
-      protocolMode: "advanced",
+      protocolMode: "preset",
       upstreamDialects: ["gemini"],
     });
     // The vendor speaks Gemini, so the Gemini surface is its own — reached the
@@ -260,7 +276,7 @@ describe("the migration", () => {
     insertLegacyRow("r2", "responses", 0);
     run(
       `UPDATE providers SET surface_routes = ? WHERE id = 'r2'`,
-      [JSON.stringify([{ surface: "openai-chat", kind: "passthrough" }])],
+      [JSON.stringify([JSON.stringify({ surface: "openai-chat", kind: "passthrough" })])],
     );
     run("DELETE FROM schema_version WHERE version > 3");
     await open();
@@ -274,5 +290,26 @@ describe("the migration", () => {
     expect(routes["openai-chat"]).toEqual({ kind: "passthrough" });
     // The surfaces the table did not mention were not served, and still are not.
     expect(routes["anthropic-messages"]).toEqual({ kind: "unsupported" });
+  });
+
+  it("folds the retired protocol modes onto preset / custom", async () => {
+    await open();
+    insertLegacyRow("r3", "chat", 0);
+    insertLegacyRow("r4", "chat", 0);
+    run("UPDATE providers SET protocol_mode = 'simple' WHERE id = 'r3'");
+    run(
+      `UPDATE providers SET protocol_mode = 'advanced', upstream_dialects = '["chat"]' WHERE id = 'r4'`,
+    );
+    run("DELETE FROM schema_version WHERE version > 10");
+    await open();
+
+    const r3 = getOne<{ protocol_mode: string }>(
+      "SELECT protocol_mode FROM providers WHERE id = 'r3'",
+    );
+    const r4 = getOne<{ protocol_mode: string }>(
+      "SELECT protocol_mode FROM providers WHERE id = 'r4'",
+    );
+    expect(r3!.protocol_mode).toBe("custom");
+    expect(r4!.protocol_mode).toBe("preset");
   });
 });

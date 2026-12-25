@@ -80,7 +80,8 @@ async function seed(opts: { realtimeUrl?: string | null } = {}) {
         outputCost: 200,
       },
     },
-    upstreamFormat: "responses",
+    protocolMode: "preset",
+    upstreamDialects: ["responses"],
     ...(opts.realtimeUrl !== undefined ? { realtimeUrl: opts.realtimeUrl } : {}),
   });
   await updateSettings({ realtimeEnabled: true });

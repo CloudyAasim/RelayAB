@@ -6,7 +6,7 @@ import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
-import { MediaProviderForm, type MediaProviderRow } from "./MediaProviderForm";
+import { MediaProviderForm, type MediaProviderRow, type MediaTemplate } from "./MediaProviderForm";
 
 /**
  * Row actions for the media provider table — the media counterpart of
@@ -15,8 +15,10 @@ import { MediaProviderForm, type MediaProviderRow } from "./MediaProviderForm";
  */
 export function MediaProviderActions({
   provider,
+  templates,
 }: {
   provider: MediaProviderRow;
+  templates: MediaTemplate[];
 }) {
   const t = useT();
   const [editOpen, setEditOpen] = useState(false);
@@ -125,6 +127,7 @@ export function MediaProviderActions({
       >
         <MediaProviderForm
           provider={provider}
+          templates={templates}
           onSaved={() => {
             setEditOpen(false);
             startTransition(() => window.location.reload());

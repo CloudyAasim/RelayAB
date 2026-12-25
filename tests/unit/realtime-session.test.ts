@@ -54,7 +54,8 @@ async function setup() {
     baseUrl: "https://api.minimax.cn/v1",
     apiKey: "sk-upstream",
     modelMapping: { "MiniMax-M3": "MiniMax-M3" },
-    upstreamFormat: "responses",
+    protocolMode: "preset",
+    upstreamDialects: ["responses"],
   });
   const provider = (await findOpenAIProvidersForModel("MiniMax-M3"))[0];
   return { key: created.key, user, provider };

@@ -340,14 +340,14 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
   },
   modelConfigs: { /* 可选的上下文长度 / 输出上限 / 计费参数 */ },
   headers: { /* 可选的附加请求头 */ },
-  protocolMode: "simple" | "advanced" | "passthrough",
-  surfaceRoutes: {                 // 路由表：每个客户端面一行
+  protocolMode: "preset" | "custom" | "passthrough",
+  surfaceRoutes: {                 // 路由表（custom 模式读）：每个客户端面一行
     "openai-chat": { kind: "passthrough" },
     "openai-responses": { kind: "route", dialect: "chat" },
     "anthropic-messages": { kind: "unsupported" },
     "gemini-generate": { kind: "unsupported" },
   },
-  upstreamDialects: ["chat"],      // 高级模式读：厂商自己的 API 会说哪几种方言
+  upstreamDialects: ["chat"],      // preset 模式读：厂商自己的 API 会说哪几种方言
   // upstreamFormat / openaiEnabled / anthropicEnabled / anthropicMode 由路由表推导
   enabled: true,
   priority: 1,                    // 数字小的优先被选中
@@ -362,16 +362,18 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 |---|---|
 | `kind` | **协议家族**（模板决定）。`anthropic` 表示这条 Provider 说的是 Anthropic Messages 协议 |
 | `baseUrl` | **上游根地址**。代理在其后拼接端点路径（`/chat/completions`、`/responses`、`/v1/messages`、`/models/<模型名>:generateContent`） |
-| `protocolMode` | **配置模式**。`simple` = 路由表说了算；`advanced` = 上游声明的方言说了算；`passthrough` = 每个面都用自己的词汇原样发出 |
-| `surfaceRoutes` | **路由表**。每个客户端面一行，每行说三件事之一：不支持 / 原样透传 / 路由到某个方言（`chat` / `responses` / `anthropic` / `gemini`） |
-| `upstreamDialects` | **上游方言**（只有高级模式读）。厂商自己的 API 会说哪几种方言 |
+| `protocolMode` | **配置模式**。`preset` = 声明上游方言，所有客户端面自动路由（匹配的透传，其余转换到第一个方言）；`custom` = 自己写接口路由表和参数规则；`passthrough` = 每个面都用自己的词汇原样发出 |
+| `surfaceRoutes` | **路由表**（仅 `custom` 模式读）。每个客户端面一行，每行说三件事之一：不支持 / 原样透传 / 路由到某个方言（`chat` / `responses` / `anthropic` / `gemini`） |
+| `upstreamDialects` | **上游方言**（仅 `preset` 模式读）。厂商自己的 API 会说哪几种方言 |
+| `textSpecs` | **参数规则**（仅 `custom` 模式执行）。其他模式下保存但不执行 |
 
 旧的 `upstream_format` / `openai_enabled` / `anthropic_enabled` / `anthropic_mode`
-四列现在是**从路由表推导出来的摘要**，不再决定路由 —— 唯一的例外是路由表出现之前
-写入的行：那种行没有表，它的路由仍按旧列推导，而推导出来的正是老行为。这四列仍然
-写着，因为那些不是文本生成的端点（embeddings / rerank / moderation / 模型目录）要读
-它们，而它们没有自己的逐面表。`upstream_format` 现在说的是「厂商自己的协议」；
-`anthropic_mode` 是 `native`（厂商自己的 `/v1/messages`）还是 `translated`（网关转换）。
+四列现在是**从路由表推导出来的摘要**，不再决定路由，实体和 API 也不再暴露它们。旧行在
+迁移 v4 中补齐路由表、在迁移 v11 中把旧的 `simple` / `advanced` 折叠到
+`custom` / `preset`。这四列仍然写着，因为那些不是文本生成的端点（embeddings / rerank /
+moderation / 模型目录）要读它们，而它们没有自己的逐面表。`upstream_format` 现在说的是
+「厂商自己的协议」；`anthropic_mode` 是 `native`（厂商自己的 `/v1/messages`）还是
+`translated`（网关转换）。
 
 ### 7.3 端点 → 上游路径
 
@@ -386,9 +388,8 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 
 - **路由表是唯一的答案。** 旧的四列是从它推导出来的摘要，写给那些不是文本生成的
   端点用。
-- **旧行不受影响。** 路由表出现之前写入的行没有表，它的路由按旧列推导：Chat 面仍然走
-  厂商的 `/chat/completions`（Chat 请求体不能发给 Responses 端点），Gemini 面仍然经
-  Responses 枢轴。所以加一列不改变任何一行的流量。
+- **旧行由迁移接住。** 迁移 v4 给路由表出现之前写入的行补齐路由表（按旧列推导，行为
+  不变），迁移 v11 把旧的模式值折叠到新三档；应用层只读路由表和 `protocolMode`。
 - **流式也跟着走**：客户端要流时，网关向上游要流，把上游的帧翻译成客户端要的那一套
   （`src/lib/protocol/stream-frames.ts`），所以四个客户端面在四种上游方言下都是逐块到达。
 

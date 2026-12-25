@@ -7,16 +7,17 @@
 > **不配协议 = 原样透传。** 没有条目、空列表、或者这一条对应的接口没有配置——三种情况
 > 都是「客户端的请求体原封不动送到上游」，这是透明网关该有的默认行为。
 >
-> **在哪里配。** 服务商编辑器（`/admin/providers` → 新建或编辑）顶部的**二选一**：
+> **在哪里配。** 服务商编辑器（`/admin/providers` → 新建或编辑）顶部是**三选一**：
 >
 > | 模式 | 配什么 | 适合 |
 > |---|---|---|
-> | **简易** | 端点、面开关、模型映射 | 绝大多数 OpenAI 兼容中转 |
-> | **高级（协议）** | 见下，可配**多条** | 厂商和 OpenAI 不一样时 |
+> | **预设（preset）** | 声明上游会说的方言，所有客户端接口自动路由 | 绝大多数 OpenAI 兼容中转 |
+> | **自定义（custom）** | 接口路由表 + 参数规则（见下，可配**多条**） | 厂商和 OpenAI 不一样时 |
+> | **透传（passthrough）** | 所有接口按自己的协议原样发给上游 | 网关不翻译 |
 >
-> 两者是同一行上的不同字段，**保存时一起写入**，改一边不会清掉另一边。
+> **参数规则只在自定义模式执行**；预设和透传模式下规则可以保留，但不会生效。
 >
-> **高级模式是列表，不是一份文档。** 一个同时提供 `/v1/chat/completions` 和
+> **自定义模式是列表，不是一份文档。** 一个同时提供 `/v1/chat/completions` 和
 > `/anthropic/v1/messages` 的厂商，参数词表是两套：后者叫 `stop_sequences`、
 > `max_tokens` 是必填。一份文档只能描述其中一个，于是「我在配哪个接口」变成了
 > 配置之前必须先回答的问题。所以**服务商说的每个兼容接口各占一条**，
@@ -241,5 +242,5 @@
 | 读取存储 | `readTextSpecs` / `specForSurface` — `src/lib/protocol/text-specs.ts` |
 | 列表校验 | `validateTextSpecs` — `src/lib/protocol/text-specs.ts` |
 | 写入校验 | `textSpecs` 的 `superRefine` — `src/app/api/admin/providers/route.ts`（新建）与 `src/app/api/admin/providers/[id]/route.ts`（修改） |
-| 后台编辑器 | `src/app/(admin)/admin/providers/ProviderInterfacesList.tsx`（服务商编辑器的「高级模式」） |
+| 后台编辑器 | `src/app/(admin)/admin/providers/ProviderInterfacesList.tsx`（服务商编辑器的「自定义模式」） |
 | 代理接入 | `src/lib/proxy/chat.ts`、`src/lib/proxy/responses.ts`、`src/lib/proxy/anthropic.ts` |

@@ -172,43 +172,43 @@ describe("every value the assistant offers is a value the apply accepts", () => 
   });
 });
 
-describe("the two fields that were missing", () => {
+describe("the protocol fields the assistant offers", () => {
   // Named rather than left to the loop above: the loop only says "nothing is
-  // missing", and this pair is the whole incident. If a future refactor renames
-  // one of them the parity check passes silently, which is exactly the shape of
-  // the bug it exists to prevent.
-  it("upstreamFormat is accepted on update", () => {
-    expect(acceptedKeys(ProviderArgsSchema)).toContain("upstreamFormat");
+  // missing", and a future refactor renaming one of these should fail loudly
+  // here rather than silently passing the parity check.
+  it("protocolMode, upstreamDialects and surfaceRoutes are accepted on update", () => {
+    const keys = acceptedKeys(ProviderArgsSchema);
+    expect(keys).toContain("protocolMode");
+    expect(keys).toContain("upstreamDialects");
+    expect(keys).toContain("surfaceRoutes");
   });
 
   it("headers is accepted on update", () => {
     expect(acceptedKeys(ProviderArgsSchema)).toContain("headers");
   });
 
-  it("and the field they accept is one updateProvider can actually write", () => {
+  it("and the fields they accept are ones updateProvider can actually write", () => {
     // Adding a key to the schema is only half the fix. If `UpdateProviderInput`
     // did not have it, the parse would succeed and the value would be dropped on
     // the floor — which this codebase calls worse than a rejection.
     const db = readFileSync(join(process.cwd(), "src", "lib", "db", "providers.ts"), "utf-8");
     const input = db.slice(db.indexOf("export interface UpdateProviderInput"));
-    for (const field of ["headers", "upstreamFormat"]) {
+    for (const field of ["headers", "protocolMode", "upstreamDialects", "surfaceRoutes"]) {
       expect(input.slice(0, input.indexOf("\n}")), `UpdateProviderInput.${field}`).toContain(field);
     }
     // And the merge reads them, rather than spreading the patch wholesale.
     expect(db).toMatch(/headers: patch\.headers \?\? existing\.headers/);
-    expect(db).toMatch(/upstreamFormat: patch\.upstreamFormat \?\? existing\.upstreamFormat/);
+    expect(db).toMatch(/patch\.upstreamDialects === undefined/);
+    expect(db).toMatch(/patch\.surfaceRoutes !== undefined/);
   });
 
   it("and the routing they write ends up on the route table", () => {
-    // The columns are the **summary** of the routing, not a second answer to
-    // it: the table is written from what the writer said, and the columns are
-    // derived from the table. A patch that only mentions the old columns
-    // (the assistant's vocabulary) still lands on a table — which it did not
-    // before, because the table the row happened to have outvoted it.
+    // The route table is the answer; the legacy columns the non-text endpoints
+    // read are derived from it and never written by hand.
     const db = readFileSync(join(process.cwd(), "src", "lib", "db", "providers.ts"), "utf-8");
-    expect(db).toMatch(/surfaceRoutes: serializeRoutes\(routing\.routes\)/);
-    expect(db).toMatch(/upstreamFormat: routing\.flags\.upstreamFormat/);
-    expect(db).toMatch(/legacyPatched/);
+    expect(db).toMatch(/surfaceRoutes: serializeRoutes\(routes\)/);
+    expect(db).toMatch(/derivedFaceFlags\(routes\)/);
+    expect(db).toMatch(/flags\.upstreamFormat/);
   });
 });
 

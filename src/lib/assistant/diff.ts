@@ -13,7 +13,7 @@ import type { Provider } from "../db/types";
 import type { Plan } from "../plans/types";
 import type { MediaProvider } from "../media/spec";
 import type { DocPage } from "../docs/custom";
-import { activeModeOf, surfaceOf } from "../protocol/text-specs";
+import { textSpecsActive, surfaceOf } from "../protocol/text-specs";
 import { ASSISTANT_PAGE_READ_LIMIT } from "./docs-reader";
 import { describeRoutes, routesAfterPatch, routesOfProvider } from "./provider-routing";
 
@@ -91,12 +91,10 @@ export function renderProviderDiff(
     ...section("字段变更", [
       patchedLine(patch, "baseUrl", provider.baseUrl),
       patchedLine(patch, "anthropicBaseUrl", provider.anthropicBaseUrl ?? null),
-      patchedLine(patch, "openaiEnabled", provider.openaiEnabled),
-      patchedLine(patch, "anthropicEnabled", provider.anthropicEnabled),
-      patchedLine(patch, "anthropicMode", provider.anthropicMode),
+      patchedLine(patch, "protocolMode", provider.protocolMode),
+      patchedLine(patch, "upstreamDialects", provider.upstreamDialects),
       patchedLine(patch, "enabled", provider.enabled),
       patchedLine(patch, "priority", provider.priority),
-      patchedLine(patch, "upstreamFormat", provider.upstreamFormat),
     ]),
   );
 
@@ -142,36 +140,24 @@ export function renderProviderDiff(
     }
   }
 
-  // Which rule set the engine reads.
+  // Which protocol mode is in effect.
   //
-  // `activeMode` is not just another stored flag: `activeSpecFor` returns null
-  // unless it says "advanced", so flipping it from simple to advanced turns
-  // rules that were inert into rules that rewrite every request — and flipping
-  // it the other way silently disables them while they stay visible in the
-  // panel. The stored value can also be null, which `activeModeOf` resolves
-  // from whether rules exist, so the diff shows the *effective* mode on both
-  // sides rather than a bare null the administrator has to interpret.
-  if (patch.activeMode !== undefined) {
-    const beforeStored = provider.activeMode ?? null;
-    const before = activeModeOf(provider);
-    const after = patch.activeMode === "simple" || patch.activeMode === "advanced"
-      ? patch.activeMode
-      : before;
-    // The rules this proposal leaves behind: a proposal that sends textSpecs
-    // and activeMode together is judged by the count it is actually creating,
-    // not the one already stored.
+  // Only custom mode applies the per-interface parameter rules; preset routes
+  // by upstream dialect, passthrough forwards everything untouched. The diff
+  // says what the mode change means for any rules already on the row.
+  if (patch.protocolMode !== undefined) {
+    const before = provider.protocolMode;
+    const after = patch.protocolMode;
     const ruleCount = Array.isArray(patch.textSpecs)
       ? (patch.textSpecs as string[]).length
       : (provider.textSpecs ?? []).length;
-    out.push("参数规则读取模式：");
-    out.push(
-      `  - ${before}${beforeStored === null ? `（未显式设置，按现有 ${(provider.textSpecs ?? []).length} 条规则推断）` : ""}`,
-    );
+    out.push("协议模式：");
+    out.push(`  - ${before}`);
     out.push(`  + ${after}`);
     out.push(
-      after === "advanced"
-        ? `  ${ruleCount} 条规则将参与改写上游请求。`
-        : `  ${ruleCount} 条规则将完全不执行${ruleCount ? "（规则仍保留，切回 advanced 即恢复）" : ""}。`,
+      after === "custom"
+        ? `  ${ruleCount} 条参数规则将参与改写上游请求。`
+        : `  ${ruleCount} 条参数规则将不执行${ruleCount ? "（规则仍保留，切回自定义模式即恢复）" : ""}。`,
     );
     out.push("");
   }
@@ -191,7 +177,7 @@ export function renderProviderDiff(
       (p) => before.has(p) && before.get(p) !== after.get(p),
     );
     out.push("");
-    out.push("上游协议（按兼容接口）：");
+    out.push("参数规则（仅自定义模式生效，按兼容接口）：");
     for (const p of added) out.push(`  + ${p}${surfaceOf(p) ? `  (${surfaceOf(p)})` : ""}`);
     for (const p of changed) out.push(`  ~ ${p}  参数规则已改写`);
     for (const p of removed) out.push(`  - ${p}  已删除，回到原样透传`);

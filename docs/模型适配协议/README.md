@@ -1,8 +1,10 @@
 # 模型适配协议（媒体能力 · specVersion 1）
 
-> 新增或调整 **图片 / 视频 / 语音 / 音乐** 服务商时，只改后台里的 JSON，**不改代码、不重新部署**。
+> 新增或调整 **图片 / 视频 / 语音 / 音乐** 服务商时，只改后台配置，**不改代码、不重新部署**。
+> 模型在后台表格里逐行编辑；协议有 `preset`（内置厂商模板）、`custom`（自己写 spec JSON）、
+> `passthrough`（`/v1/raw` 原样透传）三档。
 >
-> 后台路径：`/admin/media-providers`　协议全文：本文　示例模板：后台的「导入模板」按钮
+> 后台路径：`/admin/media-providers`　协议全文：本文　示例模板：后台的「厂商模板」下拉框
 
 **本协议只有一个版本（`specVersion: 1`）——这是第一个也是唯一的版本。** 没有分支版本、没有厂商专用字段。
 §2 列出每个机制，以及它各自防止哪一类故障；这些都是真实厂商文档写出来的 spec 实测撞出来的。
@@ -17,26 +19,23 @@
 
 ### 0.1 你要产出什么
 
-**两个独立的 JSON 块**，顺序固定，对应后台上下两个输入框：
+**一个平铺的 specs JSON 数组**，贴进自定义模式的「适配协议（JSON）」框；模型在后台表格里逐行填：
 
 ````text
-【第一块：models —— 扁平对象，key 是客户端模型名】
-{ "minimax-image-01": { "upstreamId": "image-01", "pricePerItem": 100, "enabled": true } }
-
-【第二块：specs —— 一个平铺数组，6 份 spec 就是 6 个元素】
+【specs —— 一个平铺数组，6 份 spec 就是 6 个元素】
 [ { "capability": "image.generate", … }, { "capability": "video.generate", … } ]
 ````
 
 **硬性格式要求**（违反其中任何一条，运营者还得手工改）：
 
-1. **两个块必须分开**，不要合成 `{"models": {…}, "specs": […]}`。
-2. **`specs` 是一个数组**，里面直接放 N 个 spec 对象。
-3. **不要按能力分节/分组/嵌套**。不要写成
+1. **`specs` 是一个数组**，里面直接放 N 个 spec 对象。
+2. **不要按能力分节/分组/嵌套**。不要写成
    `{"image": [...], "video": [...]}`，也不要分六段给六个数组——
    一份 spec 一个数组元素，靠 `capability` 字段自描述。
-4. `models` 是**扁平对象**：`{ "<客户端模型名>": {upstreamId, pricePerItem, enabled} }`。
-5. 每份 spec 的 `specVersion` 固定为 `1`。
-6. 所有 JSON 必须是**严格合法**的（不带注释、不带尾逗号）。
+3. 模型（`models`）不再用 JSON 配置：后台表格每行填客户端模型名、上游模型名、单次积分和启停，
+   能力由当前协议自动识别；「从协议识别模型」可把 spec 里出现的模型一键补进表格。
+4. 每份 spec 的 `specVersion` 固定为 `1`。
+5. 所有 JSON 必须是**严格合法**的（不带注释、不带尾逗号）。
 
 ### 0.2 翻译流程：从厂商文档到 spec
 
@@ -522,7 +521,7 @@ binary/stream/sse 回传、空结果检测、按 `successCount` 计费。
 ### 0.5 硬规则（逐条可判定）
 
 1. `specVersion` 必须是 `1`。
-2. 输出**两个独立 JSON 块**，`specs` 是**一个平铺数组**。
+2. 输出**一个平铺的 `specs` 数组**；模型在后台表格逐行填写。
 3. 同一 `capability` 多份 spec 时，**每份都要写 `models`**，且不能有模型被两份同时声明。
 4. 厂商 `required:` 的每个字段都要有归属；我们没有对应入参的，**用 `$firstPresent` 兜默认**。
 5. 所有枚举映射表（`$mapSize` / `$enum`）里**只能出现厂商文档里的合法值**。
@@ -558,7 +557,7 @@ binary/stream/sse 回传、空结果检测、按 `successCount` 计费。
 在仓库里则用命令行版本（跑真引擎，CI 用）：
 
 ```bash
-# 把两个块放进一个文件：{ "models": {…}, "specs": [ … ] }
+# 校验一个 specs 数组文件（也兼容旧的 { "models": {…}, "specs": [ … ] } 文件）
 pnpm spec-check my-specs.json
 ```
 
@@ -666,7 +665,7 @@ pnpm spec-check my-specs.json
 > 和「自查表全绿，但把 `lyrics` 默认成空串（官方 `minLength: 1`）」——
 > 两处都能靠「把文档里那一行抄出来」当场发现。
 
-- [ ] 输出是两个独立 JSON 块，`specs` 是一个平铺数组？
+- [ ] 输出是一个平铺的 `specs` 数组？
 - [ ] 每份 spec 的 `specVersion` 是 `1`？
 - [ ] 同一 capability 的多份 spec 都写了 `models`，且无模型被重复声明？
 - [ ] **整个服务商里最多一份 spec 不写 `models`**（目录只能取第一份，两份未限定就会把模型标错能力，§3.4）？
@@ -856,36 +855,37 @@ MediaProvider {
 
 ## 4. 交给 AI 写 spec
 
-后台是**两个独立的输入框**（上面 `models`、下面 `specs`），所以 AI 的输出也必须是
-**两个独立 JSON 块**：
+后台的模型不再是 JSON 输入框：模型按行编辑（客户端模型名、上游模型名、单次积分、启停），
+能力由当前协议自动识别。只有 `custom` 模式的「适配协议（JSON）」框需要写 spec；`preset`
+模式选内置模板即可，`passthrough` 模式走 `/v1/raw`。
+
+需要 AI 帮忙写协议时，只需让它输出 **specs 数组**：
 
 ````text
-【第一块：models —— 扁平对象，key 是客户端模型名】
-{ "minimax-image-01": { "upstreamId": "image-01", "pricePerItem": 100, "enabled": true } }
-
-【第二块：specs —— 扁平数组，一份 spec 一个元素】
+【specs —— 扁平数组，一份 spec 一个元素】
 [ { "capability": "image.generate" }, { "capability": "video.generate" } ]
 ````
 
-> ### ⚠️ 三条格式硬要求
+> ### ⚠️ 格式硬要求
 >
-> 1. **不要合并**成 `{"models": {…}, "specs": […]}`——没法直接粘进两个框。
-> 2. **不要按「图片 / 视频 / 语音 / 音乐」分组或嵌套**。`specs` 是**平铺数组**，
->    每份 spec 自带 `capability` 字段自描述。
-> 3. `models` 是**扁平对象**：不要写成数组，也不要按模态再分一层。
+> 1. **`specs` 是平铺数组**，不要按「图片 / 视频 / 语音 / 音乐」分组或嵌套；
+>    每份 spec 自带 `capability` 字段自描述，`specVersion` 固定为 1。
+> 2. 模型在模型表格里逐行填，不需要写进 spec JSON；`custom` 模式也提供「从协议识别模型」
+>    按钮，把 spec 里出现的模型一键补进表格。
+> 3. 旧数据里的 `models` 仍是 `{ 客户端模型名: { upstreamId, pricePerItem, enabled } }`
+>    对象，由后台表格读写。
 >
 > 可以直接把这段发给 AI：
 >
 > ```text
-> 请严格按「两个独立的 JSON 块」输出：第一块是 models（扁平对象，key=客户端模型名），
-> 第二块是 specs（扁平数组，每份 spec 用 capability 字段自描述，specVersion 固定为 1）。
-> 不要合并，也不要按图片/视频/语音/音乐分组或嵌套。
+> 请输出一个平铺的 specs JSON 数组，每份 spec 用 capability 字段自描述，specVersion 固定为 1。
+> 不要按图片/视频/语音/音乐分组或嵌套。
 > 动笔前先读本文 §6.1（每个端点到底有哪些 `$.键`）、**§6.3（厂商必填但客户端可能不传的参数）**、
 > §7.2（结果形态与编码）、§8（**厂商的每个状态码都要映射**）、§9（异步状态词表），
 > 交稿前跑 `pnpm spec-check` 并按 §17 的十条自查。
 > ```
 >
-> 贴的时候：上面那个框贴 `models`，下面那个框贴 `specs`。
+> 贴的时候：把 `specs` 数组贴进自定义模式的「适配协议（JSON）」框；模型在表格里逐行添加。
 
 ---
 

@@ -906,7 +906,7 @@ const zhCN: Dict = {
   "admin.mediaProviders.name": "名称",
   "admin.mediaProviders.baseUrl": "接入地址",
   "admin.mediaProviders.apiKey": "上游 API Key",
-  "admin.mediaProviders.models": "模型（JSON）",
+  "admin.mediaProviders.models": "模型",
   "admin.mediaProviders.confirmDelete": "确定删除媒体服务商「{name}」？该操作不可撤销。",
   "admin.mediaProviders.enable": "启用",
   "admin.mediaProviders.disable": "停用",
@@ -915,12 +915,38 @@ const zhCN: Dict = {
   "admin.mediaProviders.capabilities": "能力",
   "admin.mediaProviders.priority": "优先级",
   "admin.mediaProviders.mode": "接入模式",
-  "admin.mediaProviders.mode.spec": "适配协议",
-  "admin.mediaProviders.mode.specBody":
-    "客户端按 OpenAI 形状调用，适配协议负责翻译成服务商自己的 API。",
+  "admin.mediaProviders.mode.preset": "模板预设",
+  "admin.mediaProviders.mode.presetBody":
+    "选一个内置厂商模板，协议由模板提供；模型在下方表格里逐个填写，无需写 JSON。",
+  "admin.mediaProviders.mode.custom": "自定义协议",
+  "admin.mediaProviders.mode.customBody":
+    "客户端按 OpenAI 形状调用，自己编写适配协议 JSON 翻译成服务商自己的 API。",
   "admin.mediaProviders.mode.passthrough": "原样透传",
   "admin.mediaProviders.mode.passthroughBody":
     "不翻译：客户端直接调用服务商自己的路径（/v1/raw/…），原样收发。",
+  "admin.mediaProviders.preset": "厂商模板",
+  "admin.mediaProviders.presetHint": "选择后保存即按模板协议生效；需要微调可切换到自定义协议。",
+  "admin.mediaProviders.presetRequired": "请选择一个厂商模板。",
+  "admin.mediaProviders.presetCapabilities": "模板提供的能力：",
+  "admin.mediaProviders.presetLoadModels": "载入模板模型",
+  "admin.mediaProviders.presetEditAdvanced": "切到自定义协议微调",
+  "admin.mediaProviders.specsHint":
+    "高级模式：按声明式协议定义每个能力的请求与响应映射。可先用上方模板填入再修改。",
+  "admin.mediaProviders.specsInvalidJson": "适配协议 JSON 语法错误，或不是数组。",
+  "admin.mediaProviders.modelsHint":
+    "每行一个模型：左侧是客户端调用的模型名，右侧是发给上游的模型名；能力由当前协议自动识别。",
+  "admin.mediaProviders.modelsAdd": "添加模型",
+  "admin.mediaProviders.modelsEmpty": "还没有模型，点击右上角添加。",
+  "admin.mediaProviders.modelsEmptyId": "模型列表里有空白的客户端模型名。",
+  "admin.mediaProviders.modelsDuplicate": "模型名重复：{model}",
+  "admin.mediaProviders.modelsNegativePrice": "单次积分不能为负数。",
+  "admin.mediaProviders.modelsRemove": "删除模型",
+  "admin.mediaProviders.modelsImport": "从协议识别模型",
+  "admin.mediaProviders.modelsImportNone": "协议里没有发现尚未添加的模型。",
+  "admin.mediaProviders.models.clientId": "客户端模型名",
+  "admin.mediaProviders.models.upstreamId": "上游模型名",
+  "admin.mediaProviders.models.capability": "能力",
+  "admin.mediaProviders.models.price": "单次积分",
   "admin.mediaProviders.passthroughPaths": "允许透传的路径前缀（可选）",
   "admin.mediaProviders.passthroughPaths.hint":
     "留空 = 不限制；填写后只放行这些前缀，按路径段匹配。",
@@ -1173,6 +1199,15 @@ const zhCN: Dict = {
   "admin.providers.routes.unsupported": "不支持",
   "admin.providers.routes.passthrough": "原样透传",
   "admin.providers.routes.route": "路由到",
+  "admin.providers.mode.preset": "预设模式",
+  "admin.providers.mode.presetBody":
+    "选择上游支持的协议，网关自动为每个客户端接口安排路由：匹配的原样透传，不匹配的转成第一个协议。",
+  "admin.providers.mode.custom": "自定义模式",
+  "admin.providers.mode.customBody":
+    "逐个客户端接口指定不支持 / 原样透传 / 路由到某个协议，并可按接口编写请求参数改写规则。",
+  "admin.providers.mode.passthrough": "透传模式",
+  "admin.providers.mode.passthroughBody": "所有接口都按自己的协议原样发给上游，网关不翻译协议。",
+  "admin.providers.routes.preview": "路由预览",
   "admin.providers.routes.mode.passthrough": "透传模式",
   "admin.providers.routes.mode.passthroughBody": "所有接口都按自己的协议原样发给上游，网关不翻译协议。",
   "admin.providers.routes.passthroughNote":
@@ -3257,7 +3292,7 @@ const en: Dict = {
   "admin.mediaProviders.name": "Name",
   "admin.mediaProviders.baseUrl": "Base URL",
   "admin.mediaProviders.apiKey": "Upstream API key",
-  "admin.mediaProviders.models": "Models (JSON)",
+  "admin.mediaProviders.models": "Models",
   "admin.mediaProviders.capabilities": "Capabilities",
   "admin.mediaProviders.confirmDelete": "Delete the media provider {name}? This cannot be undone.",
   "admin.mediaProviders.enable": "Enable",
@@ -3266,12 +3301,38 @@ const en: Dict = {
   "admin.mediaProviders.loadTemplate": "Load MiniMax template",
   "admin.mediaProviders.priority": "Priority",
   "admin.mediaProviders.mode": "Mode",
-  "admin.mediaProviders.mode.spec": "Adapter spec",
-  "admin.mediaProviders.mode.specBody":
-    "The client speaks the OpenAI shape; the adapter spec translates it to the vendor's API.",
+  "admin.mediaProviders.mode.preset": "Vendor preset",
+  "admin.mediaProviders.mode.presetBody":
+    "Pick a built-in vendor template; its protocol is applied for you. Models are filled in the table below, no JSON needed.",
+  "admin.mediaProviders.mode.custom": "Custom protocol",
+  "admin.mediaProviders.mode.customBody":
+    "The client speaks the OpenAI shape; you write the adapter protocol JSON that translates it to the vendor's API.",
   "admin.mediaProviders.mode.passthrough": "Verbatim passthrough",
   "admin.mediaProviders.mode.passthroughBody":
     "No translation: the client calls the vendor's own paths (/v1/raw/…) and both directions pass through untouched.",
+  "admin.mediaProviders.preset": "Vendor template",
+  "admin.mediaProviders.presetHint": "Saving applies the template protocol; switch to Custom protocol to tweak it.",
+  "admin.mediaProviders.presetRequired": "Pick a vendor template.",
+  "admin.mediaProviders.presetCapabilities": "Template capabilities:",
+  "admin.mediaProviders.presetLoadModels": "Load template models",
+  "admin.mediaProviders.presetEditAdvanced": "Edit as custom protocol",
+  "admin.mediaProviders.specsHint":
+    "Advanced mode: declarative specs mapping each capability's request and response. Fill from a template above and edit.",
+  "admin.mediaProviders.specsInvalidJson": "Adapter protocol JSON is invalid or not an array.",
+  "admin.mediaProviders.modelsHint":
+    "One row per model: the client-facing name on the left, the upstream name on the right; capability is derived from the current protocol.",
+  "admin.mediaProviders.modelsAdd": "Add model",
+  "admin.mediaProviders.modelsEmpty": "No models yet. Add one with the button above.",
+  "admin.mediaProviders.modelsEmptyId": "A model row has an empty client model name.",
+  "admin.mediaProviders.modelsDuplicate": "Duplicate model name: {model}",
+  "admin.mediaProviders.modelsNegativePrice": "Price per item cannot be negative.",
+  "admin.mediaProviders.modelsRemove": "Remove model",
+  "admin.mediaProviders.modelsImport": "Detect models from protocol",
+  "admin.mediaProviders.modelsImportNone": "No new models found in the protocol.",
+  "admin.mediaProviders.models.clientId": "Client model",
+  "admin.mediaProviders.models.upstreamId": "Upstream model",
+  "admin.mediaProviders.models.capability": "Capability",
+  "admin.mediaProviders.models.price": "Credits per call",
   "admin.mediaProviders.passthroughPaths": "Allowed path prefixes (optional)",
   "admin.mediaProviders.passthroughPaths.hint":
     "Empty means no limit; a non-empty list allows only those prefixes, matched by path segment.",
@@ -3528,6 +3589,15 @@ const en: Dict = {
   "admin.providers.routes.unsupported": "Not supported",
   "admin.providers.routes.passthrough": "Passed through",
   "admin.providers.routes.route": "Routed to",
+  "admin.providers.mode.preset": "Preset",
+  "admin.providers.mode.presetBody":
+    "Pick the protocols the upstream speaks; the gateway routes every client interface automatically: matching ones pass through, the rest go to the first protocol.",
+  "admin.providers.mode.custom": "Custom",
+  "admin.providers.mode.customBody":
+    "Set each client interface to unsupported / passthrough / route to a protocol, and write per-interface parameter rules.",
+  "admin.providers.mode.passthrough": "Passthrough",
+  "admin.providers.mode.passthroughBody": "Every interface goes out in its own protocol, with no translation by the gateway.",
+  "admin.providers.routes.preview": "Route preview",
   "admin.providers.routes.mode.passthrough": "Passthrough",
   "admin.providers.routes.mode.passthroughBody": "Every interface goes out in its own protocol, with no translation by the gateway.",
   "admin.providers.routes.passthroughNote":

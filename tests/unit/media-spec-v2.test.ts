@@ -19,7 +19,8 @@ const provider: MediaProvider = {
   encryptedApiKey: encryptSecret("k"),
   enabled: true,
   priority: 1,
-    mode: "advanced",
+    mode: "custom",
+    presetId: "",
     passthroughPaths: [],
   models: {
     hailuo: { upstreamId: "MiniMax-Hailuo-02", pricePerItem: 500, enabled: true },

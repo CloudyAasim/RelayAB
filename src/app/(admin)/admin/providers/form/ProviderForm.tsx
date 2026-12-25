@@ -27,9 +27,12 @@ import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { ProviderModeSwitch } from "@/app/(admin)/admin/providers/ProviderModeSwitch";
 import {
+  ProviderAnthropicBaseUrl,
+  ProviderPresetPreview,
   ProviderSurfaceRoutes,
   ProviderUpstreamDialects,
 } from "@/app/(admin)/admin/providers/ProviderSurfaceRoutes";
+import { passthroughRoutes, presetRoutes } from "@/lib/protocol/surface-routes";
 import { ProviderInterfacesList } from "@/app/(admin)/admin/providers/ProviderInterfacesList";
 import { ProviderModelsEditor } from "@/app/(admin)/admin/providers/ProviderModelsEditor";
 import type { ProviderModelRow } from "@/app/(admin)/admin/providers/model-rows";
@@ -64,7 +67,6 @@ export function ProviderForm({
   const {
     values,
     patch,
-    setFaces,
     setModelRows,
     setTextSpecs,
     setRoutes,
@@ -73,6 +75,14 @@ export function ProviderForm({
     setProtocolMode,
     specVerdict,
   } = form;
+
+  const effectiveRoutes =
+    protocolMode === "custom"
+      ? values.routes
+      : protocolMode === "preset"
+        ? presetRoutes(values.upstreamDialects.length > 0 ? values.upstreamDialects : ["chat"])
+        : passthroughRoutes();
+  const anthropicNative = effectiveRoutes["anthropic-messages"].kind === "passthrough";
 
   return (
     <>
@@ -83,34 +93,50 @@ export function ProviderForm({
       />
 
       {/*
-        Two configurations, two different halves of the same provider.
-
-        Simple: the route table — which surface answers, and how. Advanced: the
-        upstream declared on its own, plus the per-interface parameter rules.
-
-        Passthrough is not a third block here: it is a mode on the same switch
-        that shows neither half, because it translates nothing at all.
-
-        The halves are alternatives, so neither can contradict the other on
-        screen.
+        The three protocol configurations are alternatives: only one half is
+        on screen at a time, so two blocks can never contradict each other.
       */}
-      {protocolMode === "simple" && (
-        <ProviderSurfaceRoutes
-          routes={values.routes}
-          onChange={setRoutes}
-          anthropicBaseUrl={values.faces.anthropicBaseUrl}
-          onAnthropicBaseUrlChange={(next) => setFaces({ ...values.faces, anthropicBaseUrl: next })}
-        />
-      )}
-      {protocolMode === "advanced" && (
+      {protocolMode === "preset" && (
         <>
           <ProviderUpstreamDialects
             dialects={values.upstreamDialects}
             onChange={setUpstreamDialects}
             className="mb-4"
           />
-          <ProviderInterfacesList textSpecs={values.textSpecs} onTextSpecsChange={setTextSpecs} />
+          <ProviderPresetPreview
+            dialects={values.upstreamDialects}
+            className="mb-4 rounded-md border border-border px-3 py-2"
+          />
+          {anthropicNative && (
+            <div className="mb-4">
+              <ProviderAnthropicBaseUrl
+                value={values.anthropicBaseUrl}
+                onChange={(next) => patch({ anthropicBaseUrl: next })}
+              />
+            </div>
+          )}
         </>
+      )}
+      {protocolMode === "custom" && (
+        <>
+          <ProviderSurfaceRoutes
+            routes={values.routes}
+            onChange={setRoutes}
+            anthropicBaseUrl={values.anthropicBaseUrl}
+            onAnthropicBaseUrlChange={(next) => patch({ anthropicBaseUrl: next })}
+          />
+          <div className="mt-4">
+            <ProviderInterfacesList textSpecs={values.textSpecs} onTextSpecsChange={setTextSpecs} />
+          </div>
+        </>
+      )}
+      {protocolMode === "passthrough" && anthropicNative && (
+        <div className="mb-4">
+          <ProviderAnthropicBaseUrl
+            value={values.anthropicBaseUrl}
+            onChange={(next) => patch({ anthropicBaseUrl: next })}
+          />
+        </div>
       )}
 
       {aboveFields}
@@ -221,7 +247,7 @@ export function ProviderForm({
         labelHint={modelsLabelHint}
       />
 
-      {!specVerdict.ok && protocolMode !== "advanced" && (
+      {!specVerdict.ok && protocolMode === "custom" && (
         <p className="text-sm text-destructive">{specVerdict.errors[0]}</p>
       )}
     </>

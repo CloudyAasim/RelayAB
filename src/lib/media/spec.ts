@@ -406,53 +406,54 @@ export interface MediaModelConfig {
 /**
  * How a media provider is spoken to.
  *
- * There are only two behaviours in the engine, so there are only two modes:
- *
- *   - `spec`        — every call is translated by a declarative spec
- *                     (`/v1/images/*`, `/v1/videos/*`, …).
+ *   - `preset`      — a built-in vendor template supplies the specs; the
+ *                     operator only picks the template and its models.
+ *   - `custom`      — the operator writes the declarative specs (the advanced
+ *                     path, still supporting every feature of the engine).
  *   - `passthrough` — vendor paths are forwarded verbatim under
- *                     `/v1/raw/<provider>/…`. `passthroughPaths` optionally
- *                     narrows which prefixes may be called; an empty list means
- *                     "any path".
+ *                     `/v1/raw/<provider>/…`; `passthroughPaths` optionally
+ *                     narrows which prefixes may be called.
  *
- * The two are exclusive on purpose: a passthrough provider has no spec to
- * translate through, and a spec provider has not promised that an arbitrary
- * vendor path is safe to forward.
- *
- * `advanced`, `simple` and `restricted` are the pre-collapse values. They remain
- * readable and writable through the API so old clients and queued assistant
- * proposals keep working, but nothing new writes them: `advanced` and `simple`
- * are both `spec` (the engine never distinguished them — the text side's split
- * describes how a protocol is authored, which media has no analogue for), and
- * `restricted` is `passthrough` with a required allowlist.
+ * Both `preset` and `custom` serve the OpenAI-shaped media routes; only
+ * `passthrough` is reserved for `/v1/raw`.
  */
-export type MediaProviderMode = "spec" | "passthrough" | "advanced" | "simple" | "restricted";
+export type MediaProviderMode = "preset" | "custom" | "passthrough";
 
-/** Every value a stored row or an API payload may carry, canonical ones first. */
+/** Every value a stored row or an API payload may carry. */
 export const MEDIA_PROVIDER_MODES: readonly MediaProviderMode[] = [
-  "spec",
+  "preset",
+  "custom",
   "passthrough",
+];
+
+/** Values accepted on write: the current three plus pre-upgrade aliases. */
+export const MEDIA_PROVIDER_ACCEPTED_MODES: readonly string[] = [
+  ...MEDIA_PROVIDER_MODES,
+  "spec",
   "advanced",
   "simple",
   "restricted",
 ];
 
-/** The two modes the admin panel offers; the rest are legacy aliases. */
-export const MEDIA_PROVIDER_UI_MODES = ["spec", "passthrough"] as const;
-export type MediaProviderUiMode = (typeof MEDIA_PROVIDER_UI_MODES)[number];
+/** The three modes the admin panel offers. */
+export const MEDIA_PROVIDER_UI_MODES = MEDIA_PROVIDER_MODES;
+export type MediaProviderUiMode = MediaProviderMode;
 
 /**
- * Fold a stored mode onto the behaviour the engine implements.
+ * Normalise a stored mode onto the current vocabulary.
  *
- * Reads go through this instead of comparing raw strings, so a row written
- * before the collapse and a row written after behave identically.
+ * Pre-upgrade rows used `spec` / `advanced` / `simple` / `restricted`. They are
+ * folded onto the new modes so an existing database remains routable.
  */
-export function canonicalMediaProviderMode(mode: MediaProviderMode): MediaProviderUiMode {
-  return mode === "passthrough" || mode === "restricted" ? "passthrough" : "spec";
+export function normalizeMediaProviderMode(mode: unknown): MediaProviderMode {
+  if (mode === "preset" || mode === "custom" || mode === "passthrough") return mode;
+  if (mode === "restricted" || mode === "passthrough") return "passthrough";
+  if (mode === "spec" || mode === "advanced" || mode === "simple") return "custom";
+  return "custom";
 }
 
 export function isPassthroughMode(mode: MediaProviderMode): boolean {
-  return canonicalMediaProviderMode(mode) === "passthrough";
+  return normalizeMediaProviderMode(mode) === "passthrough";
 }
 
 /**
@@ -464,7 +465,25 @@ export function isPassthroughMode(mode: MediaProviderMode): boolean {
  * route that answers 400.
  */
 export function isSpecMode(mode: MediaProviderMode): boolean {
-  return canonicalMediaProviderMode(mode) === "spec";
+  return !isPassthroughMode(mode);
+}
+
+/**
+ * The capability a model is served under, read from the specs on hand.
+ *
+ * The model row itself carries no capability: the spec that names it (or the
+ * unscoped spec of the provider) is the authority. Exported so the admin model
+ * editor can show the same answer the runtime resolves.
+ */
+export function mediaCapabilityForModel(
+  specs: readonly MediaSpec[],
+  clientModel: string,
+): MediaCapability | null {
+  const spec =
+    specs.find((s) => s.models?.includes(clientModel)) ??
+    specs.find((s) => !s.models || s.models.length === 0) ??
+    specs[0];
+  return spec?.capability ?? null;
 }
 
 export interface MediaProvider {
@@ -477,6 +496,11 @@ export interface MediaProvider {
   priority: number;
   /** See {@link MediaProviderMode}. */
   mode: MediaProviderMode;
+  /**
+   * The built-in template a `preset` provider follows. Empty for custom and
+   * passthrough rows.
+   */
+  presetId: string;
   /**
    * Prefixes `/v1/raw` may forward. Empty means "any path"; a non-empty list
    * narrows it (segment-aware). Ignored entirely by `spec` providers.

@@ -69,7 +69,8 @@ async function seedChatProvider(): Promise<void> {
     baseUrl: "https://upstream.test/v1",
     apiKey: "sk-upstream",
     enabled: true,
-    upstreamFormat: "chat",
+    protocolMode: "preset",
+    upstreamDialects: ["chat"],
     modelMapping: { "client-m": "up-model" },
   });
   const user = await createUser({

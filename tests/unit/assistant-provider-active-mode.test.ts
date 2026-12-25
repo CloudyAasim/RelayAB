@@ -1,22 +1,17 @@
 /**
  * tests/unit/assistant-provider-active-mode.test.ts
  *
- * A provider can hold parameter rules that nothing executes.
+ * Per-interface parameter rules (`textSpecs`) only execute in custom mode.
+ * Preset mode routes by declared upstream dialect and passthrough forwards
+ * everything untouched, so rules stored under either would look configured and
+ * never run.
  *
- * `activeSpecFor` returns null unless `activeModeOf` resolves to "advanced".
- * The stored column may be null, in which case the mode is inferred from
- * whether rules exist — so the same visible state means two different things
- * depending on a field the panel shows as a toggle and the assistant could
- * write `textSpecs` without ever touching. AgnesCN was exactly this: rules
- * saved, mode `simple`, behaviour identical to having no rules at all.
+ * Three things have to hold:
  *
- * Three things have to hold for the fix to be real:
- *
- *  - the tool can say which set is live (`activeMode` reaches the patch);
- *  - writing rules while the engine reads `simple` is reported *before* the
- *    administrator approves, not discovered as "the config did nothing";
- *  - the diff shows the effective mode on both sides, because "- (空)"
- *    above "+ advanced" tells the reader nothing about what will change.
+ *  - the tool can switch the mode (`protocolMode` reaches the patch);
+ *  - writing rules while the resulting mode is not custom is reported *before*
+ *    the administrator approves, not discovered as "the config did nothing";
+ *  - the diff shows the mode change on both sides.
  */
 import { describe, it, expect, beforeEach } from "vitest";
 
@@ -54,14 +49,18 @@ function payload(result: ToolResult): Record<string, unknown> {
   return JSON.parse(result.content) as Record<string, unknown>;
 }
 
-async function providerWith(rules: number, mode: "simple" | "advanced" | null = null) {
+async function providerWith(
+  rules: number,
+  protocolMode: "preset" | "custom" | "passthrough" = "preset",
+) {
   return createProvider({
     name: "Agnes",
     kind: "openai",
     apiKey: "sk-upstream",
+    protocolMode,
+    upstreamDialects: protocolMode === "preset" ? ["chat"] : [],
     modelMapping: { "agnes-3": "agnes-3" },
     textSpecs: rules > 0 ? [JSON.stringify(CHAT_RULE)] : [],
-    activeMode: mode,
   });
 }
 
@@ -73,79 +72,64 @@ beforeEach(async () => {
 
 describe("switching the rule set", () => {
   it("is written into the proposal when the provider already has rules", async () => {
-    const provider = await providerWith(1, "simple");
+    const provider = await providerWith(1, "preset");
 
-    const result = await propose({ providerId: provider.id, activeMode: "advanced" });
+    const result = await propose({ providerId: provider.id, protocolMode: "custom" });
     expect(result.ok).toBe(true);
     expect(payload(result).status).not.toBe("needs_attention");
 
     const stored = await getProviderById(provider.id);
     // A proposal by definition writes nothing; approving does.
-    expect(stored?.activeMode).toBe("simple");
+    expect(stored?.protocolMode).toBe("preset");
 
     const diff = String(payload(result).diff ?? "");
-    expect(diff).toContain("参数规则读取模式");
-    expect(diff).toContain("+ advanced");
+    expect(diff).toContain("协议模式：");
+    expect(diff).toContain("- preset");
+    expect(diff).toContain("+ custom");
+    expect(diff).toContain("1 条参数规则将参与改写上游请求");
   });
 
-  it("is refused when it would change nothing", async () => {
-    // No rules, and none being added. `advanced` on an empty provider is the
-    // same "forward as sent" the engine already does under `simple`, so the
-    // diff would show a change in search of a behaviour.
-    const provider = await providerWith(0, "simple");
+  it("says the rules stop executing when leaving custom mode", async () => {
+    const provider = await providerWith(1, "custom");
 
-    const result = await propose({ providerId: provider.id, activeMode: "advanced" });
-    expect(result.ok).toBe(true);
-    const body = payload(result);
-    expect(body.status).toBe("needs_attention");
-    expect(String(body.message)).toContain("一条参数规则都没有");
-    expect(body.diff).toBeUndefined();
-  });
-
-  it("is allowed when the same proposal creates the rules it applies", async () => {
-    const provider = await providerWith(0, "simple");
-
-    const result = await propose({
-      providerId: provider.id,
-      activeMode: "advanced",
-      textSpecs: [CHAT_RULE],
-    });
-    const body = payload(result);
-    expect(body.status).not.toBe("needs_attention");
-    expect(body.diff).toBeTruthy();
+    const result = await propose({ providerId: provider.id, protocolMode: "passthrough" });
+    expect(payload(result).status).not.toBe("needs_attention");
+    const diff = String(payload(result).diff ?? "");
+    expect(diff).toContain("- custom");
+    expect(diff).toContain("+ passthrough");
+    expect(diff).toContain("将不执行");
+    expect(diff).toContain("规则仍保留");
   });
 });
 
 describe("writing rules the engine will not read", () => {
   it("is reported rather than silently saved", async () => {
-    // The AgnesCN shape: a full rule set, mode `simple`. Everything in the
-    // panel reads as configured, and no request is ever rewritten.
-    const provider = await providerWith(0, "simple");
+    const provider = await providerWith(0, "preset");
 
     const result = await propose({ providerId: provider.id, textSpecs: [CHAT_RULE] });
     const body = payload(result);
     expect(body.status).toBe("needs_attention");
-    expect(String(body.message)).toContain("simple");
+    expect(String(body.message)).toContain("preset");
     expect(String(body.message)).toContain("不会执行");
   });
 
+  it("is reported for passthrough too", async () => {
+    const provider = await providerWith(0, "passthrough");
+
+    const result = await propose({ providerId: provider.id, textSpecs: [CHAT_RULE] });
+    const body = payload(result);
+    expect(body.status).toBe("needs_attention");
+    expect(String(body.message)).toContain("passthrough");
+  });
+
   it("is not reported when the same proposal switches the mode too", async () => {
-    const provider = await providerWith(0, "simple");
+    const provider = await providerWith(0, "preset");
 
     const result = await propose({
       providerId: provider.id,
       textSpecs: [CHAT_RULE],
-      activeMode: "advanced",
+      protocolMode: "custom",
     });
-    expect(payload(result).status).not.toBe("needs_attention");
-  });
-
-  it("is not reported when the mode was never set and the rules make it advanced", async () => {
-    // `null` means "read whatever rules it has". A project that has always
-    // worked this way must not be asked to confirm a mode it never chose.
-    const provider = await providerWith(1, null);
-
-    const result = await propose({ providerId: provider.id, textSpecs: [CHAT_RULE] });
     expect(payload(result).status).not.toBe("needs_attention");
   });
 });
@@ -159,76 +143,88 @@ describe("creating a provider with the full parameter set", () => {
     confirmFindings: ["all_zero:vendor-1"],
   };
 
-  it("writes the rules, the faces and the headers in one proposal", async () => {
+  it("writes the rules, the routes and the headers in one proposal", async () => {
     const result = await proposeCreate({
       ...base,
       baseUrl: "https://api.vendor.example/v1",
-      anthropicEnabled: true,
+      protocolMode: "preset",
+      upstreamDialects: ["chat", "anthropic"],
       anthropicBaseUrl: "https://api.vendor.example/anthropic",
       headers: { "api-version": "2024-08-01-preview" },
-      textSpecs: [CHAT_RULE],
     });
     expect(result.ok).toBe(true);
     const body = payload(result);
     expect(body.status).toBe("pending");
-    // Null mode with rules present resolves to advanced, so the rules run.
     const diff = String(body.diff);
-    expect(diff).toContain("textSpecs：openai-chat");
+    expect(diff).toContain("protocolMode");
+    expect(diff).toContain("upstreamDialects");
     expect(diff).toContain("api-version: 2024-08-01-preview");
     expect(diff).toContain("anthropicBaseUrl");
+  });
+
+  it("implies custom mode when textSpecs are provided", async () => {
+    const result = await proposeCreate({ ...base, textSpecs: [CHAT_RULE] });
+    expect(result.ok).toBe(true);
+    const body = payload(result);
+    expect(body.status).toBe("pending");
+    expect(String(body.diff)).toContain("textSpecs：openai-chat");
   });
 
   it("refuses rules that the created provider would never read", async () => {
     const result = await proposeCreate({
       name: base.name,
       textSpecs: [CHAT_RULE],
-      activeMode: "simple",
+      protocolMode: "preset",
     });
     const body = payload(result);
     expect(body.status).toBe("needs_attention");
     expect(String(body.message)).toContain("不会执行");
   });
 
-  it("refuses an advanced mode with nothing to execute", async () => {
-    const result = await proposeCreate({ name: base.name, activeMode: "advanced" });
+  it("defaults an empty upstream dialect list for preset mode to chat", async () => {
+    const result = await proposeCreate({
+      name: base.name,
+      protocolMode: "preset",
+      upstreamDialects: [],
+    });
+    expect(result.ok).toBe(true);
     const body = payload(result);
-    expect(body.status).toBe("needs_attention");
-    expect(String(body.message)).toContain("没有任何参数规则");
+    expect(body.status).toBe("pending");
+    expect(String(body.diff)).toContain("upstreamDialects");
   });
 });
 
-describe("the diff shows the mode the engine actually reads", () => {
+describe("the diff shows the protocol mode change", () => {
   const base = {
     id: "p1",
     name: "Agnes",
     modelMapping: {},
     modelConfigs: {},
     textSpecs: [JSON.stringify(CHAT_RULE)],
-    activeMode: null,
+    protocolMode: "preset",
+    upstreamDialects: ["chat"],
+    surfaceRoutes: [],
   } as unknown as Provider;
 
-  it("resolves a null stored value on the before side", () => {
-    // Otherwise the administrator reads "- (空)" and has to know the inference
-    // rule from somewhere that is not on the screen.
-    const diff = renderProviderDiff({ ...base, activeMode: null }, { activeMode: "simple" }, "s");
-    expect(diff).toContain("参数规则读取模式");
-    expect(diff).toContain("- advanced");
-    expect(diff).toContain("未显式设置");
-    expect(diff).toContain("+ simple");
-    expect(diff).toContain("完全不执行");
+  it("names both sides and counts the rules", () => {
+    const diff = renderProviderDiff({ ...base }, { protocolMode: "custom" }, "s");
+    expect(diff).toContain("协议模式：");
+    expect(diff).toContain("- preset");
+    expect(diff).toContain("+ custom");
+    expect(diff).toContain("1 条参数规则将参与改写上游请求");
   });
 
   it("counts the rules the proposal creates, not the ones already stored", () => {
     const diff = renderProviderDiff(
-      { ...base, textSpecs: [], activeMode: "simple" } as unknown as Provider,
-      { activeMode: "advanced", textSpecs: [JSON.stringify(CHAT_RULE)] },
+      { ...base, textSpecs: [], protocolMode: "custom" } as unknown as Provider,
+      { protocolMode: "custom", textSpecs: [JSON.stringify(CHAT_RULE)] },
       "s",
     );
-    expect(diff).toContain("1 条规则将参与改写上游请求");
+    expect(diff).toContain("参数规则（仅自定义模式生效，按兼容接口）：");
   });
 
-  it("is absent when the patch does not touch it", () => {
-    const diff = renderProviderDiff({ ...base, activeMode: "simple" }, { enabled: false }, "s");
-    expect(diff).not.toContain("参数规则读取模式");
+  it("is absent when the patch does not touch the mode", () => {
+    const diff = renderProviderDiff({ ...base }, { enabled: false }, "s");
+    expect(diff).not.toContain("协议模式：");
   });
 });

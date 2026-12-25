@@ -33,7 +33,8 @@ async function seed(
     baseUrl: "https://upstream.test/v1",
     apiKey: "sk-upstream",
     enabled: true,
-    upstreamFormat: "responses",
+    protocolMode: "preset",
+    upstreamDialects: ["responses"],
     modelMapping: { "client-m": "upstream-m", "other-m": "upstream-other" },
     modelConfigs: {
       "client-m": {

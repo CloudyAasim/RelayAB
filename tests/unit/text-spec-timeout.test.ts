@@ -46,7 +46,7 @@ async function seed(timeoutMs?: number): Promise<{ plain: string }> {
               limits: { timeoutMs },
             }),
           ],
-          activeMode: "advanced" as const,
+          protocolMode: "custom" as const,
         }
       : {}),
   });

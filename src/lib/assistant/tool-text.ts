@@ -718,18 +718,18 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_provider_update": {
     "zh-CN":
       "提出一次聊天服务商配置变更。这不会立刻生效 —— 它生成一份 before/after 对比，" +
-      "等管理员在界面上确认后才执行。可改：API 地址、请求头、优先级、模型映射、启用开关、" +
-      "每个兼容接口的参数规则（textSpecs），以及**这家厂商怎么被调到**（upstreamFormat / " +
-      "openaiEnabled / anthropicEnabled / anthropicMode —— 它们现在是接口路由表的摘要，" +
-      "改它们等于改路由）。只能改已存在的服务商，不能新建。",
+      "等管理员在界面上确认后才执行。可改：API 地址、Anthropic 基址、请求头、优先级、模型映射、启用开关、" +
+      "协议模式（protocolMode：preset 预设 / custom 自定义 / passthrough 透传）、" +
+      "上游协议（upstreamDialects）、自定义接口路由（surfaceRoutes）和参数规则（textSpecs）。" +
+      "只有 custom 模式会执行 textSpecs。只能改已存在的服务商，不能新建。",
     en:
       "Propose a change to a chat provider's configuration. It does not take effect immediately — " +
       "it produces a before/after comparison that runs once an administrator confirms it in the " +
-      "interface. It can change: the API address, request headers, priority, the model mapping, the " +
-      "enabled switch, the parameter rules for each compatible interface (textSpecs), and " +
-      "**how this vendor is reached** (upstreamFormat / openaiEnabled / anthropicEnabled / " +
-      "anthropicMode — they are now a summary of the route table, so changing them changes the " +
-      "routing). It can only change a provider that already exists; use propose_provider_create to add a new one.",
+      "interface. It can change: the API address, Anthropic base URL, request headers, priority, " +
+      "the model mapping, the enabled switch, the protocol mode (protocolMode: preset / custom / " +
+      "passthrough), upstream dialects (upstreamDialects), custom surface routes (surfaceRoutes) " +
+      "and parameter rules (textSpecs). Only custom mode executes textSpecs. It can only change a " +
+      "provider that already exists; use propose_provider_create to add a new one.",
   },
   "propose_provider_update.providerId": {
     "zh-CN": "要修改的服务商 id",
@@ -743,17 +743,33 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     "zh-CN": "数值越小越优先被选中；并列时取第一个匹配的",
     en: "The smaller the number, the higher the priority; on a tie the first match wins",
   },
-  "propose_provider_update.activeMode": {
+  "propose_provider_update.protocolMode": {
     "zh-CN":
-      "规则读哪一套：advanced 生效，simple 完全不执行。**配了 textSpecs 却留在这里没有切换，" +
-      "等于规则一条都没跑** —— 界面上看得到，行为上不存在。" +
-      "不确定就先查 list_providers：它会告诉你这个服务商现在存的是什么、" +
-      "有几条规则、引擎实际读哪一套。",
+      "协议模式：preset（声明上游协议，自动路由所有客户端接口）、custom（自定义接口路由表和参数规则）、" +
+      "passthrough（所有接口原样透传）。只有 custom 模式会执行 textSpecs。",
     en:
-      "Which set of rules the engine reads: advanced applies them, simple does not run them at all. " +
-      "**Configuring textSpecs while leaving this at simple means not one rule ran** — visible in the " +
-      "interface, absent in behaviour. Check list_providers if you are unsure: it tells you what " +
-      "this provider stores, how many rules it has, and which set the engine actually reads.",
+      "Protocol mode: preset (declare upstream dialects and route every client surface " +
+      "automatically), custom (explicit route table and parameter rules), passthrough (forward " +
+      "every surface as it arrived). Only custom mode executes textSpecs.",
+  },
+  "propose_provider_update.upstreamDialects": {
+    "zh-CN":
+      "preset 模式下上游厂商自己会说的协议（chat / responses / anthropic / gemini，可多选）。" +
+      "匹配的客户端接口原样透传，其余接口转换到第一个声明的协议。",
+    en:
+      "In preset mode, the dialects the vendor's own API speaks (chat / responses / anthropic / " +
+      "gemini, multi-select). Matching client surfaces pass through; the rest are translated to " +
+      "the first declared dialect.",
+  },
+  "propose_provider_update.surfaceRoutes": {
+    "zh-CN":
+      "custom 模式的接口路由表：每项 { surface, kind, dialect? }，surface 是四个客户端接口之一，" +
+      "kind 是 unsupported / passthrough / route，route 时必须给 dialect。传了它通常也把 " +
+      "protocolMode 设为 custom。",
+    en:
+      "The custom-mode route table: each entry is { surface, kind, dialect? }, where surface is " +
+      "one of the four client surfaces and kind is unsupported / passthrough / route (route " +
+      "requires a dialect). Sending this normally also sets protocolMode to custom.",
   },
   "propose_provider_update.modelMapping": {
     "zh-CN":
@@ -798,17 +814,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "clears them. For example {\"api-version\": \"2024-08-01-preview\"}. Only vendors like Azure " +
       "that insist on a fixed header need this.",
   },
-  "propose_provider_update.upstreamFormat": {
-    "zh-CN":
-      "这家厂商自己的接口是哪一种协议：responses / chat / anthropic / gemini。" +
-      "每个客户端接口现在各自决定怎么走它（后台的「接口路由」），这个字段说的是厂商本身会哪一种；" +
-      "anthropic 或 gemini 表示厂商只说那种协议，其余接口由网关转换。",
-    en:
-      "Which protocol this vendor's own API speaks: responses / chat / anthropic / gemini. " +
-      "Each client interface now decides how it reaches the vendor (the route table in the panel); " +
-      "this field says what the vendor itself speaks. anthropic or gemini means it speaks only that, " +
-      "and the gateway translates for the others.",
-  },
+
   "propose_provider_update.confirmFindings": {
     "zh-CN":
       'free-model 闸门的确认清单，逐条模型写「code:模型名」，例如 all_zero:agnes-3.0-flash。' +
@@ -1297,11 +1303,18 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_media_provider_update.mode": {
     "zh-CN":
-      "接入模式，不传则不改：spec（适配协议，客户端按 OpenAI 形状调用，由 spec 翻译给服务商）、" +
-      "passthrough（原样透传，不翻译，走 /v1/raw/…）。",
+      "接入模式，不传则不改：preset（使用内置模板，specs 由模板决定）、custom（自定义 specs）、" +
+      "passthrough（原样透传，走 /v1/raw/…）。",
     en:
-      "The access mode; omitted means no change: spec (the client speaks the OpenAI shape and the " +
-      "spec translates it to the vendor), passthrough (no translation, served under /v1/raw/…).",
+      "The access mode; omitted means no change: preset (built-in template supplies the specs), " +
+      "custom (operator-written specs), passthrough (no translation, served under /v1/raw/…).",
+  },
+  "propose_media_provider_update.presetId": {
+    "zh-CN":
+      "preset 模式下选用的内置模板 id；可用 get_media_spec_reference(what=\"templates\") 查询。",
+    en:
+      "The built-in template id used in preset mode; list them with " +
+      "get_media_spec_reference(what=\"templates\").",
   },
   "propose_media_provider_update.passthroughPaths": {
     "zh-CN":
@@ -1358,13 +1371,30 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     "zh-CN": "上游 base URL，例如 https://api.minimaxi.com/v1",
     en: "The upstream base URL, for example https://api.minimaxi.com/v1",
   },
-  "propose_provider_create.upstreamFormat": {
+  "propose_provider_create.protocolMode": {
     "zh-CN":
-      "上游接口风格，默认 responses。anthropic 或 gemini 表示上游只说那种协议，" +
-      "OpenAI 侧由网关转换。",
+      "协议模式：preset（声明上游协议并自动路由所有接口）、custom（自定义路由表和参数规则）、" +
+      "passthrough（全部原样透传）；不传时，给了 textSpecs 或 surfaceRoutes 按 custom，否则 preset。",
     en:
-      "The upstream's interface style, default responses. anthropic or gemini means the upstream " +
-      "only speaks that protocol and the gateway translates on the OpenAI side.",
+      "Protocol mode: preset (declare upstream dialects and route every surface automatically), " +
+      "custom (explicit route table and parameter rules), passthrough (forward everything as it " +
+      "arrived). When omitted, textSpecs or surfaceRoutes imply custom; otherwise preset.",
+  },
+  "propose_provider_create.upstreamDialects": {
+    "zh-CN":
+      "preset 模式下上游会说的协议（chat / responses / anthropic / gemini，可多选）；" +
+      "不传默认 [\"chat\"]。",
+    en:
+      "In preset mode, the dialects the upstream speaks (chat / responses / anthropic / gemini, " +
+      "multi-select); defaults to [\"chat\"].",
+  },
+  "propose_provider_create.surfaceRoutes": {
+    "zh-CN":
+      "custom 模式的接口路由表：每项 { surface, kind, dialect? }，surface 是四个客户端接口之一，" +
+      "kind 是 unsupported / passthrough / route。",
+    en:
+      "The custom-mode route table: each entry is { surface, kind, dialect? }, where surface is " +
+      "one of the four client surfaces and kind is unsupported / passthrough / route.",
   },
   "propose_provider_create.priority": {
     "zh-CN": "数值越小越优先",
@@ -1373,29 +1403,6 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_provider_create.modelMapping": {
     "zh-CN": "客户端模型名 → 上游模型名。新建时这张表就是全部，所以传完整的一份。",
     en: "Client model name → upstream model name. On creation this table is the whole thing, so send it complete.",
-  },
-  "propose_provider_create.openaiEnabled": {
-    "zh-CN":
-      "OpenAI 那一侧（Chat / Responses / Gemini 三个接口）。厂商说 chat/responses 时是直连；" +
-      "厂商说 anthropic/gemini 时表示由网关转换来服务。",
-    en:
-      "The OpenAI side (the Chat, Responses and Gemini interfaces). When the upstream speaks " +
-      "chat/responses this is a direct connection; when it speaks anthropic/gemini it means the " +
-      "gateway translates to serve it.",
-  },
-  "propose_provider_create.anthropicEnabled": {
-    "zh-CN": "Anthropic 那一侧，厂商说 /v1/messages 时开",
-    en: "The Anthropic side; turn it on when the upstream speaks /v1/messages",
-  },
-  "propose_provider_create.anthropicMode": {
-    "zh-CN":
-      "Anthropic 那一侧怎么服务：native = 厂商自己的 /v1/messages；translated = 厂商不说 Anthropic，" +
-      "由网关转换。只说 OpenAI 兼容协议的厂商要用 translated，Anthropic 客户端才调得动它。",
-    en:
-      "How the Anthropic side is served: native = the vendor's own /v1/messages; " +
-      "translated = the vendor does not speak Anthropic and the gateway translates. A vendor that " +
-      "only speaks an OpenAI-compatible protocol needs translated, or Anthropic clients cannot " +
-      "reach it.",
   },
   "propose_provider_create.anthropicBaseUrl": {
     "zh-CN": "Anthropic 面的 base URL。留空会根据 baseUrl 推导；上游两套形状不同域时才填。",
@@ -1408,25 +1415,11 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_provider_create.textSpecs": {
     "zh-CN":
       "每个兼容接口的参数规则，建库时一并写入。只有厂商和 OpenAI 兼容接口确实不同时才需要。" +
-      "新建时留空 activeMode 会按「有规则就用」推断，规则会生效；" +
-      "只有显式传 simple 才会让规则不执行。",
+      "参数规则只在 custom 模式下执行；提供 textSpecs 时未指定 protocolMode 会自动使用 custom。",
     en:
       "The parameter rules for each compatible interface, written into the row on creation. Only " +
-      "needed when the vendor really does differ from the OpenAI-compatible interface.\n" +
-      "Leaving activeMode empty on creation infers \"use them if there are any\" and the rules take " +
-      "effect; only an explicit simple stops them running.",
-  },
-  "propose_provider_create.activeMode": {
-    "zh-CN":
-      "规则读哪一套：advanced 执行 textSpecs，simple 完全不执行。" +
-      "新建时一般不用传 —— 留空会按有没有规则推断。" +
-      "只有在明确要求「先存规则、暂不启用」时才传 simple。" +
-      "没有规则时传 advanced 没有意义，会被拒绝。",
-    en:
-      "Which set of rules the engine reads: advanced runs textSpecs, simple does not run them at " +
-      "all. You rarely need to send this on creation — leaving it empty infers from whether there " +
-      "are rules. Send simple only when the point is explicitly \"store the rules but do not enable " +
-      "them yet\". Sending advanced when there are no rules is meaningless and is refused.",
+      "needed when the vendor really does differ from the OpenAI-compatible interface. Rules are " +
+      "executed only in custom mode; providing textSpecs without protocolMode implies custom.",
   },
   "propose_provider_create.confirmFindings": {
     "zh-CN":
@@ -1440,11 +1433,18 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   },
   "propose_media_provider_create.mode": {
     "zh-CN":
-      "接入模式：spec（适配协议，客户端按 OpenAI 形状调用，由 spec 翻译给服务商）、" +
-      "passthrough（原样透传，不翻译，走 /v1/raw/…）；不传按 spec。",
+      "接入模式：preset（使用内置模板，specs 由模板决定）、custom（自定义 specs）、" +
+      "passthrough（原样透传，走 /v1/raw/…）；不传按 custom。",
     en:
-      "The access mode: spec (the client speaks the OpenAI shape and the spec translates it to the " +
-      "vendor), passthrough (no translation, served under /v1/raw/…); defaults to spec.",
+      "The access mode: preset (built-in template supplies the specs), custom (operator-written " +
+      "specs), passthrough (no translation, served under /v1/raw/…); defaults to custom.",
+  },
+  "propose_media_provider_create.presetId": {
+    "zh-CN":
+      "preset 模式下选用的内置模板 id；可用 get_media_spec_reference(what=\"templates\") 查询。",
+    en:
+      "The built-in template id used in preset mode; list them with " +
+      "get_media_spec_reference(what=\"templates\").",
   },
   "propose_media_provider_create.passthroughPaths": {
     "zh-CN":
@@ -1848,9 +1848,21 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
     "zh-CN": "没有要改的字段。",
     en: "There is no field to change.",
   },
-  upstreamFormatInvalid: {
-    "zh-CN": 'upstreamFormat 只能是 "chat"、"responses"、"anthropic" 或 "gemini"。',
-    en: 'upstreamFormat can only be "chat", "responses", "anthropic" or "gemini".',
+  upstreamDialectsInvalid: {
+    "zh-CN": "upstreamDialects 只能是 chat / responses / anthropic / gemini 之一或它们的数组。",
+    en: "upstreamDialects must be chat, responses, anthropic or gemini (or an array of them).",
+  },
+  upstreamDialectsRequired: {
+    "zh-CN": "preset 模式至少要声明一个上游协议（例如 chat）。",
+    en: "preset mode needs at least one upstream dialect (for example chat).",
+  },
+  surfaceRoutesInvalid: {
+    "zh-CN": "surfaceRoutes 不合法：{reason}",
+    en: "Invalid surfaceRoutes: {reason}",
+  },
+  mediaPresetInvalid: {
+    "zh-CN": "preset 模式需要有效的内置模板 id，可选：{presets}",
+    en: "preset mode needs a valid built-in template id; available: {presets}",
   },
   headersNotObject: {
     "zh-CN":

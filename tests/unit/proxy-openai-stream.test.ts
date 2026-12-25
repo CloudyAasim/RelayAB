@@ -50,7 +50,8 @@ async function setupProvider(upstreamFormat: "responses" | "chat" | "anthropic")
     baseUrl: "https://api.minimax.cn/v1",
     apiKey: "sk-upstream",
     modelMapping: { "MiniMax-M3": "MiniMax-M3" },
-    upstreamFormat,
+    protocolMode: "preset",
+    upstreamDialects: [upstreamFormat],
   });
 }
 

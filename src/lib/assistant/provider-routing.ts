@@ -3,35 +3,24 @@
  *
  * A provider's routing, in the shape both the assistant and the administrator
  * read it.
- *
- * The route table is four rows of "not served / as it arrived / rewritten into
- * X" — one row per client interface. The columns that came before the table
- * are its summary, and a summary is a poor thing to read a routing from: the
- * assistant could change one of them and never learn which interface it moved.
- *
- * So both sides read the table itself.
  */
 import { SURFACES } from "@/lib/protocol/text-specs";
 import {
+  normalizeProtocolMode,
+  passthroughRoutes,
+  presetRoutes,
   resolveRoutes,
   routesOf,
+  type Dialect,
+  type ProtocolMode,
   type SurfaceRoutes,
 } from "@/lib/protocol/surface-routes";
 import type { Provider } from "@/lib/db/types";
 
 /** One client interface, and what happens to a request that arrives there. */
 export interface DescribedRoute {
-  /** The client endpoint this row answers. */
   endpoint: string;
-  /**
-   * What the provider does with it.
-   *
-   * `unsupported` — it does not answer it. `passthrough` — it answers it as
-   * the request arrived. `route` — the gateway rewrites the request into
-   * `dialect` and the answer back.
-   */
   answer: "unsupported" | "passthrough" | "route";
-  /** The dialect the request is rewritten into, when it is rewritten. */
   dialect: string | null;
 }
 
@@ -49,45 +38,37 @@ export function describeRoutes(routes: SurfaceRoutes): DescribedRoute[] {
   });
 }
 
-/**
- * The routing a patch would leave behind.
- *
- * The same resolution the write boundary does, so the approval screen shows
- * the routing the change actually produces — not the column it happened to
- * touch. Null when the patch says nothing about the routing.
- */
+/** The routing a patch would leave behind. */
 export function routesAfterPatch(
   provider: Provider,
   patch: Record<string, unknown>,
 ): SurfaceRoutes | null {
-  const legacyPatched =
-    patch.upstreamFormat !== undefined ||
-    patch.openaiEnabled !== undefined ||
-    patch.anthropicEnabled !== undefined ||
-    patch.anthropicMode !== undefined;
   if (
     patch.surfaceRoutes === undefined &&
     patch.protocolMode === undefined &&
-    patch.upstreamDialects === undefined &&
-    !legacyPatched
+    patch.upstreamDialects === undefined
   ) {
     return null;
   }
-  return resolveRoutes({
-    routes: patch.surfaceRoutes as string[] | undefined,
-    protocolMode: patch.protocolMode as string | undefined,
-    upstreamDialects: patch.upstreamDialects as string[] | undefined,
-    legacy: legacyPatched
-      ? {
-          upstreamFormat: (patch.upstreamFormat as string) ?? provider.upstreamFormat,
-          openaiEnabled: (patch.openaiEnabled as boolean) ?? provider.openaiEnabled,
-          anthropicEnabled: (patch.anthropicEnabled as boolean) ?? provider.anthropicEnabled,
-          anthropicMode:
-            (patch.anthropicMode as "native" | "translated") ?? provider.anthropicMode,
-          kind: provider.kind,
-        }
-      : null,
-  });
+  const mode = normalizeProtocolMode(patch.protocolMode ?? provider.protocolMode, {
+    hasRoutes: (provider.surfaceRoutes ?? []).length > 0,
+    upstreamDialects: provider.upstreamDialects,
+  }) as ProtocolMode;
+  if (mode === "passthrough") return passthroughRoutes();
+  if (mode === "preset") {
+    const dialects = (
+      (patch.upstreamDialects as Dialect[] | undefined) ?? provider.upstreamDialects ?? []
+    ).filter((d): d is Dialect =>
+      d === "chat" || d === "responses" || d === "anthropic" || d === "gemini",
+    );
+    return presetRoutes(dialects.length > 0 ? dialects : ["chat"]);
+  }
+  return (
+    resolveRoutes({
+      protocolMode: "custom",
+      routes: (patch.surfaceRoutes as string[] | undefined) ?? provider.surfaceRoutes,
+    }) ?? routesOf(provider)
+  );
 }
 
 /** The row's current routing. */

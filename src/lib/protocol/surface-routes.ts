@@ -58,8 +58,44 @@ export type SurfaceRoute =
   | { kind: "passthrough" }
   | { kind: "route"; dialect: Dialect };
 
-/** The three ways a provider can be configured. */
-export type ProtocolMode = "simple" | "advanced" | "passthrough";
+/**
+ * The three ways a provider's protocol is configured.
+ *
+ *   - `preset`      — declare the upstream dialects the vendor speaks; every
+ *                     client surface is routed automatically (native where the
+ *                     vendor speaks that dialect, translated to the first
+ *                     declared dialect otherwise).
+ *   - `custom`      — write the per-surface route table yourself, and optionally
+ *                     per-interface parameter rules (`textSpecs`).
+ *   - `passthrough` — every client surface is forwarded in its own vocabulary.
+ */
+export type ProtocolMode = "preset" | "custom" | "passthrough";
+
+export const PROTOCOL_MODES: readonly ProtocolMode[] = ["preset", "custom", "passthrough"];
+
+/**
+ * Normalise a stored mode onto the new vocabulary.
+ *
+ * The old `simple` / `advanced` values are folded onto `custom` / `preset` so a
+ * row written before the protocol upgrade still opens and routes sensibly. New
+ * writes only ever store one of the three values above.
+ */
+export function normalizeProtocolMode(
+  mode: unknown,
+  opts: { hasRoutes?: boolean; upstreamDialects?: readonly string[] | null } = {},
+): ProtocolMode {
+  if (mode === "preset" || mode === "custom" || mode === "passthrough") return mode;
+  if (mode === "advanced") {
+    return (opts.upstreamDialects?.length ?? 0) > 0 ? "preset" : "custom";
+  }
+  if (mode === "simple") return "custom";
+  // Null / absent: an old row with a route table is custom; one with only
+  // upstream dialects is preset; otherwise custom (the route table fallback
+  // produces the OpenAI-compatible default).
+  if (opts.hasRoutes) return "custom";
+  if ((opts.upstreamDialects?.length ?? 0) > 0) return "preset";
+  return "custom";
+}
 
 /**
  * The dialect a surface speaks when it is not translated.
@@ -248,7 +284,7 @@ export function parseRoutes(raws: readonly string[] | null | undefined): Surface
   return found ? out : null;
 }
 
-function isDialect(value: unknown): value is Dialect {
+export function isDialect(value: unknown): value is Dialect {
   return value === "chat" || value === "responses" || value === "anthropic" || value === "gemini";
 }
 
@@ -320,14 +356,26 @@ export function resolveRoutes(input: {
   routes?: readonly string[] | null;
   /** The mode the writer gave. Undefined means the writer said nothing about it. */
   protocolMode?: string | null;
-  /** The dialects the writer gave (advanced mode reads them). */
+  /** The dialects the writer gave (preset mode reads them). */
   upstreamDialects?: readonly string[] | null;
-  /** The columns the writer gave. Null means the writer said nothing about them. */
+  /** Legacy columns; only used to keep a pre-upgrade row routable. */
   legacy?: LegacyRouteShape | null;
 }): SurfaceRoutes | null {
   if (input.protocolMode === "passthrough") return passthroughRoutes();
+  if (input.protocolMode === "preset") {
+    const dialects = (input.upstreamDialects ?? []).filter(isDialect);
+    return presetRoutes(dialects.length > 0 ? dialects : ["chat"]);
+  }
+  if (input.protocolMode === "custom") {
+    const stored = parseRoutes(input.routes ?? null);
+    return stored ?? presetRoutes(["chat"]);
+  }
   if (input.protocolMode === "advanced") {
-    return advancedRoutes((input.upstreamDialects ?? []).filter(isDialect));
+    const dialects = (input.upstreamDialects ?? []).filter(isDialect);
+    return dialects.length > 0 ? presetRoutes(dialects) : parseRoutes(input.routes ?? null);
+  }
+  if (input.protocolMode === "simple") {
+    return parseRoutes(input.routes ?? null) ?? presetRoutes(["chat"]);
   }
   if (input.routes !== undefined && input.routes !== null) {
     const stored = parseRoutes(input.routes);
@@ -415,7 +463,7 @@ export function passthroughRoutes(): SurfaceRoutes {
  * of "只要支持这四种协议的其中一种就可以正常连接": one declaration, and every
  * surface finds a way through.
  */
-export function advancedRoutes(dialects: readonly Dialect[]): SurfaceRoutes {
+export function presetRoutes(dialects: readonly Dialect[]): SurfaceRoutes {
   const out = emptyRoutes();
   if (dialects.length === 0) return out;
   for (const surface of ROUTE_SURFACES) {
@@ -428,6 +476,9 @@ export function advancedRoutes(dialects: readonly Dialect[]): SurfaceRoutes {
   }
   return out;
 }
+
+/** Old name kept as an alias for callers that predate the preset/custom split. */
+export const advancedRoutes = presetRoutes;
 
 /**
  * The routes a provider means, whichever way it says so.
@@ -455,13 +506,15 @@ export function routesOf(provider: {
   kind?: string | null;
 }): SurfaceRoutes {
   const stored = parseRoutes(provider.surfaceRoutes);
+  const dialects = (provider.upstreamDialects ?? []).filter(isDialect);
+  const mode = normalizeProtocolMode(provider.protocolMode, {
+    hasRoutes: stored !== null,
+    upstreamDialects: dialects,
+  });
+  if (mode === "passthrough") return passthroughRoutes();
+  if (mode === "preset") return presetRoutes(dialects.length > 0 ? dialects : ["chat"]);
   if (stored) return stored;
-  if (provider.protocolMode === "passthrough") return passthroughRoutes();
-  if (provider.protocolMode === "advanced") {
-    const dialects = (provider.upstreamDialects ?? []).filter(isDialect);
-    return advancedRoutes(dialects);
-  }
-  return routesFor(provider, null);
+  return presetRoutes(["chat"]);
 }
 
 /**

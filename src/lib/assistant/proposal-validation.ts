@@ -89,38 +89,12 @@ export const ProviderArgsSchema = z
      * edits these same two fields by hand.
      */
     headers: z.record(z.string(), z.string()).optional(),
-    /**
-     * Which protocol the vendor's own API speaks.
-     *
-     * `gemini` belongs here because the tool offers it: the create tool's
-     * parameter list has always carried all four, and the update tool's own
-     * check accepts it — but this schema refused it, so a proposal to make a
-     * Gemini vendor was refused *after* the administrator approved it, which
-     * is the one moment an approval cannot be refunded.
-     */
-    upstreamFormat: z.enum(["responses", "chat", "anthropic", "gemini"]).optional(),
-    /**
-     * Which of the two rule sets the engine reads.
-     *
-     * Added because the tool could write `textSpecs` but had no way to say they
-     * should apply — so a provider could end up holding rules that nothing
-     * executed. `activeSpecFor` returns null unless this is `"advanced"`, which
-     * makes the omission consequential rather than cosmetic: the administrator
-     * sees rules saved in the panel and no behaviour change anywhere.
-     *
-     * Optional rather than required, because leaving it alone keeps a row's
-     * current meaning — including `null`, which means "apply whatever rules it
-     * has", the behaviour every provider had before this field existed.
-     */
-    activeMode: z.enum(["simple", "advanced"]).optional(),
-    openaiEnabled: z.boolean().optional(),
-    anthropicEnabled: z.boolean().optional(),
-    /**
-     * How the Anthropic face is served: the vendor's own `/v1/messages`, or
-     * the gateway's translation of the request into the protocol the vendor
-     * does speak.
-     */
-    anthropicMode: z.enum(["native", "translated"]).optional(),
+    protocolMode: z.enum(["preset", "custom", "passthrough"]).optional(),
+    upstreamDialects: z
+      .array(z.enum(["chat", "responses", "anthropic", "gemini"]))
+      .max(4)
+      .optional(),
+    surfaceRoutes: z.array(z.string().max(20_000)).max(8).optional(),
     enabled: z.boolean().optional(),
     priority: z.number().int().optional(),
     modelMapping: z.record(z.string(), z.string()).optional(),
@@ -248,7 +222,8 @@ export const MediaArgsSchema = z
      * propose: a row could be created or edited by the panel with a mode, and
      * an assistant-built one was stuck on whatever default the route applied.
      */
-    mode: z.enum(["spec", "passthrough", "advanced", "simple", "restricted"]).optional(),
+    mode: z.enum(["preset", "custom", "passthrough"]).optional(),
+    presetId: z.string().max(80).optional(),
     passthroughPaths: z.array(z.string().min(1).max(200)).max(50).optional(),
   })
   .strict();
@@ -259,12 +234,14 @@ export const ProviderCreateSchema = z
     name: z.string().min(1).max(120),
     kind: z.enum(["openai", "anthropic"]).default("openai"),
     baseUrl: z.string().max(500).nullable().optional(),
-    upstreamFormat: z.enum(["responses", "chat", "anthropic", "gemini"]).optional(),
+    protocolMode: z.enum(["preset", "custom", "passthrough"]).optional(),
+    upstreamDialects: z
+      .array(z.enum(["chat", "responses", "anthropic", "gemini"]))
+      .max(4)
+      .optional(),
+    surfaceRoutes: z.array(z.string().max(20_000)).max(8).optional(),
     priority: z.number().int().optional(),
     enabled: z.boolean().optional(),
-    openaiEnabled: z.boolean().optional(),
-    anthropicEnabled: z.boolean().optional(),
-    anthropicMode: z.enum(["native", "translated"]).optional(),
     anthropicBaseUrl: z.string().max(500).nullable().optional(),
     /**
      * The same two fields the update schema carries, for the same reason.
@@ -275,13 +252,11 @@ export const ProviderCreateSchema = z
      * once by hand in the panel. That is not "configure the provider", it is
      * "create a placeholder".
      *
-     * `activeMode` is accepted together with `textSpecs` so one proposal can do
-     * the whole thing; a create that writes rules and leaves the mode inferred
-     * would be the AgnesCN shape on day one.
+     * `protocolMode` is accepted together with `textSpecs` so one proposal can
+     * do the whole thing; providing rules without a mode implies custom.
      */
     headers: z.record(z.string(), z.string()).optional(),
     textSpecs: z.array(z.string().max(200_000)).nullable().optional(),
-    activeMode: z.enum(["simple", "advanced"]).optional(),
     modelMapping: z.record(z.string(), z.string()).optional(),
     modelConfigs: z.record(z.string(), ModelConfigPatchSchema).optional(),
   })
@@ -295,7 +270,8 @@ export const MediaProviderCreateSchema = z
     priority: z.number().int().optional(),
     models: z.record(z.string(), z.unknown()),
     specs: z.array(z.record(z.string(), z.unknown())).default([]),
-    mode: z.enum(["spec", "passthrough", "advanced", "simple", "restricted"]).optional(),
+    mode: z.enum(["preset", "custom", "passthrough"]).optional(),
+    presetId: z.string().max(80).optional(),
     passthroughPaths: z.array(z.string().min(1).max(200)).max(50).optional(),
   })
   .strict();

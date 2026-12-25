@@ -7,7 +7,6 @@ import { LegacyModal as Modal } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { wireErrorMessage } from "@/lib/i18n/api-errors";
 import { RefreshCw, Pencil, Trash2, Zap } from "lucide-react";
-import type { UpstreamFormat } from "@/lib/db/types";
 import { mergeFetchedModels } from "./model-rows";
 import { ModelPickerModal, type PickedEntry } from "./ModelPickerModal";
 import { toPickedEntries } from "./model-entries";
@@ -31,12 +30,11 @@ interface Provider {
   priority: number;
   /** Read back into the headers box; editable here now that both forms carry it. */
   headers?: Record<string, string> | null;
-  upstreamFormat?: UpstreamFormat;
-  openaiEnabled?: boolean;
-  anthropicEnabled?: boolean;
   anthropicBaseUrl?: string | null;
-  /** One protocol document per compatibility interface. Decides which mode opens. */
   textSpecs?: string[];
+  protocolMode?: string | null;
+  upstreamDialects?: string[];
+  surfaceRoutes?: string[];
 }
 
 type TestResult =
@@ -186,7 +184,7 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
   const [fetchedEntries, setFetchedEntries] = useState<PickedEntry[]>([]);
   const [pickerOpen, setPickerOpen] = useState(false);
   const form = useProviderForm(() => formValuesFromProvider(provider));
-  const { load, specVerdict, setMode, buildPayload, values } = form;
+  const { load, specVerdict, buildPayload, values } = form;
 
   /**
    * Re-read the row when the modal opens, or when the row itself changes.
@@ -241,9 +239,8 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
     e.preventDefault();
     // The fields are sent whichever mode is open: a protocol governs the
     // parameters on the way, it does not decide which endpoint is called.
-    if (!specVerdict.ok) {
+    if (values.protocolMode === "custom" && !specVerdict.ok) {
       setError(specVerdict.errors[0]);
-      setMode("advanced");
       return;
     }
     setLoading(true);
@@ -255,9 +252,8 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           buildPayload({
-            // Blank means "keep the stored key"; `[]` clears the protocols.
+            // Blank means "keep the stored key".
             apiKey: values.apiKey || undefined,
-            textSpecs: values.textSpecs,
           }),
         ),
       });

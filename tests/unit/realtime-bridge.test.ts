@@ -35,7 +35,8 @@ async function setup(opts: { enabled?: boolean; models?: string[] } = {}) {
     baseUrl: "https://api.example.test/v1",
     apiKey: "sk-upstream",
     modelMapping: mapping,
-    upstreamFormat: "responses",
+    protocolMode: "preset",
+    upstreamDialects: ["responses"],
   });
   if (opts.enabled !== false) {
     await updateSettings({ realtimeEnabled: true });

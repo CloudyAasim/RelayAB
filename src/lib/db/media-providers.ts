@@ -44,7 +44,20 @@ import {
   toDbBool,
   withTransaction,
 } from "./sqlite";
-import { MEDIA_PROVIDER_MODES, canonicalMediaProviderMode, isPassthroughMode, isSpecMode, parseMediaSpec, validateMediaSpecs, type MediaCapability, type MediaProvider, type MediaProviderMode, type MediaSpec, type PublicMediaProvider } from "../media/spec";
+import {
+  MEDIA_PROVIDER_ACCEPTED_MODES,
+  MEDIA_PROVIDER_MODES,
+  isPassthroughMode,
+  normalizeMediaProviderMode,
+  parseMediaSpec,
+  validateMediaSpecs,
+  type MediaCapability,
+  type MediaProvider,
+  type MediaProviderMode,
+  type MediaSpec,
+  type PublicMediaProvider,
+} from "../media/spec";
+import { MEDIA_TEMPLATES } from "../media/seeds";
 import { compareText } from "../utils";
 
 export interface CreateMediaProviderInput {
@@ -53,9 +66,11 @@ export interface CreateMediaProviderInput {
   apiKey: string;
   enabled?: boolean;
   priority?: number;
-  /** Defaults to `spec`. Legacy `advanced` / `simple` / `restricted` are still accepted. */
+  /** Defaults to `custom`. */
   mode?: MediaProviderMode;
-  /** Path prefixes `passthrough` may forward; empty = no limit, ignored by `spec`. */
+  /** Built-in template id when `mode` is `preset`. */
+  presetId?: string;
+  /** Path prefixes `passthrough` may forward; empty = no limit. */
   passthroughPaths?: string[];
   models?: MediaProvider["models"];
   specs?: unknown[];
@@ -68,60 +83,60 @@ export interface UpdateMediaProviderInput {
   enabled?: boolean;
   priority?: number;
   mode?: MediaProviderMode;
+  presetId?: string;
   passthroughPaths?: string[];
   models?: MediaProvider["models"];
   specs?: unknown[];
 }
 
 /**
- * Validate and normalize the mode + path allowlist.
+ * Validate and normalize the mode, preset and path allowlist.
  *
- * Legacy `advanced` / `simple` are stored as `spec`, and `restricted` as
- * `passthrough` — new rows therefore only ever hold the two canonical values,
- * while old rows keep their old value and are read through
- * `canonicalMediaProviderMode()`.
- *
- * `restricted` without paths is a provider that forwards nothing — an operator
- * would set it and watch every call 403, so it is rejected at write time. Plain
- * `passthrough` with no paths is the opposite and is allowed: it means "any
- * path". A prefix must be a path (`/v1/videos`), not a glob or a full URL:
- * matching is segment-aware and anything else would silently never match.
+ *   - `preset`      — needs a known built-in template id; specs come from it.
+ *   - `custom`      — specs are written by the operator; paths are ignored.
+ *   - `passthrough` — vendor paths are forwarded; paths narrow the allowlist.
  */
 export function normalizeProviderMode(
   mode: MediaProviderMode | undefined,
   paths: string[] | undefined,
-): { mode: MediaProviderMode; passthroughPaths: string[] } {
-  const resolved = mode ?? "spec";
-  if (!MEDIA_PROVIDER_MODES.includes(resolved)) {
+  presetId?: string,
+): { mode: MediaProviderMode; presetId: string; passthroughPaths: string[] } {
+  const raw = mode ?? "custom";
+  // Legacy spellings stay readable, but a typo must never silently land on
+  // `custom` and quietly disable the passthrough the operator just set up.
+  if (!MEDIA_PROVIDER_ACCEPTED_MODES.includes(raw as string)) {
     throw new MediaProviderValidationError([
       `mode must be one of: ${MEDIA_PROVIDER_MODES.join(", ")}`,
     ]);
   }
+  const resolved = normalizeMediaProviderMode(raw);
   const cleaned = (paths ?? [])
     .map((value) => value.trim())
     .filter((value) => value.length > 0);
 
-  if (resolved === "restricted" && cleaned.length === 0) {
-    throw new MediaProviderValidationError([
-      "restricted mode needs at least one path prefix (for example /v1/videos)",
-    ]);
+  if (resolved === "passthrough") {
+    for (const prefix of cleaned) {
+      if (!prefix.startsWith("/")) {
+        throw new MediaProviderValidationError([`path prefix "${prefix}" must start with /`]);
+      }
+      if (prefix.includes("..") || prefix.includes("\\") || prefix.includes("?") || prefix.includes("#")) {
+        throw new MediaProviderValidationError([`path prefix "${prefix}" is not a plain path`]);
+      }
+    }
+    return { mode: "passthrough", presetId: "", passthroughPaths: [...new Set(cleaned)] };
   }
 
-  for (const prefix of cleaned) {
-    if (!prefix.startsWith("/")) {
-      throw new MediaProviderValidationError([`path prefix "${prefix}" must start with /`]);
+  if (resolved === "preset") {
+    const id = (presetId ?? "").trim();
+    if (!id || !MEDIA_TEMPLATES[id]) {
+      throw new MediaProviderValidationError([
+        `presetId must be one of: ${Object.keys(MEDIA_TEMPLATES).join(", ")}`,
+      ]);
     }
-    if (prefix.includes("..") || prefix.includes("\\") || prefix.includes("?") || prefix.includes("#")) {
-      throw new MediaProviderValidationError([`path prefix "${prefix}" is not a plain path`]);
-    }
+    return { mode: "preset", presetId: id, passthroughPaths: [] };
   }
 
-  return {
-    mode: canonicalMediaProviderMode(resolved),
-    // A spec provider translates, so a path list would be silently dead config;
-    // a passthrough provider keeps it either as the allowlist or as "no limit".
-    passthroughPaths: isSpecMode(resolved) ? [] : [...new Set(cleaned)],
-  };
+  return { mode: "custom", presetId: "", passthroughPaths: [] };
 }
 
 export class MediaProviderValidationError extends Error {
@@ -159,7 +174,13 @@ export async function createMediaProvider(
   input: CreateMediaProviderInput,
 ): Promise<MediaProvider> {
   const now = new Date().toISOString();
-  const { mode, passthroughPaths } = normalizeProviderMode(input.mode, input.passthroughPaths);
+  const normalized = normalizeProviderMode(input.mode, input.passthroughPaths, input.presetId);
+  const specs =
+    normalized.mode === "preset"
+      ? MEDIA_TEMPLATES[normalized.presetId].specs
+      : normalized.mode === "custom"
+        ? parseSpecs(input.specs ?? [])
+        : [];
   const provider: MediaProvider = {
     id: generateId(),
     name: input.name,
@@ -167,33 +188,28 @@ export async function createMediaProvider(
     encryptedApiKey: encryptSecret(input.apiKey),
     enabled: input.enabled ?? true,
     priority: input.priority ?? 1,
-    mode,
-    passthroughPaths,
+    mode: normalized.mode,
+    presetId: normalized.presetId,
+    passthroughPaths: normalized.passthroughPaths,
     models: input.models ?? {},
-    specs: parseSpecs(input.specs ?? []),
+    specs,
     createdAt: now,
     updatedAt: now,
   };
 
-  // One statement, where the Redis version needed a MULTI wrapping an HSET and
-  // an SADD. There is no secondary index left to keep in step, so a partially
-  // applied create is no longer representable.
   run(
     `INSERT INTO media_providers
-       (id, name, base_url, encrypted_api_key, enabled, priority, mode, passthrough_paths, models, specs, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+       (id, name, base_url, encrypted_api_key, enabled, priority, mode, preset_id, passthrough_paths, models, specs, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       provider.id,
       provider.name,
-      // `node:sqlite` refuses to bind `undefined`, and a media provider is
-      // normally created with only a key pasted in — the base URL and specs
-      // are filled in afterwards. Empty string is this column's "not
-      // configured yet", matching the `baseUrl: string` field on the entity.
       provider.baseUrl ?? "",
       provider.encryptedApiKey,
       toDbBool(provider.enabled),
       provider.priority,
       provider.mode,
+      provider.presetId,
       JSON.stringify(provider.passthroughPaths),
       JSON.stringify(provider.models),
       JSON.stringify(provider.specs),
@@ -208,11 +224,6 @@ export async function updateMediaProvider(
   id: string,
   patch: UpdateMediaProviderInput,
 ): Promise<MediaProvider | null> {
-  // The read-decide-write is transactional so a concurrent edit cannot land
-  // between the merge and the UPDATE and be silently overwritten by stale
-  // values from `existing`. The grant prune rides in the same transaction as
-  // the `models` column it depends on: a crash in between would leave accounts
-  // holding media models this provider no longer serves.
   return withTransaction(async () => {
     const existing = await getMediaProviderById(id);
     if (!existing) return null;
@@ -220,7 +231,16 @@ export async function updateMediaProvider(
     const normalized = normalizeProviderMode(
       patch.mode ?? existing.mode,
       patch.passthroughPaths ?? existing.passthroughPaths,
+      patch.presetId ?? existing.presetId,
     );
+    const specs =
+      normalized.mode === "preset"
+        ? MEDIA_TEMPLATES[normalized.presetId].specs
+        : normalized.mode === "custom"
+          ? patch.specs === undefined
+            ? existing.specs
+            : parseSpecs(patch.specs)
+          : [];
     const merged: MediaProvider = {
       ...existing,
       name: patch.name ?? existing.name,
@@ -229,20 +249,17 @@ export async function updateMediaProvider(
       enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
       priority: patch.priority ?? existing.priority,
       mode: normalized.mode,
+      presetId: normalized.presetId,
       passthroughPaths: normalized.passthroughPaths,
       models: patch.models ?? existing.models,
-      specs: patch.specs === undefined ? existing.specs : parseSpecs(patch.specs),
+      specs,
       updatedAt: new Date().toISOString(),
     };
 
-    // Full-row UPDATE rather than Redis's partial HSET: every mutable column is
-    // derived from `merged`, so the two write paths cannot disagree about which
-    // fields are writable. It is one statement, so a reader never observes a
-    // half-updated provider.
     run(
       `UPDATE media_providers SET
          name = ?, base_url = ?, encrypted_api_key = ?, enabled = ?,
-         priority = ?, mode = ?, passthrough_paths = ?,
+         priority = ?, mode = ?, preset_id = ?, passthrough_paths = ?,
          models = ?, specs = ?, updated_at = ?
        WHERE id = ?`,
       [
@@ -252,6 +269,7 @@ export async function updateMediaProvider(
         toDbBool(merged.enabled),
         merged.priority,
         merged.mode,
+        merged.presetId,
         JSON.stringify(merged.passthroughPaths),
         JSON.stringify(merged.models),
         JSON.stringify(merged.specs),
@@ -260,13 +278,7 @@ export async function updateMediaProvider(
       ],
     );
 
-    // A model dropped from `models` is gone from the catalogue, so grants that
-    // still name it would render under the "other models" bucket with no way to
-    // untick them — the exact orphan state the prune exists to remove. It runs
-    // on every edit because the prune is a fixed point and also repairs grants
-    // orphaned by any other path.
     pruneUnknownModels(getDb());
-
     return merged;
   });
 }

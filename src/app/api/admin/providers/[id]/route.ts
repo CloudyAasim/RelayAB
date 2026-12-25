@@ -20,11 +20,7 @@ export const PatchSchema = z.object({
   enabled: z.boolean().optional(),
   priority: z.number().int().optional(),
   headers: z.record(z.string(), z.string()).optional(),
-  upstreamFormat: z.enum(["responses", "chat", "anthropic", "gemini"]).optional(),
-  openaiEnabled: z.boolean().optional(),
-  anthropicEnabled: z.boolean().optional(),
   anthropicBaseUrl: z.string().nullable().optional(),
-  anthropicMode: z.enum(["native", "translated"]).optional(),
   /**
    * The wire protocols, one JSON document per compatibility interface.
    *
@@ -45,15 +41,6 @@ export const PatchSchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, message });
       }
     }),
-  /**
-   * Which configuration is live. Absent leaves the stored choice alone; `null`
-   * hands the row back to following its rules if it has any.
-   *
-   * This schema is `.strict()`, so the field has to be declared here — an
-   * editor that starts sending it is otherwise rejected wholesale, and the
-   * failure reads as "the whole save was refused" rather than "one new field".
-   */
-  activeMode: z.enum(["simple", "advanced"]).nullable().optional(),
   /**
    * How each client surface reaches this provider — the canonical answer.
    *
@@ -76,8 +63,8 @@ export const PatchSchema = z.object({
    * Which configuration is in effect. Absent leaves the stored choice alone;
    * `null` hands the row back to the columns that came before it.
    */
-  protocolMode: z.enum(["simple", "advanced", "passthrough"]).nullable().optional(),
-  /** The dialects the vendor's own API speaks. Advanced mode reads it. */
+  protocolMode: z.enum(["preset", "custom", "passthrough"]).optional(),
+  /** The dialects the vendor's own API speaks. Preset mode reads it. */
   upstreamDialects: z
     .array(z.enum(["chat", "responses", "anthropic", "gemini"]))
     .max(4)

@@ -177,9 +177,13 @@ vendor speaks Anthropic itself (`native`), the gateway speaks for it
 Endpoints: `/v1/images/{generations,edits}`, `/v1/videos/generations`,
 `/v1/audio/{speech,transcriptions,music}`, `/v1/audio/voices`.
 
-**Adding a media vendor is a JSON edit in the admin panel** — the media adapter
-protocol is a declarative spec (auth, path, request/response mapping, error
-rules, async polling) that a general engine executes. The full protocol is in
+**Adding a media vendor is normally just a table edit in the admin panel** —
+models (client model name, upstream model name, credits per call, enabled) are
+edited row by row, and their capability is derived from the active protocol.
+There are three modes: `preset` picks a built-in vendor template, `custom` is
+where the declarative spec JSON lives (auth, path, request/response mapping,
+error rules, async polling), and `passthrough` forwards vendor paths verbatim
+under `/v1/raw`. The full protocol is in
 [docs/模型适配协议/README.md](docs/模型适配协议/README.md), with an offline judge
 (`pnpm spec-check`, also available as a single HTML file you can hand to
 somebody else).
@@ -341,9 +345,10 @@ passed through / routed to a dialect.
 |---|---|
 | **kind** | Protocol family (determined by the template). `anthropic` = this provider speaks the Anthropic Messages protocol |
 | **API base URL** (`baseUrl`) | The upstream root URL; endpoint paths are appended after it |
-| **Configuration mode** (`protocolMode`) | `simple` = the route table decides; `advanced` = the upstream's declared dialects decide; `passthrough` = every surface goes out in its own vocabulary |
-| **Interface routing** (`surfaceRoutes`) | One row per client surface: `openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate` |
-| **Upstream interfaces** (`upstreamDialects`) | Used by advanced mode: which dialects the vendor's own API speaks |
+| **Configuration mode** (`protocolMode`) | `preset` = declare the upstream dialects and every client surface is routed automatically (matching ones pass through, the rest are translated to the first dialect); `custom` = write the route table and parameter rules yourself; `passthrough` = every surface goes out in its own vocabulary |
+| **Interface routing** (`surfaceRoutes`) | Custom mode only: one row per client surface: `openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate` |
+| **Upstream interfaces** (`upstreamDialects`) | Preset mode: which dialects the vendor's own API speaks |
+| **Parameter rules** (`textSpecs`) | Executed in custom mode only: rewrite request parameters per interface |
 
 `baseUrl` must be paired with the endpoint — this is the most common
 configuration mistake:

@@ -32,9 +32,9 @@ const provider = {
   enabled: true,
   priority: 0,
   headers: {},
-  upstreamFormat: "responses",
-  openaiEnabled: true,
-  anthropicEnabled: true,
+  protocolMode: "preset",
+  upstreamDialects: ["chat", "anthropic"],
+  surfaceRoutes: [],
   anthropicBaseUrl: "https://api.minimaxi.com/anthropic",
   createdAt: "2026-01-01T00:00:00.000Z",
   updatedAt: "2026-01-01T00:00:00.000Z",
@@ -42,15 +42,15 @@ const provider = {
 
 describe("renderProviderDiff", () => {
   it("shows only the fields the patch actually names", () => {
-    const diff = renderProviderDiff(provider, { anthropicEnabled: false }, "关掉 Anthropic 面");
+    const diff = renderProviderDiff(provider, { protocolMode: "custom" }, "切到自定义模式");
 
-    expect(diff).toContain("anthropicEnabled");
-    expect(diff).toContain("- true");
-    expect(diff).toContain("+ false");
+    expect(diff).toContain("protocolMode");
+    expect(diff).toContain("- preset");
+    expect(diff).toContain("+ custom");
 
     // None of these are in the patch, so none may appear at all.
     expect(diff).not.toContain("baseUrl");
-    expect(diff).not.toContain("openaiEnabled");
+    expect(diff).not.toContain("upstreamDialects");
     expect(diff).not.toContain("priority");
     expect(diff).not.toContain("(未设置)");
   });

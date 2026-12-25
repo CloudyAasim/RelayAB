@@ -78,7 +78,8 @@ describe("two approvals of the same provider, at the same time", () => {
       name: "Concurrent Co",
       kind: "openai",
       baseUrl: "https://api.example/v1",
-      upstreamFormat: "chat",
+      protocolMode: "preset",
+      upstreamDialects: ["chat"],
       apiKey: "sk-test",
       modelMapping: { "m1": "up-1", "m2": "up-2" },
       modelConfigs: {

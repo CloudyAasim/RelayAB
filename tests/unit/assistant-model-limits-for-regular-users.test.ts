@@ -111,7 +111,7 @@ beforeEach(async () => {
     name: "Seedance",
     baseUrl: "https://api.seedance.test",
     apiKey: "sk-media-seed",
-    mode: "spec",
+    mode: "custom",
     models: {
       "seedance-1-lite": { upstreamId: "seedance-1-lite", pricePerItem: 1, enabled: true },
       "seedance-1-pro": { upstreamId: "seedance-1-pro", pricePerItem: 2, enabled: true },

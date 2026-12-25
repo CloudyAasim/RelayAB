@@ -337,10 +337,10 @@ describe("local plan forwarding", () => {
       baseUrl: "https://claude.test",
       apiKey: "sk-ant-test",
       modelMapping: { "shared-model": "claude-upstream" },
-      // OpenAI surface enabled too: a Chat client reaches this Anthropic
-      // vendor by translation.
-      openaiEnabled: true,
-      anthropicEnabled: true,
+      // Preset mode with Anthropic declared: a Chat client reaches this
+      // Anthropic vendor by translation.
+      protocolMode: "preset",
+      upstreamDialects: ["anthropic"],
       priority: 5,
     });
     const plan = await createPlan({

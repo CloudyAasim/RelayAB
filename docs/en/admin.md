@@ -126,9 +126,10 @@ This means:
    - **Base URL** - the upstream API root address
    - **API key** - the upstream API key (stored encrypted)
    - **Priority** - the lower the number, the higher the priority
-   - **Configuration mode** - `simple` (Simple; the route table decides) / `advanced` (Advanced; the upstream's declared dialects decide) / `passthrough` (Passthrough; every surface goes out in its own vocabulary)
-   - **Interface routing** - in Simple mode, one row per client surface: not supported / passed through / routed to a dialect (`chat` / `responses` / `anthropic` / `gemini`)
-   - **Upstream interfaces** - in Advanced mode, declare which dialects this vendor's own API speaks
+   - **Configuration mode** - `preset` (declare the upstream dialects; every client surface is routed automatically) / `custom` (write the route table and parameter rules yourself) / `passthrough` (every surface goes out in its own vocabulary)
+   - **Interface routing** - in Custom mode, one row per client surface: not supported / passed through / routed to a dialect (`chat` / `responses` / `anthropic` / `gemini`)
+   - **Upstream interfaces** - in Preset mode, declare which dialects this vendor's own API speaks
+   - **Parameter rules** - in Custom mode, rewrite request parameters per interface; other modes ignore them
    - **Model Mapping** - client model name → upstream model name; an identity mapping is recommended
 
 ### 4.2 Test a Provider

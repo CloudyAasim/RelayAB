@@ -116,9 +116,8 @@ async function seed(dialect: "chat" | "anthropic" | "gemini"): Promise<{
         : "https://upstream.test/v1",
     apiKey: "sk-upstream",
     enabled: true,
-    upstreamFormat: dialect,
-    openaiEnabled: true,
-    anthropicEnabled: dialect === "anthropic",
+    protocolMode: "preset",
+    upstreamDialects: [dialect],
     modelMapping: { "client-m": "up-model" },
   });
   return { plain: created.plainKey, keyId: created.key.id };

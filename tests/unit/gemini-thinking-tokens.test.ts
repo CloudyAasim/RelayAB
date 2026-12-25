@@ -77,7 +77,8 @@ async function setupTranslatedProvider(): Promise<void> {
     kind: "openai",
     apiKey: "sk-upstream-gemini",
     priority: 1,
-    upstreamFormat: "gemini",
+    protocolMode: "preset",
+    upstreamDialects: ["gemini"],
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     modelConfigs: {
       [MODEL]: {
@@ -98,7 +99,8 @@ async function setupDirectProvider(): Promise<void> {
     kind: "openai",
     apiKey: "sk-upstream-gemini",
     priority: 1,
-    upstreamFormat: "gemini",
+    protocolMode: "preset",
+    upstreamDialects: ["gemini"],
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     modelConfigs: {
       [MODEL]: {

@@ -105,39 +105,45 @@ export function specForSurface(
 }
 
 /**
- * Which of a provider's two configurations is live.
+ * Whether this provider's per-interface parameter rules are in effect.
  *
- * A row holds both: the faces that decide what answers, and the per-interface
- * rules that decide what happens to the parameters. They are two ways of
- * describing the same vendor, and the operator picks which one is in effect —
- * so the other one is kept, not thrown away, and nothing is lost by switching.
- *
- * A row written before the field existed has no opinion, so it keeps the
- * behaviour it always had: rules apply when it has any. Defaulting the other
- * way would silently stop them applying to every existing provider on upgrade.
+ * Only custom mode applies `textSpecs`. Preset mode is routing-only (one or more
+ * upstream dialects, every surface derived); passthrough forwards everything
+ * untouched. A pre-upgrade row with no stored mode keeps applying its rules if
+ * it has any, which is what it did before the modes were redesigned.
  */
-export function activeModeOf(provider: {
-  activeMode?: string | null;
+export function textSpecsActive(provider: {
+  protocolMode?: string | null;
+  upstreamDialects?: readonly string[] | null;
+  surfaceRoutes?: readonly string[] | null;
   textSpecs?: readonly string[] | null;
-}): "simple" | "advanced" {
-  if (provider.activeMode === "simple" || provider.activeMode === "advanced") {
-    return provider.activeMode;
-  }
-  return provider.textSpecs?.length ? "advanced" : "simple";
+}): boolean {
+  const mode = provider.protocolMode;
+  if (mode === "custom" || mode === "simple") return true;
+  if (mode === "advanced") return !(provider.upstreamDialects?.length ?? 0);
+  if (mode === "preset" || mode === "passthrough") return false;
+  return Boolean(provider.textSpecs?.length);
+}
+
+/**
+ * Legacy view of the same question: `advanced` means the rules are live.
+ * Kept so older callers can keep asking in their own vocabulary.
+ */
+export function activeModeOf(provider: Parameters<typeof textSpecsActive>[0]): "simple" | "advanced" {
+  return textSpecsActive(provider) ? "advanced" : "simple";
 }
 
 /**
  * The rule that governs this surface *if that configuration is the live one*.
  *
  * Every proxy path goes through this rather than `specForSurface`, so "inactive"
- * is a fact the engine holds rather than a thing the interface says. Three
- * call sites exist and none of them should have to remember.
+ * is a fact the engine holds rather than a thing the interface says.
  */
 export function activeSpecFor(
-  provider: Parameters<typeof activeModeOf>[0],
+  provider: Parameters<typeof textSpecsActive>[0],
   protocol: string,
 ): TextSpec | null {
-  if (activeModeOf(provider) !== "advanced") return null;
+  if (!textSpecsActive(provider)) return null;
   return specForSurface(readTextSpecs(provider), protocol);
 }
 

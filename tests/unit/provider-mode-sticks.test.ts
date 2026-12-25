@@ -57,10 +57,10 @@ describe("the chosen mode survives a render the operator did not ask for", () =>
     //
     // `reset` used to call `setMode("simple")` explicitly. The mode is one of
     // the values now, so that call is `emptyFormValues()` carrying
-    // `activeMode: "simple"` through the one `setValues` — asserted below, so
+    // `protocolMode: "preset"` through the one `setValues` — asserted below, so
     // that a future edit cannot quietly drop the reset along with the call.
     expect(HOOK).toMatch(
-      /export function emptyFormValues\(\)[\s\S]{0,700}activeMode: "simple",/,
+      /export function emptyFormValues\(\)[\s\S]{0,700}protocolMode: "preset",/,
     );
     expect(HOOK).toMatch(
       /const reset = useCallback\(\(next: ProviderFormValues = emptyFormValues\(\)\) => \{[\s\S]{0,200}setValues\(next\)/,
@@ -69,9 +69,9 @@ describe("the chosen mode survives a render the operator did not ask for", () =>
     // The row must not set it by deriving one, and there is no longer a second
     // derivation helper to call.
     expect(HOOK).not.toMatch(/setMode\((modeForProvider|activeModeOf)\(/);
-    expect(HOOK).not.toMatch(/activeMode:\s*provider\.textSpecs\?\.length/);
-    expect(HOOK).toMatch(/activeMode: activeModeOf\(provider\),/);
+    expect(HOOK).not.toMatch(/activeMode:/);
+    expect(HOOK).toMatch(/protocolMode = normalizeProtocolMode\(provider\.protocolMode,/);
     // And the switch writes it directly rather than asking the row again.
-    expect(SWITCH).toMatch(/onChange=\{\(e\) => onChange\(e\.target\.value as Mode\)\}/);
+    expect(SWITCH).toMatch(/onChange=\{\(e\) => onChange\(e\.target\.value as ProtocolMode\)\}/);
   });
 });

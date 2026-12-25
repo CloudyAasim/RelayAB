@@ -177,12 +177,12 @@ describe("a stored table is the answer", () => {
     ).toBe(true);
   });
 
-  it("and a table that says nothing usable leaves the row as it was", () => {
+  it("and a table that says nothing usable falls back to the OpenAI-compatible default", () => {
     const routes = routesOf({
       ...legacy({ upstreamFormat: "chat" }),
       surfaceRoutes: ["{not json", JSON.stringify({ surface: "nowhere", kind: "route" })],
     });
-    expect(targets(routes)).toEqual(["chat", "chat", null, "chat"]);
+    expect(targets(routes)).toEqual(["chat", "chat", "chat", "chat"]);
   });
 
   it("and a row that says one surface is answered says only that one", () => {
@@ -194,7 +194,7 @@ describe("a stored table is the answer", () => {
   });
 });
 
-describe("the two modes that replace the old half-and-half", () => {
+describe("the three protocol modes", () => {
   it("passthrough answers every surface in its own vocabulary", () => {
     const routes = routesOf({ protocolMode: "passthrough" });
     expect(targets(routes)).toEqual(["chat", "responses", "anthropic", "gemini"]);
@@ -202,34 +202,67 @@ describe("the two modes that replace the old half-and-half", () => {
     expect(dialectsOf(routes).sort()).toEqual(["anthropic", "chat", "gemini", "responses"]);
   });
 
-  it("advanced derives the routes from the upstream's own declaration", () => {
+  it("preset derives the routes from the upstream's own declaration", () => {
     // A vendor that speaks chat and responses: each of those surfaces is
     // served natively, and the two it does not speak are routed to the first
     // dialect it does.
     const routes = routesOf({
-      protocolMode: "advanced",
+      protocolMode: "preset",
       upstreamDialects: ["chat", "responses"],
     });
     expect(targets(routes)).toEqual(["chat", "responses", "chat", "chat"]);
   });
 
   it("and one dialect is enough for the vendor to be reachable", () => {
-    const routes = routesOf({ protocolMode: "advanced", upstreamDialects: ["gemini"] });
+    const routes = routesOf({ protocolMode: "preset", upstreamDialects: ["gemini"] });
     expect(targets(routes)).toEqual(["gemini", "gemini", "gemini", "gemini"]);
     expect(dialectsOf(routes)).toEqual(["gemini"]);
   });
 
-  it("and the advanced routes are the ones the declaration implies", () => {
-    expect(targets(advancedRoutes(["anthropic"]))).toEqual([
-      "anthropic",
-      "anthropic",
-      "anthropic",
-      "anthropic",
+  it("preset with no dialect falls back to chat, so every surface still answers", () => {
+    expect(targets(routesOf({ protocolMode: "preset", upstreamDialects: [] }))).toEqual([
+      "chat",
+      "chat",
+      "chat",
+      "chat",
     ]);
-    // No dialect at all: the vendor speaks nothing the gateway can reach, so
-    // nothing is answered — which is a fact about the declaration, not a
-    // default.
+    // The raw builder still reports "nothing answered" for an empty declaration;
+    // routesOf is what adds the safe default.
     expect(targets(advancedRoutes([]))).toEqual([null, null, null, null]);
+  });
+
+  it("custom uses the stored route table and ignores upstreamDialects", () => {
+    const routes = routesOf({
+      protocolMode: "custom",
+      upstreamDialects: ["gemini"],
+      surfaceRoutes: serializeRoutes({
+        "openai-chat": { kind: "unsupported" },
+        "openai-responses": { kind: "passthrough" },
+        "anthropic-messages": { kind: "route", dialect: "responses" },
+        "gemini-generate": { kind: "unsupported" },
+      }),
+    });
+    expect(targets(routes)).toEqual([null, "responses", "responses", null]);
+  });
+
+  it("folds the retired simple / advanced modes onto the new three", () => {
+    // A row written before the upgrade still opens and routes sensibly.
+    expect(
+      targets(routesOf({ protocolMode: "advanced", upstreamDialects: ["gemini"] })),
+    ).toEqual(["gemini", "gemini", "gemini", "gemini"]);
+    expect(
+      targets(
+        routesOf({
+          protocolMode: "simple",
+          surfaceRoutes: serializeRoutes({
+            "openai-chat": { kind: "passthrough" },
+            "openai-responses": { kind: "unsupported" },
+            "anthropic-messages": { kind: "unsupported" },
+            "gemini-generate": { kind: "unsupported" },
+          }),
+        }),
+      ),
+    ).toEqual(["chat", null, null, null]);
   });
 });
 

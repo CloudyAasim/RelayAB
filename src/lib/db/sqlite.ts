@@ -42,11 +42,12 @@ import {
   type UserGroup,
   type UsageLog,
 } from "./types";
-import type { MediaProvider } from "../media/spec";
+import { normalizeMediaProviderMode, type MediaProvider } from "../media/spec";
 import { localPlanTypeOf, normalizeHost, type Plan, type PlanPoolEntry, type PlanUpstream } from "../plans/types";
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import {
   derivedFaceFlags,
+  normalizeProtocolMode,
   parseRoutes,
   resolveRoutes,
   routesFor,
@@ -161,7 +162,8 @@ CREATE TABLE IF NOT EXISTS media_providers (
   enabled           INTEGER NOT NULL,
   priority          INTEGER NOT NULL DEFAULT 0,
   -- 'spec' | 'passthrough' (legacy 'advanced' | 'simple' | 'restricted' still readable)
-  mode              TEXT NOT NULL DEFAULT 'spec',
+  mode              TEXT NOT NULL DEFAULT 'custom',
+  preset_id         TEXT NOT NULL DEFAULT '',
   passthrough_paths TEXT NOT NULL DEFAULT '[]',
   models            TEXT NOT NULL DEFAULT '{}',
   specs             TEXT NOT NULL DEFAULT '[]',
@@ -976,6 +978,36 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
       `);
     },
   },
+  {
+    /**
+     * v11 — protocol modes are rebuilt around preset / custom / passthrough.
+     *
+     * The old text vocabulary (`simple` / `advanced`) is folded onto the new
+     * one, and the media vocabulary (`spec` / `advanced` / `simple` /
+     * `restricted`) onto `custom` / `passthrough`. New rows only ever write the
+     * new values; this migration keeps existing rows routable without asking
+     * the operator to re-enter them.
+     */
+    version: 11,
+    apply: (conn) => {
+      conn.exec(`
+        UPDATE providers SET protocol_mode = 'custom'
+         WHERE protocol_mode = 'simple';
+        UPDATE providers SET protocol_mode = 'preset'
+         WHERE protocol_mode = 'advanced' AND COALESCE(upstream_dialects, '[]') NOT IN ('', '[]');
+        UPDATE providers SET protocol_mode = 'custom'
+         WHERE protocol_mode = 'advanced';
+        UPDATE providers SET protocol_mode = 'custom'
+         WHERE protocol_mode IS NULL;
+      `);
+      conn.exec(`
+        UPDATE media_providers SET mode = 'custom'
+         WHERE mode IN ('spec', 'advanced', 'simple');
+        UPDATE media_providers SET mode = 'passthrough'
+         WHERE mode = 'restricted';
+      `);
+    },
+  },
 ];
 
 function applyDataMigrations(conn: Database): void {
@@ -1042,6 +1074,10 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // Optional OpenAI Realtime WebSocket address for transparent passthrough.
   // NULL means the gateway serves /v1/realtime with its text / audio pipeline.
   { table: "providers", column: "realtime_url", type: "TEXT" },
+  // The built-in media template a `preset` provider follows. Empty for custom
+  // and passthrough rows; the template's specs are stored on save so an
+  // operator's edits are not overwritten by a later template change.
+  { table: "media_providers", column: "preset_id", type: "TEXT NOT NULL DEFAULT ''" },
   // The user's preferred Realtime model. NULL follows the deployment default
   // configured in the admin settings.
   { table: "users", column: "realtime_model", type: "TEXT" },
@@ -1477,6 +1513,14 @@ export function rowToApiKey(row: Record<string, unknown>): ApiKey {
 }
 
 export function rowToProvider(row: Record<string, unknown>): Provider {
+  const surfaceRoutes = parseJson<string[]>(String(row.surface_routes ?? "[]"), []);
+  const upstreamDialects = parseJson<string[]>(String(row.upstream_dialects ?? "[]"), []);
+  const textSpecs = (() => {
+    const list = parseJson<string[]>(String(row.text_specs ?? "[]"), []);
+    if (list.length) return list;
+    const legacy = row.text_spec;
+    return typeof legacy === "string" && legacy ? [legacy] : [];
+  })();
   return ProviderSchema.parse({
     id: row.id,
     name: row.name,
@@ -1488,46 +1532,18 @@ export function rowToProvider(row: Record<string, unknown>): Provider {
     enabled: fromDbBool(row.enabled),
     priority: row.priority,
     headers: parseJson<Record<string, string>>(String(row.headers ?? "{}"), {}),
-    upstreamFormat: row.upstream_format,
-    openaiEnabled: fromDbBool(row.openai_enabled),
-    anthropicEnabled: fromDbBool(row.anthropic_enabled),
     anthropicBaseUrl: row.anthropic_base_url ?? null,
-    // A row written before this column existed is served natively, which is
-    // what it was doing before the column existed.
-    anthropicMode:
-      row.anthropic_mode === "translated" ? "translated" : ("native" as const),
     realtimeUrl:
       typeof row.realtime_url === "string" && row.realtime_url.trim()
         ? row.realtime_url.trim()
         : null,
-    // The route table: one entry per client surface. Null on a row written
-    // before it existed, and the columns that came before it are read instead —
-    // so a provider's traffic does not change because a column was added.
-    surfaceRoutes: parseJson<string[]>(String(row.surface_routes ?? "[]"), []),
-    // Which configuration is in effect. Null means "this row predates the
-    // choice", which is not the same statement as `simple` and must not be
-    // back-filled to it.
-    protocolMode:
-      row.protocol_mode === "advanced" || row.protocol_mode === "passthrough"
-        ? row.protocol_mode
-        : null,
-    // The dialects the vendor's own API speaks.
-    upstreamDialects: parseJson<string[]>(String(row.upstream_dialects ?? "[]"), []),
-    // A row written before the list existed holds one document. Folded into a
-    // one-entry list here, at the boundary, so nothing downstream needs to know
-    // the old shape ever existed — and `ADD COLUMN` cannot drop the column, so
-    // it stays readable either way.
-    textSpecs: (() => {
-      const list = parseJson<string[]>(String(row.text_specs ?? "[]"), []);
-      if (list.length) return list;
-      const legacy = row.text_spec;
-      return typeof legacy === "string" && legacy ? [legacy] : [];
-    })(),
-    // NULL here is "this row was written before the choice existed", and it is
-    // left NULL rather than back-filled: `activeModeOf` gives those rows the
-    // behaviour they always had, and writing "simple" here would read as an
-    // explicit choice nobody made.
-    activeMode: row.active_mode === "simple" || row.active_mode === "advanced" ? row.active_mode : null,
+    surfaceRoutes,
+    protocolMode: normalizeProtocolMode(row.protocol_mode, {
+      hasRoutes: surfaceRoutes.length > 0,
+      upstreamDialects,
+    }),
+    upstreamDialects,
+    textSpecs,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
@@ -1574,9 +1590,8 @@ export function rowToMediaProvider(row: Record<string, unknown>): MediaProvider 
     encryptedApiKey: String(row.encrypted_api_key),
     enabled: fromDbBool(row.enabled),
     priority: Number(row.priority ?? 0),
-    // Rows written before the mode column existed were specs, which is now
-    // spelled `spec`. Legacy aliases are read through canonicalMediaProviderMode().
-    mode: (typeof row.mode === "string" && row.mode ? row.mode : "spec") as MediaProvider["mode"],
+    mode: normalizeMediaProviderMode(row.mode),
+    presetId: typeof row.preset_id === "string" ? row.preset_id : "",
     passthroughPaths: Array.isArray(parseJson(String(row.passthrough_paths ?? "[]"), []))
       ? (parseJson(String(row.passthrough_paths ?? "[]"), []) as string[])
       : [],

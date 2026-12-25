@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/Input";
 import { SURFACES } from "@/lib/protocol/text-specs";
 import {
   ownDialectOf,
+  presetRoutes,
   type Dialect,
   type SurfaceId,
   type SurfaceRoute,
@@ -133,13 +134,10 @@ export function ProviderSurfaceRoutes({
                 from the API address above it.
               */}
               {surface.id === "anthropic-messages" && route.kind === "passthrough" && (
-                <div className="mt-2 pl-1">
-                  <Input
-                    label={t("admin.providers.routes.anthropicBaseUrl")}
-                    labelHint={t("admin.providers.routes.anthropicBaseUrlHint")}
+                <div className="pl-1">
+                  <ProviderAnthropicBaseUrl
                     value={anthropicBaseUrl ?? ""}
-                    onChange={(e) => onAnthropicBaseUrlChange(e.target.value)}
-                    placeholder="https://api.agnes-ai.cn"
+                    onChange={onAnthropicBaseUrlChange}
                   />
                 </div>
               )}
@@ -218,6 +216,83 @@ export function ProviderUpstreamDialects({
           {t("admin.providers.routes.upstream.none")}
         </p>
       )}
+    </div>
+  );
+}
+
+/** The Anthropic base URL, shared by preset and custom modes. */
+export function ProviderAnthropicBaseUrl({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const t = useT();
+  return (
+    <div className="mt-2">
+      <Input
+        label={t("admin.providers.routes.anthropicBaseUrl")}
+        labelHint={t("admin.providers.routes.anthropicBaseUrlHint")}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="https://api.agnes-ai.cn"
+      />
+    </div>
+  );
+}
+
+/**
+ * What preset mode will do with each client surface, before saving.
+ *
+ * Preset mode hides the route table, but the operator still deserves to see
+ * the consequence of picking dialects: which interfaces are answered natively
+ * and which are translated.
+ */
+export function ProviderPresetPreview({
+  dialects,
+  className,
+}: {
+  dialects: readonly Dialect[];
+  className?: string;
+}) {
+  const t = useT();
+  const routes = presetRoutes(dialects);
+  const dialectLabel = (dialect: Dialect): string =>
+    t(
+      dialect === "chat"
+        ? "admin.providers.format.chat"
+        : dialect === "responses"
+          ? "admin.providers.format.responses"
+          : dialect === "anthropic"
+            ? "admin.providers.format.anthropic"
+            : "admin.providers.format.gemini",
+    );
+
+  return (
+    <div className={className}>
+      <p className="mb-2 text-xs font-medium text-muted-foreground">
+        {t("admin.providers.routes.preview")}
+      </p>
+      <div className="space-y-1.5">
+        {SURFACES.map((surface) => {
+          const route = routes[surface.id];
+          const text =
+            route.kind === "unsupported"
+              ? t("admin.providers.routes.unsupported")
+              : route.kind === "passthrough"
+                ? `${t("admin.providers.routes.passthrough")}（${dialectLabel(ownDialectOf(surface.id))}）`
+                : `${t("admin.providers.routes.route")} ${dialectLabel(route.dialect)}`;
+          return (
+            <div key={surface.id} className="flex items-center gap-2 text-xs">
+              <code className="min-w-0 flex-1 truncate font-mono text-muted-foreground">
+                {surface.clientPath}
+              </code>
+              <span className="shrink-0 text-foreground">{text}</span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

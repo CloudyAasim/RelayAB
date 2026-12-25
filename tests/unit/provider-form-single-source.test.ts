@@ -14,11 +14,6 @@
  *  - the create path once dropped `textSpecs` from its body, so a protocol
  *    configured in the UI was never written.
  *
- * None of those is an interesting defect on its own. They share a cause — two
- * definitions of one thing, and nothing comparing them — so the fix is that
- * there is now one definition, and these tests are the comparison that was
- * missing.
- *
  * The payload builder is a pure function precisely so it can be compared: call
  * it the way create calls it and the way edit calls it, and the two must agree
  * on every field except the three that are genuinely different.
@@ -28,14 +23,15 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   buildProviderPayload,
-  facesFromProvider,
   headersToText,
   parseHeaders,
   routesFromProvider,
+  upstreamDialectsFromProvider,
   type ProviderFormValues,
   type ProviderRecord,
 } from "@/lib/admin/provider-payload";
 import { newModelRow } from "@/app/(admin)/admin/providers/model-rows";
+import { presetRoutes, serializeRoutes } from "@/lib/protocol/surface-routes";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf-8");
@@ -59,32 +55,24 @@ const values: ProviderFormValues = {
   priority: "2",
   enabled: true,
   headers: "api-version: 2024-08-01-preview",
-  faces: {
-    openaiEnabled: true,
-    upstreamFormat: "responses",
-    anthropicEnabled: true,
-    anthropicBaseUrl: "https://api.minimaxi.com/anthropic",
-    anthropicMode: "native",
-  },
+  anthropicBaseUrl: "https://api.minimaxi.com/anthropic",
   modelRows: [newModelRow({ clientId: "abab", upstreamId: "abab-6" })],
   textSpecs: ['{"protocol":"openai-chat"}'],
-  activeMode: "advanced",
+  protocolMode: "custom",
+  upstreamDialects: ["chat", "anthropic"],
   routes: {
     "openai-chat": { kind: "passthrough" },
     "openai-responses": { kind: "route", dialect: "chat" },
     "anthropic-messages": { kind: "passthrough" },
     "gemini-generate": { kind: "unsupported" },
   },
-  protocolMode: "advanced",
-  upstreamDialects: ["chat", "anthropic"],
   realtimeUrl: "wss://api.example.test/v1/realtime",
 };
 
 /** How the two call sites actually invoke the builder. */
 const asCreate = (v: ProviderFormValues) =>
-  buildProviderPayload(v, { nameFallback: "openai", textSpecs: v.textSpecs.length ? v.textSpecs : undefined });
-const asEdit = (v: ProviderFormValues) =>
-  buildProviderPayload(v, { apiKey: v.apiKey || undefined, textSpecs: v.textSpecs });
+  buildProviderPayload(v, { nameFallback: "openai" });
+const asEdit = (v: ProviderFormValues) => buildProviderPayload(v, { apiKey: v.apiKey || undefined });
 
 describe("the request body is built in one place", () => {
   it("create and edit agree on every field they both send", () => {
@@ -107,17 +95,19 @@ describe("the request body is built in one place", () => {
     expect(asEdit(blank)).not.toHaveProperty("headers");
   });
 
-  it("both faces and both model tables are always in the body", () => {
+  it("the protocol mode, dialects, routes and model tables are always in the body", () => {
     const body = asEdit(values);
-    expect(body.openaiEnabled).toBe(true);
-    expect(body.anthropicEnabled).toBe(true);
+    expect(body.protocolMode).toBe("custom");
+    expect(body.upstreamDialects).toEqual(["chat", "anthropic"]);
+    expect(body.surfaceRoutes).toEqual(serializeRoutes(values.routes));
     expect(body.anthropicBaseUrl).toBe("https://api.minimaxi.com/anthropic");
-    // The face flags are a **summary of the route table** now, not a second
-    // answer: the routes are what the editor writes, and the columns that
-    // came before them are read by the endpoints that have no table of their
-    // own. So the dialect is the first one the routes name.
-    expect(body.upstreamFormat).toBe("chat");
+    expect(body.textSpecs).toEqual(values.textSpecs);
     expect(body.modelMapping).toEqual({ abab: "abab-6" });
+    // The retired face summary columns are never sent by the editor.
+    expect(body).not.toHaveProperty("openaiEnabled");
+    expect(body).not.toHaveProperty("anthropicEnabled");
+    expect(body).not.toHaveProperty("upstreamFormat");
+    expect(body).not.toHaveProperty("activeMode");
   });
 });
 
@@ -136,84 +126,78 @@ describe("creating and editing differ only where they must", () => {
     expect(asEdit(values).apiKey).toBe("sk-test");
   });
 
-  it("create omits an empty protocol list, edit sends it so one can be cleared", () => {
-    // Both meanings are "no protocols" and they are not interchangeable: an
-    // absent field leaves the stored list alone, `[]` empties it.
+  it("both forms send an empty protocol list so rules can be cleared", () => {
     const none = { ...values, textSpecs: [] };
-    expect(asCreate(none)).not.toHaveProperty("textSpecs");
+    expect(asCreate(none).textSpecs).toEqual([]);
     expect(asEdit(none).textSpecs).toEqual([]);
   });
 
-  it("a legacy anthropic row keeps saying its upstream speaks Anthropic", () => {
-    // The old behaviour rewrote `upstreamFormat: "anthropic"` into
-    // `"responses"` on save. That was harmless while the value could only mean
-    // "this row is Anthropic-only" — a fact the two flags already carried.
-    //
-    // It is not harmless now. The value also says *how* the OpenAI face is
-    // served: an Anthropic-format row with the OpenAI side on is served by
-    // translation, and rewriting it would point the next request at a
-    // `/v1/responses` endpoint this vendor does not have.
-    const legacy: ProviderRecord = {
+  it("a preset row keeps its declared upstream dialects", () => {
+    const preset: ProviderRecord = {
       name: "x",
       kind: "anthropic",
       baseUrl: null,
       modelMapping: {},
       modelConfigs: {},
       enabled: true,
-      upstreamFormat: "anthropic",
+      protocolMode: "preset",
+      upstreamDialects: ["anthropic"],
     };
-    const faces = facesFromProvider(legacy);
-    expect(faces.anthropicEnabled).toBe(true);
-    expect(faces.openaiEnabled).toBe(false);
-    expect(faces.upstreamFormat).toBe("anthropic");
-    // The round trip goes through the **routes** now: they are what the form
-    // edits and what the builder sends, and the columns that came before them
-    // are a summary of the same answer.
-    const routes = routesFromProvider(legacy);
-    expect(buildProviderPayload({ ...values, faces, routes }).upstreamFormat).toBe("anthropic");
+    expect(upstreamDialectsFromProvider(preset)).toEqual(["anthropic"]);
+    const routes = routesFromProvider(preset);
+    expect(routes).toEqual(presetRoutes(["anthropic"]));
+    const body = buildProviderPayload({
+      ...values,
+      kind: "anthropic",
+      protocolMode: "preset",
+      upstreamDialects: ["anthropic"],
+      routes,
+    });
+    expect(body.protocolMode).toBe("preset");
+    expect(body.upstreamDialects).toEqual(["anthropic"]);
+    expect(body.surfaceRoutes).toEqual(serializeRoutes(presetRoutes(["anthropic"])));
+    expect(body.kind).toBe("anthropic");
   });
 
-  it("reports the effective dialect, so what is saved is what the engine acts on", () => {
-  // A row typed "anthropic" stores "responses" by default — that is the
-  // dialect of the OpenAI side, which such a row does not have. The form
-  // reports the effective one, so saving the row does not leave it saying
-  // something the engine will not act on.
-  const typed: ProviderRecord = {
-    name: "x",
-    kind: "anthropic",
-    baseUrl: null,
-    modelMapping: {},
-    modelConfigs: {},
-    enabled: true,
-    upstreamFormat: "responses",
-  };
-  expect(facesFromProvider(typed).upstreamFormat).toBe("anthropic");
-  expect(facesFromProvider(typed).anthropicEnabled).toBe(true);
-});
-
-it("so turning the OpenAI side on for such a row survives the round trip", () => {
-    // The whole point of the round trip: an operator ticks "OpenAI side" on a
-    // Claude-only vendor, saves, and the row still says "translate" instead of
-    // quietly becoming a Responses upstream.
-    const legacy: ProviderRecord = {
+  it("reports the effective routes for a stored row", () => {
+    const stored: ProviderRecord = {
       name: "x",
-      kind: "anthropic",
-      baseUrl: "https://api.anthropic.com/v1",
+      kind: "openai",
+      baseUrl: null,
       modelMapping: {},
       modelConfigs: {},
       enabled: true,
-      upstreamFormat: "anthropic",
+      protocolMode: "custom",
+      surfaceRoutes: serializeRoutes({
+        ...presetRoutes(["chat"]),
+        "anthropic-messages": { kind: "route", dialect: "chat" },
+      }),
     };
-    const faces = { ...facesFromProvider(legacy), openaiEnabled: true };
-    // The routes are what the form edits now, so the round trip is the one the
-    // editor does: the legacy row's routes, with the OpenAI side turned on.
+    expect(routesFromProvider(stored)["anthropic-messages"]).toEqual({
+      kind: "route",
+      dialect: "chat",
+    });
+  });
+
+  it("keeps the Anthropic surface native when the OpenAI side is routed to it", () => {
+    // The whole point of the round trip: an operator routes the OpenAI surfaces
+    // to an Anthropic vendor while the Anthropic surface stays native, saves,
+    // and the row still says "native" instead of becoming translated.
     const routes = {
-      ...routesFromProvider(legacy),
       "openai-chat": { kind: "route", dialect: "anthropic" } as const,
+      "openai-responses": { kind: "route", dialect: "anthropic" } as const,
+      "anthropic-messages": { kind: "passthrough" } as const,
+      "gemini-generate": { kind: "route", dialect: "anthropic" } as const,
     };
-    const body = buildProviderPayload({ ...values, kind: "anthropic", faces, routes });
-    expect(body.openaiEnabled).toBe(true);
-    expect(body.upstreamFormat).toBe("anthropic");
+    const body = buildProviderPayload({
+      ...values,
+      kind: "anthropic",
+      protocolMode: "custom",
+      upstreamDialects: ["anthropic"],
+      routes,
+    });
+    expect(body.protocolMode).toBe("custom");
+    expect(body.surfaceRoutes).toEqual(serializeRoutes(routes));
     expect(body.kind).toBe("anthropic");
   });
 
@@ -232,13 +216,8 @@ describe("neither modal keeps its own copy of the form", () => {
 
   it.each(MODALS)("%s holds no provider field state of its own", (_name, src) => {
     // The edit modal declared `name`, `baseUrl`, `apiKey`, `priority`, `enabled`,
-    // `faces`, `modelRows` and `textSpecs` as its own useState calls — the same
-    // eight the create modal declared. Now they live in the hook.
-    //
-    // Anchored on the destructuring pair, `[name, setName] = useState(`. An
-    // earlier version matched the field name *after* `useState`, which never
-    // fired: in `const [name, setName] = useState("")` the name is before it.
-    // Injecting the state back in passed the guard silently.
+    // `modelRows` and `textSpecs` as its own useState calls — the same set the
+    // create modal declared. Now they live in the hook.
     for (const field of ["name", "baseUrl", "apiKey", "priority", "modelRows", "textSpecs", "enabled"]) {
       expect(src, `${_name} declares its own ${field} state`).not.toMatch(
         new RegExp(`\\[\\s*${field}\\s*,\\s*set[A-Z]\\w*\\s*\\]\\s*=\\s*useState`),
@@ -248,11 +227,6 @@ describe("neither modal keeps its own copy of the form", () => {
   });
 
   it.each(MODALS)("%s builds its body with the shared builder", (_name, src) => {
-    // Anchored on the faces being read off a `faces.` local: that is the
-    // signature of the old hand-written body, which spelled out every field.
-    // A loose "does it contain JSON.stringify" would flag the table row's
-    // "fetch models" action, which is a partial patch of just the mapping and
-    // is meant to be written by hand.
     expect(src, `${_name} hand-builds the full request body`).not.toMatch(
       /\banthropicBaseUrl:\s*faces\./,
     );
@@ -266,80 +240,69 @@ describe("neither modal keeps its own copy of the form", () => {
   });
 
   it("the modes are alternatives: one block each, never both", () => {
-    // Simple answers "which interfaces answer, and how", advanced answers "how
-    // does each one handle parameters". Rendering them together is what made
-    // them contradict each other — a route table saying a surface is
-    // unsupported beside a rules list offering to configure it. A branch makes
-    // one impossible.
+    // Preset shows the dialect declaration and derived route preview; custom
+    // shows the explicit route table and the parameter rules. Rendering them
+    // together is what made them contradict each other. A branch makes one
+    // impossible.
     expect(FORM).toMatch(
-      /protocolMode === "simple"[\s\S]{0,400}<ProviderSurfaceRoutes[\s\S]{0,900}<ProviderInterfacesList/,
+      /protocolMode === "preset"[\s\S]{0,600}<ProviderUpstreamDialects[\s\S]{0,400}<ProviderPresetPreview/,
     );
-    for (const name of ["ProviderSurfaceRoutes", "ProviderInterfacesList"]) {
+    expect(FORM).toMatch(
+      /protocolMode === "custom"[\s\S]{0,600}<ProviderSurfaceRoutes[\s\S]{0,500}<ProviderInterfacesList/,
+    );
+    for (const name of [
+      "ProviderUpstreamDialects",
+      "ProviderPresetPreview",
+      "ProviderSurfaceRoutes",
+      "ProviderInterfacesList",
+    ]) {
       expect((FORM.match(new RegExp(`<${name}[\\s>]`, "g")) ?? []).length, name).toBe(1);
     }
-    // And the two branches are separate blocks — one block each — so the simple
-    // branch cannot render the rules list as well.
-    const simple = FORM.slice(
-      FORM.indexOf('protocolMode === "simple"'),
-      FORM.indexOf('protocolMode === "advanced"'),
+    const custom = FORM.slice(
+      FORM.indexOf('{protocolMode === "custom" && ('),
+      FORM.indexOf('{protocolMode === "passthrough"'),
     );
-    expect(simple).toContain("ProviderSurfaceRoutes");
-    expect(simple, "the simple branch renders the rules list too").not.toContain(
-      "ProviderInterfacesList",
+    expect(custom).toContain("ProviderSurfaceRoutes");
+    expect(custom).toContain("ProviderInterfacesList");
+    expect(custom, "the custom branch renders the dialect picker too").not.toContain(
+      "ProviderUpstreamDialects",
     );
   });
 
-  it("the face flags are saved whichever mode is open", () => {
-    // They are columns the proxy routes on, not derivable from the rules: a
-    // provider can serve Chat Completions with no rule at all. So they are
-    // written in both modes — and now they are written **from the route
-    // table**, which is where the operator says what each surface does.
-    expect(FORM).toMatch(/anthropicBaseUrl=\{values\.faces\.anthropicBaseUrl\}/);
-    expect(PAYLOAD).toMatch(/openaiEnabled: derived\.openaiEnabled/);
-    expect(PAYLOAD).toMatch(/anthropicEnabled: derived\.anthropicEnabled/);
+  it("the protocol fields are written from the form values, not a second source", () => {
+    expect(FORM).toMatch(/anthropicBaseUrl=\{values\.anthropicBaseUrl\}/);
+    expect(PAYLOAD).toMatch(/protocolMode: values\.protocolMode/);
+    expect(PAYLOAD).toMatch(/upstreamDialects: values\.upstreamDialects/);
+    expect(PAYLOAD).toMatch(/surfaceRoutes: serializeRoutes\(values\.routes\)/);
+    expect(PAYLOAD).not.toMatch(/openaiEnabled/);
+    expect(PAYLOAD).not.toMatch(/anthropicEnabled/);
   });
 });
 
 describe("the mode is a saved value, not a view", () => {
   it("whichever mode is open, the body carries it", () => {
-    // The mode used to be a second `useState` in the hook that the builder
-    // never read, so moving the switch changed nothing that was written and the
-    // only true reading of the screen was "this is a display option". The whole
-    // point of keeping both configurations is that the engine knows which one
-    // is live, which means the choice has to arrive.
-    //
-    // Three configurations now, and the third one — passthrough, where nothing
-    // is translated at all — is a choice too.
-    for (const mode of ["simple", "advanced", "passthrough"] as const) {
+    for (const mode of ["preset", "custom", "passthrough"] as const) {
       expect(asEdit({ ...values, protocolMode: mode }).protocolMode).toBe(mode);
       expect(asCreate({ ...values, protocolMode: mode }).protocolMode).toBe(mode);
     }
-    // And the legacy column follows the new one: a row in passthrough mode has
-    // no rules applying, which is what `simple` means to the reader of it.
-    expect(asEdit({ ...values, protocolMode: "passthrough" }).activeMode).toBe("simple");
-    expect(asEdit({ ...values, protocolMode: "advanced" }).activeMode).toBe("advanced");
   });
 
   it("the inactive configuration still goes with it", () => {
-    // Switching to simple must park the rules, not drop them: a payload that
-    // omitted the list in simple mode would lose the configuration on save,
-    // which is the one outcome the two-configurations design exists to prevent.
-    const simple = { ...values, activeMode: "simple" as const };
-    expect(asEdit(simple).textSpecs).toEqual(values.textSpecs);
+    // Switching to preset must park the rules, not drop them: a payload that
+    // omitted the list would lose the configuration on save.
+    const preset = { ...values, protocolMode: "preset" as const };
+    expect(asEdit(preset).textSpecs).toEqual(values.textSpecs);
   });
 
   it("the hook keeps no second mode state to fall out of step with", () => {
-    // Anchored on the destructuring pair, the same shape the field-state guard
-    // above uses. A `useState` for the mode would be a value the payload cannot
-    // see, which is the drift this file was written for.
     expect(HOOK, "the hook holds the mode beside the values").not.toMatch(
       /\[\s*mode\s*,\s*setMode\s*\]\s*=\s*useState/,
     );
     expect(HOOK, "the hook no longer reads the mode off the values").toMatch(
-      /const mode = values\.activeMode/,
+      /const protocolMode = values\.protocolMode/,
     );
-    expect(HOOK, "setMode does not write to the values").toMatch(
-      /setValues\(\(prev\) => \(\{ \.\.\.prev, activeMode: next \}\)\)/,
+    expect(HOOK, "setProtocolMode does not write to the values").toMatch(
+      /return \{ \.\.\.prev, protocolMode: next, routes \}/,
     );
   });
 });
@@ -354,9 +317,9 @@ describe("each mode's block says what it is for", () => {
     expect(routes).toContain("admin.providers.routes.unsupported");
     expect(routes).toContain("admin.providers.routes.passthrough");
     expect(routes).toContain("admin.providers.routes.route");
-    // It is the only place the Anthropic base URL is set.
+    // It is the only place the Anthropic base URL is set for custom routes.
     expect(routes).toMatch(/anthropicBaseUrl/);
-    // No rules here — that is the other mode's job.
+    // No rules here — that is the rules list's job.
     expect(routes).not.toMatch(/textSpec/);
   });
 
@@ -385,7 +348,6 @@ describe("each mode's block says what it is for", () => {
   });
 
   it("the count of configured rules is computed, not written", () => {
-    // It was "四个接口都已配置。" once, and survived the removal of the fourth.
     const list = read(
       "src", "app", "(admin)", "admin", "providers", "ProviderInterfacesList.tsx",
     );

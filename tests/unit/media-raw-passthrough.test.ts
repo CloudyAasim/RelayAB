@@ -35,7 +35,7 @@ interface Seen {
 }
 
 async function seed(
-  mode: "spec" | "passthrough" | "restricted" | "advanced" = "passthrough",
+  mode: "custom" | "passthrough" = "passthrough",
   passthroughPaths: string[] = [],
 ): Promise<{ plain: string; keyId: string; providerId: string }> {
   const user = await createUser({
@@ -232,7 +232,7 @@ describe("raw media passthrough", () => {
     ).toBe(404);
   });
   it("refuses a spec provider and a path outside a passthrough allowlist", async () => {
-    const specMode = await seed("spec");
+    const specMode = await seed("custom");
     const refused = await call(rawGET, {
       plain: specMode.plain,
       providerId: specMode.providerId,
@@ -280,7 +280,7 @@ describe("raw media passthrough", () => {
     });
     expect(blocked.status).toBe(403);
 
-    const legacySpec = await seed("spec");
+    const legacySpec = await seed("custom");
     run("UPDATE media_providers SET mode = 'advanced' WHERE id = ?", [legacySpec.providerId]);
     const refused = await call(rawGET, {
       plain: legacySpec.plain,

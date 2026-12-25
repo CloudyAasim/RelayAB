@@ -47,7 +47,7 @@ async function seed(): Promise<void> {
     name: "Vendor A Media",
     apiKey: "sk-a",
     baseUrl: "https://a.example",
-    mode: "spec",
+    mode: "custom",
     enabled: true,
     models: {
       pic: { upstreamId: "pic", pricePerItem: 2, enabled: true },

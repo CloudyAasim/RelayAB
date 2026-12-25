@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 import { sanitizeLevelList } from "@/lib/providers/reasoning-levels";
+import { routesOf, targetDialect, type Dialect } from "@/lib/protocol/surface-routes";
 
 // ---------------------------------------------------------------------------
 // Primitives
@@ -537,42 +538,12 @@ export const ProviderSchema = z.object({
   priority: z.number().int(),
   // Optional per-provider HTTP headers (e.g. api-version for Azure).
   headers: z.record(z.string(), z.string()).optional().default({}),
-  // Upstream format: responses (native), chat, or anthropic
-  upstreamFormat: UpstreamFormatSchema.default("responses"),
   /**
-   * Whether this provider serves the OpenAI-facing endpoints
-   * (`/v1/chat/completions`, `/v1/responses`).
-   */
-  openaiEnabled: z.boolean().default(true),
-  /**
-   * Whether this provider ALSO serves the Anthropic Messages surface
-   * (`/anthropic/v1/messages`, `/v1/messages`).   *
-   * The two faces share the API key, model mapping and model configs — those
-   * are identical for a given vendor, so configuring the same vendor twice
-   * (once per protocol) is no longer necessary. Only the protocol and, usually,
-   * the base URL differ.
-   */
-  anthropicEnabled: z.boolean().default(false),
-  /**
-   * Base URL for the Anthropic face. Empty means "derive it from `baseUrl`"
+   * Base URL for the Anthropic surface. Empty means "derive it from `baseUrl`"
    * (one trailing `/v1` is stripped). Set it explicitly whenever the vendor's
    * Anthropic endpoint is a sub-path, e.g. `https://api.deepseek.com/anthropic`.
    */
   anthropicBaseUrl: z.string().nullable().default(null),
-  /**
-   * How the Anthropic face is served.
-   *
-   * - `native` — the vendor publishes its own `/v1/messages`, and the request
-   *   goes out in Anthropic's shape. This is what the face has always meant.
-   * - `translated` — the vendor speaks no Anthropic at all, and the gateway
-   *   rewrites the request into the protocol it does speak.
-   *
-   * The two are different things rather than two spellings of one, so the
-   * choice is the operator's: the gateway cannot know whether a vendor
-   * publishes `/v1/messages`, and guessing would either 404 on a vendor that
-   * does not or bypass the endpoint of one that does.
-   */
-  anthropicMode: z.enum(["native", "translated"]).default("native"),
   /**
    * Optional WebSocket address for OpenAI Realtime passthrough, e.g.
    * `wss://api.openai.com/v1/realtime`. When set, `/v1/realtime` frames for a
@@ -581,69 +552,30 @@ export const ProviderSchema = z.object({
    */
   realtimeUrl: z.string().nullable().optional(),
   /**
-   * The provider's wire protocols, one entry per compatibility interface it
-   * serves.
-   *
-   * **A list, not a single document.** A provider that speaks both Chat
-   * Completions and Anthropic Messages has two different parameter vocabularies
-   * and two different sets of things to rename, and one of them is usually
-   * OpenAI-shaped. A single spec could only ever describe one of them, and
-   * choosing which meant choosing which interface the gateway stopped
-   * configuring.
-   *
-   * The key is `protocol`, and the proxy picks the entry matching the surface
-   * the client actually called. No entry for that surface means no policy —
-   * the request is forwarded as sent, which is the right default and the reason
-   * a provider needs none of this to be a working one.
-   *
-   * Stored as a JSON array. Empty and absent are both read as "no policy", so a
-   * provider written before this existed needs no migration.
+   * Per-interface parameter rules, one document per client surface. Only
+   * custom mode applies them; preset mode routes, passthrough forwards.
    */
   textSpecs: z.array(z.string()).default([]).optional(),
   /**
-   * Which of this provider's two configurations is live: the faces alone
-   * ("simple"), or the faces plus the per-interface rules ("advanced").
+   * The three protocol modes:
    *
-   * Both are kept whichever is chosen — the inactive one is not thrown away, so
-   * switching costs nothing and losing it is not possible. This field only says
-   * which one the engine reads.
-   *
-   * `null` is the deliberate default rather than `"simple"`: a row written
-   * before the field existed has rules and they were applying, so defaulting
-   * the other way would silently switch every existing provider's rules off the
-   * moment it was upgraded. `activeModeOf` reads null as "whatever it has
-   * always done" — rules if it has any.
+   *   - `preset`      — declare the upstream dialects (below) and every client
+   *                     surface is routed automatically.
+   *   - `custom`      — explicit per-surface `surfaceRoutes`, plus optional
+   *                     per-interface `textSpecs`.
+   *   - `passthrough` — every client surface is forwarded as it arrived.
    */
-  activeMode: z.enum(["simple", "advanced"]).nullable().default(null),
+  protocolMode: z.enum(["preset", "custom", "passthrough"]).default("preset"),
+  /**
+   * The dialects the vendor's own API speaks. Preset mode reads this; custom
+   * mode stores its own route table instead.
+   */
+  upstreamDialects: z.array(z.enum(["chat", "responses", "anthropic", "gemini"])).default([]),
   /**
    * How each client surface reaches this provider — one entry per surface.
-   *
-   * The canonical answer to "which protocol is this row", replacing the five
-   * columns that used to answer it between them. Each entry says one of three
-   * things: not answered, passed through as it arrived, or routed to a dialect
-   * through the hub.
-   *
-   * Stored as a JSON array. Empty is read as "this row predates the table", and
-   * the columns that came before it are read instead — so a provider's traffic
-   * cannot change because a column was added.
+   * Custom mode reads this; preset and passthrough derive their routes.
    */
   surfaceRoutes: z.array(z.string()).default([]).optional(),
-  /**
-   * Which configuration is in effect.
-   *
-   * `simple` — the route table decides. `advanced` — the upstream is declared
-   * apart from the downstream, and each surface gets its own adaptation
-   * document. `passthrough` — nothing is translated at all.
-   *
-   * `null` means "this row predates the choice, keep doing what it did".
-   */
-  protocolMode: z.enum(["simple", "advanced", "passthrough"]).nullable().default(null).optional(),
-  /**
-   * The dialects the vendor's own API speaks — the upstream, declared apart
-   * from the downstream. Only advanced mode reads it; simple mode derives it
-   * from the routes.
-   */
-  upstreamDialects: z.array(z.string()).default([]).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -693,88 +625,34 @@ function stripTrailingV1(url: string): string {
 }
 
 export function providerFaces(provider: Provider): ProviderFaces {
-  const defaults = defaultFaceFlags(provider.kind, provider.upstreamFormat);
-
-  // `openaiEnabled`/`anthropicEnabled` are always set on rows that went through
-  // the schema (`hashToProvider` derives them for legacy rows). The `undefined`
-  // fallbacks keep hand-built objects honest.
-  const openaiOn = provider.openaiEnabled ?? defaults.openaiEnabled;
-  const anthropicOn = provider.anthropicEnabled ?? defaults.anthropicEnabled;
-
+  const routes = routesOf(provider);
   /**
-   * Whether this vendor's own protocol is Anthropic.
-   *
-   * `kind` is the primary carrier — a row created for Anthropic has always
-   * been `kind: "anthropic"`. The `upstreamFormat` half is the older
-   * encoding, kept so that a row written before the kind existed still says
-   * what it is.
+   * The OpenAI-shaped surfaces, Responses first. The first one that is served
+   * names the vendor's own dialect, which is what embeddings / rerank /
+   * moderation and the catalogue read.
    */
-  const nativeAnthropic =
-    provider.kind === "anthropic" || provider.upstreamFormat === "anthropic";
-
-  /**
-   * Whether this vendor's own protocol is Gemini.
-   *
-   * Google publishes its own API, and it is not an OpenAI-compatible one: the
-   * endpoint is `POST {base}/models/{model}:generateContent` and the body is
-   * `contents`. A row that speaks it is reached by translating, the same way
-   * an Anthropic-native row is.
-   */
-  const nativeGemini = provider.upstreamFormat === "gemini";
-
-  // The dialect the gateway speaks to this vendor in — which is also the shape
-  // the OpenAI surfaces are served in. Responses and Chat are native; Anthropic
-  // and Gemini are **by translation**. The old code excluded the Anthropic rows
-  // from this face altogether, which is what made a Claude model invisible to
-  // an OpenAI client.
-  const dialect: OpenAIFaceFormat = nativeAnthropic ? "anthropic" : provider.upstreamFormat;
-
-  const openai = openaiOn ? { format: dialect } : null;
+  const openaiTargets = (["openai-responses", "openai-chat", "gemini-generate"] as const)
+    .map((surface) => targetDialect(routes[surface], surface))
+    .filter((dialect): dialect is Dialect => dialect !== null);
+  const anthropicRoute = routes["anthropic-messages"];
+  const anthropicTarget = targetDialect(anthropicRoute, "anthropic-messages");
 
   const explicitAnthropicBase = provider.anthropicBaseUrl?.trim() ?? "";
   const derivedAnthropicBase = provider.baseUrl ? stripTrailingV1(provider.baseUrl) : "";
-  const anthropicBaseUrl = explicitAnthropicBase || derivedAnthropicBase;
-  // The face exists whenever it is enabled, even with an empty base URL: the
-  // URL builder is the single place that decides what to fall back to (the
-  // vendor default, `https://api.anthropic.com`). Rows may legitimately leave
-  // the base unset — that is what pre-faces Anthropic providers did.
-  // `upstreamFormat: "anthropic"` is itself a statement of protocol, so it
-  // forces the face on. Without that, a legacy row whose flag got flipped off
-  // would serve neither protocol and silently vanish from every surface.
-  //
-  // A Gemini-native row is the exception: Google's base has no Anthropic
-  // endpoint under it, so the face needs a base URL of its own to exist at all.
-  //
-  // A **translated** face is served by the gateway, so the base URL is not
-  // where the request goes — it is the row's own base, used by the dialect the
-  // request is translated into.
-  const anthropic =
-    nativeAnthropic || (anthropicOn && (!nativeGemini || explicitAnthropicBase !== ""))
-      ? { baseUrl: anthropicBaseUrl, mode: provider.anthropicMode }
-      : null;
 
-  return { openai, anthropic };
-}
-
-/**
- * Face flags implied by the pre-faces shape of a provider row.
- *
- * A row is Anthropic-only when it was created as `kind: "anthropic"` or with
- * `upstreamFormat: "anthropic"` — the historical way to add an Anthropic
- * interface for a vendor that already had an OpenAI provider row. Everything
- * else is OpenAI-only. Used wherever the explicit flags are absent: creating,
- * updating and reading rows written before these fields existed.
- */
-export function defaultFaceFlags(
-  kind: ProviderKind,
-  upstreamFormat: UpstreamFormat,
-): { openaiEnabled: boolean; anthropicEnabled: boolean } {
-  const anthropicByDefault = kind === "anthropic" || upstreamFormat === "anthropic";
   return {
-    openaiEnabled: !anthropicByDefault,
-    anthropicEnabled: anthropicByDefault,
+    openai: openaiTargets.length > 0 ? { format: openaiTargets[0] } : null,
+    anthropic: anthropicTarget
+      ? {
+          baseUrl: explicitAnthropicBase || derivedAnthropicBase,
+          // A passthrough Anthropic surface goes to the vendor's own
+          // `/v1/messages`; anything else is rewritten by the pivot.
+          mode: anthropicRoute.kind === "passthrough" ? "native" : "translated",
+        }
+      : null,
   };
 }
+
 
 // ---------------------------------------------------------------------------
 // UsageLog

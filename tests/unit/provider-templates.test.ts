@@ -3,19 +3,11 @@
  *
  * The vendor templates: what a vendor is, and how each surface reaches it.
  *
- * ## Why this is worth pinning
- *
- * A template used to be a base URL, a kind and a list of model names. **The
- * route table became the answer** — the columns that came before it are only a
- * fallback for rows written before it — so a template that filled in the base
- * URL alone left the routing to whatever the form happened to default to. That
- * default is right for OpenAI and wrong for everyone else: a row created from
- * the Anthropic template sent a Chat Completions body to
- * `api.anthropic.com/chat/completions`, which is a 404.
- *
- * So a template now says **what its vendor speaks**, and these tests are about
- * that claim being true — for every template, not just the one that was
- * missing.
+ * A template declares the **upstream dialects** its vendor speaks. Preset mode
+ * derives every client surface from that declaration: matching surfaces pass
+ * through, the rest are translated to the first declared dialect. These tests
+ * pin that claim for every template, and the values a template puts on the
+ * create form.
  */
 import { describe, it, expect } from "vitest";
 import {
@@ -26,34 +18,29 @@ import {
 import { extractModelEntries } from "@/lib/providers/upstream";
 import {
   ROUTE_SURFACES,
+  isDialect,
   keyCarrierOfRoutes,
   modelListPathOf,
+  presetRoutes,
 } from "@/lib/protocol/surface-routes";
 
 describe("every template says what its vendor speaks", () => {
-  it("carries a route for all four surfaces", () => {
+  it("declares at least one valid upstream dialect", () => {
     for (const tpl of PROVIDER_TEMPLATES) {
-      for (const surface of ROUTE_SURFACES) {
-        const route = tpl.routes[surface];
-        expect(route, `${tpl.id} has no route for ${surface}`).toBeTruthy();
-        expect(["unsupported", "passthrough", "route"]).toContain(route.kind);
+      expect(tpl.upstreamDialects.length, `${tpl.id} declares no dialect`).toBeGreaterThan(0);
+      for (const dialect of tpl.upstreamDialects) {
+        expect(isDialect(dialect), `${tpl.id} declares ${dialect}`).toBe(true);
       }
     }
   });
 
-  it("never routes a surface to a dialect the vendor does not speak", () => {
-    // A route is a claim: "this vendor publishes this endpoint". The only
-    // vendor whose own endpoint the client can reach untouched is Google's,
-    // so only the Gemini surface may be a passthrough for a Gemini vendor.
+  it("routes all four surfaces once its dialects are declared", () => {
     for (const tpl of PROVIDER_TEMPLATES) {
+      const routes = presetRoutes(tpl.upstreamDialects);
       for (const surface of ROUTE_SURFACES) {
-        const route = tpl.routes[surface];
-        if (route.kind === "route") {
-          expect(
-            ["chat", "responses", "anthropic", "gemini"],
-            `${tpl.id} routes ${surface} to something unknown`,
-          ).toContain(route.dialect);
-        }
+        const route = routes[surface];
+        expect(route, `${tpl.id} has no route for ${surface}`).toBeTruthy();
+        expect(["unsupported", "passthrough", "route"]).toContain(route.kind);
       }
     }
   });
@@ -75,21 +62,25 @@ describe("the Google Gemini template", () => {
     expect(tpl!.defaultBaseUrl).toBe("https://generativelanguage.googleapis.com/v1beta");
   });
 
+  it("declares Gemini as its upstream dialect", () => {
+    expect(tpl!.upstreamDialects).toEqual(["gemini"]);
+  });
+
   it("answers the Gemini surface the way the client asked", () => {
     // Google's own endpoint: the request goes out as it arrived and the answer
     // comes back as it arrived.
-    expect(tpl!.routes["gemini-generate"]).toEqual({ kind: "passthrough" });
+    expect(presetRoutes(tpl!.upstreamDialects)["gemini-generate"]).toEqual({
+      kind: "passthrough",
+    });
   });
 
-  it("serves the OpenAI surfaces by translating them", () => {
-    // Google publishes no Chat Completions and no Responses endpoint, so those
-    // two surfaces are reached by the gateway rewriting the request.
-    expect(tpl!.routes["openai-chat"]).toEqual({ kind: "route", dialect: "gemini" });
-    expect(tpl!.routes["openai-responses"]).toEqual({ kind: "route", dialect: "gemini" });
-  });
-
-  it("does not claim an Anthropic endpoint Google does not have", () => {
-    expect(tpl!.routes["anthropic-messages"]).toEqual({ kind: "unsupported" });
+  it("serves the OpenAI and Anthropic surfaces by translating them", () => {
+    // Google publishes no Chat Completions, Responses or Anthropic endpoint, so
+    // those surfaces are reached by the gateway rewriting the request.
+    const routes = presetRoutes(tpl!.upstreamDialects);
+    expect(routes["openai-chat"]).toEqual({ kind: "route", dialect: "gemini" });
+    expect(routes["openai-responses"]).toEqual({ kind: "route", dialect: "gemini" });
+    expect(routes["anthropic-messages"]).toEqual({ kind: "route", dialect: "gemini" });
   });
 
   it("says how the key travels", () => {
@@ -108,44 +99,45 @@ describe("the templates that were wrong before", () => {
     // Anthropic publishes `/v1/messages` and nothing else. The Chat surface
     // used to be a passthrough, which sent a Chat Completions body to
     // `api.anthropic.com/chat/completions` — a 404.
-    const tpl = getTemplateById("anthropic")!;
-    expect(tpl.routes["anthropic-messages"]).toEqual({ kind: "passthrough" });
-    expect(tpl.routes["openai-chat"]).toEqual({ kind: "route", dialect: "anthropic" });
-    expect(tpl.routes["openai-responses"]).toEqual({ kind: "route", dialect: "anthropic" });
+    const routes = presetRoutes(getTemplateById("anthropic")!.upstreamDialects);
+    expect(routes["anthropic-messages"]).toEqual({ kind: "passthrough" });
+    expect(routes["openai-chat"]).toEqual({ kind: "route", dialect: "anthropic" });
+    expect(routes["openai-responses"]).toEqual({ kind: "route", dialect: "anthropic" });
   });
 
   it("routes a Chat-only vendor's Responses surface to Chat", () => {
     // These vendors publish `/chat/completions` and no `/v1/responses`, so a
     // passthrough there is a 404. Translating into Chat always works.
     for (const id of ["deepseek", "minimax", "groq", "openrouter", "siliconflow", "custom"]) {
-      const tpl = getTemplateById(id)!;
-      expect(tpl.routes["openai-chat"], id).toEqual({ kind: "passthrough" });
-      expect(tpl.routes["openai-responses"], id).toEqual({ kind: "route", dialect: "chat" });
+      const routes = presetRoutes(getTemplateById(id)!.upstreamDialects);
+      expect(routes["openai-chat"], id).toEqual({ kind: "passthrough" });
+      expect(routes["openai-responses"], id).toEqual({ kind: "route", dialect: "chat" });
     }
   });
 
   it("leaves the OpenAI template alone", () => {
     // OpenAI publishes both, so both are native — the one template that was
     // already right, and the one that must stay right.
-    const tpl = getTemplateById("openai")!;
-    expect(tpl.routes["openai-chat"]).toEqual({ kind: "passthrough" });
-    expect(tpl.routes["openai-responses"]).toEqual({ kind: "passthrough" });
+    const routes = presetRoutes(getTemplateById("openai")!.upstreamDialects);
+    expect(routes["openai-chat"]).toEqual({ kind: "passthrough" });
+    expect(routes["openai-responses"]).toEqual({ kind: "passthrough" });
   });
 });
 
 describe("picking a template", () => {
-  it("puts the vendor's routing on the form", () => {
+  it("puts the vendor's dialects and preset mode on the form", () => {
     const picked = templateValues(getTemplateById("google-gemini")!);
     expect(picked.baseUrl).toBe("https://generativelanguage.googleapis.com/v1beta");
     expect(picked.kind).toBe("gemini");
-    expect(picked.routes["gemini-generate"]).toEqual({ kind: "passthrough" });
+    expect(picked.protocolMode).toBe("preset");
+    expect(picked.upstreamDialects).toEqual(["gemini"]);
   });
 
   it("hands the form a copy, so one template cannot change another", () => {
     const first = templateValues(getTemplateById("openai")!);
     const second = templateValues(getTemplateById("openai")!);
-    first.routes["openai-chat"] = { kind: "unsupported" };
-    expect(second.routes["openai-chat"]).toEqual({ kind: "passthrough" });
+    first.upstreamDialects.push("gemini");
+    expect(second.upstreamDialects).toEqual(["chat", "responses"]);
   });
 
   it("calls Azure's own kind the one the form offers", () => {
@@ -155,21 +147,26 @@ describe("picking a template", () => {
 
 describe("how a row's key travels", () => {
   it("is Google's carrier for a Gemini row", () => {
-    const routes = getTemplateById("google-gemini")!.routes;
+    const routes = presetRoutes(getTemplateById("google-gemini")!.upstreamDialects);
     expect(keyCarrierOfRoutes(routes)).toBe("x-goog-api-key");
   });
 
   it("is Bearer for everyone else", () => {
     for (const id of ["openai", "anthropic", "deepseek", "minimax", "custom"]) {
-      expect(keyCarrierOfRoutes(getTemplateById(id)!.routes), id).toBe("bearer");
+      const routes = presetRoutes(getTemplateById(id)!.upstreamDialects);
+      expect(keyCarrierOfRoutes(routes), id).toBe("bearer");
     }
   });
 
   it("puts Google's model list at /models", () => {
     // Its base URL already carries the version, so `/v1/models` there is a 404
     // that reads as "this vendor has no model list".
-    expect(modelListPathOf(getTemplateById("google-gemini")!.routes)).toBe("/models");
-    expect(modelListPathOf(getTemplateById("openai")!.routes)).toBe("/v1/models");
+    expect(
+      modelListPathOf(presetRoutes(getTemplateById("google-gemini")!.upstreamDialects)),
+    ).toBe("/models");
+    expect(modelListPathOf(presetRoutes(getTemplateById("openai")!.upstreamDialects))).toBe(
+      "/v1/models",
+    );
   });
 });
 

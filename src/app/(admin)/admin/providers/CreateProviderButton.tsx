@@ -20,7 +20,7 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { tOr } from "@/lib/i18n/dict";
 import { apiErrorMessage, wireErrorMessage } from "@/lib/i18n/api-errors";
 import { PROVIDER_TEMPLATES, templateValues } from "@/lib/providers/templates";
-import { keyCarrierOfRoutes } from "@/lib/protocol/surface-routes";
+import { keyCarrierOfRoutes, presetRoutes } from "@/lib/protocol/surface-routes";
 import {
   DEFAULT_CONTEXT_LENGTH,
   DEFAULT_MAX_OUTPUT_TOKENS,
@@ -46,7 +46,16 @@ export function CreateProviderButton({ onCreated }: Props) {
 
   const [templateId, setTemplateId] = useState("openai");
   const form = useProviderForm();
-  const { values, patch, setModelRows, setRoutes, specVerdict, setMode, buildPayload, reset } = form;
+  const {
+    values,
+    patch,
+    setModelRows,
+    setProtocolMode,
+    setUpstreamDialects,
+    specVerdict,
+    buildPayload,
+    reset,
+  } = form;
 
   // Fetch-models state
   const [fetchingModels, setFetchingModels] = useState(false);
@@ -88,7 +97,8 @@ export function CreateProviderButton({ onCreated }: Props) {
      * else. A row created from the Anthropic template used to send a Chat
      * Completions body to `api.anthropic.com/chat/completions`.
      */
-    setRoutes(picked.routes);
+    setProtocolMode(picked.protocolMode);
+    setUpstreamDialects(picked.upstreamDialects);
     setModelRows(
       Object.entries(tpl.defaultModelMapping).map(([clientId, upstreamId]) =>
         newModelRow({
@@ -193,9 +203,8 @@ export function CreateProviderButton({ onCreated }: Props) {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!specVerdict.ok) {
+    if (values.protocolMode === "custom" && !specVerdict.ok) {
       setError(specVerdict.errors[0]);
-      setMode("advanced");
       return;
     }
     setLoading(true);
@@ -209,9 +218,6 @@ export function CreateProviderButton({ onCreated }: Props) {
           buildPayload({
             // An unnamed provider falls back to the template it was built from.
             nameFallback: templateId,
-            // "Nothing configured" is the absence of the field, not an empty
-            // list — unlike edit, where `[]` is how a list gets cleared.
-            textSpecs: values.textSpecs.length ? values.textSpecs : undefined,
           }),
         ),
       });

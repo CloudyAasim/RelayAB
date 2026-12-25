@@ -1,10 +1,9 @@
 /**
  * tests/unit/assistant-media-proposal-mode.test.ts
  *
- * A media provider has a mode and, for passthrough, an optional path list.
- * The assistant could propose neither: a row could be created or edited in the
- * panel with a mode, and an assistant-built one was stuck on the route's
- * default. These are the two fields the gap was about.
+ * A media provider has a mode, a template id (preset) and, for passthrough, an
+ * optional path list. The assistant can propose all three so an assistant-built
+ * row is not stuck on the route's default.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -23,21 +22,21 @@ describe("media provider proposals can carry the mode", () => {
     expect(gate.ok).toBe(true);
   });
 
-  it("accepts the same two fields on create", () => {
+  it("accepts a preset template on create", () => {
     const gate = checkProposal("media_provider.create", {
       name: "assistant-made",
       models: { "img-1": { upstreamId: "img-1" } },
-      mode: "spec",
+      mode: "preset",
+      presetId: "openai-images",
     });
     expect(gate.ok).toBe(true);
   });
 
-  it("still accepts the legacy values an older proposal may carry", () => {
+  it("accepts custom mode on create", () => {
     const gate = checkProposal("media_provider.create", {
       name: "assistant-made",
       models: { "img-1": { upstreamId: "img-1" } },
-      mode: "restricted",
-      passthroughPaths: ["/v1/images/generations"],
+      mode: "custom",
     });
     expect(gate.ok).toBe(true);
   });
@@ -47,14 +46,22 @@ describe("media provider proposals can carry the mode", () => {
     expect(gate.ok).toBe(false);
   });
 
-  it("the tool schemas offer both fields", () => {
+  it("refuses the retired legacy mode spellings", () => {
+    for (const mode of ["spec", "advanced", "simple", "restricted"]) {
+      const gate = checkProposal("media_provider.update", { mode });
+      expect(gate.ok, mode).toBe(false);
+    }
+  });
+
+  it("the tool schemas offer the new fields", () => {
     expect(TOOLS).toContain('t("propose_media_provider_update.mode")');
+    expect(TOOLS).toContain('t("propose_media_provider_update.presetId")');
     expect(TOOLS).toContain('t("propose_media_provider_update.passthroughPaths")');
     expect(TOOLS).toContain('t("propose_media_provider_create.mode")');
-    // The two offered modes are in the enum the model sees.
-    expect(TOOLS).toContain('enum: ["spec", "passthrough", "advanced", "simple", "restricted"]');
+    expect(TOOLS).toContain('enum: ["preset", "custom", "passthrough"]');
     // And the executors copy them into the payload rather than dropping them.
     expect(TOOLS).toContain("patch.mode = args.mode");
+    expect(TOOLS).toContain("patch.presetId = args.presetId.trim()");
     expect(TOOLS).toContain("patch.passthroughPaths = args.passthroughPaths");
     expect(TOOLS).toContain("spec.mode = args.mode");
   });

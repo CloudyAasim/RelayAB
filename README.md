@@ -138,8 +138,8 @@ Redis/Valkey，没有端口，没有密码，没有内存淘汰导致数据消�
 端点的厂商，OpenAI 与 Gemini 客户端也能调到它（由网关转换，反过来一样）；四种方言的
 **流式请求都逐块到达**，不是读到底一次性交出。
 
-Anthropic 面还有第三种服务方式由管理员选：厂商自己说 Anthropic（`native`）、厂商
-不说而由网关转换（`translated`）、或者这一面先关掉。
+Anthropic 面同样由协议模式决定：厂商自己说 Anthropic 时原样透传，否则由网关按声明的
+上游方言转换；`custom` 模式可以逐面指定不支持 / 原样透传 / 路由到某个方言。
 
 ### 二、对话之外的模型调用
 
@@ -157,8 +157,10 @@ Anthropic 面还有第三种服务方式由管理员选：厂商自己说 Anthro
 端点：`/v1/images/{generations,edits}`、`/v1/videos/generations`、
 `/v1/audio/{speech,transcriptions,music}`、`/v1/audio/voices`。
 
-**加一个媒体服务商只改后台里的 JSON** —— 媒体适配协议是一份声明式 spec（鉴权、路径、
-请求/响应映射、错误规则、异步轮询），通用引擎照着执行。协议全文见
+**加一个媒体服务商默认只改后台里的表格** —— 模型（客户端模型名、上游模型名、单次积分、
+启停）按行编辑，能力由当前协议自动识别；接入模式分三档：`preset` 选内置厂商模板即可，
+`custom` 才需要写声明式 spec JSON（鉴权、路径、请求/响应映射、错误规则、异步轮询），
+`passthrough` 走 `/v1/raw` 原样透传。协议全文见
 [docs/模型适配协议/README.md](docs/模型适配协议/README.md)，配套离线校验器
 `pnpm spec-check`（也有单文件 HTML 版，可以直接发给别人）。
 
@@ -292,9 +294,10 @@ pnpm dev          # → http://localhost:3000
 |---|---|
 | **kind** | 协议家族（模板决定）。`anthropic` = 这条 Provider 说 Anthropic Messages 协议 |
 | **API 请求地址**（baseUrl） | 上游根地址，代理在其后拼端点路径 |
-| **配置模式**（protocolMode） | `simple` = 路由表说了算；`advanced` = 上游声明的方言说了算；`passthrough` = 每个面都用自己的词汇原样发 |
-| **接口路由**（surfaceRoutes） | 四个客户端面各一行：`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate` |
-| **上游接口**（upstreamDialects） | 高级模式用：厂商自己的 API 会说哪几种方言 |
+| **配置模式**（protocolMode） | `preset` = 声明上游会说的方言，所有客户端面自动路由（匹配的透传，其余转换到第一个方言）；`custom` = 自己写接口路由表和参数规则；`passthrough` = 每个面都用自己的词汇原样发 |
+| **接口路由**（surfaceRoutes） | 仅 `custom` 模式用：四个客户端面各一行：`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate` |
+| **上游接口**（upstreamDialects） | `preset` 模式用：厂商自己的 API 会说哪几种方言 |
+| **参数规则**（textSpecs） | 仅 `custom` 模式执行：按接口改写请求参数 |
 
 `baseUrl` 必须和端点配对，这是最常见的配置错误：
 

@@ -84,13 +84,13 @@ describe("one provider, one way to call it", () => {
     expect(user.id).toBeTruthy();
   });
 
-  it("an advanced provider serves the spec routes and not /v1/raw", async () => {
+  it("a custom provider serves the spec routes and not /v1/raw", async () => {
     const { key } = await seedUser();
     const provider = await createMediaProvider({
       name: "Vendor",
       baseUrl: "https://v.test",
       apiKey: "k",
-      mode: "advanced",
+      mode: "custom",
       models: { "m-1": { upstreamId: "m-1", pricePerItem: 1, enabled: true } },
       specs: [MINIMAX_IMAGE_SPEC as unknown as Record<string, unknown>],
     });
@@ -111,7 +111,7 @@ describe("one provider, one way to call it", () => {
       name: "Spec Vendor",
       baseUrl: "https://spec.test",
       apiKey: "k",
-      mode: "advanced",
+      mode: "custom",
       models: { "spec-model": { upstreamId: "spec-model", pricePerItem: 1, enabled: true } },
       specs: [MINIMAX_IMAGE_SPEC as unknown as Record<string, unknown>],
     });
@@ -134,7 +134,7 @@ describe("one provider, one way to call it", () => {
       name: "Spec Voice",
       baseUrl: "https://spec.test",
       apiKey: "k",
-      mode: "advanced",
+      mode: "custom",
       models: { "tts-1": { upstreamId: "tts-1", pricePerItem: 1, enabled: true } },
       specs: [OPENAI_TTS_SPEC as unknown as Record<string, unknown>],
     });
@@ -169,7 +169,7 @@ describe("one provider, one way to call it", () => {
       name: "Spec Vendor",
       baseUrl: "https://spec.test",
       apiKey: "k",
-      mode: "advanced",
+      mode: "custom",
       priority: 9,
       models: { shared: { upstreamId: "shared", pricePerItem: 1, enabled: true } },
       specs: [MINIMAX_IMAGE_SPEC as unknown as Record<string, unknown>],

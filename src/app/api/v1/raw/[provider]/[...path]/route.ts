@@ -55,8 +55,8 @@ async function handle(
 
   // Which modes this route serves. A spec provider has not promised that an
   // arbitrary vendor path is safe to forward, so it is refused here — that is the
-  // whole difference between `advanced`/`simple` and the passthrough modes.
-  if (provider.mode !== "passthrough" && provider.mode !== "restricted") {
+  // whole difference between the spec modes (preset/custom) and passthrough.
+  if (provider.mode !== "passthrough") {
     return proxyError(
       400,
       "passthrough_disabled",

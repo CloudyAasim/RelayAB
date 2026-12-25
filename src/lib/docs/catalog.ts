@@ -237,16 +237,6 @@ export async function buildModelCatalog(
 
   for (const provider of providers) {
     const faces = providerFaces(provider);
-    /**
-     * The protocol the vendor actually speaks.
-     *
-     * A row created for Anthropic stores `upstreamFormat: "responses"` — the
-     * OpenAI face's dialect — while its upstream answers in Anthropic's shape.
-     * Printing the stored value there told the reader "this model speaks
-     * Responses" about a model that cannot.
-     */
-    const nativeAnthropic =
-      provider.kind === "anthropic" || provider.upstreamFormat === "anthropic";
     const faceNames: string[] = [
       ...(faces.openai ? ["openai"] : []),
       ...(faces.anthropic ? ["anthropic"] : []),
@@ -305,7 +295,7 @@ export async function buildModelCatalog(
           baseUrl: provider.baseUrl ?? null,
           priority: provider.priority,
           enabled: provider.enabled,
-          upstreamFormat: nativeAnthropic ? "anthropic" : provider.upstreamFormat,
+          upstreamFormat: faces.openai?.format ?? null,
           endpoint: null,
         },
         // Chat models are their own upstream name unless a mapping says

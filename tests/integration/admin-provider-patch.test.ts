@@ -60,7 +60,8 @@ describe("PATCH /api/admin/providers/:id", () => {
       baseUrl: "https://up.test/v1",
       apiKey: "sk-up",
       enabled: true,
-      upstreamFormat: "chat",
+      protocolMode: "preset",
+      upstreamDialects: ["chat"],
       modelMapping: {},
     });
 

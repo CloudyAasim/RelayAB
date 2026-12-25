@@ -23,11 +23,7 @@ export const PostSchema = z.object({
   enabled: z.boolean().optional(),
   priority: z.number().int().optional(),
   headers: z.record(z.string(), z.string()).optional(),
-  upstreamFormat: z.enum(["responses", "chat", "anthropic", "gemini"]).optional(),
-  openaiEnabled: z.boolean().optional(),
-  anthropicEnabled: z.boolean().optional(),
   anthropicBaseUrl: z.string().nullable().optional(),
-  anthropicMode: z.enum(["native", "translated"]).optional(),
   /**
    * The wire protocols, one JSON document per compatibility interface.
    *
@@ -46,14 +42,6 @@ export const PostSchema = z.object({
         ctx.addIssue({ code: z.ZodIssueCode.custom, message });
       }
     }),
-  /**
-   * Which of the two stored configurations is live.
-   *
-   * `null` is accepted and means "no opinion" — the row then follows its rules
-   * if it has any, which is what every row created before this field existed
-   * should keep doing. `simple` switches them off without deleting them.
-   */
-  activeMode: z.enum(["simple", "advanced"]).nullable().optional(),
   /**
    * How each client surface reaches this provider — the canonical answer.
    *
@@ -80,8 +68,8 @@ export const PostSchema = z.object({
    * columns that came before it, which is what every row created before this
    * field existed should keep doing.
    */
-  protocolMode: z.enum(["simple", "advanced", "passthrough"]).nullable().optional(),
-  /** The dialects the vendor's own API speaks. Advanced mode reads it. */
+  protocolMode: z.enum(["preset", "custom", "passthrough"]).optional(),
+  /** The dialects the vendor's own API speaks. Preset mode reads it. */
   upstreamDialects: z
     .array(z.enum(["chat", "responses", "anthropic", "gemini"]))
     .max(4)
@@ -157,15 +145,10 @@ export async function POST(req: Request): Promise<Response> {
       enabled: parsed.data.enabled ?? true,
       priority: parsed.data.priority ?? 1,
       headers: parsed.data.headers,
-      upstreamFormat: parsed.data.upstreamFormat ?? "responses",
-      openaiEnabled: parsed.data.openaiEnabled,
-      anthropicEnabled: parsed.data.anthropicEnabled,
       anthropicBaseUrl: parsed.data.anthropicBaseUrl ?? null,
-      anthropicMode: parsed.data.anthropicMode ?? "native",
       textSpecs: parsed.data.textSpecs ?? [],
-      activeMode: parsed.data.activeMode ?? null,
       surfaceRoutes: parsed.data.surfaceRoutes ?? [],
-      protocolMode: parsed.data.protocolMode ?? null,
+      protocolMode: parsed.data.protocolMode ?? "preset",
       upstreamDialects: parsed.data.upstreamDialects ?? [],
       realtimeUrl: parsed.data.realtimeUrl ?? null,
     });

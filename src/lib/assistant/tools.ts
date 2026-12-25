@@ -66,7 +66,7 @@ import {
   type Finding,
 } from "../providers/config-audit";
 import { checkProposal, type ProposalKind } from "./proposal-validation";
-import { describeRoutes, routesOfProvider } from "./provider-routing";
+import { describeRoutes, routesAfterPatch, routesOfProvider } from "./provider-routing";
 import { providerDrift } from "../media/drift";
 import { MEDIA_TEMPLATES } from "../media/seeds";
 import { isSpecMode, type MediaCapability, type MediaSpec } from "../media/spec";
@@ -84,7 +84,7 @@ import {
 import { ASSISTANT_PAGE_READ_LIMIT } from "./docs-reader";
 import { getSettings } from "../db/settings";
 import { parseTextSpec, readTextSpec } from "../protocol/text-spec";
-import { activeModeOf, validateTextSpecs, SURFACES, faceOf } from "../protocol/text-specs";
+import { textSpecsActive, validateTextSpecs, SURFACES, faceOf } from "../protocol/text-specs";
 import {
   TEXT_PROTOCOL_PRESETS,
   TEXT_PROTOCOL_LABELS,
@@ -367,6 +367,49 @@ function ok(value: unknown): ToolResult {
  */
 function okCompact(value: unknown): ToolResult {
   return { ok: true, content: JSON.stringify(value) };
+}
+
+/**
+ * Turn the assistant's route objects into the stored JSON-string table.
+ *
+ * Accepts only the four client surfaces and the three route kinds; a route to
+ * a dialect must name one of the four dialects. Invalid entries are refused at
+ * proposal time so the approval cannot fail later.
+ */
+function serializeSurfaceRoutesArg(
+  raw: unknown,
+): { ok: true; routes: string[] } | { ok: false; reason: string } {
+  if (!Array.isArray(raw)) return { ok: false, reason: "surfaceRoutes must be an array" };
+  const surfaces = new Set([
+    "openai-chat",
+    "openai-responses",
+    "anthropic-messages",
+    "gemini-generate",
+  ]);
+  const dialects = new Set(["chat", "responses", "anthropic", "gemini"]);
+  const out: string[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") {
+      return { ok: false, reason: "each route must be an object" };
+    }
+    const e = entry as Record<string, unknown>;
+    if (typeof e.surface !== "string" || !surfaces.has(e.surface)) {
+      return { ok: false, reason: `unknown surface: ${String(e.surface)}` };
+    }
+    if (e.kind === "unsupported" || e.kind === "passthrough") {
+      out.push(JSON.stringify({ surface: e.surface, kind: e.kind }));
+      continue;
+    }
+    if (e.kind === "route") {
+      if (typeof e.dialect !== "string" || !dialects.has(e.dialect)) {
+        return { ok: false, reason: `route ${e.surface} needs a valid dialect` };
+      }
+      out.push(JSON.stringify({ surface: e.surface, kind: "route", dialect: e.dialect }));
+      continue;
+    }
+    return { ok: false, reason: `unknown kind for ${e.surface}` };
+  }
+  return { ok: true, routes: out };
 }
 
 // ---------------------------------------------------------------------------
@@ -873,18 +916,34 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
           summary: { type: "string", description: t("propose_provider_update.summary") },
           baseUrl: { type: "string" },
           anthropicBaseUrl: { type: "string" },
-          anthropicMode: { type: "string", enum: ["native", "translated"] },
-          openaiEnabled: { type: "boolean" },
-          anthropicEnabled: { type: "boolean" },
           enabled: { type: "boolean" },
           priority: {
             type: "integer",
             description: t("propose_provider_update.priority"),
           },
-          activeMode: {
+          protocolMode: {
             type: "string",
-            enum: ["simple", "advanced"],
-            description: t("propose_provider_update.activeMode"),
+            enum: ["preset", "custom", "passthrough"],
+            description: t("propose_provider_update.protocolMode"),
+          },
+          upstreamDialects: {
+            type: "array",
+            items: { type: "string", enum: ["chat", "responses", "anthropic", "gemini"] },
+            description: t("propose_provider_update.upstreamDialects"),
+          },
+          surfaceRoutes: {
+            type: "array",
+            description: t("propose_provider_update.surfaceRoutes"),
+            items: {
+              type: "object",
+              properties: {
+                surface: { type: "string", enum: ["openai-chat", "openai-responses", "anthropic-messages", "gemini-generate"] },
+                kind: { type: "string", enum: ["unsupported", "passthrough", "route"] },
+                dialect: { type: "string", enum: ["chat", "responses", "anthropic", "gemini"] },
+              },
+              required: ["surface", "kind"],
+              additionalProperties: false,
+            },
           },
           modelMapping: {
             type: "object",
@@ -913,10 +972,6 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             type: "object",
             description: t("propose_provider_update.headers"),
             additionalProperties: { type: "string" },
-          },
-          upstreamFormat: {
-            type: "string",
-            description: t("propose_provider_update.upstreamFormat"),
           },
           confirmFindings: {
             type: "array",
@@ -1181,8 +1236,12 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
           },
           mode: {
             type: "string",
-            enum: ["spec", "passthrough", "advanced", "simple", "restricted"],
+            enum: ["preset", "custom", "passthrough"],
             description: t("propose_media_provider_update.mode"),
+          },
+          presetId: {
+            type: "string",
+            description: t("propose_media_provider_update.presetId"),
           },
           passthroughPaths: {
             type: "array",
@@ -1208,26 +1267,35 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
           kind: { type: "string", enum: ["openai", "anthropic"], description: t("propose_provider_create.kind") },
           summary: { type: "string", description: t("propose_provider_create.summary") },
           baseUrl: { type: "string", description: t("propose_provider_create.baseUrl") },
-          upstreamFormat: {
-            type: "string",
-            enum: ["responses", "chat", "anthropic", "gemini"],
-            description: t("propose_provider_create.upstreamFormat"),
-          },
           priority: { type: "integer", description: t("propose_provider_create.priority") },
+          protocolMode: {
+            type: "string",
+            enum: ["preset", "custom", "passthrough"],
+            description: t("propose_provider_create.protocolMode"),
+          },
+          upstreamDialects: {
+            type: "array",
+            items: { type: "string", enum: ["chat", "responses", "anthropic", "gemini"] },
+            description: t("propose_provider_create.upstreamDialects"),
+          },
+          surfaceRoutes: {
+            type: "array",
+            description: t("propose_provider_create.surfaceRoutes"),
+            items: {
+              type: "object",
+              properties: {
+                surface: { type: "string", enum: ["openai-chat", "openai-responses", "anthropic-messages", "gemini-generate"] },
+                kind: { type: "string", enum: ["unsupported", "passthrough", "route"] },
+                dialect: { type: "string", enum: ["chat", "responses", "anthropic", "gemini"] },
+              },
+              required: ["surface", "kind"],
+              additionalProperties: false,
+            },
+          },
           modelMapping: {
             type: "object",
             description: t("propose_provider_create.modelMapping"),
             additionalProperties: { type: "string" },
-          },
-          openaiEnabled: {
-            type: "boolean",
-            description: t("propose_provider_create.openaiEnabled"),
-          },
-          anthropicEnabled: { type: "boolean", description: t("propose_provider_create.anthropicEnabled") },
-          anthropicMode: {
-            type: "string",
-            enum: ["native", "translated"],
-            description: t("propose_provider_create.anthropicMode"),
           },
           anthropicBaseUrl: {
             type: "string",
@@ -1255,11 +1323,6 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
               required: ["specVersion", "protocol"],
               additionalProperties: true,
             },
-          },
-          activeMode: {
-            type: "string",
-            enum: ["simple", "advanced"],
-            description: t("propose_provider_create.activeMode"),
           },
           confirmFindings: {
             type: "array",
@@ -1296,8 +1359,12 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
           },
           mode: {
             type: "string",
-            enum: ["spec", "passthrough", "advanced", "simple", "restricted"],
+            enum: ["preset", "custom", "passthrough"],
             description: t("propose_media_provider_create.mode"),
+          },
+          presetId: {
+            type: "string",
+            description: t("propose_media_provider_create.presetId"),
           },
           passthroughPaths: {
             type: "array",
@@ -3372,11 +3439,9 @@ async function listProvidersTool(): Promise<ToolResult> {
          * reported below under their own names.
          */
         routes: describeRoutes(routesOfProvider(p)),
-        upstreamFormat: p.upstreamFormat,
-        openaiEnabled: p.openaiEnabled,
-        anthropicEnabled: p.anthropicEnabled,
+        protocolMode: p.protocolMode,
+        upstreamDialects: p.upstreamDialects ?? [],
         anthropicBaseUrl: p.anthropicBaseUrl ?? null,
-        anthropicMode: p.anthropicMode,
         models: Object.keys(p.modelMapping ?? {}),
         modelDetails: configs.map(([id, c]) => ({
           id,
@@ -3430,16 +3495,8 @@ async function listProvidersTool(): Promise<ToolResult> {
         // provider's configuration and gets it wrong. Shown as the list it is:
         // a singular `textSpec` hid two of the three possible entries.
         textSpecs: p.textSpecs ?? [],
-        /**
-         * The stored mode, and separately the mode the engine resolves it to.
-         *
-         * The second value is the one that answers "are my rules running?",
-         * and it cannot be derived by the model without knowing that `null`
-         * means "advanced when rules exist" — so it is computed here rather
-         * than left as an inference the reader has to make.
-         */
-        activeMode: p.activeMode ?? null,
-        effectiveMode: activeModeOf(p),
+        /** Whether the per-interface parameter rules are in effect. */
+        specsActive: textSpecsActive(p),
         rulesCount: (p.textSpecs ?? []).length,
       };
     }),
@@ -3479,11 +3536,14 @@ function listTextProtocolsTool(): ToolResult {
         preset: TEXT_PROTOCOL_PRESETS[protocol],
       };
     }),
+    protocolModes: {
+      preset: "preset：声明上游方言（upstreamDialects），所有客户端接口自动路由；不执行 textSpecs",
+      custom: "custom：自己写接口路由表（surfaceRoutes）和参数规则（textSpecs）",
+      passthrough: "passthrough：所有接口按自己的协议原样发给上游，不翻译、不执行 textSpecs",
+    },
     faces: {
-      openai: "openaiEnabled：这家的 Chat / Responses / Gemini 三个接口里，哪些是被服务的",
-      anthropic: "anthropicEnabled：这条服务商是否响应 /v1/messages 与 /anthropic/v1/messages",
       note:
-        "给某个接口写规则之前，这个接口必须是被服务的，否则规则会保存但不会有请求走到它。" +
+        "给某个接口写规则之前，这个接口必须是被服务的，并且协议模式是 custom，否则规则会保存但不会有请求走到它。" +
         "（编辑器里没被服务的接口不会出现在添加按钮中。）",
     },
     parameterModes: {
@@ -4664,68 +4724,36 @@ async function proposeProviderUpdate(
   let mappingTouched: Record<string, Record<string, unknown>> | undefined;
   if (typeof args.baseUrl === "string") patch.baseUrl = args.baseUrl.trim();
   if (typeof args.anthropicBaseUrl === "string") patch.anthropicBaseUrl = args.anthropicBaseUrl.trim();
-  if (typeof args.openaiEnabled === "boolean") patch.openaiEnabled = args.openaiEnabled;
-  if (typeof args.anthropicEnabled === "boolean") patch.anthropicEnabled = args.anthropicEnabled;
-  if (args.anthropicMode === "native" || args.anthropicMode === "translated") {
-    patch.anthropicMode = args.anthropicMode;
-  }
   if (typeof args.enabled === "boolean") patch.enabled = args.enabled;
   if (typeof args.priority === "number" && Number.isInteger(args.priority)) {
     patch.priority = args.priority;
   }
-  if (args.activeMode === "simple" || args.activeMode === "advanced") {
-    // Only accepted when it means something. Switching a provider that has no
-    // rules to "advanced" changes nothing at runtime and reads in the diff like
-    // a change that did, so the proposal says so instead of writing it.
-    const ruleCount = (provider.textSpecs ?? []).length;
-    // A non-empty `textSpecs` in the same call can create the rules this switch
-    // would then apply, so it counts. An empty array is not "some rules" — it is
-    // the clear-everything form, and switching to advanced on top of it would
-    // still change nothing.
-    const addsRules = Array.isArray(args.textSpecs) && args.textSpecs.length > 0;
-    if (args.activeMode === "advanced" && ruleCount === 0 && !addsRules) {
-      return ok({
-        status: "needs_attention",
-        message:
-          `这个服务商现在一条参数规则都没有，切到 advanced 不会改变任何行为 —— ` +
-          `引擎读的是同一套「原样透传」。先写规则（textSpecs），再切。`,
-        patch: {},
-      });
-    }
-    patch.activeMode = args.activeMode;
+  if (
+    args.protocolMode === "preset" ||
+    args.protocolMode === "custom" ||
+    args.protocolMode === "passthrough"
+  ) {
+    patch.protocolMode = args.protocolMode;
   }
-  if (typeof args.upstreamFormat === "string") {
-    // The enum above has always offered "anthropic" and this check refused it:
-    // a value the tool advertises and then rejects is a proposal the
-    // administrator can never make. Both of them mean the same thing now —
-    // the upstream speaks a protocol the OpenAI side has to be translated
-    // into.
-    if (
-      args.upstreamFormat !== "chat" &&
-      args.upstreamFormat !== "responses" &&
-      args.upstreamFormat !== "anthropic" &&
-      args.upstreamFormat !== "gemini"
-    ) {
-      return fail(ctx, "upstreamFormatInvalid");
+  if (args.upstreamDialects !== undefined) {
+    if (!Array.isArray(args.upstreamDialects)) return fail(ctx, "upstreamDialectsInvalid");
+    const dialects = args.upstreamDialects.filter(
+      (d): d is string => d === "chat" || d === "responses" || d === "anthropic" || d === "gemini",
+    );
+    if (dialects.length !== args.upstreamDialects.length) {
+      return fail(ctx, "upstreamDialectsInvalid");
     }
-    // The trap worth naming: `responses` means /v1/responses reaches the vendor
-    // untouched, but a /v1/chat/completions request still goes to
-    // `<base>/chat/completions` — there is no chat-to-responses conversion. A
-    // vendor that only serves /v1/responses will 404 a chat client no matter
-    // what this is set to, so the proposal says so instead of letting the
-    // administrator find out in production.
-    if (args.upstreamFormat === "responses" && (patch.openaiEnabled ?? provider.openaiEnabled ?? true)) {
-      return ok({
-        status: "needs_attention",
-        message:
-          "上游格式设为 responses 后，客户端调 /v1/responses 时会原样透传；" +
-          "但客户端调 /v1/chat/completions 时仍然发往 <API 地址>/chat/completions，" +
-          "网关没有 chat→responses 的转换。该厂商如果不提供这个端点，Chat 客户端会拿到 404。" +
-          "确认它提供，再把这项一起提交。",
-        patch: { upstreamFormat: args.upstreamFormat },
-      });
+    const modeAfter = (patch.protocolMode as string | undefined) ?? provider.protocolMode;
+    if (modeAfter === "preset" && dialects.length === 0) {
+      return fail(ctx, "upstreamDialectsRequired");
     }
-    patch.upstreamFormat = args.upstreamFormat;
+    patch.upstreamDialects = dialects;
+  }
+  if (args.surfaceRoutes !== undefined) {
+    const serialized = serializeSurfaceRoutesArg(args.surfaceRoutes);
+    if (!serialized.ok) return fail(ctx, "surfaceRoutesInvalid", { reason: serialized.reason });
+    patch.surfaceRoutes = serialized.routes;
+    if (args.protocolMode === undefined) patch.protocolMode = "custom";
   }
   if (args.headers !== undefined) {
     if (args.headers === null) {
@@ -4869,36 +4897,21 @@ async function proposeProviderUpdate(
       // Read the faces off the *merged* result, not the stored row: a proposal
       // that turns a face off and adds a rule for it in the same breath is
       // exactly the case where the stored value is the wrong one to check.
-      const openaiOn =
-        typeof patch.openaiEnabled === "boolean" ? patch.openaiEnabled : (provider.openaiEnabled ?? true);
-      const anthropicOn =
-        typeof patch.anthropicEnabled === "boolean"
-          ? patch.anthropicEnabled
-          : (provider.anthropicEnabled ?? false);
-      const faces: Record<string, boolean> = {
-        "openai-chat": openaiOn,
-        "openai-responses": openaiOn,
-        "anthropic-messages": anthropicOn,
-      };
+      const routesAfter = routesAfterPatch(provider, patch) ?? routesOfProvider(provider);
       const offFace = list
         .map((raw) => (JSON.parse(raw) as { protocol: string }).protocol)
-        .filter((p) => faces[p] === false);
+        .filter((p) => routesAfter[p as keyof typeof routesAfter]?.kind === "unsupported");
 
       patch.textSpecs = list;
 
-      // The other half of the same trap: a rule for an interface nobody calls
-      // is inert, and so is a rule in a provider whose mode is `simple` —
-      // `activeSpecFor` returns null unless the mode resolves to "advanced".
-      // The editor shows both as saved, so the only place the mismatch can be
-      // said out loud is here, before the administrator is asked to approve.
-      const modeAfter =
-        patch.activeMode === "simple" || patch.activeMode === "advanced"
-          ? patch.activeMode
-          : activeModeOf(provider);
+      // Rules are only executed in custom mode; preset and passthrough ignore
+      // them. Say so before the administrator approves a proposal that would
+      // store rules which never run.
+      const modeAfter = (patch.protocolMode as string | undefined) ?? provider.protocolMode;
       const modeIssue =
-        list.length > 0 && modeAfter !== "advanced"
-          ? `这个服务商的参数规则读取模式是 simple，这 ${list.length} 条规则写进去也不会执行。` +
-            `在同一份提案里带上 activeMode: "advanced"（或之后单独切换）才会生效。`
+        list.length > 0 && modeAfter !== "custom"
+          ? `这个服务商的协议模式是 ${modeAfter}，这 ${list.length} 条参数规则写进去也不会执行。` +
+            `在同一份提案里带上 protocolMode: "custom"（或之后单独切换）才会生效。`
           : null;
 
       if (offFace.length > 0) {
@@ -5065,16 +5078,27 @@ async function proposeMediaProviderUpdate(
   if (typeof args.baseUrl === "string") patch.baseUrl = args.baseUrl.trim();
   if (typeof args.enabled === "boolean") patch.enabled = args.enabled;
   if (typeof args.mode === "string") patch.mode = args.mode;
+  if (typeof args.presetId === "string") patch.presetId = args.presetId.trim();
   if (Array.isArray(args.passthroughPaths)) patch.passthroughPaths = args.passthroughPaths;
   if (args.models && typeof args.models === "object") patch.models = args.models;
 
-  if (args.specEdits !== undefined) {
+  if (args.mode === "preset") {
+    const presetId = (patch.presetId as string | undefined) ?? provider.presetId;
+    if (!presetId || !MEDIA_TEMPLATES[presetId]) {
+      return fail(ctx, "mediaPresetInvalid", {
+        presets: Object.keys(MEDIA_TEMPLATES).join(", "),
+      });
+    }
+    patch.presetId = presetId;
+  }
+
+  if (args.specEdits !== undefined && args.mode !== "preset") {
     // Resolved here rather than stored as edits, so the approval still applies
     // a *whole* spec array and the diff the admin reads is the result.
     const merged = applySpecEdits(provider.specs ?? [], args.specEdits, ctx.locale);
     if (merged.refusal) return fail(ctx, merged.refusal.key, merged.refusal.vars);
     patch.specs = merged.specs;
-  } else if (Array.isArray(args.specs)) {
+  } else if (Array.isArray(args.specs) && args.mode !== "preset") {
     patch.specs = args.specs;
   }
 
@@ -5153,9 +5177,30 @@ async function proposeProviderCreate(
   const spec: Record<string, unknown> = { name: name.data };
   if (typeof args.kind === "string") spec.kind = args.kind;
   if (typeof args.baseUrl === "string") spec.baseUrl = args.baseUrl.trim();
-  if (typeof args.upstreamFormat === "string") spec.upstreamFormat = args.upstreamFormat;
   if (typeof args.priority === "number" && Number.isInteger(args.priority)) {
     spec.priority = args.priority;
+  }
+  const requestedMode =
+    args.protocolMode === "preset" ||
+    args.protocolMode === "custom" ||
+    args.protocolMode === "passthrough"
+      ? args.protocolMode
+      : undefined;
+  let dialects: string[] = [];
+  if (args.upstreamDialects !== undefined) {
+    if (!Array.isArray(args.upstreamDialects)) return fail(ctx, "upstreamDialectsInvalid");
+    dialects = args.upstreamDialects.filter(
+      (d): d is string => d === "chat" || d === "responses" || d === "anthropic" || d === "gemini",
+    );
+    if (dialects.length !== args.upstreamDialects.length) {
+      return fail(ctx, "upstreamDialectsInvalid");
+    }
+  }
+  let surfaceRoutes: string[] | undefined;
+  if (args.surfaceRoutes !== undefined) {
+    const serialized = serializeSurfaceRoutesArg(args.surfaceRoutes);
+    if (!serialized.ok) return fail(ctx, "surfaceRoutesInvalid", { reason: serialized.reason });
+    surfaceRoutes = serialized.routes;
   }
   if (args.modelMapping && typeof args.modelMapping === "object") {
     const mapping: Record<string, string> = {};
@@ -5188,11 +5233,6 @@ async function proposeProviderCreate(
     spec.modelConfigs = configs;
   }
 
-  if (typeof args.openaiEnabled === "boolean") spec.openaiEnabled = args.openaiEnabled;
-  if (typeof args.anthropicEnabled === "boolean") spec.anthropicEnabled = args.anthropicEnabled;
-  if (args.anthropicMode === "native" || args.anthropicMode === "translated") {
-    spec.anthropicMode = args.anthropicMode;
-  }
   if (typeof args.anthropicBaseUrl === "string") {
     // Empty means "derive it from baseUrl", which is stored as NULL — the same
     // distinction the editor makes. `""` would reach the Anthropic client as a
@@ -5240,33 +5280,19 @@ async function proposeProviderCreate(
     spec.textSpecs = specs;
   }
 
-  if (args.activeMode === "simple" || args.activeMode === "advanced") {
-    if (args.activeMode === "advanced" && specs.length === 0) {
-      return ok({
-        status: "needs_attention",
-        message:
-          "新建的服务商没有任何参数规则，advanced 和 simple 在行为上完全一样 —— " +
-          "引擎读的是同一套「原样透传」。先给出 textSpecs，再切 advanced。",
-        patch: {},
-      });
-    }
-    spec.activeMode = args.activeMode;
-  }
-
-  // The same trap as on update, on the create path: rules written without the
-  // mode that reads them are stored, displayed, and never executed.
-  const modeAfter =
-    spec.activeMode === "simple" || spec.activeMode === "advanced"
-      ? spec.activeMode
-      : specs.length > 0
-        ? "advanced" // null infers advanced when rules exist
-        : "simple";
-  if (specs.length > 0 && modeAfter !== "advanced") {
+  const protocolMode =
+    requestedMode ??
+    (surfaceRoutes !== undefined || specs.length > 0 ? "custom" : "preset");
+  if (protocolMode === "preset" && dialects.length === 0) dialects = ["chat"];
+  spec.protocolMode = protocolMode;
+  spec.upstreamDialects = dialects;
+  if (surfaceRoutes !== undefined) spec.surfaceRoutes = surfaceRoutes;
+  if (specs.length > 0 && protocolMode !== "custom") {
     return ok({
       status: "needs_attention",
       message:
-        `这 ${specs.length} 条规则写进去也不会执行：这个服务商的参数规则读取模式是 simple。` +
-        `在同一份提案里带上 activeMode: "advanced" 才会生效。`,
+        `这 ${specs.length} 条参数规则写进去也不会执行：协议模式是 ${protocolMode}，只有自定义模式会读取参数规则。` +
+        `在同一份提案里带上 protocolMode: "custom" 才会生效。`,
       patch: {},
     });
   }
@@ -5366,8 +5392,18 @@ async function proposeMediaProviderCreate(
   }
   if (Array.isArray(args.specs)) spec.specs = args.specs;
   if (typeof args.mode === "string") spec.mode = args.mode;
+  if (typeof args.presetId === "string") spec.presetId = args.presetId.trim();
   if (Array.isArray(args.passthroughPaths)) spec.passthroughPaths = args.passthroughPaths;
   if (typeof args.enabled === "boolean") spec.enabled = args.enabled;
+
+  if (spec.mode === "preset") {
+    const presetId = typeof spec.presetId === "string" ? spec.presetId : "";
+    if (!presetId || !MEDIA_TEMPLATES[presetId]) {
+      return fail(ctx, "mediaPresetInvalid", {
+        presets: Object.keys(MEDIA_TEMPLATES).join(", "),
+      });
+    }
+  }
 
   const summary =
     typeof args.summary === "string" && args.summary.trim() ? args.summary.trim() : "未说明的变更";

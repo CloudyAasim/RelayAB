@@ -28,6 +28,7 @@ import { POST as chatPOST } from "@/app/api/v1/chat/completions/route";
 import { POST as responsesPOST } from "@/app/api/v1/responses/route";
 import { POST as messagesPOST } from "@/app/api/v1/messages/route";
 import { POST as geminiPOST } from "@/app/api/v1beta/models/[...path]/route";
+import { serializeRoutes } from "@/lib/protocol/surface-routes";
 
 const GEMINI_JSON = JSON.stringify({
   candidates: [
@@ -84,9 +85,15 @@ async function seed(): Promise<{ plain: string; keyId: string }> {
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     apiKey: "AIza-upstream",
     enabled: true,
-    upstreamFormat: "gemini",
-    openaiEnabled: true,
-    anthropicEnabled: false,
+    // The OpenAI and Gemini surfaces reach Google; the Anthropic surface is
+    // explicitly unsupported rather than pretending Google publishes one.
+    protocolMode: "custom",
+    surfaceRoutes: serializeRoutes({
+      "openai-chat": { kind: "route", dialect: "gemini" },
+      "openai-responses": { kind: "route", dialect: "gemini" },
+      "anthropic-messages": { kind: "unsupported" },
+      "gemini-generate": { kind: "passthrough" },
+    }),
     modelMapping: { "client-m": "gemini-2.5-flash" },
   });
   return { plain: created.plainKey, keyId: created.key.id };

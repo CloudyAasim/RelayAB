@@ -68,8 +68,12 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
-  // Dry-run the specs so a typo is reported here rather than on a live call.
-  const { errors: specIssues, warnings: specWarnings } = validateMediaSpecs(body.specs);
+  const mode = typeof body.mode === "string" ? body.mode : "custom";
+  // Dry-run custom specs so a typo is reported here rather than on a live
+  // call. Preset mode derives its specs from the template; passthrough ignores
+  // them.
+  const { errors: specIssues, warnings: specWarnings } =
+    mode === "custom" ? validateMediaSpecs(body.specs) : { errors: [], warnings: [] };
   if (specIssues.length > 0) {
     return NextResponse.json(
       { ok: false, error: { code: "bad_request", message: specIssues.join(" | ") } },
@@ -85,6 +89,7 @@ export async function POST(req: Request): Promise<Response> {
       ...(typeof body.enabled === "boolean" ? { enabled: body.enabled } : {}),
       ...(typeof body.priority === "number" ? { priority: body.priority } : {}),
       ...(typeof body.mode === "string" ? { mode: body.mode as MediaProvider["mode"] } : {}),
+      ...(typeof body.presetId === "string" ? { presetId: body.presetId } : {}),
       ...(Array.isArray(body.passthroughPaths)
         ? {
             passthroughPaths: body.passthroughPaths.filter(

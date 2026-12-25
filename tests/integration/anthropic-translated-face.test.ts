@@ -22,6 +22,7 @@ import { createUser } from "@/lib/db/users";
 import { createProvider } from "@/lib/db/providers";
 import { listUsageByKey } from "@/lib/db/usage";
 import { POST as messagesPOST } from "@/app/api/v1/messages/route";
+import { serializeRoutes } from "@/lib/protocol/surface-routes";
 
 const CHAT_JSON = JSON.stringify({
   id: "chatcmpl-1",
@@ -83,10 +84,14 @@ async function seed(mode: "native" | "translated"): Promise<{ plain: string; key
     baseUrl: "https://upstream.test/v1",
     apiKey: "sk-upstream",
     enabled: true,
-    upstreamFormat: "chat",
-    openaiEnabled: true,
-    anthropicEnabled: true,
-    anthropicMode: mode,
+    protocolMode: "custom",
+    surfaceRoutes: serializeRoutes({
+      "openai-chat": { kind: "passthrough" },
+      "openai-responses": { kind: "route", dialect: "chat" },
+      "anthropic-messages":
+        mode === "native" ? { kind: "passthrough" } : { kind: "route", dialect: "chat" },
+      "gemini-generate": { kind: "route", dialect: "chat" },
+    }),
     modelMapping: { "client-m": "up-model" },
   });
   return { plain: created.plainKey, keyId: created.key.id };

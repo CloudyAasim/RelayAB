@@ -53,7 +53,8 @@ async function setupGeminiProvider(): Promise<void> {
     kind: "openai",
     apiKey: "sk-upstream-gemini",
     priority: 1,
-    upstreamFormat: "gemini",
+    protocolMode: "preset",
+    upstreamDialects: ["gemini"],
     baseUrl: "https://generativelanguage.googleapis.com/v1beta",
     modelConfigs: {
       [MODEL]: {
@@ -80,7 +81,8 @@ async function setupLegacyProvider(): Promise<void> {
     kind: "openai",
     apiKey: "sk-upstream-chat",
     priority: 1,
-    upstreamFormat: "chat",
+    protocolMode: "preset",
+    upstreamDialects: ["chat"],
     baseUrl: "https://api.openai.com/v1",
     modelConfigs: {
       [MODEL]: {

@@ -395,42 +395,35 @@ list_providers 里没有就说这个服务商不存在。
 这两件事经常被当成取舍，其实大多不是——除非上游真的会拒绝某个参数，否则它们可以同时成立。
 真正要判断的只有一处：**上游到底提供了什么**，不是「哪个更省事」。
 
-### 1. 每个客户端接口各自决定怎么走它
+### 1. 协议模式决定路由
 
-路由表是唯一答案：**一行一个客户端接口，三个答案**。
+每个文本服务商有三种协议模式（\`protocolMode\`）：
 
-| 答案 | 什么时候用 |
-| --- | --- |
-| **不支持** | 上游根本不提供这种形状。客户端调它会拿到「没有 Provider 配置这个模型」 |
-| **原样透传** | 上游自己就提供这个接口的协议（\`/v1/chat/completions\`、\`/v1/responses\`、\`/v1/messages\`、\`:generateContent\`）—— 请求原样发过去，答案原样回来 |
-| **路由到…** | 上游说的是别的协议 —— 网关把请求改写成那个形状，答案再转回来 |
+- **preset（预设）**：声明上游厂商会说的协议（\`upstreamDialects\`，可多选）。所有客户端接口自动路由：
+  匹配的接口原样透传，其余接口转换到第一个声明的协议。多数情况下用这个，配置最少。
+- **custom（自定义）**：显式写接口路由表（\`surfaceRoutes\`，每个客户端接口一行：不支持 / 原样透传 /
+  路由到某个方言），并且只有这个模式会执行参数规则（\`textSpecs\`）。
+- **passthrough（透传）**：所有客户端接口按自己的协议原样发给上游，网关不翻译。
 
-四个接口：Chat Completions（\`/v1/chat/completions\`）、Responses（\`/v1/responses\`）、
-Anthropic Messages（\`/anthropic/v1/messages\`）、Gemini（\`/v1beta/models/\{model\}:generateContent\`）。
+四个客户端接口：Chat Completions（\`/v1/chat/completions\`）、Responses（\`/v1/responses\`）、
+Anthropic Messages（\`/anthropic/v1/messages\`）、Gemini（\`/v1beta/models/{model}:generateContent\`）。
 
-**只开一个接口，另一半客户端就是 404**，而这件事在界面上看不出来：服务商那行写着「已启用」，
-开的是哪几个接口要逐个进去看。没开的接口没有代价——没有客户端走它时，它就是一条不存在的路由。
-
-前提是上游真的提供那种形状。厂商不提供就别开，那只是让一个永远 404 的接口看起来像是配置过了。
-
-**上游只会一种形状时，其余接口填「路由到」那一种** —— 网关会转，客户端怎么写都能到。
-例如厂商只提供 \`/v1/chat/completions\`：Chat 接口填「原样透传」，Responses 与
-Anthropic 接口填「路由到 Chat」。
+**上游只会一种形状时，用 preset 声明那一种** —— 其余接口会自动转换，客户端怎么写都能到。
+只有需要逐接口精确控制时才用 custom。
 
 ### 2. 原样透传还是路由到，差别在「丢什么」
 
 两条路都能通，区别是**路由会经过枢纽（Responses）**，厂商特有的参数（思考预算、安全设置之类）
 可能在那一趟里没了；原样透传不会。所以**上游自己提供哪种形状，就让那个接口原样透传**。
 
-\`upstreamFormat\` / \`openaiEnabled\` / \`anthropicEnabled\` / \`anthropicMode\` 是**旧的说法**：
-它们现在是路由表的**摘要**，由表推导出来、不再手写。你的工具仍按这套词汇提交，网关会把它
-折算成路由表 —— 所以**改这几个值等于改路由**，写之前先 \`list_providers\` 看清楚现在这张表
-长什么样；要精确指定每个接口怎么走，让用户在面板的「接口路由」里改。
-
-### 3. 参数规则默认 passthrough
+### 3. 参数规则默认 passthrough，且只在 custom 模式生效
 
 \`textSpecs\` 是「每个兼容接口的请求参数怎么处理」。厂商特有的字段——思考等级、思考开关、
 厂商自定义扩展——**默认 passthrough**：客户端传了就原样送上去。
+
+**只有 \`protocolMode: "custom"\` 会执行 \`textSpecs\`**。在 preset 或 passthrough 模式下，
+规则会保存但不会执行 —— 写规则时要把 \`protocolMode\` 设为 \`custom\`，或者先确认它已经是 custom。
+\`list_providers\` 会告诉你当前模式、规则数量和 \`specsActive\`。
 
 规则的字段名、参数模式的语义和裁决顺序，以**协议原文**为准：写之前用
 **get_text_spec_reference(what="protocol")** 读一遍，不要凭印象写 mode。
@@ -440,16 +433,6 @@ Anthropic 接口填「路由到 Chat」。
 
 拿不准的时候，答案偏向 passthrough：**传错了上游会报错，你能从报错里学到；
 你提前 drop 了，用户只会看到一个「参数不起作用」的静默结果。**
-
-### 3.1 写了规则还要确认引擎在读它
-
-\`activeMode\` 决定引擎读哪一套：\`advanced\` 会按 \`textSpecs\` 改写请求，\`simple\` 完全不执行
-（规则照样保存、界面上照样显示，只是没有任何请求被改写）。\`null\` 表示「按有没有规则推断」。
-
-所以**给一个 \`simple\` 的服务商写 \`textSpecs\`，等于什么都没做**。写规则的同时把
-\`activeMode\` 一起传 \`"advanced"\`，或者先确认它已经是 advanced —— \`list_providers\`
-会告诉你当前存的模式、有几条规则、引擎实际读哪一套。反过来，把一个没有规则的服务商切到
-\`advanced\` 也不会改变任何行为，工具会拒绝这种空切换。
 
 ### 4. 上游有的思考能力要如实声明
 

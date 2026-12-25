@@ -347,14 +347,14 @@ admin sees when granting access must be exactly the ceiling the user can consume
   },
   modelConfigs: { /* optional context length / output cap / billing parameters */ },
   headers: { /* optional extra request headers */ },
-  protocolMode: "simple" | "advanced" | "passthrough",
-  surfaceRoutes: {                 // the route table: one row per client surface
+  protocolMode: "preset" | "custom" | "passthrough",
+  surfaceRoutes: {                 // the route table (read by custom mode): one row per client surface
     "openai-chat": { kind: "passthrough" },
     "openai-responses": { kind: "route", dialect: "chat" },
     "anthropic-messages": { kind: "unsupported" },
     "gemini-generate": { kind: "unsupported" },
   },
-  upstreamDialects: ["chat"],      // read by advanced mode: the dialects the vendor speaks
+  upstreamDialects: ["chat"],      // read by preset mode: the dialects the vendor speaks
   // upstreamFormat / openaiEnabled / anthropicEnabled / anthropicMode are derived
   // from the route table
   enabled: true,
@@ -371,18 +371,19 @@ responsibilities differ and must not substitute for one another:
 |---|---|
 | `kind` | **Protocol family** (determined by the template). `anthropic` means this provider speaks the Anthropic Messages protocol |
 | `baseUrl` | **Upstream root address**. The proxy appends the endpoint path to it (`/chat/completions`, `/responses`, `/v1/messages`, `/models/<model>:generateContent`) |
-| `protocolMode` | **Configuration mode**. `simple` = the route table decides; `advanced` = the upstream's declared dialects decide; `passthrough` = every surface is answered in its own vocabulary |
-| `surfaceRoutes` | **The route table**. One row per client surface, each saying one of three things: not served / passed through / routed to a dialect (`chat` / `responses` / `anthropic` / `gemini`) |
-| `upstreamDialects` | **Upstream dialects** (read by advanced mode only). Which dialects the vendor's own API speaks |
+| `protocolMode` | **Configuration mode**. `preset` = declare the upstream dialects and every client surface is routed automatically (matching ones pass through, the rest are translated to the first dialect); `custom` = write the route table and parameter rules yourself; `passthrough` = every surface is answered in its own vocabulary |
+| `surfaceRoutes` | **The route table** (read by `custom` only). One row per client surface, each saying one of three things: not served / passed through / routed to a dialect (`chat` / `responses` / `anthropic` / `gemini`) |
+| `upstreamDialects` | **Upstream dialects** (read by `preset` only). Which dialects the vendor's own API speaks |
+| `textSpecs` | **Parameter rules** (executed by `custom` only). Stored but not applied in the other modes |
 
 The old `upstream_format` / `openai_enabled` / `anthropic_enabled` /
 `anthropic_mode` columns are now a **summary derived from the route table**, and no
-longer decide the routing — the one exception is a row written before the route
-table existed: that row has no table, so its routing is still derived from the old
-columns, and what is derived is exactly the old behaviour. The four columns are
-still written because the endpoints that are not text generation (embeddings /
-rerank / moderation / the model catalogue) read them, and they have no per-surface
-table of their own. `upstream_format` now means "the vendor's own protocol";
+longer decide the routing; the entity and API no longer expose them. Old rows get a
+complete route table in migration v4, and migration v11 folds the retired
+`simple` / `advanced` modes onto `custom` / `preset`. The four columns are still
+written because the endpoints that are not text generation (embeddings / rerank /
+moderation / the model catalogue) read them, and they have no per-surface table of
+their own. `upstream_format` now means "the vendor's own protocol";
 `anthropic_mode` is `native` (the vendor's own `/v1/messages`) or `translated` (the
 gateway converts).
 
@@ -399,11 +400,10 @@ Three implementation details:
 
 - **The route table is the only answer.** The old four columns are a summary derived
   from it, written for the endpoints that are not text generation.
-- **Old rows are unaffected.** A row written before the route table existed has no
-  table, so its routing is derived from the old columns: its Chat surface still goes
-  to the vendor's `/chat/completions` (a Chat body must not be posted to the
-  Responses endpoint), and its Gemini surface still goes through the Responses
-  pivot. Adding a column therefore changes no row's traffic.
+- **Old rows are carried by migrations.** Migration v4 completes the route table for
+  rows written before it existed (derived from the old columns, so behaviour does
+  not change), and migration v11 folds the retired mode values onto the new three;
+  the application reads only the route table and `protocolMode`.
 - **The stream travels too**: when the client asks for a stream, the gateway asks the upstream for one and translates its frames into the client's shape (`src/lib/protocol/stream-frames.ts`), so all four client surfaces arrive piece by piece against all four upstream dialects.
 
 ### 7.4 Model Mapping Conventions

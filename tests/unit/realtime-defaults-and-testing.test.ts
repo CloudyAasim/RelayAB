@@ -41,7 +41,8 @@ async function seedProvider(model = "mock-model") {
     baseUrl: "https://api.example.test/v1",
     apiKey: "sk-upstream",
     modelMapping: { [model]: model },
-    upstreamFormat: "responses",
+    protocolMode: "preset",
+    upstreamDialects: ["responses"],
   });
 }
 
@@ -436,7 +437,8 @@ describe("account realtime test turn", () => {
         baseUrl: `http://127.0.0.1:${address.port}/v1`,
         apiKey: "sk-upstream",
         modelMapping: { "mock-model": "mock-model" },
-        upstreamFormat: "responses",
+        protocolMode: "preset",
+        upstreamDialects: ["responses"],
       });
       await updateSettings({ realtimeEnabled: true });
 

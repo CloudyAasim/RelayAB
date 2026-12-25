@@ -3,16 +3,13 @@
  *
  * The media provider form shows the fields the chosen mode can actually use.
  *
- * Reported 2026-11-13: two passthrough providers still showed "适配协议（JSON）".
- * In a passthrough mode there is no spec — no translation happens — so the editor
- * was inviting people to write something that is never read, and (worse) saving it
- * as if it mattered.
+ * Three modes:
+ *   - `preset` — pick a built-in vendor template; the specs come from it;
+ *   - `custom` — the declarative specs JSON editor;
+ *   - `passthrough` — the optional path allowlist; no specs.
  *
- * Pinned here:
- *   - the spec editor is rendered only for `spec`;
- *   - a passthrough save does not send `specs`, so the stored row keeps whatever
- *     it had if the operator switches back;
- *   - only the passthrough mode shows the (optional) path allowlist.
+ * Models are no longer a JSON textarea in any mode: they are the structured
+ * table, rendered by `MediaModelsEditor` regardless of mode.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -24,32 +21,47 @@ const SOURCE = readFileSync(
 );
 
 describe("media provider form fields follow the mode", () => {
-  it("derives whether the mode uses a spec", () => {
-    expect(SOURCE).toContain('const usesSpecs = mode === "spec";');
-    expect(SOURCE).toContain("usesSpecs");
+  it("renders the spec editor only in custom mode", () => {
+    expect(SOURCE).toContain('{mode === "custom" && (');
+    const block = SOURCE.slice(SOURCE.indexOf('{mode === "custom" && ('));
+    expect(block).toContain("admin.mediaProviders.specs");
   });
 
-  it("renders the spec editor only when the mode uses it", () => {
-    const specBlock = SOURCE.slice(SOURCE.indexOf("admin.mediaProviders.specs"));
-    expect(specBlock.length).toBeGreaterThan(0);
-    // The block that owns the textarea is wrapped in the guard.
-    const before = SOURCE.slice(0, SOURCE.indexOf("admin.mediaProviders.specs"));
-    expect(before.lastIndexOf("{usesSpecs && (")).toBeGreaterThan(-1);
+  it("renders the template picker only in preset mode", () => {
+    expect(SOURCE).toContain('{mode === "preset" && (');
+    const block = SOURCE.slice(SOURCE.indexOf('{mode === "preset" && ('));
+    expect(block).toContain("admin.mediaProviders.preset");
   });
 
-  it("does not send specs from a passthrough form", () => {
-    expect(SOURCE).toContain("...(usesSpecs ? { specs: JSON.parse(specs) } : {})");
+  it("does not send specs from a preset or passthrough form", () => {
+    expect(SOURCE).toContain("...(mode === \"custom\" ? { specs } : {})");
+    expect(SOURCE).toContain("...(mode === \"preset\" ? { presetId } : {})");
   });
 
-  it("offers only the two modes", () => {
+  it("offers all three modes and folds a legacy row onto them", () => {
     expect(SOURCE).toContain("<Select");
     expect(SOURCE).toContain("MEDIA_PROVIDER_UI_MODES.map");
-    // A legacy row is folded onto the mode it behaves as, so the select never
-    // holds a value it cannot show.
-    expect(SOURCE).toContain("canonicalMediaProviderMode(provider?.mode ?? \"spec\")");
+    expect(SOURCE).toContain("normalizeMediaProviderMode(");
   });
 
   it("shows the allowlist only for passthrough", () => {
     expect(SOURCE).toContain('{mode === "passthrough" && (');
+  });
+
+  it("always renders the structured model editor", () => {
+    expect(SOURCE).toContain("<MediaModelsEditor");
+    expect(SOURCE).toContain("models: modelsFromRows(modelRows)");
+    expect(SOURCE).not.toContain("JSON.stringify(models");
+  });
+
+  it("validates model rows before saving", () => {
+    expect(SOURCE).toContain("modelRowsProblem(modelRows)");
+    expect(SOURCE).toContain("admin.mediaProviders.modelsDuplicate");
+    expect(SOURCE).toContain("admin.mediaProviders.modelsEmptyId");
+  });
+
+  it("keeps the advanced path reachable from a preset", () => {
+    expect(SOURCE).toContain("switchToCustomFromTemplate");
+    expect(SOURCE).toContain("admin.mediaProviders.presetEditAdvanced");
   });
 });

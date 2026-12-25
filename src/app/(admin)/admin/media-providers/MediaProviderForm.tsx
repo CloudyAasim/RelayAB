@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input, Textarea } from "@/components/ui/Input";
 import { NumericInput } from "@/components/ui/NumericInput";
@@ -9,22 +9,31 @@ import { Select } from "@/components/ui/Select";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
+import { Badge } from "@/components/ui/Badge";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import {
-  canonicalMediaProviderMode,
   MEDIA_PROVIDER_UI_MODES,
+  mediaCapabilityForModel,
+  normalizeMediaProviderMode,
   type MediaProviderMode,
-  type MediaProviderUiMode,
+  type MediaSpec,
 } from "@/lib/media/spec";
+import {
+  MediaModelsEditor,
+  modelRowsProblem,
+  modelsFromRows,
+  rowsFromModels,
+  type MediaModelRow,
+} from "./MediaModelsEditor";
 import { Save } from "lucide-react";
 
 export interface MediaTemplate {
   id: string;
   name: string;
   baseUrl: string;
-  models: unknown;
-  specs: unknown;
+  models: Record<string, unknown>;
+  specs: MediaSpec[];
 }
 
 export type { MediaProviderMode };
@@ -35,8 +44,8 @@ export interface MediaProviderRow {
   baseUrl: string;
   enabled: boolean;
   priority: number;
-  /** How the provider is spoken to; see the mode select below. */
   mode?: MediaProviderMode;
+  presetId?: string;
   passthroughPaths?: string[];
   models: Record<string, unknown>;
   specs: unknown[];
@@ -45,56 +54,119 @@ export interface MediaProviderRow {
 interface Props {
   /** Present → edit mode (PATCH); absent → create mode (POST). */
   provider?: MediaProviderRow;
-  /** Starting points shown as buttons in create mode. */
+  /** Built-in vendor templates, used by preset mode and as custom starting points. */
   templates?: MediaTemplate[];
   onSaved?: () => void;
 }
 
 /**
- * Editor for one media provider and its declarative specs.
+ * Editor for one media provider.
  *
- * Rendered inside a modal by both the create button and the row actions, so a
- * provider row stays collapsed in the table until you actually want to edit it.
- * This screen is the promise of the protocol made concrete: a vendor is a name,
- * a base URL and some JSON.
+ * The simple path is a template + a structured model table. The advanced path
+ * (custom declarative specs) remains available as its own mode, so every
+ * capability the engine supports is still reachable without putting JSON in
+ * front of an operator who only wants to add a model.
  */
-export function MediaProviderForm({ provider, templates, onSaved }: Props) {
+export function MediaProviderForm({ provider, templates = [], onSaved }: Props) {
   const t = useT();
   const router = useRouter();
   const editing = Boolean(provider);
 
+  const initialTemplateId =
+    provider?.presetId || templates[0]?.id || "";
+  const initialMode = normalizeMediaProviderMode(
+    provider?.mode ?? (editing ? "custom" : "preset"),
+  );
+
   const [name, setName] = useState(provider?.name ?? "");
-  const [baseUrl, setBaseUrl] = useState(provider?.baseUrl ?? "");
+  const [baseUrl, setBaseUrl] = useState(
+    provider?.baseUrl ?? (editing ? "" : templates[0]?.baseUrl ?? ""),
+  );
   const [apiKey, setApiKey] = useState("");
   const [enabled, setEnabled] = useState(provider?.enabled ?? true);
   const [priority, setPriority] = useState(String(provider?.priority ?? 1));
-  /**
-   * The row may carry a legacy value (`advanced` / `simple` / `restricted`) that
-   * the two-option select cannot show; fold it onto the mode it behaves as.
-   */
-  const [mode, setMode] = useState<MediaProviderUiMode>(
-    canonicalMediaProviderMode(provider?.mode ?? "spec"),
-  );
+  const [mode, setMode] = useState<MediaProviderMode>(initialMode);
+  const [presetId, setPresetId] = useState(initialTemplateId);
   const [passthroughPaths, setPassthroughPaths] = useState(
     (provider?.passthroughPaths ?? []).join("\n"),
   );
-  /**
-   * A passthrough provider has no spec: there is no translation, so the JSON
-   * editor is not a field it can use. Showing it invited people to write a spec
-   * that would never be read.
-   */
-  const usesSpecs = mode === "spec";
-  const [models, setModels] = useState(JSON.stringify(provider?.models ?? {}, null, 2));
-  const [specs, setSpecs] = useState(JSON.stringify(provider?.specs ?? [], null, 2));
+  const [modelRows, setModelRows] = useState<MediaModelRow[]>(() =>
+    provider
+      ? rowsFromModels(provider.models)
+      : rowsFromModels(templates[0]?.models ?? {}),
+  );
+  const [specsText, setSpecsText] = useState(() => {
+    if (provider?.specs?.length) return JSON.stringify(provider.specs, null, 2);
+    if (templates[0]?.specs?.length) return JSON.stringify(templates[0].specs, null, 2);
+    return "[]";
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
-  function loadTemplate(template: MediaTemplate) {
-    setName(template.name);
-    setBaseUrl(template.baseUrl);
-    setModels(JSON.stringify(template.models, null, 2));
-    setSpecs(JSON.stringify(template.specs, null, 2));
+  const activeTemplate = templates.find((tpl) => tpl.id === presetId) ?? null;
+
+  const currentSpecs = useMemo<MediaSpec[]>(() => {
+    if (mode === "preset") return activeTemplate?.specs ?? [];
+    if (mode === "custom") {
+      try {
+        const parsed: unknown = JSON.parse(specsText);
+        return Array.isArray(parsed) ? (parsed as MediaSpec[]) : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  }, [mode, activeTemplate, specsText]);
+
+  function loadTemplate(templateId: string, opts: { models?: boolean } = {}): void {
+    const tpl = templates.find((row) => row.id === templateId);
+    if (!tpl) return;
+    setPresetId(templateId);
+    setSpecsText(JSON.stringify(tpl.specs, null, 2));
+    if (!baseUrl.trim()) setBaseUrl(tpl.baseUrl);
+    if (opts.models) setModelRows(rowsFromModels(tpl.models));
+  }
+
+  function switchToCustomFromTemplate(): void {
+    const tpl = activeTemplate ?? templates[0];
+    if (tpl) setSpecsText(JSON.stringify(tpl.specs, null, 2));
+    setMode("custom");
+  }
+
+  /** Add every model named by the current specs that the table does not have. */
+  function importModelsFromSpecs(): void {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(specsText);
+    } catch {
+      setError(t("admin.mediaProviders.specsInvalidJson"));
+      return;
+    }
+    const specs = Array.isArray(parsed) ? (parsed as Array<{ models?: unknown }>) : [];
+    const names = new Set<string>();
+    for (const spec of specs) {
+      if (!Array.isArray(spec.models)) continue;
+      for (const model of spec.models) {
+        if (typeof model === "string" && model.trim()) names.add(model.trim());
+      }
+    }
+    const existing = new Set(modelRows.map((row) => row.clientId.trim()));
+    const added: MediaModelRow[] = [...names]
+      .filter((model) => !existing.has(model))
+      .map((model, index) => ({
+        key: `import-${modelRows.length}-${index}-${model}`,
+        clientId: model,
+        upstreamId: model,
+        pricePerItem: 0,
+        enabled: true,
+      }));
+    if (added.length === 0) {
+      setError(t("admin.mediaProviders.modelsImportNone"));
+      return;
+    }
+    setError(null);
+    setModelRows([...modelRows, ...added]);
   }
 
   async function save() {
@@ -102,21 +174,58 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
     setError(null);
     setSaved(false);
     try {
+      const problem = modelRowsProblem(modelRows);
+      if (problem === "empty") {
+        setError(t("admin.mediaProviders.modelsEmptyId"));
+        return;
+      }
+      if (problem?.startsWith("duplicate:")) {
+        setError(
+          t("admin.mediaProviders.modelsDuplicate", { model: problem.slice("duplicate:".length) }),
+        );
+        return;
+      }
+      if (problem === "negative") {
+        setError(t("admin.mediaProviders.modelsNegativePrice"));
+        return;
+      }
+
+      let specs: unknown[] | undefined;
+      if (mode === "custom") {
+        try {
+          const parsed: unknown = JSON.parse(specsText);
+          if (!Array.isArray(parsed)) {
+            setError(t("admin.mediaProviders.specsInvalidJson"));
+            return;
+          }
+          specs = parsed;
+        } catch {
+          setError(t("admin.mediaProviders.specsInvalidJson"));
+          return;
+        }
+      }
+      if (mode === "preset" && !activeTemplate) {
+        setError(t("admin.mediaProviders.presetRequired"));
+        return;
+      }
+
       const payload: Record<string, unknown> = {
         name,
         baseUrl,
         enabled,
         priority: parseNumberShorthand(priority) ?? 1,
         mode,
-        passthroughPaths: passthroughPaths
-          .split("\n")
-          .map((value) => value.trim())
-          .filter(Boolean),
-        models: JSON.parse(models),
-        // Sending `specs` from a passthrough form would overwrite the stored
-        // specs with whatever is left in a hidden box; omitting them keeps the
-        // row intact if the operator switches back.
-        ...(usesSpecs ? { specs: JSON.parse(specs) } : {}),
+        ...(mode === "preset" ? { presetId } : {}),
+        ...(mode === "custom" ? { specs } : {}),
+        ...(mode === "passthrough"
+          ? {
+              passthroughPaths: passthroughPaths
+                .split("\n")
+                .map((value) => value.trim())
+                .filter(Boolean),
+            }
+          : {}),
+        models: modelsFromRows(modelRows),
       };
       // Blank key in edit mode means "keep the stored one".
       if (apiKey || !editing) payload.apiKey = apiKey;
@@ -148,8 +257,6 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
 
   return (
     <div className="space-y-4">
-      {/* Same two-column first row as the normal provider form: identity, then
-          how this vendor is addressed. */}
       <div className="grid grid-cols-2 gap-4">
         <Input
           label={t("admin.mediaProviders.name")}
@@ -161,12 +268,8 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
           id="media-provider-mode"
           label={t("admin.mediaProviders.mode")}
           value={mode}
-          onChange={(e) => setMode(e.target.value as MediaProviderUiMode)}
-          labelHint={t(
-            mode === "spec"
-              ? "admin.mediaProviders.mode.specBody"
-              : "admin.mediaProviders.mode.passthroughBody",
-          )}
+          onChange={(e) => setMode(e.target.value as MediaProviderMode)}
+          labelHint={t(`admin.mediaProviders.mode.${mode}Body`)}
         >
           {MEDIA_PROVIDER_UI_MODES.map((value) => (
             <option key={value} value={value}>
@@ -215,6 +318,84 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
         </label>
       </div>
 
+      {mode === "preset" && (
+        <div className="space-y-3 rounded-md border border-border p-3">
+          <Select
+            id="media-provider-preset"
+            label={t("admin.mediaProviders.preset")}
+            value={presetId}
+            onChange={(e) => loadTemplate(e.target.value)}
+            labelHint={t("admin.mediaProviders.presetHint")}
+          >
+            {templates.length === 0 && <option value="">—</option>}
+            {templates.map((tpl) => (
+              <option key={tpl.id} value={tpl.id}>
+                {tpl.name}
+              </option>
+            ))}
+          </Select>
+          {activeTemplate && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span>{t("admin.mediaProviders.presetCapabilities")}</span>
+              {[...new Set(activeTemplate.specs.map((spec) => spec.capability))].map((cap) => (
+                <Badge key={cap} tone="primary">
+                  {cap}
+                </Badge>
+              ))}
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => loadTemplate(presetId, { models: true })}
+              >
+                {t("admin.mediaProviders.presetLoadModels")}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={switchToCustomFromTemplate}>
+                {t("admin.mediaProviders.presetEditAdvanced")}
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {mode === "custom" && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-medium text-foreground">
+              {t("admin.mediaProviders.specs")}
+            </span>
+            {templates.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => loadTemplate(tpl.id)}
+                className="text-xs font-normal text-primary hover:underline"
+              >
+                {tpl.name}
+              </button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={importModelsFromSpecs}
+              className="ml-auto"
+            >
+              {t("admin.mediaProviders.modelsImport")}
+            </Button>
+          </div>
+          <Textarea
+            value={specsText}
+            onChange={(e) => setSpecsText(e.target.value)}
+            rows={12}
+            spellCheck={false}
+            aria-label={t("admin.mediaProviders.specs")}
+            className="font-mono text-xs leading-relaxed"
+          />
+          <p className="text-xs text-muted-foreground">{t("admin.mediaProviders.specsHint")}</p>
+        </div>
+      )}
+
       {mode === "passthrough" && (
         <Textarea
           label={t("admin.mediaProviders.passthroughPaths")}
@@ -227,42 +408,11 @@ export function MediaProviderForm({ provider, templates, onSaved }: Props) {
         />
       )}
 
-      <Textarea
-        label={t("admin.mediaProviders.models")}
-        value={models}
-        onChange={(e) => setModels(e.target.value)}
-        rows={5}
-        spellCheck={false}
-        placeholder={'{\n  "image-01": { "upstreamId": "image-01", "pricePerItem": 2, "enabled": true }\n}'}
+      <MediaModelsEditor
+        rows={modelRows}
+        onChange={setModelRows}
+        capabilityOf={(clientId) => mediaCapabilityForModel(currentSpecs, clientId)}
       />
-
-      {usesSpecs && (
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="block text-sm font-medium text-foreground">
-              {t("admin.mediaProviders.specs")}
-            </label>
-            {templates &&
-              !editing &&
-              templates.map((template) => (
-                <button
-                  key={template.id}
-                  type="button"
-                  onClick={() => loadTemplate(template)}
-                  className="text-xs font-normal text-primary hover:underline"
-                >
-                  {template.name}
-                </button>
-              ))}
-          </div>
-          <Textarea
-            value={specs}
-            onChange={(e) => setSpecs(e.target.value)}
-            rows={12}
-            spellCheck={false}
-          />
-        </div>
-      )}
 
       <FormStatus error={error} saved={saved} savedText={t("admin.mediaProviders.saved")} />
 

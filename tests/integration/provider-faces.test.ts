@@ -3,18 +3,18 @@
  *
  * A vendor that speaks both OpenAI and Anthropic protocols used to need two
  * provider rows, duplicating the API key, the model mapping and the model
- * configs. Both faces now live on one row:
+ * configs. Both faces now live on one row, expressed by its route table:
  *
- *   { upstreamFormat: "chat", anthropicEnabled: true, anthropicBaseUrl: … }
+ *   { protocolMode: "custom", surfaceRoutes: serializeRoutes({ … }) }
  *
  * These tests pin two things:
- *   1. resolution — which faces a row exposes, including the legacy shapes;
+ *   1. resolution — which faces a row exposes, derived from its routes;
  *   2. routing — each surface picks the face it asked for, and a failure is
  *      reported as a failure. There is deliberately NO automatic fallback to
  *      another protocol: one protocol per request, chosen by configuration.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { __resetDbForTest, run } from "@/lib/db/sqlite";
+import { __resetDbForTest } from "@/lib/db/sqlite";
 import { createApiKey } from "@/lib/db/keys";
 import { createUser } from "@/lib/db/users";
 import { createProvider, getProviderById } from "@/lib/db/providers";
@@ -23,6 +23,11 @@ import { providerFaces, type Provider } from "@/lib/db/types";
 import { intersectClientModels } from "@/lib/proxy/model-catalog";
 import { POST as responsesPOST } from "@/app/api/v1/responses/route";
 import { POST as messagesPOST } from "@/app/api/v1/messages/route";
+import {
+  emptyRoutes,
+  serializeRoutes,
+  type SurfaceRoutes,
+} from "@/lib/protocol/surface-routes";
 
 const CHAT_JSON = JSON.stringify({
   id: "chatcmpl-1",
@@ -87,16 +92,32 @@ function row(over: Partial<Provider>): Provider {
     enabled: true,
     priority: 0,
     headers: {},
-    upstreamFormat: "responses",
-    openaiEnabled: true,
-    anthropicEnabled: false,
-    anthropicMode: "native",
     anthropicBaseUrl: null,
     textSpecs: [],
-    activeMode: null,
+    protocolMode: "preset",
+    upstreamDialects: ["chat"],
+    surfaceRoutes: serializeRoutes(emptyRoutes()),
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     ...over,
+  };
+}
+
+function customRow(routes: SurfaceRoutes, over: Partial<Provider> = {}): Provider {
+  return row({
+    protocolMode: "custom",
+    surfaceRoutes: serializeRoutes(routes),
+    ...over,
+  });
+}
+
+/** OpenAI surfaces through Chat Completions, Anthropic on the vendor's own endpoint. */
+function chatPlusNativeAnthropic(): SurfaceRoutes {
+  return {
+    "openai-chat": { kind: "passthrough" },
+    "openai-responses": { kind: "route", dialect: "chat" },
+    "anthropic-messages": { kind: "passthrough" },
+    "gemini-generate": { kind: "route", dialect: "chat" },
   };
 }
 
@@ -125,36 +146,24 @@ describe("providerFaces", () => {
     __resetDbForTest();
   });
 
-  it("reads face flags that were stored as raw numbers", async () => {
-    // `@upstash/redis` parsed hash values, so a stored "1" came back as the
-    // *number* 1. A strict `=== "1"` comparison read every flag back as false,
-    // which silently switched off every provider in production (v134).
-    // The columns are INTEGER 0/1 in SQLite and `node:sqlite` has no boolean
-    // binding, so the same regression is now guarded by writing the raw
-    // numbers straight into the row and reading them back through
-    // `fromDbBool`.
+  it("reads a stored route table, not the retired legacy columns", async () => {
     const created = await createProvider({
       name: "Agnes CN",
       kind: "openai",
       baseUrl: "https://api.agnes-ai.cn/v1",
       apiKey: "sk-x",
       enabled: true,
-      upstreamFormat: "chat",
-      anthropicEnabled: true,
+      protocolMode: "custom",
+      surfaceRoutes: serializeRoutes(chatPlusNativeAnthropic()),
       anthropicBaseUrl: "https://api.agnes-ai.cn",
       modelMapping: { "client-m": "up-model" },
     });
-    run("UPDATE providers SET openai_enabled = 1, anthropic_enabled = 1 WHERE id = ?", [
-      created.id,
-    ]);
 
     const reloaded = await getProviderById(created.id);
-    expect(reloaded?.openaiEnabled).toBe(true);
-    expect(reloaded?.anthropicEnabled).toBe(true);
     const faces = providerFaces(reloaded!);
     expect(faces.openai).toEqual({ format: "chat" });
     // The face says how it is served as well as where: `native` is the
-    // vendor's own /v1/messages, and it is what a row has always meant.
+    // vendor's own /v1/messages, and it is what a passthrough route means.
     expect(faces.anthropic).toEqual({ baseUrl: "https://api.agnes-ai.cn", mode: "native" });
   });
 
@@ -162,64 +171,61 @@ describe("providerFaces", () => {
     const key = { allowedModels: [] } as never;
     const live = row({
       modelMapping: { "live-model": "up" },
-      upstreamFormat: "chat",
-      anthropicEnabled: true,
+      protocolMode: "preset",
+      upstreamDialects: ["chat"],
     });
-    const dead = row({
+    const dead = customRow(emptyRoutes(), {
       id: "p2",
       modelMapping: { "dead-model": "up" },
-      openaiEnabled: false,
-      anthropicEnabled: false,
     });
     expect(intersectClientModels([live, dead], key)).toEqual(["live-model"]);
   });
 
-  it("gives a plain row the OpenAI face only", () => {
-    expect(providerFaces(row({ upstreamFormat: "chat" }))).toEqual({
+  it("gives a plain preset chat row the OpenAI face and Anthropic by translation", () => {
+    expect(providerFaces(row({ upstreamDialects: ["chat"] }))).toEqual({
       openai: { format: "chat" },
-      anthropic: null,
+      anthropic: { baseUrl: "", mode: "translated" },
     });
   });
 
-  it("treats a legacy upstreamFormat=anthropic row as Anthropic-native", () => {
-    // The row's upstream speaks Anthropic, so the OpenAI face is served **by
-    // translation** — the format says which way the gateway has to talk to the
-    // vendor, not just which faces exist.
-    //
-    // It used to be `openai: null`, and the OpenAI checkbox was forced off in
-    // the editor to match. That made the switch a lie: the row could store
-    // `openaiEnabled: true` and the proxy would still refuse to serve the
-    // OpenAI surfaces, so a Claude model stayed invisible to an OpenAI client
-    // even though the configuration claimed otherwise.
+  it("routes every surface to the declared dialect in preset mode", () => {
+    // Declaring only Anthropic makes the OpenAI surfaces served **by
+    // translation** — the dialect says which way the gateway has to talk to
+    // the vendor, not just which faces exist.
     expect(
-      providerFaces(row({ upstreamFormat: "anthropic", baseUrl: "https://api.agnes-ai.cn" })),
+      providerFaces(row({ upstreamDialects: ["anthropic"], baseUrl: "https://api.agnes-ai.cn" })),
     ).toEqual({
       openai: { format: "anthropic" },
       anthropic: { baseUrl: "https://api.agnes-ai.cn", mode: "native" },
     });
   });
 
-  it("treats a legacy kind=anthropic row as Anthropic-native too", () => {
-    // `kind` is the primary carrier: a row created for Anthropic has always
-    // been `kind: "anthropic"`, whatever its `upstreamFormat` says.
-    const faces = providerFaces(
-      row({ kind: "anthropic", anthropicEnabled: true, openaiEnabled: false }),
-    );
+  it("can serve Anthropic only in custom mode", () => {
+    const routes = emptyRoutes();
+    routes["anthropic-messages"] = { kind: "passthrough" };
+    const faces = providerFaces(customRow(routes, { kind: "anthropic" }));
     expect(faces.openai).toBeNull();
     expect(faces.anthropic).not.toBeNull();
-    // With the OpenAI side on, the same row serves the OpenAI surfaces by
-    // translation — the vendor has no Responses endpoint to point at.
-    const translated = providerFaces(
-      row({ kind: "anthropic", anthropicEnabled: true, openaiEnabled: true }),
+  });
+
+  it("serves Anthropic by translation when the route names another dialect", () => {
+    const routes = emptyRoutes();
+    routes["openai-chat"] = { kind: "passthrough" };
+    routes["anthropic-messages"] = { kind: "route", dialect: "chat" };
+    const faces = providerFaces(
+      customRow(routes, { baseUrl: "https://api.agnes-ai.cn/v1" }),
     );
-    expect(translated.openai).toEqual({ format: "anthropic" });
-    expect(translated.anthropic).not.toBeNull();
+    expect(faces.openai).toEqual({ format: "chat" });
+    expect(faces.anthropic).toEqual({
+      baseUrl: "https://api.agnes-ai.cn",
+      mode: "translated",
+    });
   });
 
   it("exposes both faces on one row", () => {
     expect(
       providerFaces(
-        row({ upstreamFormat: "chat", anthropicEnabled: true, baseUrl: "https://v.test/v1" }),
+        customRow(chatPlusNativeAnthropic(), { baseUrl: "https://v.test/v1" }),
       ),
     ).toEqual({
       openai: { format: "chat" },
@@ -228,21 +234,17 @@ describe("providerFaces", () => {
   });
 
   it("prefers an explicit Anthropic base URL over the derived one", () => {
+    const routes = emptyRoutes();
+    routes["openai-chat"] = { kind: "passthrough" };
+    routes["anthropic-messages"] = { kind: "passthrough" };
     expect(
       providerFaces(
-        row({
+        customRow(routes, {
           baseUrl: "https://api.deepseek.com",
-          anthropicEnabled: true,
           anthropicBaseUrl: "https://api.deepseek.com/anthropic",
         }),
       ).anthropic,
     ).toEqual({ baseUrl: "https://api.deepseek.com/anthropic", mode: "native" });
-  });
-
-  it("can disable the OpenAI face and keep only Anthropic", () => {
-    const faces = providerFaces(row({ openaiEnabled: false, anthropicEnabled: true }));
-    expect(faces.openai).toBeNull();
-    expect(faces.anthropic).not.toBeNull();
   });
 });
 
@@ -263,8 +265,8 @@ describe("one provider serving both surfaces", () => {
       baseUrl: "https://api.agnes-ai.cn/v1",
       apiKey: "sk-upstream-secret",
       enabled: true,
-      upstreamFormat: "chat",
-      anthropicEnabled: true,
+      protocolMode: "custom",
+      surfaceRoutes: serializeRoutes(chatPlusNativeAnthropic()),
       modelMapping: { "client-m": "up-model" },
     });
   }
@@ -295,7 +297,7 @@ describe("one provider serving both surfaces", () => {
     expect(calls[0].url).toBe("https://api.agnes-ai.cn/v1/messages");
     expect(calls[0].headers["x-api-key"]).toBe("sk-upstream-secret");
 
-    const stored = await getProviderById((await getFirstProviderId()));
+    const stored = await getProviderById(await getFirstProviderId());
     expect(stored?.modelMapping).toEqual({ "client-m": "up-model" });
   });
 
@@ -328,7 +330,8 @@ describe("one provider serving both surfaces", () => {
       baseUrl: "https://native.test/v1",
       apiKey: "sk-upstream",
       enabled: true,
-      upstreamFormat: "responses",
+      protocolMode: "preset",
+      upstreamDialects: ["responses"],
       modelMapping: { "client-m": "up-model" },
     });
     stubUpstream(500);
