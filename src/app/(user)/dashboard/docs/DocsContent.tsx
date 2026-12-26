@@ -20,7 +20,6 @@ import {
   Coins,
   Search,
   Layers,
-  Radio,
   Package,
 } from "lucide-react";
 
@@ -701,85 +700,6 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
           <p className="text-xs text-muted-foreground">
             <MarkdownText text={t("docs.credits.headersVsEndpoint")} />
           </p>
-        </div>
-      </Card>
-    );
-  }
-
-  if (section === "realtime") {
-    return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader
-          title={
-            <span className="flex items-center gap-2">
-              <Radio className="h-4 w-4 text-muted-foreground" />
-              {t("docs.realtime.title")}
-            </span>
-          }
-          description={t("docs.realtime.desc")}
-        />
-        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
-          <p>{t("docs.realtime.line1")}</p>
-          <p className="text-sm font-medium">{t("docs.realtime.enableTitle")}</p>
-          <p className="text-xs text-muted-foreground">{t("docs.realtime.enable")}</p>
-          <p className="text-sm font-medium">{t("docs.realtime.defaultModelTitle")}</p>
-          <p className="text-xs text-muted-foreground">{t("docs.realtime.defaultModel")}</p>
-          <CodeBlock
-            label={t("docs.realtime.url")}
-            value={`${openaiBase.replace(/^http/, "ws")}/realtime?model=YOUR_MODEL_ID`}
-          />
-          <p className="text-xs text-muted-foreground">{t("docs.realtime.auth")}</p>
-          <p className="text-sm font-medium">{t("docs.realtime.modesTitle")}</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="rounded-md border border-border p-3">
-              <p className="font-medium text-foreground">{t("docs.realtime.modePassthroughTitle")}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t("docs.realtime.modePassthrough")}
-              </p>
-            </div>
-            <div className="rounded-md border border-border p-3">
-              <p className="font-medium text-foreground">{t("docs.realtime.modePipelineTitle")}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                {t("docs.realtime.modePipeline")}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">{t("docs.realtime.pipelineHint")}</p>
-            </div>
-          </div>
-          <p className="text-sm font-medium">{t("docs.realtime.audioTitle")}</p>
-          <p className="text-xs text-muted-foreground">{t("docs.realtime.audioSession")}</p>
-          <CodeBlock
-            label={t("docs.realtime.audioEventsLabel")}
-            value={`{"type":"session.update","session":{"modalities":["audio","text"],"voice":"YOUR_VOICE"}}
-{"type":"input_audio_buffer.append","audio":"<base64 pcm16>"}
-{"type":"input_audio_buffer.commit"}
-{"type":"response.create"}`}
-          />
-          <p className="text-sm font-medium">{t("docs.realtime.eventsTitle")}</p>
-          <p className="text-xs text-muted-foreground">{t("docs.realtime.events")}</p>
-          <CodeBlock
-            label={t("docs.realtime.eventsTitle")}
-            value={`{"type":"session.update","session":{"modalities":["text"]}}
-{"type":"conversation.item.create","item":{"type":"message","role":"user","content":[{"type":"input_text","text":"Hello"}]}}
-{"type":"response.create"}`}
-          />
-          <p className="text-sm font-medium">{t("docs.realtime.answersTitle")}</p>
-          <p className="text-xs text-muted-foreground">{t("docs.realtime.answers")}</p>
-          <CodeBlock
-            label={t("docs.realtime.answersTitle")}
-            value={`{"type":"response.output_text.delta","delta":"Hi"}
-{"type":"response.audio.delta","delta":"<base64 pcm16>"}
-{"type":"response.done","response":{"usage":{"input_tokens":11,"output_tokens":22,"total_tokens":33}}}`}
-          />
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.realtime.textOnly")}
-          </p>
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.realtime.notHttp")}
-          </p>
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.realtime.billing")}
-          </p>
-          <p className="text-xs text-muted-foreground">{t("docs.realtime.testHint")}</p>
         </div>
       </Card>
     );

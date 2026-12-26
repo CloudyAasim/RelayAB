@@ -10,7 +10,6 @@ import { translate } from "@/lib/i18n/dict";
 const ROOT = process.cwd();
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8");
 
-const REALTIME = read("src", "app", "(admin)", "admin", "settings", "RealtimeSettingsForm.tsx");
 const SITE = read("src", "app", "(admin)", "admin", "settings", "DocsSiteForm.tsx");
 const ICONS = read("src", "app", "(admin)", "admin", "settings", "SiteIconsForm.tsx");
 const SWITCH = read("src", "components", "ui", "Switch.tsx");
@@ -21,17 +20,13 @@ describe("admin system settings: explanations live in (!) hints", () => {
     expect(SWITCH).toContain("<InfoHint");
   });
 
-  it("Realtime hints are labels hints and audio-model hints are gone", () => {
-    expect(REALTIME).toContain('labelHint={t("admin.settings.realtimeEnabledHint")}');
-    expect(REALTIME).toContain('labelHint={t("admin.settings.realtimeDefaultModelHint")}');
-    expect(REALTIME).not.toContain("admin.settings.realtimeDefaultAudioHint");
-    expect(REALTIME).not.toContain('description={t("admin.settings.realtimeEnabledHint")}');
-    expect(translate("zh-CN", "admin.settings.realtimeEnabledHint")).toBe(
-      "网关兜底的 Realtime 机制，此选项不影响已配置的 Realtime。",
-    );
-    expect(translate("en", "admin.settings.realtimeEnabledHint")).toMatch(
-      /does not affect configured Realtime/i,
-    );
+  it("the retired Realtime hints are gone from the settings page and both dictionaries", () => {
+    const page = read("src", "app", "(admin)", "admin", "settings", "page.tsx");
+    expect(page).not.toContain("RealtimeSettingsForm");
+    for (const key of ["admin.settings.realtimeEnabledHint", "admin.settings.realtimeDefaultModelHint"]) {
+      expect(translate("zh-CN", key)).toBe(key);
+      expect(translate("en", key)).toBe(key);
+    }
   });
 
   it("site fields move their hints beside the labels", () => {

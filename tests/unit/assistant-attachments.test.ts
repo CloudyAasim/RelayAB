@@ -324,7 +324,7 @@ describe("assistant: sending attachments keeps the file bytes", () => {
       join(process.cwd(), "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
       "utf-8",
     );
-    const pickAt = src.indexOf("const picked = uploads.flatMap");
+    const pickAt = src.indexOf("const picked = override");
     const deleteAt = src.indexOf("files.delete(u.key)");
     expect(pickAt).toBeGreaterThan(-1);
     expect(deleteAt).toBeGreaterThan(pickAt);

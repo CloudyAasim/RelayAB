@@ -11,7 +11,6 @@ import { toPublicProvider, ModelConfigPatchSchema } from "@/lib/db/types";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validateTextSpecs } from "@/lib/protocol/text-specs";
 import { parseRoutes } from "@/lib/protocol/surface-routes";
-import { realtimeUrlProblem } from "@/lib/realtime/url";
 
 export const PostSchema = z.object({
   name: z.string().min(1).max(64),
@@ -74,14 +73,6 @@ export const PostSchema = z.object({
     .array(z.enum(["chat", "responses", "anthropic", "gemini"]))
     .max(4)
     .optional(),
-  realtimeUrl: z
-    .string()
-    .max(500)
-    .nullable()
-    .optional()
-    .refine((value) => realtimeUrlProblem(value) === null, {
-      message: "realtimeUrl must be a ws://, wss://, http:// or https:// URL",
-    }),
 });
 
 export async function GET(): Promise<Response> {
@@ -150,7 +141,6 @@ export async function POST(req: Request): Promise<Response> {
       surfaceRoutes: parsed.data.surfaceRoutes,
       protocolMode: parsed.data.protocolMode ?? "passthrough",
       upstreamDialects: parsed.data.upstreamDialects,
-      realtimeUrl: parsed.data.realtimeUrl ?? null,
     });
     return NextResponse.json({
       ok: true,

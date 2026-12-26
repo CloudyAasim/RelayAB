@@ -101,12 +101,6 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
             </li>
             <li>
               <span className="font-medium text-foreground">
-                {t("admin.settings.realtimeTitle")}
-              </span>
-              ：{t("admin.docs.settings.realtime")}
-            </li>
-            <li>
-              <span className="font-medium text-foreground">
                 {t("admin.docsSettings.siteTitle")}
               </span>
               ：{t("admin.docsSettings.siteDesc")}
@@ -159,7 +153,6 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.provider.routesTrap")}</li>
             <li>{t("admin.docs.provider.modes")}</li>
             <li>{t("admin.docs.provider.specs")}</li>
-            <li>{t("admin.docs.provider.realtime")}</li>
             <li>{t("admin.docs.provider.textProtocol")}</li>
           </ul>
         </Card>
@@ -526,7 +519,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.assistant.bulk")}</li>
             <li>{t("admin.docs.assistant.docs")}</li>
             <li>{t("admin.docs.assistant.media")}</li>
-            <li>{t("admin.docs.assistant.realtime")}</li>
+            <li>{t("admin.docs.assistant.voice")}</li>
           </ul>
         </Card>
         <Card className="p-3 sm:p-4">

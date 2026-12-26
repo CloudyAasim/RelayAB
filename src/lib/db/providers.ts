@@ -98,8 +98,6 @@ export interface CreateProviderInput {
   upstreamDialects?: Dialect[];
   /** Explicit per-surface routes for custom mode. */
   surfaceRoutes?: string[];
-  /** Optional WebSocket address for OpenAI Realtime passthrough. */
-  realtimeUrl?: string | null;
 }
 
 export interface UpdateProviderInput {
@@ -125,8 +123,6 @@ export interface UpdateProviderInput {
   upstreamDialects?: Dialect[];
   /** Explicit per-surface routes for custom mode. */
   surfaceRoutes?: string[];
-  /** Optional WebSocket address for OpenAI Realtime passthrough. */
-  realtimeUrl?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +172,6 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
     protocolMode,
     upstreamDialects,
     surfaceRoutes: serializeRoutes(routes),
-    realtimeUrl: input.realtimeUrl?.trim() || null,
     createdAt: now,
     updatedAt: now,
   });
@@ -187,8 +182,8 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
         model_configs, enabled, priority, headers, upstream_format,
         openai_enabled, anthropic_enabled, anthropic_base_url, anthropic_mode,
         text_specs, active_mode, surface_routes, protocol_mode,
-        upstream_dialects, realtime_url, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        upstream_dialects, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       provider.id,
       provider.name,
@@ -210,7 +205,6 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
       JSON.stringify(provider.surfaceRoutes ?? []),
       provider.protocolMode,
       JSON.stringify(provider.upstreamDialects ?? []),
-      provider.realtimeUrl ?? null,
       provider.createdAt,
       provider.updatedAt,
     ],
@@ -316,21 +310,6 @@ export async function findOpenAIProvidersForModel(clientModel: string): Promise<
 }
 
 /**
- * The OpenAI-facing providers for a model, read without the cache.
- *
- * The same rows as {@link findOpenAIProvidersForModel}, read the other way.
- * The cached reader needs a request to live in — the cache is a request scope,
- * and calling it outside one throws — and the realtime bridge is called from
- * the custom server's upgrade handler, which is not a request. It is the one
- * caller outside a request, and it is the reason this exists.
- */
-export function findOpenAIProvidersForModelUncached(clientModel: string): Provider[] {
-  return readProviders(true).filter(
-    (p) => clientModel in p.modelMapping && providerFaces(p).openai !== null,
-  );
-}
-
-/**
  * Providers that can serve `clientModel` on the Anthropic Messages surface.
  *
  * The key, model mapping and model configs come from the same row as the
@@ -415,10 +394,6 @@ export async function updateProvider(
       protocolMode,
       upstreamDialects,
       surfaceRoutes: serializeRoutes(routes),
-      realtimeUrl:
-        patch.realtimeUrl === undefined
-          ? existing.realtimeUrl ?? null
-          : patch.realtimeUrl?.trim() || null,
       updatedAt: new Date().toISOString(),
     });
 
@@ -429,7 +404,7 @@ export async function updateProvider(
          headers = ?, upstream_format = ?, openai_enabled = ?,
          anthropic_enabled = ?, anthropic_base_url = ?, anthropic_mode = ?,
          text_specs = ?, active_mode = ?, surface_routes = ?, protocol_mode = ?,
-         upstream_dialects = ?, realtime_url = ?, updated_at = ?
+         upstream_dialects = ?, updated_at = ?
        WHERE id = ?`,
       [
         merged.name,
@@ -451,7 +426,6 @@ export async function updateProvider(
         JSON.stringify(merged.surfaceRoutes ?? []),
         merged.protocolMode,
         JSON.stringify(merged.upstreamDialects ?? []),
-        merged.realtimeUrl ?? null,
         merged.updatedAt,
         id,
       ],

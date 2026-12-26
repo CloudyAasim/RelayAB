@@ -240,10 +240,6 @@ describe("the integration guide renders what it says it renders", () => {
       // The four protocol chapters were merged into one page; the old slugs
       // resolve to it in `sections.ts`.
       "protocols",
-      // The realtime surface: a WebSocket with an event protocol on it. It has
-      // a branch of its own because a chapter that falls through to the last
-      // `if` renders the media page under someone else's heading.
-      "realtime",
       "models",
       "credits",
       "media",
@@ -324,7 +320,7 @@ describe("the integration guide renders what it says it renders", () => {
     expect(SECTIONS_SRC).toMatch(/export const USER_GUIDE_CHAPTERS/);
     expect(SECTIONS_SRC).toMatch(/export const ADMIN_GUIDE_CHAPTERS/);
     expect(SECTIONS_SRC).toMatch(
-      /guide: \["start", "concepts", "search", "realtime", "media", "plans", "vectors"\]/,
+      /guide: \["start", "concepts", "search", "media", "plans", "vectors"\]/,
     );
     expect(SECTIONS_SRC).toMatch(
       /guide: \["quickstart", "concepts", "providers", "plans", "media", "search", "assistant"\]/,
@@ -446,7 +442,6 @@ describe("the outline", () => {
       "start",
       "concepts",
       "search",
-      "realtime",
       "media",
       "plans",
       "vectors",
@@ -516,11 +511,6 @@ describe("the outline", () => {
       "concepts",
       "search",
       "protocols",
-      // The realtime surface has its own chapter, right after the protocol
-      // page. It is listed here rather than left out because the outline is
-      // the list of chapters a reader can reach — an endpoint that is not in it
-      // is an endpoint nobody finds.
-      "realtime",
       "models",
       "credits",
       "media",
@@ -895,7 +885,6 @@ describe("concise and full reading modes", () => {
       "concepts",
       "search",
       "protocols",
-      "realtime",
       "models",
       "credits",
       "media",

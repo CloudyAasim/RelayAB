@@ -17,7 +17,6 @@ import { modelVisibility } from "@/lib/auth/model-access";
 import { buildModelCatalog } from "@/lib/docs/catalog";
 import { getPublicAssistantSettings } from "@/lib/db/assistant";
 import { resolveAssistantConfig } from "@/lib/assistant/config";
-import { realtimeConfigured } from "@/lib/assistant/realtime-config";
 import { loadSearchConfig } from "@/lib/search/config";
 import { searchServices } from "@/lib/search/resolve";
 import { listSearchProviders } from "@/lib/db/search-providers";
@@ -185,7 +184,6 @@ export default async function AssistantPage() {
           config={config}
           webSearchAvailable={webSearchAvailable}
           webSearchDefault={webSearchDefault}
-          realtimeConfigured={realtimeConfigured(settings?.realtime)}
           settingsPanel={
             <AssistantSettingsPanel
               initial={settings}

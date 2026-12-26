@@ -230,12 +230,6 @@ export const UserSchema = z.object({
   displayName: z.string().min(1).max(64),
   /** Display preference (see TimezoneSchema). Absent = DEFAULT_TIMEZONE. */
   timezone: TimezoneSchema.optional(),
-  /**
-   * Preferred Realtime model (self-service). Null/absent follows the
-   * deployment's default configured by an administrator. Only models the
-   * account may call can be selected.
-   */
-  realtimeModel: z.string().max(200).nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   lastLoginAt: z.string().nullable(),
@@ -544,13 +538,6 @@ export const ProviderSchema = z.object({
    * Anthropic endpoint is a sub-path, e.g. `https://api.deepseek.com/anthropic`.
    */
   anthropicBaseUrl: z.string().nullable().default(null),
-  /**
-   * Optional WebSocket address for OpenAI Realtime passthrough, e.g.
-   * `wss://api.openai.com/v1/realtime`. When set, `/v1/realtime` frames for a
-   * model on this provider are forwarded to that upstream verbatim; when empty,
-   * the gateway runs its STT → text → TTS pipeline instead.
-   */
-  realtimeUrl: z.string().nullable().optional(),
   /**
    * Per-interface parameter rules, one document per client surface. Only
    * custom mode applies them; preset mode routes, passthrough forwards.

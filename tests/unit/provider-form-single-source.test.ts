@@ -66,7 +66,6 @@ const values: ProviderFormValues = {
     "anthropic-messages": { kind: "passthrough" },
     "gemini-generate": { kind: "unsupported" },
   },
-  realtimeUrl: "wss://api.example.test/v1/realtime",
 };
 
 /** How the two call sites actually invoke the builder. */

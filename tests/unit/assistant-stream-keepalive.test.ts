@@ -61,7 +61,7 @@ describe("a silent turn keeps the connection alive", () => {
     // "connection dropped" message: `sawError` wins over the fallback.
     expect(src).toMatch(/evt\.type === "error" && evt\.text\) \{\s*sawError = true;/);
     expect(src).toMatch(/if \(sawDone\) return "done";\s*if \(sawError\) return "error";/);
-    expect(src).toMatch(/if \(outcome === "interrupted"\) \{\s*setError\(t\("assistant\.streamInterrupted"\)\);/);
+    expect(src).toMatch(/if \(finalOutcome === "interrupted"\) \{\s*setError\(t\("assistant\.streamInterrupted"\)\);/);
   });
 
   it("and the interruption message exists in both languages", async () => {

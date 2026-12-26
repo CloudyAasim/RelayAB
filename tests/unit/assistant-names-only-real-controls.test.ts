@@ -137,27 +137,35 @@ describe("the composer defines which controls exist", () => {
     expect(composer).toMatch(/accept="[^"]*audio\/\*/);
   });
 
-  it("audio capture lives in the shared realtime audio hooks, used by the Realtime voice panel", () => {
+  it("audio capture lives in the shared voice hooks and is wired into the composer", () => {
     const runtime = walk(join(ROOT, "src")).filter((f) => /\.(ts|tsx)$/.test(f));
     const capture = runtime
       .filter((f) =>
         /MediaRecorder|getUserMedia/.test(stripComments(readFileSync(f, "utf8"))),
       )
       .map((f) => relative(ROOT, f).replace(/\\/g, "/"));
-    expect(capture).toEqual(["src/lib/realtime/use-realtime-audio.ts"]);
+    expect(capture).toEqual(["src/lib/voice/use-voice-audio.ts"]);
     const composer = read(COMPOSER);
-    expect(composer).toContain("assistant.mode.realtime");
-    expect(composer).toContain("<RealtimeVoicePanel");
-    const panel = read("src/app/(user)/dashboard/assistant/RealtimeVoicePanel.tsx");
-    expect(panel).toContain("useMicrophoneCapture");
+    expect(composer).toContain("useMicrophoneCapture");
+    expect(composer).toContain("toggleVoiceInput");
+    expect(composer).toContain("assistant.voice.start");
   });
 });
 
-describe("the assistant does not send people looking for controls that are not there", () => {
-  it("no assistant prompt or tool message recommends a recording control", () => {
-    const offenders = ASSISTANT_SOURCES.filter((f) =>
-      RECORDING_CONTROL.test(read(f)),
-    );
+describe("the assistant only names controls that exist", () => {
+  it("the voice prompt names the microphone, and the composer renders it", () => {
+    const prompt = read("src/lib/assistant/prompts.ts");
+    expect(prompt).toContain("麦克风");
+    const composer = read(COMPOSER);
+    expect(composer).toContain('t("assistant.voice.start")');
+    expect(composer).toContain("<Mic");
+  });
+
+  it("no assistant prompt or tool message recommends a removed recording button", () => {
+    const offenders = ASSISTANT_SOURCES.filter((f) => {
+      const text = read(f);
+      return /语音按钮|按住说话/.test(text);
+    });
     expect(
       offenders,
       `these tell the user to use a control the composer does not render:\n${offenders.join("\n")}`,

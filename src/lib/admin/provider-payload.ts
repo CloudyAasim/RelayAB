@@ -38,7 +38,6 @@ export interface ProviderRecord {
   surfaceRoutes?: string[];
   protocolMode?: string | null;
   upstreamDialects?: string[];
-  realtimeUrl?: string | null;
 }
 
 /** Everything the form holds, as strings where the inputs are strings. */
@@ -58,8 +57,6 @@ export interface ProviderFormValues {
   upstreamDialects: Dialect[];
   /** Explicit per-surface routes for custom mode. */
   routes: SurfaceRoutes;
-  /** Optional OpenAI Realtime WebSocket address. */
-  realtimeUrl: string;
 }
 
 export interface ProviderPayload {
@@ -77,7 +74,6 @@ export interface ProviderPayload {
   protocolMode: ProtocolMode;
   upstreamDialects: Dialect[];
   surfaceRoutes: string[];
-  realtimeUrl: string | null;
 }
 
 export interface ProviderPayloadOptions {
@@ -123,7 +119,6 @@ export function buildProviderPayload(
     // Always the effective table: for preset/passthrough it is derived, for
     // custom it is what the operator wrote.
     surfaceRoutes: serializeRoutes(values.routes),
-    realtimeUrl: values.realtimeUrl.trim() || null,
   };
 }
 

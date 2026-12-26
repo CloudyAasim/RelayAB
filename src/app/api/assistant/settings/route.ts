@@ -34,10 +34,6 @@ import {
   AssistantMediaProviderInputSchema,
   mediaProvidersProblem,
 } from "@/lib/assistant/media-config";
-import {
-  AssistantRealtimeInputSchema,
-  realtimeConfigProblem,
-} from "@/lib/assistant/realtime-config";
 
 export const dynamic = "force-dynamic";
 
@@ -105,8 +101,6 @@ const PutSchema = z.object({
   searchApiKey: z.string().max(500).nullable().optional(),
   /** Per-user media providers configured in the assistant settings. */
   mediaProviders: z.array(AssistantMediaProviderInputSchema).max(20).optional(),
-  /** Per-user Realtime configuration for the assistant's voice mode. */
-  realtime: AssistantRealtimeInputSchema.nullable().optional(),
 });
 
 const ProbeSchema = z.object({
@@ -412,49 +406,10 @@ export async function PUT(req: Request): Promise<Response> {
     }
   }
 
-  let realtimeInput = data.realtime;
-  if (realtimeInput) {
-    const normalized = {
-      enabled: realtimeInput.enabled,
-      mode: realtimeInput.mode,
-      baseUrl: realtimeInput.baseUrl?.trim() || null,
-      apiKey: realtimeInput.apiKey === undefined ? undefined : realtimeInput.apiKey,
-      model: (realtimeInput.model ?? "").trim(),
-      voice: realtimeInput.voice?.trim() || null,
-    };
-    const empty =
-      !normalized.model &&
-      !normalized.baseUrl &&
-      !normalized.apiKey &&
-      !normalized.voice;
-    if (empty) {
-      // No fields and switched off is the same state as never configured.
-      realtimeInput = null;
-    } else if (normalized.enabled === false) {
-      // Switching off must not require fixing fields the user is abandoning.
-      realtimeInput = normalized;
-    } else {
-      const existingKey =
-        normalized.apiKey === null
-          ? false
-          : Boolean(existing?.realtime?.encryptedApiKey);
-      const hasKey = Boolean(normalized.apiKey?.trim()) || existingKey;
-      const problem = realtimeConfigProblem({ ...normalized, effectiveHasKey: hasKey });
-      if (problem) {
-        return NextResponse.json(
-          { ok: false, error: { code: "bad_realtime_config", message: problem } },
-          { status: 400 },
-        );
-      }
-      realtimeInput = normalized;
-    }
-  }
-
   try {
     await saveAssistantSettings(me.id, {
       ...data,
       ...(normalizedProviders !== undefined ? { mediaProviders: normalizedProviders } : {}),
-      ...(realtimeInput !== undefined ? { realtime: realtimeInput } : {}),
     });
   } catch (err) {
     if (err instanceof AssistantSettingsError) {

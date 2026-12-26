@@ -26,7 +26,7 @@ describe("user dashboard settings", () => {
     expect(page).toContain("CollapsibleCard");
     expect(page).not.toMatch(/defaultOpen=\{?true\}?/);
     expect(page).not.toContain("<Card");
-    expect((page.match(/<CollapsibleCard[\s\S]*?>/g) ?? []).filter((c) => c.includes("keepMounted")).length).toBe(4);
+    expect((page.match(/<CollapsibleCard[\s\S]*?>/g) ?? []).filter((c) => c.includes("keepMounted")).length).toBe(3);
   });
 
   it("does not repeat the site information card in account settings", () => {
@@ -35,7 +35,6 @@ describe("user dashboard settings", () => {
     expect(page).not.toContain("brand.supportContact");
     expect(page).not.toContain("settings.profile.desc");
     expect(page).not.toContain("settings.timezone.desc");
-    expect(page).not.toContain("settings.realtime.desc");
   });
 });
 

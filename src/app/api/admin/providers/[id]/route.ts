@@ -8,7 +8,6 @@ import { toPublicProvider, ModelConfigPatchSchema } from "@/lib/db/types";
 import { getCurrentUser } from "@/lib/auth/session";
 import { validateTextSpecs } from "@/lib/protocol/text-specs";
 import { parseRoutes } from "@/lib/protocol/surface-routes";
-import { realtimeUrlProblem } from "@/lib/realtime/url";
 
 export const PatchSchema = z.object({
   name: z.string().optional(),
@@ -69,14 +68,6 @@ export const PatchSchema = z.object({
     .array(z.enum(["chat", "responses", "anthropic", "gemini"]))
     .max(4)
     .optional(),
-  realtimeUrl: z
-    .string()
-    .max(500)
-    .nullable()
-    .optional()
-    .refine((value) => realtimeUrlProblem(value) === null, {
-      message: "realtimeUrl must be a ws://, wss://, http:// or https:// URL",
-    }),
   })
   .strict();
 

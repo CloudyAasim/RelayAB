@@ -60,12 +60,6 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
   },
   {
     surface: "user",
-    id: "realtime",
-    summary: "Realtime 实时接口 /v1/realtime：默认关闭、管理员启用与默认模型、用户可选模型、WebSocket 透传、网关 STT → 文本 → TTS 语音管线、文本/音频事件与计费、测试页 Realtime 标签",
-    keys: ["docs.realtime.title","docs.realtime.desc","docs.realtime.line1","docs.realtime.enableTitle","docs.realtime.enable","docs.realtime.defaultModelTitle","docs.realtime.defaultModel","docs.realtime.url","docs.realtime.auth","docs.realtime.modesTitle","docs.realtime.modePassthroughTitle","docs.realtime.modePassthrough","docs.realtime.modePipelineTitle","docs.realtime.modePipeline","docs.realtime.pipelineHint","docs.realtime.audioTitle","docs.realtime.audioSession","docs.realtime.audioEventsLabel","docs.realtime.eventsTitle","docs.realtime.events","docs.realtime.answersTitle","docs.realtime.answers","docs.realtime.textOnly","docs.realtime.notHttp","docs.realtime.billing","docs.realtime.testHint"],
-  },
-  {
-    surface: "user",
     id: "models",
     summary: "有哪些模型可用：模型名、上下文长度、计价",
     keys: ["docs.models.title","docs.models.desc","docs.models.line1","docs.models.line2","docs.models.line3","docs.cli.example","docs.models.paramsTitle","docs.models.params"],
@@ -121,13 +115,13 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     surface: "admin",
     id: "overview",
     summary: "管理员文档概览与系统设置：标准 API 域名、控制面板域名、站点信息（站点名称、简介、反馈方式、图标）及运维命令（建管理员、改密码、换密钥、查用量）",
-    keys: ["admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.settings.realtimeTitle","admin.docs.settings.realtime","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.settings.title","admin.docs.ops.title","admin.docs.ops.desc","docs.title"],
+    keys: ["admin.docs.settings.title","admin.docs.settings.desc","admin.settings.publicUrl","admin.settings.publicUrlHint","admin.settings.consoleUrl","admin.settings.consoleUrlHint","admin.docsSettings.siteTitle","admin.docsSettings.siteDesc","admin.docs.settings.siteFields","admin.settings.title","admin.docs.ops.title","admin.docs.ops.desc","docs.title"],
   },
   {
     surface: "admin",
     id: "providers",
     summary: "服务商与路由：新增/编辑必填项、让厂商也答 Anthropic 接口、端点与 baseUrl 配对、模型映射、故障排查，以及文本适配协议全文（普通服务商每个兼容接口的参数规则）",
-    keys: ["admin.docs.provider.title","admin.docs.provider.desc","admin.docs.provider.kind","admin.docs.provider.baseUrl","admin.docs.provider.headers","admin.docs.provider.routes","admin.docs.provider.routesTrap","admin.docs.provider.modes","admin.docs.provider.specs","admin.docs.provider.realtime","admin.docs.provider.textProtocol","admin.docs.add.title","admin.docs.add.desc","admin.docs.add.step1","admin.docs.add.step2","admin.docs.add.step3","admin.docs.add.step4","admin.docs.add.why","admin.docs.add.note","admin.docs.add.translate","admin.docs.routes.title","admin.docs.routes.desc","admin.docs.routes.col.endpoint","admin.docs.routes.col.base","admin.docs.routes.col.format","admin.docs.routes.r1.endpoint","admin.docs.routes.r1.base","admin.docs.routes.r1.format","admin.docs.routes.r2.endpoint","admin.docs.routes.r2.base","admin.docs.routes.r2.format","admin.docs.routes.r3.endpoint","admin.docs.routes.r3.base","admin.docs.routes.r3.format","admin.docs.routes.r4.endpoint","admin.docs.routes.r4.base","admin.docs.routes.r4.format","admin.docs.mapping.title","admin.docs.mapping.desc","admin.docs.mapping.rule1","admin.docs.mapping.rule2","admin.docs.mapping.rule3","admin.docs.trouble.title","admin.docs.trouble.desc","admin.docs.trouble.step1","admin.docs.trouble.step2","admin.docs.trouble.step3","admin.docs.textProtocol.title","admin.docs.textProtocol.desc"],
+    keys: ["admin.docs.provider.title","admin.docs.provider.desc","admin.docs.provider.kind","admin.docs.provider.baseUrl","admin.docs.provider.headers","admin.docs.provider.routes","admin.docs.provider.routesTrap","admin.docs.provider.modes","admin.docs.provider.specs","admin.docs.provider.textProtocol","admin.docs.add.title","admin.docs.add.desc","admin.docs.add.step1","admin.docs.add.step2","admin.docs.add.step3","admin.docs.add.step4","admin.docs.add.why","admin.docs.add.note","admin.docs.add.translate","admin.docs.routes.title","admin.docs.routes.desc","admin.docs.routes.col.endpoint","admin.docs.routes.col.base","admin.docs.routes.col.format","admin.docs.routes.r1.endpoint","admin.docs.routes.r1.base","admin.docs.routes.r1.format","admin.docs.routes.r2.endpoint","admin.docs.routes.r2.base","admin.docs.routes.r2.format","admin.docs.routes.r3.endpoint","admin.docs.routes.r3.base","admin.docs.routes.r3.format","admin.docs.routes.r4.endpoint","admin.docs.routes.r4.base","admin.docs.routes.r4.format","admin.docs.mapping.title","admin.docs.mapping.desc","admin.docs.mapping.rule1","admin.docs.mapping.rule2","admin.docs.mapping.rule3","admin.docs.trouble.title","admin.docs.trouble.desc","admin.docs.trouble.step1","admin.docs.trouble.step2","admin.docs.trouble.step3","admin.docs.textProtocol.title","admin.docs.textProtocol.desc"],
     after: "这一页下半部分的「文本适配协议全文」也是一个仓库文件渲染出来的，read_docs 拿不到它 —— 协议正文用 get_text_spec_reference(what=\"protocol\") 读，分段读，读到 nextOffset 就接着读下一段；可套用的内置预设用 get_text_spec_reference(what=\"presets\") 取。",
   },
   {
@@ -160,7 +154,7 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     surface: "admin",
     id: "assistant",
     summary: "怎么用 AI 助手：它能体检和批量改配置、能核对厂商文档，以及它做不到什么（改动都要你确认、撤不回已生效的提案、看不到密钥）",
-    keys: ["admin.docs.assistant.title","admin.docs.assistant.desc","admin.docs.assistant.audit","admin.docs.assistant.bulk","admin.docs.assistant.docs","admin.docs.assistant.media","admin.docs.assistant.realtime","admin.docs.assistant.limits.title","admin.docs.assistant.limits.desc","admin.docs.assistant.limits.approval","admin.docs.assistant.limits.withdraw","admin.docs.assistant.limits.keys","admin.docs.assistant.limits.budget","admin.docs.assistant.ask.title","admin.docs.assistant.ask.desc","admin.docs.assistant.ask.oneShot","admin.docs.assistant.ask.verify","admin.docs.assistant.ask.source"],
+    keys: ["admin.docs.assistant.title","admin.docs.assistant.desc","admin.docs.assistant.audit","admin.docs.assistant.bulk","admin.docs.assistant.docs","admin.docs.assistant.media","admin.docs.assistant.voice","admin.docs.assistant.limits.title","admin.docs.assistant.limits.desc","admin.docs.assistant.limits.approval","admin.docs.assistant.limits.withdraw","admin.docs.assistant.limits.keys","admin.docs.assistant.limits.budget","admin.docs.assistant.ask.title","admin.docs.assistant.ask.desc","admin.docs.assistant.ask.oneShot","admin.docs.assistant.ask.verify","admin.docs.assistant.ask.source"],
   },
   {
     surface: "admin",

@@ -92,7 +92,6 @@ CREATE TABLE IF NOT EXISTS users (
   role           TEXT NOT NULL,
   display_name   TEXT NOT NULL,
   timezone       TEXT,
-  realtime_model TEXT,
   created_at     TEXT NOT NULL,
   updated_at     TEXT NOT NULL,
   last_login_at  TEXT,
@@ -153,7 +152,6 @@ CREATE TABLE IF NOT EXISTS providers (
   surface_routes     TEXT,
   protocol_mode      TEXT,
   upstream_dialects  TEXT,
-  realtime_url       TEXT,
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL
 );
@@ -398,7 +396,6 @@ CREATE TABLE IF NOT EXISTS assistant_settings (
   web_search_default INTEGER,
   web_search_limit   INTEGER,
   media_providers    TEXT NOT NULL DEFAULT '[]',
-  realtime_config    TEXT,
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL
 );
@@ -505,19 +502,6 @@ CREATE TABLE IF NOT EXISTS assistant_messages (
   created_at    TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_assistant_messages_thread ON assistant_messages(thread_id, created_at);
-
--- Realtime voice conversations. Kept in their own table so the text
--- assistant's history and the voice mode's history stay independent lists even
--- though both belong to one account page.
-CREATE TABLE IF NOT EXISTS assistant_realtime_threads (
-  id          TEXT PRIMARY KEY,
-  user_id     TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  title       TEXT NOT NULL,
-  turns       TEXT NOT NULL DEFAULT '[]',
-  created_at  TEXT NOT NULL,
-  updated_at  TEXT NOT NULL
-);
-CREATE INDEX IF NOT EXISTS idx_assistant_realtime_threads_user ON assistant_realtime_threads(user_id, updated_at DESC);
 
 -- Changes the assistant wants to make, waiting for a human.
 --
@@ -1184,16 +1168,10 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // The dialects the vendor's own API speaks — the upstream, declared apart
   // from the downstream. Only advanced mode reads it.
   { table: "providers", column: "upstream_dialects", type: "TEXT" },
-  // Optional OpenAI Realtime WebSocket address for transparent passthrough.
-  // NULL means the gateway serves /v1/realtime with its text / audio pipeline.
-  { table: "providers", column: "realtime_url", type: "TEXT" },
   // The built-in media template a `preset` provider follows. Empty for custom
   // and passthrough rows; the template's specs are stored on save so an
   // operator's edits are not overwritten by a later template change.
   { table: "media_providers", column: "preset_id", type: "TEXT NOT NULL DEFAULT ''" },
-  // The user's preferred Realtime model. NULL follows the deployment default
-  // configured in the admin settings.
-  { table: "users", column: "realtime_model", type: "TEXT" },
   // What the upstream served from, and wrote into, its own prompt cache. Two
   // columns rather than one because they are opposite events that look alike in
   // a usage table, and because only the read is a discount. Nullable so "this
@@ -1256,11 +1234,9 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // its client-visible name. NULL means "the deployment's default one", which
   // is what every account had before the services could be named at all.
   { table: "assistant_settings", column: "search_service_id", type: "TEXT" },
-  // Per-user media providers (JSON array) and Realtime configuration (JSON
-  // object) for the assistant. Both default to "not configured" so upgrading
-  // preserves every existing assistant's behaviour.
+  // Per-user media providers (JSON array) for the assistant. Defaults to an
+  // empty list so upgrading preserves every existing assistant's behaviour.
   { table: "assistant_settings", column: "media_providers", type: "TEXT NOT NULL DEFAULT '[]'" },
-  { table: "assistant_settings", column: "realtime_config", type: "TEXT" },
   { table: "assistant_threads", column: "web_search", type: "INTEGER" },
   // Per-provider search price. Rows created before this existed keep the
   // previous global default of one credit rather than becoming free.
@@ -1573,10 +1549,6 @@ export function rowToUser(row: Record<string, unknown>): User {
     role: row.role,
     displayName: row.display_name,
     timezone: row.timezone ?? undefined,
-    realtimeModel:
-      typeof row.realtime_model === "string" && row.realtime_model.trim()
-        ? row.realtime_model.trim()
-        : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     lastLoginAt: row.last_login_at ?? null,
@@ -1646,10 +1618,6 @@ export function rowToProvider(row: Record<string, unknown>): Provider {
     priority: row.priority,
     headers: parseJson<Record<string, string>>(String(row.headers ?? "{}"), {}),
     anthropicBaseUrl: row.anthropic_base_url ?? null,
-    realtimeUrl:
-      typeof row.realtime_url === "string" && row.realtime_url.trim()
-        ? row.realtime_url.trim()
-        : null,
     surfaceRoutes,
     protocolMode: normalizeProtocolMode(row.protocol_mode, {
       hasRoutes: surfaceRoutes.length > 0,

@@ -140,13 +140,12 @@ master-key rotation) see [docs/en/deployment.md](docs/en/deployment.md).
 > version-by-version changelog. The history is in `git log`; the detailed
 > specification of each capability is in [`docs/en/`](docs/en/README.md).
 
-### 1. Five client surfaces, one gateway
+### 1. Four client surfaces, one gateway
 
 | Client surface | Endpoint | Auth |
 | --- | --- | --- |
 | OpenAI Chat Completions | `POST /v1/chat/completions` | `Authorization: Bearer sk-relay-…` |
 | OpenAI Responses | `POST /v1/responses` | same |
-| OpenAI Realtime | `GET /v1/realtime` (WebSocket upgrade) | same |
 | Anthropic Messages | `POST /anthropic/v1/messages` (alias `/v1/messages`) | same, or `x-api-key` |
 | Google Gemini | `POST /v1beta/models/{model}:generateContent` (`:streamGenerateContent`) | `x-goog-api-key` or `?key=` |
 
@@ -236,6 +235,8 @@ read text document attachments, search the web and fetch pages — plus **propos
 that need approval** (change a provider, change model configuration, add a media
 or search provider: a proposal only takes effect once a human confirms it, and it
 can be withdrawn). The assistant can read all three protocol documents directly.
+The microphone button beside the composer records speech → speech-to-text → the
+current text assistant answers → text-to-speech playback, all over plain HTTP.
 
 ### 8. Administration and observability
 
@@ -259,7 +260,6 @@ can be withdrawn). The assistant can read all three protocol documents directly.
 | Authentication | iron-session 8 + bcryptjs (work factor 12) |
 | Encryption | AES-256-GCM (Node `crypto`) + bcryptjs |
 | Upstream AI | hand-written protocol translation over `fetch` |
-| Realtime | hand-written RFC 6455 frame layer (`src/lib/ws/*`) + a custom server (`server.mjs`) that takes the WebSocket upgrade |
 | Testing | Vitest + Playwright |
 | Deployment | systemd + nginx, or Dokku (config shipped in `deploy/`) |
 | UI | Tailwind CSS 3 + hand-written components |
@@ -409,7 +409,6 @@ pnpm build               # Next.js production build
 
 ```
 RelayAB/
-├── server.mjs           custom server: takes the /v1/realtime WebSocket upgrade, hands the rest to Next
 ├── deploy/              self-hosting config (systemd / nginx / env template)
 ├── docs/                technical documentation (including the three adapter protocols)
 ├── scripts/             operations scripts (bootstrap / reset / rotate / spec-check)
@@ -429,7 +428,7 @@ RelayAB/
 │       ├── protocol/     protocol translation and stream-frame rewriting (Responses is the pivot)
 │       ├── media/        media adapter protocol: spec parsing + general engine
 │       ├── search/       search adapter protocol: spec parsing + general engine
-│       ├── realtime/     the realtime surface (Realtime protocol and session); ws/ is its frame layer
+│       ├── voice/        assistant voice input/output (browser PCM capture and playback)
 │       ├── assistant/    the AI assistant (tools and proposals)
 │       ├── docs/         documentation pages and reading the protocol documents
 │       ├── quota/        quota (credits / rates / calculator)

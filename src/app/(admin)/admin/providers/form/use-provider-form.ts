@@ -44,7 +44,6 @@ export function emptyFormValues(): ProviderFormValues {
     protocolMode: "passthrough",
     upstreamDialects: ["chat"],
     routes: passthroughRoutes(["chat"]),
-    realtimeUrl: "",
   };
 }
 
@@ -68,7 +67,6 @@ export function formValuesFromProvider(provider: ProviderRecord): ProviderFormVa
     protocolMode,
     upstreamDialects,
     routes: routesFromProvider(provider),
-    realtimeUrl: provider.realtimeUrl ?? "",
   };
 }
 

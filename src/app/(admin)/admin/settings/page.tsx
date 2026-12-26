@@ -1,19 +1,12 @@
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
-import { cachedBuildModelCatalog, cachedGetSettings } from "@/lib/db/data-cache";
+import { cachedGetSettings } from "@/lib/db/data-cache";
 import { loadConfig } from "@/lib/config";
 import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
-import { discoverAudioModels } from "@/lib/realtime/pipeline";
 import { SettingsForm } from "./SettingsForm";
 import { DocsSiteForm, type SiteDocsValues } from "./DocsSiteForm";
-import {
-  RealtimeSettingsForm,
-  type RealtimeAudioModels,
-  type RealtimeModelOption,
-  type RealtimeSettingsValues,
-} from "./RealtimeSettingsForm";
 import type { SiteIcon } from "@/lib/db/settings";
 
 export const dynamic = "force-dynamic";
@@ -50,9 +43,6 @@ export default async function SettingsPage() {
   // than the one the form takes.
   let site: SiteDocsValues = {};
   let icons: SiteIcon[] = [];
-  let realtime: RealtimeSettingsValues = {};
-  let realtimeModels: RealtimeModelOption[] = [];
-  let realtimeAudioModels: RealtimeAudioModels = { stt: [], tts: [] };
 
   try {
     const settings = await cachedGetSettings();
@@ -65,30 +55,8 @@ export default async function SettingsPage() {
       ...(settings.publicCatalog !== undefined && { publicCatalog: settings.publicCatalog }),
     };
     icons = settings.siteIcons ?? [];
-    realtime = {
-      enabled: settings.realtimeEnabled === true,
-      ...(settings.realtimeDefaultModel !== undefined && {
-        defaultModel: settings.realtimeDefaultModel,
-      }),
-      ...(settings.realtimeDefaultSttModel !== undefined && {
-        defaultSttModel: settings.realtimeDefaultSttModel,
-      }),
-      ...(settings.realtimeDefaultTtsModel !== undefined && {
-        defaultTtsModel: settings.realtimeDefaultTtsModel,
-      }),
-    };
   } catch (e) {
     console.error("Failed to load settings:", e);
-  }
-
-  try {
-    const catalog = await cachedBuildModelCatalog();
-    realtimeModels = catalog.models
-      .filter((model) => model.kind === "chat" && !model.planId)
-      .map((model) => ({ id: model.id, label: model.displayName }));
-    realtimeAudioModels = await discoverAudioModels();
-  } catch (e) {
-    console.error("Failed to load realtime model options:", e);
   }
 
   try {
@@ -128,14 +96,6 @@ export default async function SettingsPage() {
               placeholder="https://platform.example.com"
             />
           </CollapsibleCard>
-
-          <div className="lg:col-span-2">
-            <RealtimeSettingsForm
-              initial={realtime}
-              models={realtimeModels}
-              audioModels={realtimeAudioModels}
-            />
-          </div>
 
           <div className="lg:col-span-2">
             <DocsSiteForm initial={site} icons={icons} defaultOpen={false} />

@@ -19,7 +19,7 @@
  * and then live deltas on top of it.
  *
  * The registry is process-local because the deployment is one Node process
- * (`server.mjs`). It is hung off `globalThis` so a hot reload in development
+ * (`next start`). It is hung off `globalThis` so a hot reload in development
  * does not orphan a turn that is still running.
  */
 import type { ChatEvent } from "./chat";

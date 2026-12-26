@@ -123,13 +123,12 @@ Redis/Valkey，没有端口，没有密码，没有内存淘汰导致数据消�
 > 这一节是**按能力**组织的现状全貌（不是按版本堆的变更流水）。
 > 变更历史看 `git log`；每一块能力的详细规格在 [`docs/zh/`](docs/zh/README.md)。
 
-### 一、五种客户端面，一个网关
+### 一、四种客户端面，一个网关
 
 | 客户端面 | 端点 | 鉴权 |
 | --- | --- | --- |
 | OpenAI Chat Completions | `POST /v1/chat/completions` | `Authorization: Bearer sk-relay-…` |
 | OpenAI Responses | `POST /v1/responses` | 同上 |
-| OpenAI Realtime | `GET /v1/realtime`（WebSocket 升级） | 同上 |
 | Anthropic Messages | `POST /anthropic/v1/messages`（别名 `/v1/messages`） | 同上，或 `x-api-key` |
 | Google Gemini | `POST /v1beta/models/{model}:generateContent`（`:streamGenerateContent`） | `x-goog-api-key` 或 `?key=` |
 
@@ -195,7 +194,7 @@ Anthropic 面同样由协议模式决定：厂商自己说 Anthropic 时原样�
 对话式运维助手，带 41 个工具：查用户与全站/个人用量、读与改文档页、诊断服务商配置、测模型、
 生成图片/视频/语音/音乐、转写与翻译音频、看文本类文档附件、网页搜索与抓页，以及**带审批的提案**（改服务商、改
 模型配置、加媒体或搜索服务商 —— 提案要人确认才生效，且可撤回）。助手能直接读三份
-协议全文。
+协议全文。输入框左侧有麦克风按钮：录音 → 语音识别 → 当前文本助手回答 → 语音合成朗读，全部走普通 HTTP 接口。
 
 ### 八、管理与观测
 
@@ -215,7 +214,6 @@ Anthropic 面同样由协议模式决定：厂商自己说 Anthropic 时原样�
 | 认证 | iron-session 8 + bcryptjs（work factor 12） |
 | 加密 | AES-256-GCM（Node `crypto`）+ bcryptjs |
 | 上游 AI | 自写协议转换层（`src/lib/proxy/*`，基于 `fetch`） |
-| 实时面 | 自写 RFC 6455 帧层（`src/lib/ws/*`）+ 自定义服务器 `server.mjs`（接管 WebSocket 升级） |
 | 部署 | systemd + nginx，或 Dokku（配置见 `deploy/`） |
 | 测试 | Vitest + Playwright |
 | UI | Tailwind CSS 3 + 自写组件 |
@@ -363,7 +361,6 @@ pnpm ui:shots -- --base http://localhost:3000 --admin-user admin --admin-pass '�
 
 ```
 RelayAB/
-├── server.mjs           自定义服务器：接管 /v1/realtime 的 WebSocket 升级，其余交给 Next
 ├── deploy/              自托管部署配置（systemd / nginx / env 模板）
 ├── docs/                技术文档（含三份适配协议全文）
 ├── scripts/             运维脚本（bootstrap / reset / rotate / spec-check）
@@ -383,7 +380,7 @@ RelayAB/
 │       ├── protocol/     协议转换与流帧改写（Responses 是内部枢轴）
 │       ├── media/        媒体适配协议：spec 解析 + 通用引擎
 │       ├── search/       搜索适配协议：spec 解析 + 通用引擎
-│       ├── realtime/     实时面（Realtime 协议与会话）；ws/ 是它的帧层
+│       ├── voice/        助手语音输入输出（浏览器 PCM 采集与播放）
 │       ├── assistant/    AI 助手（工具与提案）
 │       ├── docs/         文档页与协议原文读取
 │       ├── quota/        配额（credits / rates / calculator）

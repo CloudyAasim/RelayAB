@@ -121,10 +121,10 @@ describe("the mode is stored and migrated, not inferred on every read", () => {
     const repo = read("src", "lib", "db", "providers.ts");
     expect(repo, "create does not write the mode").toMatch(/protocolMode,\s*\n\s*upstreamDialects,/);
     expect(repo, "update does not write the mode").toMatch(
-      /JSON\.stringify\(merged\.surfaceRoutes \?\? \[\]\),\s*\n\s*merged\.protocolMode,\s*\n\s*JSON\.stringify\(merged\.upstreamDialects \?\? \[\]\),\s*\n\s*merged\.realtimeUrl \?\? null,\s*\n\s*merged\.updatedAt,/,
+      /JSON\.stringify\(merged\.surfaceRoutes \?\? \[\]\),\s*\n\s*merged\.protocolMode,\s*\n\s*JSON\.stringify\(merged\.upstreamDialects \?\? \[\]\),\s*\n\s*merged\.updatedAt,/,
     );
     expect(repo, "the UPDATE has no column for it").toMatch(
-      /surface_routes = \?, protocol_mode = \?,\s*\n\s*upstream_dialects = \?, realtime_url = \?, updated_at = \?/,
+      /surface_routes = \?, protocol_mode = \?,\s*\n\s*upstream_dialects = \?, updated_at = \?/,
     );
   });
 

@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * Browser audio hooks shared by the AI assistant's Realtime voice panel and
- * the test page's Realtime voice tab.
+ * Audio hooks for the assistant's voice input.
  *
  * Microphone capture records raw PCM16 through Web Audio rather than
  * MediaRecorder + decodeAudioData: mobile browsers disagree on the recording
  * codec and can refuse to decode a just-recorded clip. Playback reuses one
- * AudioContext unlocked by the user's gesture, because iOS will not start
+ * AudioContext unlocked by the microphone tap, because iOS will not start
  * audio on a context created after an awaited fetch.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -176,7 +175,7 @@ export function useMicrophoneCapture() {
   return { recording, elapsed, start, stop, cancel };
 }
 
-export function useRealtimePlayback() {
+export function useVoicePlayback() {
   const contextRef = useRef<AudioContext | null>(null);
   const handleRef = useRef<PlaybackHandle | null>(null);
 

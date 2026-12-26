@@ -60,10 +60,6 @@ const USER_SECTION_IDS = [
   // gateway, and as four separate chapters each was too short to stand alone
   // while the outline became a wall of protocol tabs.
   "protocols",
-  // The realtime surface. Its own chapter because it is a different kind of
-  // thing: a WebSocket with an event protocol on it, not a request that comes
-  // back with an answer. A client that speaks it needs to find how to connect.
-  "realtime",
   "models",
   // The balance, as a chapter of its own. It used to sit at the bottom of the
   // OpenAI chapter, which put "how much do I have" underneath "how to send a
@@ -134,7 +130,7 @@ export type GuideId = "guide" | "reference";
 
 /** Reading order for the user guide's two halves. */
 export const USER_GUIDE_CHAPTERS: Readonly<Record<GuideId, readonly UserDocId[]>> = {
-  guide: ["start", "concepts", "search", "realtime", "media", "plans", "vectors"],
+  guide: ["start", "concepts", "search", "media", "plans", "vectors"],
   reference: ["protocols", "models", "credits", "catalog"],
 };
 
@@ -222,7 +218,6 @@ const USER_LABEL_KEYS = [
   "docs.nav.concepts",
   "docs.nav.search",
   "docs.nav.protocols",
-  "docs.nav.realtime",
   "docs.nav.models",
   "docs.nav.credits",
   "docs.nav.media",

@@ -17,10 +17,6 @@ import {
   AssistantMediaModelSchema,
   AssistantMediaProviderStoredSchema,
 } from "./media-config";
-import {
-  AssistantRealtimeStoredSchema,
-  publicRealtimeConfig,
-} from "./realtime-config";
 
 /**
  * How the user's own upstream speaks. Only OpenAI-compatible chat completions
@@ -137,8 +133,6 @@ export const AssistantSettingsSchema = z.object({
   encryptedSearchApiKey: z.string().nullable().optional(),
   /** Per-user media providers configured in the assistant settings. */
   mediaProviders: z.array(AssistantMediaProviderStoredSchema).default([]),
-  /** Per-user Realtime configuration for the assistant's voice mode. */
-  realtime: AssistantRealtimeStoredSchema.nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
@@ -160,24 +154,12 @@ export const PublicAssistantSettingsSchema = AssistantSettingsSchema.omit({
   encryptedApiKey: true,
   encryptedSearchApiKey: true,
   mediaProviders: true,
-  realtime: true,
 }).extend({
   /** Whether a key is stored, so the UI can show "configured" without the value. */
   hasApiKey: z.boolean(),
   /** The same for the user's own search service's key. */
   hasSearchApiKey: z.boolean(),
   mediaProviders: z.array(PublicAssistantMediaProviderSchema).default([]),
-  realtime: z
-    .object({
-      enabled: z.boolean(),
-      mode: z.enum(["account", "gateway", "custom"]),
-      baseUrl: z.string().nullable(),
-      hasApiKey: z.boolean(),
-      model: z.string(),
-      voice: z.string().nullable(),
-    })
-    .nullable()
-    .optional(),
 });
 export type PublicAssistantSettings = z.infer<typeof PublicAssistantSettingsSchema>;
 
@@ -197,25 +179,6 @@ export const AssistantThreadSchema = z.object({
   updatedAt: z.string(),
 });
 export type AssistantThread = z.infer<typeof AssistantThreadSchema>;
-
-/** One spoken turn in a Realtime voice conversation. */
-export const RealtimeVoiceTurnSchema = z.object({
-  role: z.enum(["user", "assistant"]),
-  text: z.string().max(40_000),
-  transcript: z.string().max(40_000).optional(),
-});
-export type RealtimeVoiceTurn = z.infer<typeof RealtimeVoiceTurnSchema>;
-
-/** A Realtime voice conversation, kept separate from the text assistant's. */
-export const AssistantRealtimeThreadSchema = z.object({
-  id: z.string().min(1),
-  userId: z.string().min(1),
-  title: z.string(),
-  turns: z.array(RealtimeVoiceTurnSchema).max(500).default([]),
-  createdAt: z.string(),
-  updatedAt: z.string(),
-});
-export type AssistantRealtimeThread = z.infer<typeof AssistantRealtimeThreadSchema>;
 
 export const AssistantRoleSchema = z.enum(["user", "assistant", "tool"]);
 export type AssistantRole = z.infer<typeof AssistantRoleSchema>;
@@ -371,7 +334,6 @@ export function rowToAssistantSettings(row: Record<string, unknown>): AssistantS
     searchServiceId: (row.search_service_id as string | null) ?? null,
     encryptedSearchApiKey: (row.encrypted_search_api_key as string | null) ?? null,
     mediaProviders: parseMediaProviders(row.media_providers),
-    realtime: parseRealtime(row.realtime_config),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });
@@ -382,24 +344,11 @@ function parseMediaProviders(raw: unknown): AssistantSettings["mediaProviders"] 
   return parsed.success ? parsed.data : [];
 }
 
-function parseRealtime(raw: unknown): AssistantSettings["realtime"] {
-  if (typeof raw !== "string" || !raw.trim()) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (parsed === null) return null;
-    const result = AssistantRealtimeStoredSchema.safeParse(parsed);
-    return result.success ? result.data : null;
-  } catch {
-    return null;
-  }
-}
-
 export function toPublicAssistantSettings(s: AssistantSettings): PublicAssistantSettings {
-  const { encryptedApiKey, encryptedSearchApiKey, mediaProviders, realtime, ...rest } = s;
+  const { encryptedApiKey, encryptedSearchApiKey, mediaProviders, ...rest } = s;
   void encryptedApiKey;
   void encryptedSearchApiKey;
   void mediaProviders;
-  void realtime;
   return {
     ...rest,
     hasApiKey: Boolean(s.encryptedApiKey),
@@ -414,7 +363,6 @@ export function toPublicAssistantSettings(s: AssistantSettings): PublicAssistant
       hasApiKey: Boolean(provider.encryptedApiKey),
       models: provider.models,
     })),
-    realtime: publicRealtimeConfig(s.realtime),
   };
 }
 
@@ -427,19 +375,6 @@ export function rowToAssistantThread(row: Record<string, unknown>): AssistantThr
       row.web_search === null || row.web_search === undefined
         ? null
         : Number(row.web_search) !== 0,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  });
-}
-
-export function rowToAssistantRealtimeThread(
-  row: Record<string, unknown>,
-): AssistantRealtimeThread {
-  return AssistantRealtimeThreadSchema.parse({
-    id: row.id,
-    userId: row.user_id,
-    title: row.title,
-    turns: parseJson(row.turns, []),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   });

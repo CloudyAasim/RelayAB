@@ -1,10 +1,9 @@
 /**
- * Assistant media providers and Realtime settings.
+ * Assistant media providers.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import http from "node:http";
 
 let currentStore: import("@/lib/auth/session").InMemoryCookieStore | null = null;
 vi.mock("next/headers", () => ({
@@ -30,11 +29,8 @@ import {
 } from "@/lib/assistant/media-config";
 import { MEDIA_TEMPLATES } from "@/lib/media/seeds";
 import { runAssistantMediaRequest } from "@/lib/assistant/media-runtime";
-import { realtimeConfigured, realtimeConfigProblem } from "@/lib/assistant/realtime-config";
 import { GET, PUT } from "@/app/api/assistant/settings/route";
-import { POST as POST_REALTIME } from "@/app/api/assistant/realtime/route";
 import { __resetAssistantRateLimitForTest } from "@/lib/assistant/rate-limit";
-import { FrameParser, OPCODE, encodeFrame, computeAcceptValue } from "@/lib/ws/frames";
 
 const ROOT = process.cwd();
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8");
@@ -537,15 +533,12 @@ describe("assistant media provider config", () => {
   it("exposes media provider fields in the settings panel source", () => {
     const panel = read("src", "app", "(user)", "dashboard", "assistant", "AssistantSettingsPanel.tsx");
     expect(panel).toContain("<MediaProvidersEditor");
-    expect(panel).toContain("<RealtimeSettingsFields");
     expect(panel).toContain("mediaProviders: mediaProvidersPayload");
-    expect(panel).toContain("realtime: realtimePayload");
-    // Four top-level groups, all folded by default.
+    // Three top-level groups, all folded by default.
     expect(panel).toContain('assistant.settings.group.text');
     expect(panel).toContain('assistant.settings.group.media');
-    expect(panel).toContain('assistant.settings.group.realtime');
     expect(panel).toContain('assistant.settings.group.search');
-    expect(panel).toMatch(/text: false,\s*media: false,\s*realtime: false,\s*search: false/);
+    expect(panel).toMatch(/text: false,\s*media: false,\s*search: false/);
     const editor = read("src", "app", "(user)", "dashboard", "assistant", "AssistantMediaSettings.tsx");
     expect(editor).toContain("enabled: model.enabled");
     expect(editor).toContain("value={model.name}");
@@ -572,195 +565,5 @@ describe("assistant media provider config", () => {
     expect(panel).toContain("gatewayName={gatewayName}");
     const page = read("src", "app", "(user)", "dashboard", "assistant", "page.tsx");
     expect(page).toContain("gatewayName={brand.name}");
-    const realtimeSettings = read(
-      "src",
-      "app",
-      "(user)",
-      "dashboard",
-      "assistant",
-      "AssistantRealtimeSettings.tsx",
-    );
-    expect(realtimeSettings).toContain("assistant.settings.realtime.enabled");
-    expect(realtimeSettings).toContain("<Switch");
-    expect(realtimeSettings).not.toContain("assistant.settings.realtime.desc");
-    expect(realtimeSettings).not.toContain("assistant.settings.realtime.modelHint");
-    const voicePanel = read(
-      "src",
-      "app",
-      "(user)",
-      "dashboard",
-      "assistant",
-      "RealtimeVoicePanel.tsx",
-    );
-    expect(voicePanel).not.toContain("assistant.realtime.desc");
-    expect(voicePanel).not.toContain("assistant.realtime.title");
-    expect(voicePanel).not.toContain("assistant.realtime.ready");
-    expect(voicePanel).toContain("assistant.realtime.recording");
-    expect(voicePanel).toContain("assistant.realtime.micPermission");
-  });
-});
-
-describe("assistant Realtime config and route", () => {
-  beforeEach(() => {
-    __resetDbForTest();
-    __resetAssistantRateLimitForTest();
-    currentStore = null;
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    currentStore = null;
-  });
-
-  it("validates Realtime config shapes", () => {
-    expect(realtimeConfigured(null)).toBe(false);
-    expect(realtimeConfigured({ mode: "account", model: "" })).toBe(false);
-    expect(realtimeConfigured({ mode: "account", model: "m" })).toBe(true);
-    expect(realtimeConfigured({ enabled: false, mode: "account", model: "m" })).toBe(false);
-    expect(realtimeConfigured({ mode: "gateway", model: "m", hasApiKey: false })).toBe(false);
-    expect(realtimeConfigured({ mode: "gateway", model: "m", hasApiKey: true })).toBe(true);
-    expect(realtimeConfigProblem({ mode: "custom", baseUrl: "not-a-url", model: "m" })).toMatch(/ws/);
-    expect(realtimeConfigProblem({ mode: "custom", baseUrl: "wss://up.test/v1/realtime", model: "m" })).toBeNull();
-    expect(realtimeConfigProblem({ mode: "gateway", model: "m", effectiveHasKey: false })).toMatch(/密钥/);
-  });
-
-  it("stores a disabled Realtime config and refuses turns while switched off", async () => {
-    await login();
-    const res = await put(
-      base({
-        realtime: { enabled: false, mode: "account", model: "rt-model" },
-      }),
-    );
-    expect(res.status).toBe(200);
-    const json = (await res.json()) as {
-      data: { settings: { realtime: { enabled: boolean; model: string } } };
-    };
-    expect(json.data.settings.realtime).toMatchObject({ enabled: false, model: "rt-model" });
-    const turn = await POST_REALTIME(
-      new Request("http://localhost/api/assistant/realtime", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: "hi" }),
-      }),
-    );
-    expect(turn.status).toBe(409);
-    expect((await turn.json()).error.code).toBe("realtime_disabled");
-  });
-
-  it("saves Realtime config through the settings API and hides the key", async () => {
-    await login();
-    const res = await put(
-      base({
-        realtime: {
-          mode: "custom",
-          baseUrl: "wss://up.test/v1/realtime",
-          apiKey: "rt-secret",
-          model: "rt-model",
-          voice: "alloy",
-        },
-      }),
-    );
-    expect(res.status).toBe(200);
-    const json = (await res.json()) as {
-      data: { settings: { realtime: { mode: string; hasApiKey: boolean; model: string; voice: string } } };
-    };
-    expect(json.data.settings.realtime).toMatchObject({
-      mode: "custom",
-      hasApiKey: true,
-      model: "rt-model",
-      voice: "alloy",
-    });
-    expect(JSON.stringify(json.data.settings)).not.toContain("rt-secret");
-
-    const bad = await put(base({ realtime: { mode: "custom", baseUrl: "x", model: "m" } }));
-    expect(bad.status).toBe(400);
-    expect((await bad.json()).error.code).toBe("bad_realtime_config");
-  });
-
-  it("refuses a Realtime turn before configuration", async () => {
-    await login();
-    const res = await POST_REALTIME(
-      new Request("http://localhost/api/assistant/realtime", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ text: "hi" }),
-      }),
-    );
-    expect(res.status).toBe(409);
-    expect((await res.json()).error.code).toBe("realtime_not_configured");
-  });
-
-  it("runs one Realtime turn against a custom upstream WebSocket", async () => {
-    await login();
-    const saved = await put(
-      base({
-        realtime: {
-          mode: "custom",
-          baseUrl: "ws://127.0.0.1:1/v1/realtime",
-          apiKey: "up-key",
-          model: "rt-model",
-        },
-      }),
-    );
-    expect(saved.status).toBe(200);
-    // Point the stored config at a real local WebSocket server.
-    const holder: { socket?: { destroy: () => void } } = {};
-    const server = http.createServer();
-    server.on("upgrade", (req, socket) => {
-      holder.socket = socket;
-      const key = String(req.headers["sec-websocket-key"] ?? "");
-      socket.write(
-        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${computeAcceptValue(key)}\r\n\r\n`,
-      );
-      const parser = new FrameParser({ requireMask: true });
-      socket.on("data", (chunk: Buffer) => {
-        for (const frame of parser.push(chunk)) {
-          if (frame.opcode !== OPCODE.TEXT) continue;
-          const event = JSON.parse(frame.payload.toString("utf8")) as { type?: string };
-          if (event.type !== "response.create") continue;
-          socket.write(encodeFrame(OPCODE.TEXT, Buffer.from(JSON.stringify({ type: "response.created", response_id: "r1" }))));
-          socket.write(encodeFrame(OPCODE.TEXT, Buffer.from(JSON.stringify({ type: "response.audio_transcript.delta", delta: "你好" }))));
-          socket.write(encodeFrame(OPCODE.TEXT, Buffer.from(JSON.stringify({ type: "response.audio.delta", delta: "AAAA" }))));
-          socket.write(encodeFrame(OPCODE.TEXT, Buffer.from(JSON.stringify({ type: "response.done", response: { id: "r1", status: "completed", usage: { input_tokens: 1, output_tokens: 2, total_tokens: 3 } } }))));
-        }
-      });
-    });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("no port");
-    try {
-      // Replace the port in the stored row via the same API route.
-      const { getAssistantSettings } = await import("@/lib/db/assistant");
-      const stored = await getAssistantSettings((await (await import("@/lib/db/users")).listUsers()).users[0].id);
-      expect(stored?.realtime).toBeTruthy();
-      const res = await put(
-        base({
-          realtime: {
-            mode: "custom",
-            baseUrl: `ws://127.0.0.1:${address.port}/v1/realtime`,
-            model: "rt-model",
-          },
-        }),
-      );
-      expect(res.status).toBe(200);
-      const turn = await POST_REALTIME(
-        new Request("http://localhost/api/assistant/realtime", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text: "hello" }),
-        }),
-      );
-      expect(turn.status).toBe(200);
-      const body = (await turn.json()) as {
-        ok: boolean;
-        data: { answer: string; audioBase64: string; usage: { total: number } };
-      };
-      expect(body.ok).toBe(true);
-      expect(body.data.answer).toBe("你好");
-      expect(body.data.audioBase64).toBe("AAAA");
-      expect(body.data.usage.total).toBe(3);
-    } finally {
-      holder.socket?.destroy();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
   });
 });

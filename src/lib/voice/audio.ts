@@ -1,28 +1,18 @@
 /**
- * src/lib/realtime/audio.ts
+ * src/lib/voice/audio.ts
  *
- * Small PCM / WAV helpers for the gateway's Realtime audio pipeline.
+ * Server-side PCM helpers for the assistant's HTTP voice path.
  *
- * Realtime clients speak pcm16, mono, 24 kHz, base64-encoded on both the input
- * buffer and the output audio deltas. Media STT vendors want a container (we
- * wrap the pcm16 buffer as WAV), and media TTS vendors answer WAV/MP3/etc at
- * their own sample rate (we decode WAV and resample to 24 kHz).
+ * The browser records mono 16-bit PCM at 24 kHz, which is the format every
+ * speech model on the gateway already accepts once it is wrapped in a WAV
+ * container. Text-to-speech answers in whatever container the vendor returns;
+ * playback in the browser needs 24 kHz mono PCM16, so anything WAV-shaped is
+ * normalised here.
  */
-export const REALTIME_SAMPLE_RATE = 24000;
-
-export function decodeBase64(value: string): Buffer | null {
-  const cleaned = value.trim();
-  if (!cleaned) return null;
-  if (!/^[A-Za-z0-9+/=\s]+$/.test(cleaned)) return null;
-  try {
-    return Buffer.from(cleaned, "base64");
-  } catch {
-    return null;
-  }
-}
+export const VOICE_SAMPLE_RATE = 24000;
 
 /** Wrap mono 16-bit little-endian PCM in a WAV container. */
-export function pcm16ToWav(pcm: Buffer, sampleRate = REALTIME_SAMPLE_RATE): Buffer {
+export function pcm16ToWav(pcm: Buffer, sampleRate = VOICE_SAMPLE_RATE): Buffer {
   const dataSize = pcm.length;
   const header = Buffer.alloc(44);
   header.write("RIFF", 0, "ascii");
@@ -30,8 +20,8 @@ export function pcm16ToWav(pcm: Buffer, sampleRate = REALTIME_SAMPLE_RATE): Buff
   header.write("WAVE", 8, "ascii");
   header.write("fmt ", 12, "ascii");
   header.writeUInt32LE(16, 16);
-  header.writeUInt16LE(1, 20); // PCM
-  header.writeUInt16LE(1, 22); // mono
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
   header.writeUInt32LE(sampleRate, 24);
   header.writeUInt32LE(sampleRate * 2, 28);
   header.writeUInt16LE(2, 32);
@@ -42,13 +32,14 @@ export function pcm16ToWav(pcm: Buffer, sampleRate = REALTIME_SAMPLE_RATE): Buff
 }
 
 /** Wrap pcm16 as a data URL for the media transcription handler. */
-export function pcm16WavDataUrl(pcm: Buffer, sampleRate = REALTIME_SAMPLE_RATE): string {
+export function pcm16WavDataUrl(pcm: Buffer, sampleRate = VOICE_SAMPLE_RATE): string {
   return `data:audio/wav;base64,${pcm16ToWav(pcm, sampleRate).toString("base64")}`;
 }
 
 export interface WavPcm {
   sampleRate: number;
-  pcm: Buffer; // mono 16-bit little-endian, original sample rate
+  /** Mono 16-bit little-endian PCM at the file's own sample rate. */
+  pcm: Buffer;
 }
 
 /** Decode a PCM WAV (8/16/24/32-bit int or 32-bit float) to mono pcm16. */
@@ -114,7 +105,7 @@ export function parseWav(bytes: Uint8Array): WavPcm | null {
 }
 
 /** Linear-interpolation resample of mono pcm16. */
-export function resamplePcm16(pcm: Buffer, fromRate: number, toRate = REALTIME_SAMPLE_RATE): Buffer {
+export function resamplePcm16(pcm: Buffer, fromRate: number, toRate = VOICE_SAMPLE_RATE): Buffer {
   if (fromRate === toRate) return pcm;
   const inFrames = Math.floor(pcm.length / 2);
   if (inFrames === 0) return Buffer.alloc(0);
@@ -133,33 +124,8 @@ export function resamplePcm16(pcm: Buffer, fromRate: number, toRate = REALTIME_S
 }
 
 /** Decode WAV from a media TTS result and normalize to mono 24 kHz pcm16. */
-export function wavToRealtimePcm(bytes: Uint8Array): Buffer | null {
+export function wavToVoicePcm(bytes: Uint8Array): Buffer | null {
   const parsed = parseWav(bytes);
   if (!parsed) return null;
-  return resamplePcm16(parsed.pcm, parsed.sampleRate, REALTIME_SAMPLE_RATE);
-}
-
-/** Normalized RMS (0..1) of a pcm16 chunk, for simple server VAD. */
-export function pcm16Rms(bytes: Buffer): number {
-  const samples = Math.floor(bytes.length / 2);
-  if (samples === 0) return 0;
-  let sum = 0;
-  for (let i = 0; i < samples; i++) {
-    const s = bytes.readInt16LE(i * 2) / 32768;
-    sum += s * s;
-  }
-  return Math.sqrt(sum / samples);
-}
-
-export function pcm16DurationMs(bytes: Buffer): number {
-  return (Math.floor(bytes.length / 2) / REALTIME_SAMPLE_RATE) * 1000;
-}
-
-/** Split pcm16 into base64 chunks sized for Realtime audio delta frames. */
-export function audioBase64Chunks(pcm: Buffer, chunkBytes = 4096): string[] {
-  const out: string[] = [];
-  for (let offset = 0; offset < pcm.length; offset += chunkBytes) {
-    out.push(pcm.subarray(offset, Math.min(pcm.length, offset + chunkBytes)).toString("base64"));
-  }
-  return out;
+  return resamplePcm16(parsed.pcm, parsed.sampleRate, VOICE_SAMPLE_RATE);
 }

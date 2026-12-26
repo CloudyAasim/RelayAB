@@ -59,23 +59,6 @@ export default async function ModelsPage() {
   const catalogMediaModels = catalog.models
     .filter((m) => m.kind === "media" && modelAvailable(m))
     .map((m) => ({ id: m.id, capability: m.capability ?? "", provider: m.provider }));
-  // Realtime does not route local plans, so their names are not offered in
-  // the Realtime picker even though the account may chat with them.
-  const realtimeModels = catalog.models
-    .filter((m) => m.kind === "chat" && !m.planId && visible(m.id))
-    .map((m) => m.id);
-
-  // Realtime model picker: only models this account may call. The initial
-  // selection follows the user's saved preference, then the admin default.
-  const realtimeAdminDefault = settings.realtimeDefaultModel ?? null;
-  const realtimePreferred = fullUser?.realtimeModel ?? null;
-  const realtimeDefaultModel =
-    realtimePreferred && realtimeModels.includes(realtimePreferred)
-      ? realtimePreferred
-      : realtimeAdminDefault && realtimeModels.includes(realtimeAdminDefault)
-        ? realtimeAdminDefault
-        : null;
-
   const rawLabels = {
     title: t("dashboard.models.probe.raw"),
     hint: t("dashboard.models.probe.rawHint"),
@@ -236,11 +219,7 @@ export default async function ModelsPage() {
             text: t("dashboard.models.tabs.text"),
             media: t("dashboard.models.tabs.media"),
             search: t("dashboard.models.tabs.search"),
-            realtime: t("dashboard.models.tabs.realtime"),
           }}
-          realtimeModels={realtimeModels}
-          realtimeDefaultModel={realtimeDefaultModel}
-          realtimeEnabled={settings.realtimeEnabled === true}
           mediaLabels={{
             title: t("dashboard.models.media.title"),
             configAccount: t("dashboard.models.config.account"),

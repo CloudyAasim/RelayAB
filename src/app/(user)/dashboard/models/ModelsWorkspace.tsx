@@ -29,7 +29,6 @@ import { Card } from "@/components/ui/Card";
 import { cn } from "@/lib/utils";
 import { ModelTester } from "./ModelTester";
 import { MediaTester } from "./MediaTester";
-import { RealtimeTester } from "./RealtimeTester";
 import { SearchTester, type SearchTestLabels } from "./SearchTester";
 import type { RawRequestLabels } from "./RawRequestPanel";
 import type { OtherSearchLabels } from "./OtherSearchProbe";
@@ -39,7 +38,7 @@ type MediaLabels = React.ComponentProps<typeof MediaTester>["labels"];
 type ProbeLabels = React.ComponentProps<typeof ModelTester>["otherLabels"];
 type MediaModel = React.ComponentProps<typeof MediaTester>["models"][number];
 
-type Tab = "text" | "media" | "search" | "realtime";
+type Tab = "text" | "media" | "search";
 
 export function ModelsWorkspace({
   apiBase,
@@ -54,20 +53,11 @@ export function ModelsWorkspace({
   isAdmin,
   tabLabels,
   searchTest,
-  realtimeModels,
-  realtimeDefaultModel,
-  realtimeEnabled,
 }: {
   /** API base the testers address; the panel host is only a fallback. */
   apiBase: string;
   catalogChatModels: string[];
   catalogMediaModels: MediaModel[];
-  /** Models the account may call, for the Realtime tab's strict picker. */
-  realtimeModels: string[];
-  /** Initially selected Realtime model (user preference or admin default). */
-  realtimeDefaultModel: string | null;
-  /** Whether /v1/realtime is enabled by the administrator. */
-  realtimeEnabled: boolean;
   gatewayLabels: GatewayLabels;
   mediaLabels: MediaLabels;
   /** Labels for the text tab's 其他服务商 form. */
@@ -86,7 +76,7 @@ export function ModelsWorkspace({
   /** Only an administrator can run the deployment's own search. */
   isAdmin: boolean;
   /** What the tabs are called. */
-  tabLabels: { text: string; media: string; search: string; realtime: string };
+  tabLabels: { text: string; media: string; search: string };
   /**
    * The deployment's search facts. Only an administrator can run the account
    * path; `backendName` is null for everyone else, and the other two
@@ -128,7 +118,6 @@ export function ModelsWorkspace({
     { id: "text", label: tabLabels.text, visible: true },
     { id: "media", label: tabLabels.media, visible: true },
     { id: "search", label: tabLabels.search, visible: true },
-    { id: "realtime", label: tabLabels.realtime, visible: true },
   ];
 
   return (
@@ -191,16 +180,6 @@ export function ModelsWorkspace({
           otherLabels={otherSearchLabels}
           rawLabels={rawLabels}
           embedded
-        />
-      )}
-
-      {tab === "realtime" && (
-        <RealtimeTester
-          embedded
-          apiBase={apiBase}
-          models={realtimeModels}
-          defaultModel={realtimeDefaultModel}
-          realtimeEnabled={realtimeEnabled}
         />
       )}
     </Card>

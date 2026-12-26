@@ -192,14 +192,6 @@ export function ProviderForm({
       />
 
       <Input
-        label={t("admin.providers.create.realtimeUrl")}
-        labelHint={t("admin.providers.create.realtimeUrlHint")}
-        value={values.realtimeUrl}
-        onChange={(e) => patch({ realtimeUrl: e.target.value })}
-        placeholder="wss://api.openai.com/v1/realtime"
-      />
-
-      <Input
         label={
           apiKeyRequired
             ? t("admin.providers.create.apiKey")

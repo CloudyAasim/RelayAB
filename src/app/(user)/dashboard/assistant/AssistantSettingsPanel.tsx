@@ -43,13 +43,7 @@ import {
   type MediaProviderDraft,
 } from "./AssistantMediaSettings";
 import { CredentialNotice } from "./AssistantCredentialNotice";
-import {
-  RealtimeSettingsFields,
-  realtimePayload,
-  type RealtimeDraft,
-} from "./AssistantRealtimeSettings";
 import type { AssistantMediaProviderPublic } from "@/lib/assistant/media-config";
-import type { AssistantRealtimePublic } from "@/lib/assistant/realtime-config";
 import {
   ASSISTANT_REASONING_SUGGESTIONS,
   type AssistantCredentialMode,
@@ -151,8 +145,6 @@ export interface AssistantSettingsView {
   hasSearchApiKey?: boolean;
   /** Per-user media providers configured in the assistant settings. */
   mediaProviders?: AssistantMediaProviderPublic[];
-  /** Per-user Realtime configuration for the assistant's voice mode. */
-  realtime?: AssistantRealtimePublic | null;
 }
 
 function mediaDraftsFromPublic(
@@ -175,18 +167,6 @@ function mediaDraftsFromPublic(
       }))
     : [defaultGatewayMediaProviderDraft(gatewayName, gatewayMediaModels)];
   return syncAutoMediaProviders(drafts, gatewayMediaModels);
-}
-
-function realtimeDraftFromPublic(config: AssistantRealtimePublic | null | undefined): RealtimeDraft {
-  return {
-    enabled: config?.enabled ?? false,
-    mode: config?.mode ?? "account",
-    baseUrl: config?.baseUrl ?? "",
-    apiKey: "",
-    hasApiKey: config?.hasApiKey ?? false,
-    model: config?.model ?? "",
-    voice: config?.voice ?? "",
-  };
 }
 
 export interface WebSearchSettings {
@@ -241,7 +221,7 @@ export interface WebSearchSettings {
   defaultServiceId: string | null;
 }
 
-type SettingsGroupKey = "text" | "media" | "realtime" | "search";
+type SettingsGroupKey = "text" | "media" | "search";
 
 /**
  * One folded group of the settings form. The body stays mounted while closed
@@ -518,9 +498,6 @@ export function AssistantSettingsPanel({
   const [mediaProviders, setMediaProviders] = useState<MediaProviderDraft[]>(() =>
     mediaDraftsFromPublic(initial?.mediaProviders, gatewayName, gatewayMediaModels),
   );
-  const [realtime, setRealtime] = useState<RealtimeDraft>(() =>
-    realtimeDraftFromPublic(initial?.realtime),
-  );
   const [busy, setBusy] = useState<"probe" | "save" | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNote, setRefreshNote] = useState<string | null>(null);
@@ -531,7 +508,6 @@ export function AssistantSettingsPanel({
   const [openGroups, setOpenGroups] = useState<Record<SettingsGroupKey, boolean>>({
     text: false,
     media: false,
-    realtime: false,
     search: false,
   });
   function setGroupOpen(key: SettingsGroupKey, open: boolean) {
@@ -595,7 +571,6 @@ export function AssistantSettingsPanel({
     setMediaProviders(
       mediaDraftsFromPublic(initial.mediaProviders, gatewayName, gatewayMediaModels),
     );
-    setRealtime(realtimeDraftFromPublic(initial.realtime));
     // `webSearch` is intentionally not a dependency: it is a server-rendered
     // fact, and re-seeding on every object identity would fight the form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -682,7 +657,6 @@ export function AssistantSettingsPanel({
       ...(searchApiKey.trim() ? { searchApiKey: searchApiKey.trim() } : {}),
       ...(clearSearchKey ? { searchApiKey: null } : {}),
       mediaProviders: mediaProvidersPayload(mediaProviders),
-      realtime: realtimePayload(realtime),
     };
   }
 
@@ -910,7 +884,6 @@ export function AssistantSettingsPanel({
       } else {
         const code = json?.error?.code ?? "";
         if (code.includes("media")) openGroup("media");
-        else if (code.includes("realtime")) openGroup("realtime");
         else if (code.includes("search")) openGroup("search");
         else openGroup("text");
         setMessage({
@@ -992,17 +965,6 @@ export function AssistantSettingsPanel({
           providers: mediaProviders.length,
           models: enabledMediaModels,
         })
-      : t("assistant.settings.group.notConfigured");
-  const realtimeModeLabel =
-    realtime.mode === "account"
-      ? t("assistant.settings.wayAccount")
-      : realtime.mode === "gateway"
-        ? t("assistant.settings.wayGateway")
-        : t("assistant.settings.wayOther");
-  const realtimeSummary = !realtime.enabled
-    ? t("assistant.settings.group.disabled")
-    : realtime.model.trim()
-      ? `${realtimeModeLabel} · ${realtime.model.trim()}`
       : t("assistant.settings.group.notConfigured");
   const searchSummary = t(
     webSearchDefault
@@ -1515,19 +1477,6 @@ export function AssistantSettingsPanel({
           gatewayName={gatewayName}
           gatewayMediaModels={gatewayMediaModels}
         />
-      </SettingsGroup>
-
-      <SettingsGroup
-        title={t("assistant.settings.group.realtime")}
-        summary={realtimeSummary}
-        open={openGroups.realtime}
-        onToggle={() => setGroupOpen("realtime", !openGroups.realtime)}
-      >
-      <RealtimeSettingsFields
-        value={realtime}
-        onChange={setRealtime}
-        accountModels={accountModels}
-      />
       </SettingsGroup>
 
       <SettingsGroup
