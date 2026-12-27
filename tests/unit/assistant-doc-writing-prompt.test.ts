@@ -46,11 +46,12 @@ describe("the assistant is told RelayAB maps interfaces", () => {
 
   it("names the hazard, so it is recognised rather than abstractly avoided", () => {
     // "Don't copy" is not actionable on its own. The reason is the thing the
-    // model can check: our upstream-format setting means a call to
-    // /v1/chat/completions is still forwarded to the upstream's
-    // /chat/completions, and 404s there. That is in the configuration, not in
-    // any vendor's documentation.
-    expect(PROMPTS).toMatch(/仍然发往/);
+    // model can check: our routing configuration can send a call to
+    // /v1/chat/completions to the upstream's /responses (or refuse it at the
+    // gateway with a 404). That is in the configuration, not in any vendor's
+    // documentation.
+    expect(PROMPTS).toMatch(/路由到另一种方言/);
+    expect(PROMPTS).toMatch(/被网关改写后发往上游的/);
     expect(PROMPTS).toMatch(/404/);
     expect(PROMPTS, "the consequence of copying is not stated").toMatch(
       /照抄厂商文档会写出一份和实际行为不符的文档/,

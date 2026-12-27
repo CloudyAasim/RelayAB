@@ -31,8 +31,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { DICTS } from "@/lib/i18n/dict";
-import { ADMIN_SYSTEM_PROMPT } from "@/lib/assistant/prompts";
-import { EN_ADMIN_TIER } from "@/lib/assistant/prompts.en";
+import { ADMIN_SYSTEM_PROMPT, USER_SYSTEM_PROMPT } from "@/lib/assistant/prompts";
+import { EN_ADMIN_TIER, EN_USER_TIER } from "@/lib/assistant/prompts.en";
 import { TOOL_DESCRIPTIONS, TOOL_REFUSALS } from "@/lib/assistant/tool-text";
 
 const ROOT = process.cwd();
@@ -124,6 +124,35 @@ describe("the assistant's own words", () => {
         expect(claim.test(prompt), `the ${name} prompt says: ${prompt.match(claim)?.[0]}`).toBe(false);
       }
     }
+  });
+
+  it("neither prompt nor the deployment notes teach the retired upstream-format vocabulary", () => {
+    const NOTES = readFileSync(join(ROOT, "src", "lib", "assistant", "deployment-notes.ts"), "utf-8");
+    const STALE = [
+      "上游格式",
+      "upstream format",
+      "upstreamFormat",
+      "三个可选接口",
+      "preset 声明上游方言即可",
+    ];
+    for (const [name, text] of [
+      ["zh admin", ADMIN_SYSTEM_PROMPT],
+      ["zh user", USER_SYSTEM_PROMPT],
+      ["en admin", EN_ADMIN_TIER],
+      ["en user", EN_USER_TIER],
+      ["deployment notes", NOTES],
+    ] as const) {
+      for (const word of STALE) {
+        expect(text.includes(word), `${name} still says "${word}"`).toBe(false);
+      }
+    }
+  });
+
+  it("the deployment notes recommend passthrough by default and keep preset/custom as beta", () => {
+    const NOTES = readFileSync(join(ROOT, "src", "lib", "assistant", "deployment-notes.ts"), "utf-8");
+    expect(NOTES).toContain("协议模式默认用 passthrough");
+    expect(NOTES).toContain("测试版的 preset 或 custom");
+    expect(NOTES).toContain("upstreamDialects");
   });
 
   it("the tool descriptions do not teach the retired model", () => {
