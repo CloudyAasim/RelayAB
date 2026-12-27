@@ -41,10 +41,7 @@ import {
 import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
 import {
-  derivedFaceFlags,
   isDialect,
-  parseRoutes,
-  passthroughRoutes,
   presetRoutes,
   resolveRoutes,
   serializeRoutes,
@@ -152,10 +149,6 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
       upstreamDialects,
       routes: input.surfaceRoutes,
     }) ?? presetRoutes(["chat"]);
-  // The legacy columns remain in the table for older readers; they are derived
-  // from the route table and never read back into the entity.
-  const flags = derivedFaceFlags(routes);
-
   const provider: Provider = ProviderSchema.parse({
     id,
     name: input.name,
@@ -179,11 +172,10 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
   run(
     `INSERT INTO providers
        (id, name, kind, base_url, encrypted_api_key, model_mapping,
-        model_configs, enabled, priority, headers, upstream_format,
-        openai_enabled, anthropic_enabled, anthropic_base_url, anthropic_mode,
-        text_specs, active_mode, surface_routes, protocol_mode,
-        upstream_dialects, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        model_configs, enabled, priority, headers, anthropic_base_url,
+        text_specs, surface_routes, protocol_mode, upstream_dialects,
+        created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       provider.id,
       provider.name,
@@ -195,13 +187,8 @@ export async function createProvider(input: CreateProviderInput): Promise<Provid
       toDbBool(provider.enabled),
       provider.priority,
       JSON.stringify(provider.headers ?? {}),
-      flags.upstreamFormat,
-      toDbBool(flags.openaiEnabled),
-      toDbBool(flags.anthropicEnabled),
       provider.anthropicBaseUrl ?? null,
-      flags.anthropicMode,
       JSON.stringify(provider.textSpecs ?? []),
-      null,
       JSON.stringify(provider.surfaceRoutes ?? []),
       provider.protocolMode,
       JSON.stringify(provider.upstreamDialects ?? []),
@@ -361,19 +348,12 @@ export async function updateProvider(
       patch.upstreamDialects === undefined
         ? (existing.upstreamDialects ?? []).filter(isDialect)
         : patch.upstreamDialects.filter(isDialect);
-    let routes;
-    if (protocolMode === "passthrough") {
-      routes = passthroughRoutes(upstreamDialects);
-    } else if (protocolMode === "preset") {
-      routes = presetRoutes(upstreamDialects.length > 0 ? upstreamDialects : ["chat"]);
-    } else {
-      const stored =
-        patch.surfaceRoutes !== undefined
-          ? parseRoutes(patch.surfaceRoutes)
-          : parseRoutes(existing.surfaceRoutes ?? []);
-      routes = stored ?? presetRoutes(["chat"]);
-    }
-    const flags = derivedFaceFlags(routes);
+    const routes =
+      resolveRoutes({
+        protocolMode,
+        upstreamDialects,
+        routes: patch.surfaceRoutes !== undefined ? patch.surfaceRoutes : existing.surfaceRoutes,
+      }) ?? presetRoutes(["chat"]);
 
     const merged: Provider = ProviderSchema.parse({
       ...existing,
@@ -401,10 +381,8 @@ export async function updateProvider(
       `UPDATE providers SET
          name = ?, kind = ?, base_url = ?, encrypted_api_key = ?,
          model_mapping = ?, model_configs = ?, enabled = ?, priority = ?,
-         headers = ?, upstream_format = ?, openai_enabled = ?,
-         anthropic_enabled = ?, anthropic_base_url = ?, anthropic_mode = ?,
-         text_specs = ?, active_mode = ?, surface_routes = ?, protocol_mode = ?,
-         upstream_dialects = ?, updated_at = ?
+         headers = ?, anthropic_base_url = ?, text_specs = ?, surface_routes = ?,
+         protocol_mode = ?, upstream_dialects = ?, updated_at = ?
        WHERE id = ?`,
       [
         merged.name,
@@ -416,13 +394,8 @@ export async function updateProvider(
         toDbBool(merged.enabled),
         merged.priority,
         JSON.stringify(merged.headers ?? {}),
-        flags.upstreamFormat,
-        toDbBool(flags.openaiEnabled),
-        toDbBool(flags.anthropicEnabled),
         merged.anthropicBaseUrl,
-        flags.anthropicMode,
         JSON.stringify(merged.textSpecs ?? []),
-        null,
         JSON.stringify(merged.surfaceRoutes ?? []),
         merged.protocolMode,
         JSON.stringify(merged.upstreamDialects ?? []),

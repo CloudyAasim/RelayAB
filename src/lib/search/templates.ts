@@ -38,20 +38,6 @@ export interface SearchTemplate {
   description: string;
   /** The spec a new row gets when this template is picked. */
   spec: SearchSpec;
-  /**
-   * Whether a row written **before** the protocol stored an address that
-   * already included the endpoint path.
-   *
-   * The old code used a Tavily or Brave row's address as the *whole* endpoint
-   * and a SearXNG row's address as the *service root*, with `/search` appended.
-   * That difference was invisible and undocumented, and it is why a Tavily
-   * address pasted into a Brave row was only discovered at request time.
-   *
-   * Rows that predate the protocol are still read the old way, so nothing that
-   * works today breaks. Every row created from now on stores a spec, and a spec
-   * has one meaning for the address: the service root.
-   */
-  legacyAddressIncludesPath: boolean;
 }
 
 /**
@@ -66,7 +52,6 @@ export const SEARXNG_TEMPLATE: SearchTemplate = {
   id: "searxng",
   name: "SearXNG",
   description: "自建的 SearXNG 实例，需要在实例配置里开启 JSON 输出",
-  legacyAddressIncludesPath: false,
   spec: {
     specVersion: 1,
     displayName: "SearXNG",
@@ -116,7 +101,6 @@ export const TAVILY_TEMPLATE: SearchTemplate = {
   id: "tavily",
   name: "Tavily",
   description: "Tavily 官方 API，结果偏向给大模型用",
-  legacyAddressIncludesPath: true,
   spec: {
     specVersion: 1,
     displayName: "Tavily",
@@ -170,7 +154,6 @@ export const BRAVE_TEMPLATE: SearchTemplate = {
   id: "brave",
   name: "Brave Search",
   description: "Brave 官方搜索 API",
-  legacyAddressIncludesPath: true,
   spec: {
     specVersion: 1,
     displayName: "Brave Search",
@@ -211,9 +194,8 @@ export const BRAVE_TEMPLATE: SearchTemplate = {
  * The OpenAI-compatible search shape.
  *
  * **The address is the whole endpoint** — the path is empty, so nothing is
- * appended to it. That is the rule the rows written before the protocol
- * existed are read under, and it is what a user pasting a search service's
- * documented URL expects: what they type is what gets called.
+ * appended to it. That is what a user pasting a search service's documented
+ * URL expects: what they type is what gets called.
  *
  * The shape itself is the one this gateway already speaks on `/v1/search`:
  *
@@ -246,7 +228,6 @@ export const OPENAI_COMPATIBLE_TEMPLATE: SearchTemplate = {
   name: "OpenAI 兼容搜索",
   description:
     "任何说 OpenAI 兼容搜索形状的接口：POST 到你填的地址，Bearer 鉴权，{query, limit} 进，{results:[{title,url,snippet}]} 出",
-  legacyAddressIncludesPath: true,
   spec: {
     specVersion: 1,
     displayName: "OpenAI 兼容搜索",

@@ -74,16 +74,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("a row written before the protocol", () => {
-  it("is asked for exactly the address it was stored with", () => {
-    // The old code sent `fetch(endpoint)` — the stored address, as it stood.
-    // The engine turned the empty path into a "/" and asked for
-    // `…/search/` instead, which is a different URL on every request, to every
-    // deployment that had a row written before the protocol existed.
+describe("a row without a spec cannot answer", () => {
+  it("does not fall back to the template named by kind", () => {
+    for (const kind of ["tavily", "brave", "searxng"]) {
+      expect(
+        effectiveSearchConfig({
+          kind,
+          baseUrl: "https://proxy.example.com",
+          spec: null,
+        }),
+      ).toBeNull();
+    }
+  });
+
+  it("and a row with a spec treats its address as the service root", () => {
     const config = effectiveSearchConfig({
       kind: "tavily",
-      baseUrl: "https://proxy.example.com/tavily",
-      spec: null,
+      baseUrl: "https://proxy.example.com",
+      spec: TAVILY_TEMPLATE.spec,
     });
     expect(config).not.toBeNull();
     const request = buildSearchRequest(config!.spec, config!.baseUrl, {
@@ -91,21 +99,7 @@ describe("a row written before the protocol", () => {
       limit: 3,
       apiKey: "secret",
     });
-    expect(request.url).toBe("https://proxy.example.com/tavily");
-    // And the panel's preview agrees with it.
-    expect(config!.spec.transport.path).toBe("");
-  });
-
-  it("and a Brave row keeps its own path too", () => {
-    const config = effectiveSearchConfig({
-      kind: "brave",
-      baseUrl: "https://proxy.example.com/brave",
-      spec: null,
-    });
-    const request = buildSearchRequest(config!.spec, config!.baseUrl, { query: "q", limit: 3 });
-    // A GET, so the query string is on the URL — the *path* is what the row
-    // was stored with, and it is not one byte longer than it was.
-    expect(new URL(request.url).pathname).toBe("/brave");
+    expect(request.url).toBe("https://proxy.example.com/search");
   });
 });
 

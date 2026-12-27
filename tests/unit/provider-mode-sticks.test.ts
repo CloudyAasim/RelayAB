@@ -70,7 +70,7 @@ describe("the chosen mode survives a render the operator did not ask for", () =>
     // derivation helper to call.
     expect(HOOK).not.toMatch(/setMode\((modeForProvider|activeModeOf)\(/);
     expect(HOOK).not.toMatch(/activeMode:/);
-    expect(HOOK).toMatch(/protocolMode = normalizeProtocolMode\(provider\.protocolMode,/);
+    expect(HOOK).toMatch(/protocolMode = normalizeProtocolMode\(provider\.protocolMode\);/);
     // And the switch writes it directly rather than asking the row again.
     expect(SWITCH).toMatch(/onChange=\{\(e\) => onChange\(e\.target\.value as ProtocolMode\)\}/);
   });

@@ -224,13 +224,9 @@ routing and rotation, ordered by `priority`.
 | `modelMapping` | `model_mapping` | TEXT NOT NULL DEFAULT `'{}'` | Client model → actual upstream model, as a JSON object. An identity mapping is recommended |
 | `modelConfigs` | `model_configs` | TEXT NOT NULL DEFAULT `'{}'` | Optional per-model configuration, as a JSON object — see §3.1 |
 | `headers` | `headers` | TEXT NOT NULL DEFAULT `'{}'` | Optional extra request headers (e.g. Azure's `api-version`), as a JSON object |
-| `upstreamFormat` | `upstream_format` | TEXT NOT NULL DEFAULT `'responses'` | **Derived from the route table**: `"responses" \| "chat" \| "anthropic" \| "gemini"`, the vendor's own protocol. It is a summary written for the endpoints that are not text generation (embeddings / rerank / moderation / the model catalogue) and is no longer the answer about routing |
-| `openaiEnabled` | `openai_enabled` | INTEGER NOT NULL DEFAULT 1 | **Derived from the route table**: whether the OpenAI-side surfaces (`/v1/chat/completions`, `/v1/responses`) are served |
-| `anthropicEnabled` | `anthropic_enabled` | INTEGER NOT NULL DEFAULT 0 | **Derived from the route table**: whether the Anthropic Messages surface (`/anthropic/v1/messages`, `/v1/messages`) is served |
 | `anthropicBaseUrl` | `anthropic_base_url` | TEXT NULL | Base URL for the Anthropic surface when it is **passed through**. `NULL` = derive it from `base_url` (one trailing `/v1` is stripped). Set it explicitly when the vendor's Anthropic endpoint is a sub-path, e.g. `https://api.deepseek.com/anthropic` |
-| `anthropicMode` | `anthropic_mode` | TEXT NOT NULL DEFAULT `'native'` | **Derived from the route table**: `native` = the Anthropic surface is passed through (the vendor's own `/v1/messages`); `translated` = the gateway rewrites the request into the dialect the vendor does speak |
-| `surfaceRoutes` | `surface_routes` | TEXT NULL | **The route table**: one row per client surface (`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`), each saying one of three things: not served / passed through / routed to a dialect. JSON array text (one JSON document per surface, all four written). `NULL` = this row predates the table, and its routing is derived from the old columns |
-| `protocolMode` | `protocol_mode` | TEXT NULL | Which configuration is in effect: `passthrough` (default/recommended: serve only the declared upstream protocols and forward as-is) / `preset` (protocol mode · preset, beta: declare upstream dialects and route every client surface automatically) / `custom` (protocol mode · custom, beta: the route table and parameter rules decide). Legacy values are folded by migration v11, and migration v12 switches existing rows to passthrough |
+| `surfaceRoutes` | `surface_routes` | TEXT NULL | **The route table**: one row per client surface (`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`), each saying one of three things: not served / passed through / routed to a dialect. JSON array text (one JSON document per surface, all four written) |
+| `protocolMode` | `protocol_mode` | TEXT NULL | Which configuration is in effect: `passthrough` (default/recommended: serve only the declared upstream protocols and forward as-is) / `preset` (protocol mode · preset, beta: declare upstream dialects and route every client surface automatically) / `custom` (protocol mode · custom, beta: the route table and parameter rules decide). Writes accept only these three; migration v13 coerces anything else to `passthrough` |
 | `upstreamDialects` | `upstream_dialects` | TEXT NULL | Which dialects the vendor's own API speaks (`chat` / `responses` / `anthropic` / `gemini`), as a JSON array. **Both passthrough and preset read it** |
 | `textSpecs` | `text_specs` | TEXT NOT NULL DEFAULT `'[]'` | Per-interface parameter rules, as a JSON array of strings. **Only custom mode executes them** |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
@@ -252,9 +248,9 @@ routing and rotation, ordered by `priority`.
 > | `gemini-generate` | `POST /v1beta/models/{model}:generateContent` |
 >
 > The four surfaces **share** the same API key, `modelMapping` and `modelConfigs` —
-> those are identical for a given vendor. The `upstream_format` / `openai_enabled` /
-> `anthropic_enabled` / `anthropic_mode` columns are now a **summary** of that table,
-> derived from it, and are no longer the answer about routing.
+> those are identical for a given vendor. The old `upstream_format` / `openai_enabled` /
+> `anthropic_enabled` / `anthropic_mode` columns were dropped by migration v13; every
+> endpoint reads the route table directly.
 >
 > See [architecture.md §7](architecture.md#7-upstream-providers-and-model-mapping)
 > for how the surfaces interact during routing.
@@ -289,13 +285,11 @@ routing and rotation, ordered by `priority`.
   "model_mapping": "{\"MiniMax-M3\":\"MiniMax-M3\"}",
   "model_configs": "{}",
   "headers": "{}",
-  "upstream_format": "responses",
-  "openai_enabled": 1,
-  "anthropic_enabled": 0,
   "anthropic_base_url": null,
+  "text_specs": "[]",
   "surface_routes": "[\"{\\\"surface\\\":\\\"openai-chat\\\",\\\"kind\\\":\\\"passthrough\\\"}\",\"{\\\"surface\\\":\\\"openai-responses\\\",\\\"kind\\\":\\\"passthrough\\\"}\",\"{\\\"surface\\\":\\\"anthropic-messages\\\",\\\"kind\\\":\\\"unsupported\\\"}\",\"{\\\"surface\\\":\\\"gemini-generate\\\",\\\"kind\\\":\\\"route\\\",\\\"dialect\\\":\\\"responses\\\"}\"]",
-  "protocol_mode": "simple",
-  "upstream_dialects": "[]",
+  "protocol_mode": "custom",
+  "upstream_dialects": "[\"chat\"]",
   "enabled": 1,
   "priority": 1,
   "created_at": "2026-09-21T08:00:00.000Z",
@@ -311,7 +305,7 @@ routing and rotation, ordered by `priority`.
 > {"surface":"anthropic-messages","kind":"unsupported"}
 > {"surface":"gemini-generate","kind":"route","dialect":"responses"}
 > ```
-> `upstream_dialects` is the column that is read when `protocol_mode` is `advanced`.
+> `protocol_mode` reads `upstream_dialects` for `preset` / `passthrough`, and `surface_routes` for `custom`.
 
 > **Use an identity mapping for model mapping.** The left-hand side of
 > `model_mapping` appears verbatim in `GET /v1/models` and is written into the
@@ -335,7 +329,7 @@ instead carries an array of declarative specs.
 | `encryptedApiKey` | `encrypted_api_key` | TEXT NOT NULL | Upstream key encrypted with AES-256-GCM |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | Routing priority (lower number wins) |
-| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | How the provider is spoken to: `preset` (pick a built-in basic protocol template; specs come from it), `custom` (write the spec yourself) or `passthrough` (the vendor's own paths under `/v1/raw`). Legacy `spec`/`advanced`/`simple` are folded to `custom` and `restricted` to `passthrough` by migration v11 |
+| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | How the provider is spoken to: `preset` (pick a built-in basic protocol template; specs come from it), `custom` (write the spec yourself) or `passthrough` (the vendor's own paths under `/v1/raw`). Writes accept only these three (`spec`/`advanced`/`simple`/`restricted` are refused); migration v13 coerces historical values and unknown template ids to `custom` |
 | `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | `preset` only: the built-in template id (e.g. `openai-image`); saving derives `specs` from it |
 | `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | `passthrough` only: the allowed path prefixes as a JSON array. Empty = any path. Ignored by the other modes |
 | `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | Client model name → `MediaModelConfig` (which carries `upstreamId` / `pricePerItem` / `enabled`), as a JSON object. Edited as rows in the admin panel, never as raw JSON |

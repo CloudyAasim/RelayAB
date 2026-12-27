@@ -48,7 +48,7 @@ const CreateSchema = z
     enabled: z.boolean().optional(),
     priority: z.number().int().min(0).max(10_000).optional(),
     creditsPerCall: z.number().int().min(0).max(MAX_CREDITS_PER_CALL).optional(),
-    /** The row's own search spec — a vendor this build has no template for. */
+    /** The row's own search spec. Omitted = use the built-in template named by `kind`. */
     spec: z.unknown().optional(),
     /** The name clients use to ask for this service. Derived from the name if absent. */
     serviceId: z.string().trim().min(1).max(64).optional(),

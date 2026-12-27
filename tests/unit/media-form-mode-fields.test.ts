@@ -54,10 +54,11 @@ describe("media provider form fields follow the mode", () => {
     expect(SOURCE).toContain("...(mode === \"preset\" ? { presetId } : {})");
   });
 
-  it("offers all three modes and folds a legacy row onto them", () => {
+  it("offers all three modes from the stored value", () => {
     expect(SOURCE).toContain("<Select");
     expect(SOURCE).toContain("MEDIA_PROVIDER_UI_MODES.map");
-    expect(SOURCE).toContain("normalizeMediaProviderMode(");
+    expect(SOURCE).toContain('provider?.mode ?? (editing ? "custom" : "preset")');
+    expect(SOURCE).not.toContain("normalizeMediaProviderMode");
   });
 
   it("shows the allowlist only for passthrough", () => {

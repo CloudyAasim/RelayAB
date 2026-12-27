@@ -118,15 +118,12 @@ describe("which interfaces are on is the custom mode's business", () => {
     }
   });
 
-  it("and the retired face columns are derived by the repository, not sent by the editor", () => {
-    // The endpoints that are not text generation still read the legacy columns,
-    // and they have no per-surface table of their own — so the repository
-    // derives them from the routes rather than leaving them behind.
+  it("and the retired face columns are neither sent nor written", () => {
     const payload = read("src", "lib", "admin", "provider-payload.ts");
     expect(payload).not.toMatch(/openaiEnabled/);
     expect(payload).not.toMatch(/anthropicEnabled/);
     expect(payload).toMatch(/surfaceRoutes: serializeRoutes\(values\.routes\)/);
-    expect(DB).toMatch(/derivedFaceFlags\(routes\)/);
+    expect(DB).not.toMatch(/derivedFaceFlags|upstream_format|openai_enabled|anthropic_enabled|anthropic_mode|active_mode/);
   });
 });
 
@@ -277,11 +274,9 @@ describe("the advanced half is a list, one entry per interface", () => {
     expect(entries[0].protocol).toBe("openai-chat");
   });
 
-  it("and a row written before the list existed still resolves", () => {
-    // `ADD COLUMN` cannot drop the old one, so a legacy single document has to
-    // keep working as a one-entry list rather than being orphaned.
-    expect(SQLITE).toMatch(/row\.text_spec/);
-    expect(SQLITE).toMatch(/legacy \? \[legacy\] : \[\]/);
+  it("and the retired single-document column is not read", () => {
+    expect(SQLITE).not.toMatch(/row\.text_spec\b/);
+    expect(SQLITE).not.toMatch(/\[legacy\]/);
   });
 });
 
@@ -344,7 +339,7 @@ describe("the mode belongs to whoever is editing", () => {
     // engine uses, and sent on save. So a provider switched to simple reopens in
     // simple because that is what it was saved as — not because the rules were
     // counted, and not because a default overrode the last choice.
-    expect(HOOK).toMatch(/protocolMode = normalizeProtocolMode\(provider\.protocolMode,/);
+    expect(HOOK).toMatch(/protocolMode = normalizeProtocolMode\(provider\.protocolMode\);/);
     // The derivation that made it impossible to leave: a count of rules standing
     // in for a decision.
     expect(HOOK).not.toMatch(/setMode\((modeForProvider|activeModeOf)\(/);
@@ -393,12 +388,12 @@ describe("the endpoint refuses an invalid spec on both verbs", () => {
     // protocol_mode, upstream_dialects); the order and the names around it are
     // what this assertion is about.
     expect(DB).toMatch(
-      /anthropic_base_url, anthropic_mode,\n\s+text_specs, active_mode, surface_routes, protocol_mode,\n\s+upstream_dialects, created_at, updated_at\)/,
+      /anthropic_base_url,\n\s+text_specs, surface_routes, protocol_mode, upstream_dialects,\n\s+created_at, updated_at\)/,
     );
-    expect(DB).toMatch(/anthropic_enabled = \?, anthropic_base_url = \?, anthropic_mode = \?,\s+text_specs = \?/);
-    // The old column is read, never written: it would make the value list and
+    expect(DB).toMatch(/headers = \?, anthropic_base_url = \?, text_specs = \?, surface_routes = \?/);
+    // Retired columns are not written: a mismatch would make the value list and
     // the column list disagree, and `updated_at` would go in as undefined.
-    expect(DB).not.toMatch(/text_spec,/);
+    expect(DB).not.toMatch(/text_spec,|upstream_format|openai_enabled|anthropic_enabled|anthropic_mode|active_mode/);
   });
 });
 

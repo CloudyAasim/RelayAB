@@ -42,22 +42,11 @@ import {
   type UserGroup,
   type UsageLog,
 } from "./types";
-import { normalizeMediaProviderMode, type MediaProvider } from "../media/spec";
-import { normalizeMediaTemplateId } from "../media/seeds";
+import type { MediaProvider, MediaProviderMode } from "../media/spec";
 import { localPlanTypeOf, normalizeHost, type Plan, type PlanPoolEntry, type PlanUpstream } from "../plans/types";
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
-import {
-  derivedFaceFlags,
-  dialectsOf,
-  normalizeProtocolMode,
-  parseRoutes,
-  passthroughRoutes,
-  resolveRoutes,
-  routesFor,
-  routesOf,
-  serializeRoutes,
-  type Dialect,
-} from "../protocol/surface-routes";
+import { normalizeProtocolMode } from "../protocol/surface-routes";
+import { MEDIA_TEMPLATES } from "../media/seeds";
 
 /**
  * `node:sqlite` is a Node builtin (>= 22.5), but the bundlers in this project
@@ -144,12 +133,8 @@ CREATE TABLE IF NOT EXISTS providers (
   enabled            INTEGER NOT NULL,
   priority           INTEGER NOT NULL DEFAULT 0,
   headers            TEXT NOT NULL DEFAULT '{}',
-  upstream_format    TEXT NOT NULL DEFAULT 'responses',
-  openai_enabled     INTEGER NOT NULL DEFAULT 1,
-  anthropic_enabled  INTEGER NOT NULL DEFAULT 0,
   anthropic_base_url TEXT,
   text_specs         TEXT,
-  active_mode        TEXT,
   surface_routes     TEXT,
   protocol_mode      TEXT,
   upstream_dialects  TEXT,
@@ -164,7 +149,7 @@ CREATE TABLE IF NOT EXISTS media_providers (
   encrypted_api_key TEXT NOT NULL,
   enabled           INTEGER NOT NULL,
   priority          INTEGER NOT NULL DEFAULT 0,
-  -- 'spec' | 'passthrough' (legacy 'advanced' | 'simple' | 'restricted' still readable)
+  -- 'preset' | 'custom' | 'passthrough'
   mode              TEXT NOT NULL DEFAULT 'custom',
   preset_id         TEXT NOT NULL DEFAULT '',
   passthrough_paths TEXT NOT NULL DEFAULT '[]',
@@ -199,9 +184,8 @@ CREATE TABLE IF NOT EXISTS search_providers (
   -- different economics (a paid API and a self-hosted instance).
   credits_per_call  INTEGER NOT NULL DEFAULT 1,
   -- The row's own search spec: the declarative description of how to talk to
-  -- this vendor. Empty means "use the built-in template this row's kind
-  -- names", which is what every row written before the protocol existed means.
-  -- A row that carries one can describe a vendor this build has never heard of.
+  -- this vendor. Every row saved by the repository stores one; a row that
+  -- carries a spec can describe a vendor this build has never heard of.
   spec              TEXT NOT NULL DEFAULT '',
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL
@@ -726,82 +710,6 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
   },
   {
     /**
-     * v4 — every provider row gets a route table.
-     *
-     * The table became the answer about routing, and until every row had one,
-     * a row without one was answered by the columns that came before it. That
-     * is how a provider whose every surface had been switched off came back
-     * switched **on**: the table saying "nothing is served" was stored as an
-     * empty array, and an empty array read as "this row predates the table".
-     *
-     * So the stored form is complete from now on — four entries, always — and
-     * this migration gives every row one. **What it writes is exactly what the
-     * row was being read as before**, so not one provider changes its traffic:
-     *
-     *  - a row that already has a table keeps it, completed with the surfaces
-     *    it does not mention (which read as "not served" already);
-     *  - a row that has none gets the table its mode or its columns imply.
-     *
-     * The columns are re-derived from the table at the same time, so from here
-     * on the two cannot disagree.
-     */
-    version: 4,
-    apply: (conn) => {
-      const rows = conn
-        .prepare(
-          `SELECT id, kind, surface_routes, protocol_mode, upstream_dialects,
-                  upstream_format, openai_enabled, anthropic_enabled, anthropic_mode
-             FROM providers`,
-        )
-        .all() as Array<{
-        id: string;
-        kind: string;
-        surface_routes: string | null;
-        protocol_mode: string | null;
-        upstream_dialects: string | null;
-        upstream_format: string;
-        openai_enabled: number;
-        anthropic_enabled: number;
-        anthropic_mode: string | null;
-      }>;
-
-      for (const row of rows) {
-        const legacy = {
-          upstreamFormat: row.upstream_format,
-          openaiEnabled: row.openai_enabled === 1,
-          anthropicEnabled: row.anthropic_enabled === 1,
-          anthropicMode: row.anthropic_mode,
-          kind: row.kind,
-        };
-        const stored = parseRoutes(parseJson<string[]>(String(row.surface_routes ?? "[]"), []));
-        const routes =
-          stored ??
-          resolveRoutes({
-            protocolMode: row.protocol_mode,
-            upstreamDialects: parseJson<string[]>(String(row.upstream_dialects ?? "[]"), []),
-          }) ??
-          routesFor(legacy, null);
-        const flags = derivedFaceFlags(routes);
-        conn
-          .prepare(
-            `UPDATE providers
-                SET surface_routes = ?, upstream_format = ?, openai_enabled = ?,
-                    anthropic_enabled = ?, anthropic_mode = ?
-              WHERE id = ?`,
-          )
-          .run(
-            JSON.stringify(serializeRoutes(routes)),
-            flags.upstreamFormat,
-            flags.openaiEnabled ? 1 : 0,
-            flags.anthropicEnabled ? 1 : 0,
-            flags.anthropicMode,
-            row.id,
-          );
-      }
-    },
-  },
-  {
-    /**
      * v5 — an async job keeps the upstream task id.
      *
      * The vendor's task keeps running whether or not this process does, so the
@@ -827,30 +735,6 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
         conn.exec("ALTER TABLE media_jobs ADD COLUMN poll_owner TEXT");
       }
       conn.exec("CREATE INDEX IF NOT EXISTS idx_media_jobs_upstream ON media_jobs(upstream_task_id)");
-    },
-  },
-  {
-    /**
-     * v6 — media providers declare how they are spoken to.
-     *
-     * `advanced` (a hand-written spec) is what every existing row is, including
-     * the ones loaded from a template: the distinction between "simple" and
-     * "advanced" is about how the operator maintains the spec, and nothing
-     * recorded that. `passthrough`/`restricted` are the new verbatim modes.
-     */
-    version: 6,
-    apply: (conn) => {
-      const columns = new Set(
-        (conn.prepare("PRAGMA table_info(media_providers)").all() as Array<{ name?: string }>).map((c) =>
-          String(c.name ?? ""),
-        ),
-      );
-      if (!columns.has("mode")) {
-        conn.exec("ALTER TABLE media_providers ADD COLUMN mode TEXT NOT NULL DEFAULT 'advanced'");
-      }
-      if (!columns.has("passthrough_paths")) {
-        conn.exec("ALTER TABLE media_providers ADD COLUMN passthrough_paths TEXT NOT NULL DEFAULT '[]'");
-      }
     },
   },
   {
@@ -969,141 +853,46 @@ const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) 
   },
   {
     /**
-     * v11 — protocol modes are rebuilt around preset / custom / passthrough.
+     * v13 — old provider shapes are removed rather than kept compatible.
      *
-     * The old text vocabulary (`simple` / `advanced`) is folded onto the new
-     * one, and the media vocabulary (`spec` / `advanced` / `simple` /
-     * `restricted`) onto `custom` / `passthrough`. New rows only ever write the
-     * new values; this migration keeps existing rows routable without asking
-     * the operator to re-enter them.
+     * Invalid or retired mode spellings are coerced onto the current modes,
+     * unknown preset ids are dropped from preset mode, and the old provider
+     * face columns plus leftover Realtime tables/columns are deleted.
      */
-    version: 11,
+    version: 13,
     apply: (conn) => {
       conn.exec(`
-        UPDATE providers SET protocol_mode = 'custom'
-         WHERE protocol_mode = 'simple';
-        UPDATE providers SET protocol_mode = 'preset'
-         WHERE protocol_mode = 'advanced' AND COALESCE(upstream_dialects, '[]') NOT IN ('', '[]');
-        UPDATE providers SET protocol_mode = 'custom'
-         WHERE protocol_mode = 'advanced';
-        UPDATE providers SET protocol_mode = 'custom'
-         WHERE protocol_mode IS NULL;
-      `);
-      conn.exec(`
+        UPDATE providers SET protocol_mode = 'passthrough'
+         WHERE protocol_mode IS NULL OR protocol_mode NOT IN ('preset','custom','passthrough');
         UPDATE media_providers SET mode = 'custom'
-         WHERE mode IN ('spec', 'advanced', 'simple');
-        UPDATE media_providers SET mode = 'passthrough'
-         WHERE mode = 'restricted';
+         WHERE mode IS NULL OR mode NOT IN ('preset','custom','passthrough');
       `);
-    },
-  },
-  {
-    /**
-     * v12 — raw passthrough becomes the default, protocol translation is beta.
-     *
-     * Every provider that answered at least one surface keeps answering the
-     * same client protocols, but now natively: its route table is turned into
-     * the matching passthrough routes and those dialects are stored in
-     * `upstream_dialects`. Translation and parameter rules remain available as
-     * the opt-in beta mode. Providers that answered nothing are left alone so
-     * "all interfaces off" is not silently turned into a working provider.
-     */
-    version: 12,
-    apply: (conn) => {
-      const rows = conn
-        .prepare(
-          `SELECT id, kind, protocol_mode, upstream_dialects, surface_routes,
-                  upstream_format, openai_enabled, anthropic_enabled, anthropic_mode
-             FROM providers`,
-        )
-        .all() as Array<{
-        id: string;
-        kind: string;
-        protocol_mode: string | null;
-        upstream_dialects: string | null;
-        surface_routes: string | null;
-        upstream_format: string | null;
-        openai_enabled: number | null;
-        anthropic_enabled: number | null;
-        anthropic_mode: string | null;
-      }>;
 
-      for (const row of rows) {
-        const storedDialects = parseJson<string[]>(String(row.upstream_dialects ?? "[]"), []);
-        const storedRoutes = parseJson<string[]>(String(row.surface_routes ?? "[]"), []);
-        const parsedStored = parseRoutes(storedRoutes);
-        /**
-         * A row that was already in passthrough before v12 used the old
-         * "empty dialects = all four surfaces" spelling, and its stored table
-         * carries all four passthrough entries. Read those entries before the
-         * new empty-is-nothing rule would silently take the row offline.
-         */
-        const wasPassthrough = row.protocol_mode === "passthrough";
-        const inferredFromStored = parsedStored ? dialectsOf(parsedStored) : [];
-        const before = wasPassthrough
-          ? parsedStored
-            ? parsedStored
-            : routesFor(
-                {
-                  upstreamFormat: row.upstream_format,
-                  openaiEnabled: row.openai_enabled === null ? null : row.openai_enabled === 1,
-                  anthropicEnabled: row.anthropic_enabled === null ? null : row.anthropic_enabled === 1,
-                  anthropicMode: row.anthropic_mode,
-                  kind: row.kind,
-                },
-                null,
-              )
-          : routesOf({
-              protocolMode: row.protocol_mode,
-              upstreamDialects: storedDialects,
-              surfaceRoutes: storedRoutes,
-              upstreamFormat: row.upstream_format,
-              openaiEnabled: row.openai_enabled === null ? null : row.openai_enabled === 1,
-              anthropicEnabled: row.anthropic_enabled === null ? null : row.anthropic_enabled === 1,
-              anthropicMode: row.anthropic_mode,
-              kind: row.kind,
-            });
-        const served = Object.values(before).some((route) => route.kind !== "unsupported");
-        if (!served) continue;
-        let dialects: Dialect[] = wasPassthrough
-          ? storedDialects.length > 0
-            ? (storedDialects as Dialect[])
-            : inferredFromStored.length > 0
-              ? inferredFromStored
-              : dialectsOf(before)
-          : dialectsOf(before);
-        if (dialects.length === 0) {
-          dialects = storedDialects as Dialect[];
+      const presets = conn
+        .prepare("SELECT id, preset_id FROM media_providers WHERE mode = 'preset'")
+        .all() as Array<{ id: string; preset_id: string | null }>;
+      for (const row of presets) {
+        if (!row.preset_id || !MEDIA_TEMPLATES[row.preset_id]) {
+          conn
+            .prepare("UPDATE media_providers SET mode = 'custom', preset_id = '' WHERE id = ?")
+            .run(row.id);
         }
-        if (dialects.length === 0) {
-          dialects = [
-            row.kind === "anthropic"
-              ? "anthropic"
-              : row.kind === "gemini"
-                ? "gemini"
-                : "chat",
-          ];
-        }
-        const after = passthroughRoutes(dialects);
-        const flags = derivedFaceFlags(after);
-        conn
-          .prepare(
-            `UPDATE providers
-                SET protocol_mode = 'passthrough', upstream_dialects = ?,
-                    surface_routes = ?, upstream_format = ?, openai_enabled = ?,
-                    anthropic_enabled = ?, anthropic_mode = ?
-              WHERE id = ?`,
-          )
-          .run(
-            JSON.stringify(dialects),
-            JSON.stringify(serializeRoutes(after)),
-            flags.upstreamFormat,
-            flags.openaiEnabled ? 1 : 0,
-            flags.anthropicEnabled ? 1 : 0,
-            flags.anthropicMode,
-            row.id,
-          );
       }
+
+      for (const column of [
+        "upstream_format",
+        "openai_enabled",
+        "anthropic_enabled",
+        "anthropic_mode",
+        "text_spec",
+        "active_mode",
+        "realtime_url",
+      ]) {
+        dropColumnIfPresent(conn, "providers", column);
+      }
+      dropColumnIfPresent(conn, "users", "realtime_model");
+      dropColumnIfPresent(conn, "assistant_settings", "realtime_config");
+      conn.exec("DROP TABLE IF EXISTS assistant_realtime_threads");
     },
   },
 ];
@@ -1136,38 +925,15 @@ const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string
   // are not: the model's context and the stored transcript should not grow by
   // however large someone's screenshot is.
   { table: "assistant_messages", column: "attachments", type: "TEXT" },
-  // The provider's wire protocol, as one JSON document. `TEXT` and not a
-  // validated blob: the shape is an operator-authored tree, and `parseTextSpec`
-  // is the authority on it. Null means "no protocol, forward everything".
-  { table: "providers", column: "text_spec", type: "TEXT" },
-  // Replaces the single `text_spec`: one entry per compatibility interface the
-  // provider serves. Kept as a separate migration because `ADD COLUMN` cannot
-  // drop the old one, and a row that still has a single document is read as a
-  // one-entry list — so a provider configured before this is not orphaned.
+  // One JSON document per compatibility interface the provider serves.
   { table: "providers", column: "text_specs", type: "TEXT" },
-  // Which of the two configurations is in effect. Nullable on purpose: NULL
-  // means "this row predates the choice, keep doing what it did", which is not
-  // the same statement as 'simple' and must not be back-filled to it.
-  { table: "providers", column: "active_mode", type: "TEXT" },
-  // How the Anthropic face is served: the vendor's own /v1/messages endpoint,
-  // or the gateway's own translation. 'native' is the default, so every row
-  // written before this column keeps exactly the behaviour it had — which
-  // matters, because the other mode is a different thing entirely rather than
-  // a newer spelling of the same one.
-  { table: "providers", column: "anthropic_mode", type: "TEXT NOT NULL DEFAULT 'native'" },
   // How each client surface reaches this provider: one entry per surface, each
   // saying "not answered", "passed through as it arrived" or "routed to a
-  // dialect". Null means "this row predates the table", and the columns that
-  // came before it are read instead — so upgrading cannot change a provider's
-  // traffic, only what the editor writes from now on.
+  // dialect".
   { table: "providers", column: "surface_routes", type: "TEXT" },
-  // Which configuration is in effect: `simple` (the route table decides), or
-  // `advanced` (the upstream is declared apart from the downstream and each
-  // surface gets its own adaptation document). Null means "this row predates the
-  // choice, keep doing what it did".
+  // Which configuration is in effect: preset / custom / passthrough.
   { table: "providers", column: "protocol_mode", type: "TEXT" },
-  // The dialects the vendor's own API speaks — the upstream, declared apart
-  // from the downstream. Only advanced mode reads it.
+  // The dialects the vendor's own API speaks. Preset and passthrough read it.
   { table: "providers", column: "upstream_dialects", type: "TEXT" },
   // The built-in media template a `preset` provider follows. Empty for custom
   // and passthrough rows; the template's specs are stored on save so an
@@ -1601,12 +1367,7 @@ export function rowToApiKey(row: Record<string, unknown>): ApiKey {
 export function rowToProvider(row: Record<string, unknown>): Provider {
   const surfaceRoutes = parseJson<string[]>(String(row.surface_routes ?? "[]"), []);
   const upstreamDialects = parseJson<string[]>(String(row.upstream_dialects ?? "[]"), []);
-  const textSpecs = (() => {
-    const list = parseJson<string[]>(String(row.text_specs ?? "[]"), []);
-    if (list.length) return list;
-    const legacy = row.text_spec;
-    return typeof legacy === "string" && legacy ? [legacy] : [];
-  })();
+  const textSpecs = parseJson<string[]>(String(row.text_specs ?? "[]"), []);
   return ProviderSchema.parse({
     id: row.id,
     name: row.name,
@@ -1620,10 +1381,7 @@ export function rowToProvider(row: Record<string, unknown>): Provider {
     headers: parseJson<Record<string, string>>(String(row.headers ?? "{}"), {}),
     anthropicBaseUrl: row.anthropic_base_url ?? null,
     surfaceRoutes,
-    protocolMode: normalizeProtocolMode(row.protocol_mode, {
-      hasRoutes: surfaceRoutes.length > 0,
-      upstreamDialects,
-    }),
+    protocolMode: normalizeProtocolMode(row.protocol_mode),
     upstreamDialects,
     textSpecs,
     createdAt: row.created_at,
@@ -1672,8 +1430,8 @@ export function rowToMediaProvider(row: Record<string, unknown>): MediaProvider 
     encryptedApiKey: String(row.encrypted_api_key),
     enabled: fromDbBool(row.enabled),
     priority: Number(row.priority ?? 0),
-    mode: normalizeMediaProviderMode(row.mode),
-    presetId: normalizeMediaTemplateId(typeof row.preset_id === "string" ? row.preset_id : ""),
+    mode: (row.mode === "preset" || row.mode === "passthrough" ? row.mode : "custom") as MediaProviderMode,
+    presetId: typeof row.preset_id === "string" ? row.preset_id : "",
     passthroughPaths: Array.isArray(parseJson(String(row.passthrough_paths ?? "[]"), []))
       ? (parseJson(String(row.passthrough_paths ?? "[]"), []) as string[])
       : [],

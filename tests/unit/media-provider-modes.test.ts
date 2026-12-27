@@ -10,7 +10,7 @@
  * production: an empty allowlist on a passthrough provider means "any path",
  * a prefix that is not a path never matches, a mode typo must not silently fall
  * back to `custom` (which would quietly disable the passthrough they just set
- * up), and the legacy values still read as the mode they behaved as.
+ * up), and retired values are refused instead of being folded.
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { __resetDbForTest } from "@/lib/db/sqlite";
@@ -67,17 +67,12 @@ describe("media provider modes", () => {
     expect(provider.passthroughPaths).toEqual([]);
   });
 
-  it("accepts the legacy spec values and stores them as custom", async () => {
-    for (const legacy of ["spec", "advanced", "simple"]) {
-      const provider = await createMediaProvider(base(legacy));
-      expect(provider.mode).toBe("custom");
+  it("refuses the retired mode spellings instead of folding them", async () => {
+    for (const legacy of ["spec", "advanced", "simple", "restricted"]) {
+      await expect(createMediaProvider(base(legacy))).rejects.toBeInstanceOf(
+        MediaProviderValidationError,
+      );
     }
-  });
-
-  it("accepts legacy restricted and stores it as passthrough with its allowlist", async () => {
-    const provider = await createMediaProvider(base("restricted", ["/v1/videos"]));
-    expect(provider.mode).toBe("passthrough");
-    expect(provider.passthroughPaths).toEqual(["/v1/videos"]);
   });
 
   it("derives specs and presetId from a built-in template", async () => {
@@ -91,25 +86,12 @@ describe("media provider modes", () => {
     expect(provider.passthroughPaths).toEqual([]);
   });
 
-  it("folds retired template ids onto the consolidated templates", async () => {
-    const image = await createMediaProvider({
-      ...base("preset"),
-      presetId: "openai-images-edit",
-    });
-    expect(image.presetId).toBe("openai-image");
-    expect(image.specs).toEqual(MEDIA_TEMPLATES["openai-image"].specs);
-
-    const mini = await createMediaProvider({
-      ...base("preset"),
-      presetId: "minimax-speech",
-    });
-    expect(mini.presetId).toBe("minimax");
-    expect(mini.specs).toEqual(MEDIA_TEMPLATES["minimax"].specs);
-
-    // A row written before the consolidation also reads back normalized.
-    const { run } = await import("@/lib/db/sqlite");
-    run("UPDATE media_providers SET preset_id = 'minimax-video' WHERE id = ?", [mini.id]);
-    expect((await getMediaProviderById(mini.id))?.presetId).toBe("minimax");
+  it("refuses retired template ids instead of resolving them", async () => {
+    for (const legacy of ["openai-images", "openai-images-edit", "minimax-speech", "minimax-video"]) {
+      await expect(
+        createMediaProvider({ ...base("preset"), presetId: legacy }),
+      ).rejects.toBeInstanceOf(MediaProviderValidationError);
+    }
   });
 
   it("refuses a preset without a known template", async () => {

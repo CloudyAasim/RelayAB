@@ -341,16 +341,11 @@ responsibilities differ and must not substitute for one another:
 | `textSpecs` | **Parameter rules** (executed by `custom` only). Stored but not applied in the other modes |
 
 The old `upstream_format` / `openai_enabled` / `anthropic_enabled` /
-`anthropic_mode` columns are now a **summary derived from the route table**, and no
-longer decide the routing; the entity and API no longer expose them. Old rows get a complete route table in migration v4, migration v11 folds the
-retired `simple` / `advanced` modes onto `custom` / `preset`, and migration v12
-switches existing providers to passthrough with the dialects they were serving
-(protocol translation and parameter rules remain as the beta alternative). The four columns are still
-written because the endpoints that are not text generation (embeddings / rerank /
-moderation / the model catalogue) read them, and they have no per-surface table of
-their own. `upstream_format` now means "the vendor's own protocol";
-`anthropic_mode` is `native` (the vendor's own `/v1/messages`) or `translated` (the
-gateway converts).
+`anthropic_mode` columns are deleted: routing is decided only by `protocol_mode`,
+`upstream_dialects` and `surface_routes`. Endpoints that are not text generation
+(embeddings / rerank / moderation / model catalogue) also derive `providerFaces`
+from the same route table. Database migration v13 cleans retired mode values and
+drops those historical columns; the application no longer reads or writes them.
 
 ### 7.3 Endpoint → Upstream Path
 
@@ -363,12 +358,12 @@ gateway converts).
 
 Three implementation details:
 
-- **The route table is the only answer.** The old four columns are a summary derived
-  from it, written for the endpoints that are not text generation.
-- **Old rows are carried by migrations.** Migration v4 completes the route table for
-  rows written before it existed (derived from the old columns, so behaviour does
-  not change), and migration v11 folds the retired mode values onto the new three;
-  the application reads only the route table and `protocolMode`.
+- **The route table is the only answer.** Every endpoint, including embeddings /
+  rerank / moderation / the model catalogue, derives the protocol it reaches from
+  `protocol_mode`, `upstream_dialects` and `surface_routes`.
+- **No legacy compatibility layer.** Migration v13 coerces unknown or retired mode
+  values onto the current three and drops the old provider columns; the application
+  never interprets old spellings such as `simple` / `advanced`.
 - **The stream travels too**: when the client asks for a stream, the gateway asks the upstream for one and translates its frames into the client's shape (`src/lib/protocol/stream-frames.ts`), so all four client surfaces arrive piece by piece against all four upstream dialects.
 
 ### 7.4 Model Mapping Conventions

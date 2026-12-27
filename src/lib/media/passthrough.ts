@@ -183,9 +183,8 @@ export function specForRawCall(provider: MediaProvider, model: string): MediaSpe
 /**
  * Is this path inside what the provider allows?
  *
- * A `passthrough` provider with no prefixes allows everything — that is the open
- * escape hatch, and it is what the old `passthrough` value meant. Listing even one
- * prefix narrows it, which is the old `restricted` value without the second mode.
+ * A `passthrough` provider with no prefixes allows everything. Listing one or
+ * more prefixes narrows the allowlist to those path segments.
  *
  * Matching is segment-aware (`/v1/videos` allows `/v1/videos/up_1` but not
  * `/v1/videos-admin`), which is why prefixes are compared as path segments rather
@@ -193,10 +192,8 @@ export function specForRawCall(provider: MediaProvider, model: string): MediaSpe
  */
 export function isRawPathAllowed(provider: MediaProvider, suffix: string): boolean {
   if (isSpecMode(provider.mode)) return false;
-  // Empty list on a `passthrough` row = unrestricted. A legacy `restricted` row
-  // always carried at least one path (write-time validation), and an empty list
-  // there keeps its old meaning of "nothing": deny.
-  if (provider.mode === "passthrough" && provider.passthroughPaths.length === 0) return true;
+  // Empty list on a `passthrough` row = unrestricted.
+  if (provider.passthroughPaths.length === 0) return true;
 
   const requested = suffix.split("?")[0]?.split("/").filter(Boolean) ?? [];
   return provider.passthroughPaths.some((prefix) => {

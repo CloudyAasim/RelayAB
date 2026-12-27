@@ -68,7 +68,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "**用了它之后必须停止**。不要再调用任何其他工具，不要接着往下做，" +
       "也不要「顺便假设一个答案继续」。用户的回答会在下一轮到达你手里。\n\n" +
       "options 是给用户点的按钮——当他只有几个明确选择时给上它" +
-      "（比如「切成高级模式」「先只用 OpenAI 面」）；" +
+      "（比如「切成自定义模式」「先只用 OpenAI 面」）；" +
       "当他可能要自己输入（价格、URL）就留空，只用 question。",
     en:
       "Ask the user one question, then end this turn and wait for the answer.\n\n" +
@@ -82,7 +82,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "and do not \"assume an answer and carry on anyway\". The user's answer will reach you on the " +
       "next turn.\n\n" +
       "options are the buttons the user can click — offer them when there are only a few clear " +
-      "choices (for example \"switch to advanced mode\" \"use only the OpenAI surface for now\"). " +
+      "choices (for example \"switch to custom mode\" \"use only the OpenAI surface for now\"). " +
       "Leave them empty when the user may have to type something themselves (a price, a URL) and use " +
       "question alone.",
   },
@@ -1493,14 +1493,14 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     "zh-CN":
       "列出所有搜索服务商（网页搜索的后端），包括它们当前实际请求的地址、用的协议（spec）、" +
       "以及与内置模板的差异。\n" +
-      "**地址那一行是最终生效的地址** —— 旧记录的地址按旧规则解释，新记录按协议解释，别自己推断。\n" +
+      "**地址那一行是最终生效的地址** —— 由地址与 spec 的路径合成，别自己推断。\n" +
       "改某一份 spec 前用 full=true 取回完整 JSON。",
     en:
       "List every search provider (the backend behind web search), including the address it is " +
       "actually requesting right now, the protocol it uses (its spec), and how it differs from the " +
       "built-in template.\n" +
-      "**The address line is the address that takes effect** — an older row's address is read by the " +
-      "old rules, a newer one by the protocol, so do not work it out yourself.\n" +
+      "**The address line is the address that takes effect** — built from the base URL and the " +
+      "spec's path, so do not work it out yourself.\n" +
       "Use full=true to get the complete JSON before changing a spec.",
   },
   "list_search_providers.full": {

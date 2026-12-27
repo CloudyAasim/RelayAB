@@ -66,8 +66,7 @@ Content-Type: application/json
   形状发到 X 的端点，再把答案改回 Chat 结构。
 
 所以 Chat 客户端可以由 Responses 厂商服务，反过来也一样 —— 这两种方言之间是有转换
-的。路由表出现之前写入的行没有这张表，它的路由按旧列推导：Chat 面仍然走厂商的
-`/chat/completions`（Chat 请求体不能发给 Responses 端点）。
+的。路由只由 `protocol_mode`、`upstream_dialects` 与 `surface_routes` 决定，不存在旧列兜底。
 
 **错误响应体**（`/v1/*` 全部适用，含下面所有公开代理端点）：
 ```json
@@ -652,7 +651,7 @@ OpenAI 自己的形状，所以客户端不用为它们写第二套解析。
 | `GET /v1/media/jobs/{id}` | — | 查任务：`status` ∈ `queued`/`running`/`succeeded`/`failed`；成功时 `result` 与同步接口同形（`{created,data:[…]}`） |
 | `DELETE /v1/media/jobs/{id}` | — | 取消：排队中的直接失败，运行中的中止上游，`error.code = job_cancelled` |
 | `ANY /v1/raw/[provider]/[...path]` | 厂商原生 body / query（附加 `?model=`） | **原样透传**：方法、路径、query、body、响应都原样转发，只注入该服务商的密钥。`?model=` 必填（白名单 + 计费）；提交（非 GET）2xx 计一次费，轮询不计 |
-> `/v1/raw` 是否开放由服务商的**接入模式**决定：`模板预设`（preset）与 `自定义协议`（custom）关闭，走 spec 路由；`原样透传`（passthrough）开放，并可选择路径前缀白名单收窄范围（`/v1/videos` 放行 `/v1/videos/up_1`，不放行 `/v1/videos-admin`）；留空白名单表示不限制。旧值由迁移 v11 折叠：`spec`/`advanced`/`simple` → `custom`，`restricted` → `passthrough`。
+> `/v1/raw` 是否开放由服务商的**接入模式**决定：`模板预设`（preset）与 `自定义协议`（custom）关闭，走 spec 路由；`原样透传`（passthrough）开放，并可选择路径前缀白名单收窄范围（`/v1/videos` 放行 `/v1/videos/up_1`，不放行 `/v1/videos-admin`）；留空白名单表示不限制。写入只接受这三种值，旧拼写不再兼容；迁移 v13 会清理旧数据中的历史模式值。
 
 > **重启后**：已经到达上游的任务（spec 里有 `async.poll`）会**继续轮询**到出结果 —— 上游任务不会因为我们重启而停下。没到达上游的任务、以及同步厂商（没有上游任务可续）会标成 `failed` / `job_interrupted`，需要重新提交。
 | `GET /v1/audio/voices` | 无 | 列出本部署可用的音色（见 §2.6.1） |

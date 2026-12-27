@@ -3,36 +3,18 @@
  *
  * What one stored provider row actually says.
  *
- * A row has three possible shapes, and they are read differently on purpose:
- *
- *   1. **A row with a spec.** The spec is the whole truth: it says which
- *      endpoint, which parameters, how the answer is read. The row's address
- *      overrides the spec's own default, because the row is what the operator
- *      edits.
- *
- *   2. **A row without a spec** — one written before the protocol existed. Its
- *      `kind` selects a built-in template, and its address is read the way the
- *      old code read it: for Tavily and Brave the stored address was the
- *      *whole endpoint*, for SearXNG it was the *service root* with `/search`
- *      appended. That difference is exactly what the protocol removes going
- *      forward, and keeping it here is what keeps every working deployment
- *      working.
- *
- *   3. **A row whose kind names no template and which has no spec.** There is
- *      nothing to say about it, and it is skipped rather than guessed at.
- *
- * The point of reading the old rows the old way is that this change must not
- * move a single request. A search that works today has to keep working
- * tomorrow, byte for byte, until somebody edits the row on purpose.
+ * A row's **spec** is the whole truth: it says which endpoint, which
+ * parameters, how the answer is read. The row's address overrides the spec's
+ * own default, because the row is what the operator edits. Rows without a
+ * valid spec cannot answer and are skipped rather than guessed at.
  */
 import { parseSearchSpec, type SearchSpec } from "./spec";
-import { searchTemplateByKind, searchTemplateById } from "./templates";
 import { specDrift, type SpecDrift } from "./drift";
 
 export interface SearchProviderLike {
   kind: string;
   baseUrl: string;
-  /** The row's own spec, when it has one. */
+  /** The row's own spec. Required for the row to answer. */
   spec?: SearchSpec | null;
 }
 
@@ -54,70 +36,30 @@ export interface EffectiveSearchConfig {
   templateId: string | null;
   /** How the stored copy compares to that template. */
   drift: SpecDrift;
-  /**
-   * True when the row predates the protocol and is being read the old way.
-   *
-   * Worth knowing because it explains why an address means something different
-   * for this row than for a new one.
-   */
-  legacy: boolean;
 }
 
 /**
  * The effective configuration of one row, or null when the row cannot speak.
  *
- * Null means "this row cannot produce a request": no address to talk to, or a
- * kind that names no template. The caller skips it, which is what the resolver
- * does with an unusable row — an unusable row is skipped, not a reason for
- * every search to fail.
+ * Null means "this row cannot produce a request": no spec, a corrupt spec, or
+ * no address to talk to. The caller skips it, which is what the resolver does
+ * with an unusable row — an unusable row is skipped, not a reason for every
+ * search to fail.
  */
 export function effectiveSearchConfig(row: SearchProviderLike): EffectiveSearchConfig | null {
-  if (row.spec) {
-    const parsed = parseSearchSpec(row.spec);
-    if (!parsed.ok) return null;
-    const own = row.baseUrl.trim();
-    const baseUrl = own || parsed.spec.baseUrl?.trim() || "";
-    if (!baseUrl) return null;
-    return {
-      spec: parsed.spec,
-      baseUrl,
-      // A row with a spec named its own address, so it is the operator's.
-      operatorAddress: own || parsed.spec.baseUrl?.trim() || null,
-      templateId: parsed.spec.vendor ?? null,
-      drift: specDrift(parsed.spec),
-      legacy: false,
-    };
-  }
-
-  const template = searchTemplateByKind(row.kind) ?? searchTemplateById(row.kind);
-  if (!template) return null;
-
-  const stored = row.baseUrl.trim();
-  let baseUrl: string;
-  let spec: SearchSpec;
-
-  if (!stored) {
-    // No address of its own: the template's default, and its path.
-    baseUrl = template.spec.baseUrl?.trim() ?? "";
-    spec = template.spec;
-    if (!baseUrl) return null;
-  } else if (template.legacyAddressIncludesPath) {
-    // The old code used this address as the whole endpoint. So does this.
-    baseUrl = stored;
-    spec = { ...template.spec, transport: { ...template.spec.transport, path: "" } };
-  } else {
-    // The old code appended `/search` to this address. So does this.
-    baseUrl = stored;
-    spec = template.spec;
-  }
-
+  if (!row.spec) return null;
+  const parsed = parseSearchSpec(row.spec);
+  if (!parsed.ok) return null;
+  const own = row.baseUrl.trim();
+  const baseUrl = own || parsed.spec.baseUrl?.trim() || "";
+  if (!baseUrl) return null;
   return {
-    spec,
+    spec: parsed.spec,
     baseUrl,
-    operatorAddress: stored || null,
-    templateId: template.id,
-    drift: specDrift(spec),
-    legacy: true,
+    // A row with a spec named its own address, so it is the operator's.
+    operatorAddress: own || parsed.spec.baseUrl?.trim() || null,
+    templateId: parsed.spec.vendor ?? null,
+    drift: specDrift(parsed.spec),
   };
 }
 

@@ -82,10 +82,8 @@ export interface SearchTransport {
    * SearXNG, which is how a Tavily URL ended up in a Brave row and was only
    * discovered at request time.
    *
-   * **An empty path means the address is the whole endpoint.** That is the
-   * rule the rows written before the protocol existed are read under, and it
-   * is how a user points the assistant at a search service that publishes one
-   * exact URL.
+   * **An empty path means the address is the whole endpoint**, so a user can
+   * point the assistant at a search service that publishes one exact URL.
    */
   path: string;
   /** Fixed request headers. Never carries the credential — that is `auth`. */

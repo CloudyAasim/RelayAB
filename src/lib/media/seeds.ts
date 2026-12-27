@@ -715,9 +715,7 @@ export interface MediaTemplateDefinition {
  * Importable starting points an operator can load and then adjust.
  *
  * Kept deliberately small: one template per basic wire protocol instead of one
- * per endpoint or vendor capability. The old per-endpoint templates
- * (`openai-images-edit`, MiniMax video/speech splits) are aliases below, so a
- * saved row or assistant media provider that names one still resolves.
+ * per endpoint or vendor capability.
  */
 export const MEDIA_TEMPLATES: Record<string, MediaTemplateDefinition> = {
   // Generic OpenAI-compatible protocols first: they cover most vendors.
@@ -775,30 +773,3 @@ export const MEDIA_TEMPLATES: Record<string, MediaTemplateDefinition> = {
     ],
   },
 };
-
-/**
- * Retired template ids → their consolidated replacement.
- *
- * The ids lived in `media_providers.preset_id` and assistant media settings;
- * removing them outright would make an existing row unopenable or drop its
- * template. Reading and writing both normalize through this table.
- */
-export const LEGACY_MEDIA_TEMPLATE_IDS: Readonly<Record<string, string>> = {
-  "openai-images": "openai-image",
-  "openai-images-edit": "openai-image",
-  "minimax-image": "minimax",
-  "minimax-video": "minimax",
-  "minimax-speech": "minimax",
-};
-
-export function normalizeMediaTemplateId(templateId: string): string {
-  const trimmed = templateId.trim();
-  return LEGACY_MEDIA_TEMPLATE_IDS[trimmed] ?? trimmed;
-}
-
-/** Resolve a template by current or retired id. */
-export function resolveMediaTemplate(
-  templateId: string,
-): MediaTemplateDefinition | undefined {
-  return MEDIA_TEMPLATES[normalizeMediaTemplateId(templateId)];
-}

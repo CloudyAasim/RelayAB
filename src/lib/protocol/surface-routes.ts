@@ -28,13 +28,11 @@
  * shape it knows every row in. So a route to `chat` means "rewrite it into Chat
  * Completions on the way out, and back on the way in".
  *
- * ## Backwards compatibility
+ * ## Storage
  *
- * Rows written before this existed carry no route table, so the routes are
- * **derived** from the old columns — and the derivation reproduces exactly what
- * the proxy used to do, so nothing changes for them. A row that has a table
- * uses the table. The old columns are read, not written; when a row is saved it
- * gets the table, and the old columns stop being the answer.
+ * A row stores its mode (`protocol_mode`), the dialects its vendor speaks
+ * (`upstream_dialects`) and, in custom mode, its per-surface route table
+ * (`surface_routes`). No other provider columns describe routing.
  */
 
 /** The dialects a vendor's own API can speak. */
@@ -88,27 +86,11 @@ export function isBetaProtocolMode(mode: ProtocolMode): boolean {
   return mode !== "passthrough";
 }
 
-/**
- * Normalise a stored mode onto the new vocabulary.
- *
- * The old `simple` / `advanced` values are folded onto `custom` / `preset` so a
- * row written before the protocol upgrade still opens and routes sensibly. New
- * writes only ever store one of the three values above.
- */
-export function normalizeProtocolMode(
-  mode: unknown,
-  opts: { hasRoutes?: boolean; upstreamDialects?: readonly string[] | null } = {},
-): ProtocolMode {
-  if (mode === "preset" || mode === "custom" || mode === "passthrough") return mode;
-  if (mode === "advanced") {
-    return (opts.upstreamDialects?.length ?? 0) > 0 ? "preset" : "custom";
-  }
-  if (mode === "simple") return "custom";
-  // Null / absent: an old row with a route table is custom; one with only
-  // upstream dialects is preset; otherwise the primary passthrough mode.
-  if (opts.hasRoutes) return "custom";
-  if ((opts.upstreamDialects?.length ?? 0) > 0) return "preset";
-  return DEFAULT_PROTOCOL_MODE;
+/** Coerce an unknown stored value onto the current mode vocabulary. */
+export function normalizeProtocolMode(mode: unknown): ProtocolMode {
+  return mode === "preset" || mode === "custom" || mode === "passthrough"
+    ? mode
+    : DEFAULT_PROTOCOL_MODE;
 }
 
 /**
@@ -158,9 +140,8 @@ export function targetDialect(route: SurfaceRoute, surface: SurfaceId): Dialect 
 /**
  * The dialects this provider can be reached in — the vendor's own interfaces.
  *
- * Derived from the routes in simple mode (the operator routes to what the
- * vendor has), and declared in advanced mode (there the upstream is stated
- * once, separately from the downstream, and the routes follow from it).
+ * Derived from the routes in custom mode, and declared in preset mode (where
+ * the upstream is stated once and the routes follow from it).
  */
 export function dialectsOf(routes: SurfaceRoutes): Dialect[] {
   const seen: Dialect[] = [];
@@ -172,101 +153,10 @@ export function dialectsOf(routes: SurfaceRoutes): Dialect[] {
 }
 
 /**
- * The routes a provider row means, whether it says so in a table or in the
- * columns that came before.
- *
- * The derivation is the old behaviour, written as routes:
- *
- *   - the OpenAI face (Chat, Responses and Gemini surfaces) spoke **one**
- *     dialect — the row's — so those three surfaces all go there: their own
- *     dialect when it is that one, and a translation when it is not;
- *   - the Anthropic face was its own thing: the vendor's own endpoint when the
- *     row said `native`, and the OpenAI face's dialect when it said
- *     `translated`;
- *   - a face that was switched off answered nothing.
- */
-export function routesFor(
-  provider: {
-    upstreamFormat?: string | null;
-    openaiEnabled?: boolean | null;
-    anthropicEnabled?: boolean | null;
-    anthropicMode?: string | null;
-    kind?: string | null;
-  },
-  routes?: readonly string[] | null,
-): SurfaceRoutes {
-  const stored = parseRoutes(routes);
-  if (stored) return stored;
-
-  const dialect = legacyDialect(provider);
-  /**
-   * The faces a row without the flags had.
-   *
-   * The same rule `defaultFaceFlags` has always used: an Anthropic row is
-   * Anthropic-only, and everything else is OpenAI-only. A row that has the
-   * flags says so itself, and the flags win.
-   */
-  const anthropicByDefault =
-    provider.kind === "anthropic" || provider.upstreamFormat === "anthropic";
-  const openaiOn = provider.openaiEnabled ?? !anthropicByDefault;
-  const anthropicOn = provider.anthropicEnabled ?? anthropicByDefault;
-
-  const out = emptyRoutes();
-  if (openaiOn && dialect) {
-    /**
-     * The Chat surface always posts a Chat Completions body, so a Responses row
-     * is reached on its **chat** endpoint — which is what the proxy has always
-     * done with such a row, and what keeps working today. The route table is
-     * where an operator says otherwise ("route this one to `/v1/responses`"),
-     * and until they do, the old behaviour is the right one.
-     */
-    const chatTarget: Dialect = dialect === "responses" ? "chat" : dialect;
-    out["openai-chat"] =
-      chatTarget === "chat" ? { kind: "passthrough" } : { kind: "route", dialect: chatTarget };
-    // The Gemini surface went through the hub even when the row spoke Gemini:
-    // the client's `contents` were rewritten into Responses and back. The
-    // derivation keeps that, because it is what the proxy did.
-    out["gemini-generate"] = { kind: "route", dialect };
-    out["openai-responses"] =
-      dialect === "responses" ? { kind: "passthrough" } : { kind: "route", dialect };
-  }
-  if (anthropicOn) {
-    out["anthropic-messages"] =
-      provider.anthropicMode === "translated"
-        ? dialect
-          ? { kind: "route", dialect }
-          : { kind: "unsupported" }
-        : { kind: "passthrough" };
-  }
-  return out;
-}
-
-/**
- * The dialect the old columns name.
- *
- * `kind: "anthropic"` and `upstreamFormat: "anthropic"` are two spellings of
- * the same fact, and both are still in the wild. **`kind` wins**, because that
- * is the order `providerFaces` has always read them in: a row typed Anthropic
- * speaks Anthropic, whatever its format column says.
- */
-function legacyDialect(provider: {
-  upstreamFormat?: string | null;
-  kind?: string | null;
-}): Dialect | null {
-  if (provider.kind === "anthropic") return "anthropic";
-  const format = provider.upstreamFormat;
-  if (format === "chat" || format === "responses" || format === "anthropic" || format === "gemini") {
-    return format;
-  }
-  return null;
-}
-
-/**
  * Read a stored route table.
  *
- * A malformed table is **ignored** rather than half-applied: the row also
- * carries the columns that came before it, and a broken table must not take a
- * working provider offline. The editor is where a broken table is reported.
+ * Malformed entries are skipped rather than half-applied; the editor is where
+ * a broken table is reported.
  */
 export function parseRoutes(raws: readonly string[] | null | undefined): SurfaceRoutes | null {
   if (!raws || raws.length === 0) return null;
@@ -307,15 +197,8 @@ export function isDialect(value: unknown): value is Dialect {
  *
  * **All four surfaces are written, including the ones that are not served.**
  *
- * The table used to skip "not served", and that made two different things
- * indistinguishable: a table that says "this provider answers nothing" and the
- * absence of a table at all (a row written before the table existed). Both read
- * as the same empty array — so a provider whose every surface had been
- * switched off came back the next morning switched **on**, because the
- * columns that came before it said so and the fallback believed them.
- *
- * So the stored form is complete: four entries, always, and "not served" is
- * one of the answers rather than the absence of an answer.
+ * The stored form is complete: four entries, always, and "not served" is one
+ * of the answers rather than the absence of an answer.
  */
 export function serializeRoutes(routes: SurfaceRoutes): string[] {
   const out: string[] = [];
@@ -331,36 +214,12 @@ export function serializeRoutes(routes: SurfaceRoutes): string[] {
 }
 
 /**
- * The columns that came before the table — the coarse shape they could say.
- */
-export interface LegacyRouteShape {
-  upstreamFormat?: string | null;
-  openaiEnabled?: boolean | null;
-  anthropicEnabled?: boolean | null;
-  anthropicMode?: string | null;
-  kind?: string | null;
-}
-
-/**
  * The routes a writer's words resolve to.
  *
- * **The table is the answer; everything else is a way of saying it.**
- *
- * A writer can say the routing three ways, and they are folded here, in one
- * place, so that no two of them can answer differently:
- *
- *  1. **the mode** — `passthrough` (every surface in its own vocabulary) or
- *     `advanced` (the shapes follow from the dialects the vendor speaks). The
- *     mode is the operator's explicit choice, so it decides.
- *  2. **the route table** — the most specific statement there is: one row per
- *     surface, each saying exactly what happens to it.
- *  3. **the columns that came before** — the coarse shape they could express,
- *     and the vocabulary the assistant still speaks.
- *
- * **What matters is what the writer said, not what the row already had.** A
- * writer that mentions the old columns is changing the routing, and a table
- * left over from before the change must not outvote it — that is how the
- * assistant's changes to a provider's protocol were saved and then ignored.
+ *   - `passthrough` — each declared client surface forwards natively.
+ *   - `preset`      — native where the vendor speaks the dialect, translated
+ *                     to the first declared dialect otherwise.
+ *   - `custom`      — the explicit per-surface table.
  *
  * Null means the writer said nothing about the routing at all, so the caller
  * keeps the row's current answer.
@@ -369,11 +228,9 @@ export function resolveRoutes(input: {
   /** The table the writer gave. Undefined means the writer said nothing about it. */
   routes?: readonly string[] | null;
   /** The mode the writer gave. Undefined means the writer said nothing about it. */
-  protocolMode?: string | null;
+  protocolMode?: ProtocolMode | null;
   /** The dialects the writer gave (preset mode reads them). */
   upstreamDialects?: readonly string[] | null;
-  /** Legacy columns; only used to keep a pre-upgrade row routable. */
-  legacy?: LegacyRouteShape | null;
 }): SurfaceRoutes | null {
   if (input.protocolMode === "passthrough") {
     return passthroughRoutes((input.upstreamDialects ?? []).filter(isDialect));
@@ -386,74 +243,10 @@ export function resolveRoutes(input: {
     const stored = parseRoutes(input.routes ?? null);
     return stored ?? presetRoutes(["chat"]);
   }
-  if (input.protocolMode === "advanced") {
-    const dialects = (input.upstreamDialects ?? []).filter(isDialect);
-    return dialects.length > 0 ? presetRoutes(dialects) : parseRoutes(input.routes ?? null);
-  }
-  if (input.protocolMode === "simple") {
-    return parseRoutes(input.routes ?? null) ?? presetRoutes(["chat"]);
-  }
   if (input.routes !== undefined && input.routes !== null) {
-    const stored = parseRoutes(input.routes);
-    if (stored) return stored;
+    return parseRoutes(input.routes);
   }
-  if (input.legacy) return routesFor(input.legacy, null);
   return null;
-}
-
-/**
- * The legacy columns, as the route table says them.
- *
- * They are still written, because the endpoints that are not text generation
- * (embeddings, rerank, moderation, the model catalogue) read them, and they
- * have no per-surface table of their own. The route table is the answer for
- * the four text surfaces; these stay as its summary — and they are
- * **derived**, never written by hand, so the two cannot disagree.
- */
-export interface DerivedFaceFlags {
-  openaiEnabled: boolean;
-  upstreamFormat: Dialect;
-  anthropicEnabled: boolean;
-  anthropicMode: "native" | "translated";
-}
-
-export function derivedFaceFlags(routes: SurfaceRoutes): DerivedFaceFlags {
-  /**
-   * The OpenAI-side surfaces, **Responses first**.
-   *
-   * The Responses surface is the one that names the vendor's own protocol: it
-   * is served in that protocol whatever the other surfaces do — a Chat vendor
-   * is served `route(chat)` there, an Anthropic one `route(anthropic)`, a
-   * Gemini one `route(gemini)` — so reading it first reproduces exactly what
-   * the column used to say.
-   *
-   * Reading the Chat surface first instead would call every OpenAI-compatible
-   * vendor a "chat" vendor, including the ones that speak Responses natively:
-   * that surface is a passthrough there, and a passthrough names *its own*
-   * dialect rather than the vendor's.
-   */
-  const openaiSurfaces = ["openai-responses", "openai-chat", "gemini-generate"] as const;
-  const openaiTargets = openaiSurfaces
-    .map((surface) => targetDialect(routes[surface], surface))
-    .filter((dialect): dialect is Dialect => dialect !== null);
-  const anthropicRoute = routes["anthropic-messages"];
-  const anthropicTarget = targetDialect(anthropicRoute, "anthropic-messages");
-
-  return {
-    openaiEnabled: openaiTargets.length > 0,
-    /**
-     * The vendor's own protocol.
-     *
-     * The OpenAI face's dialect when it is on — and the Anthropic face's when
-     * it is not, because a Claude-only vendor has no OpenAI dialect to name
-     * and must keep saying `anthropic`: rewriting it to `responses` would
-     * point the next request at a `/v1/responses` endpoint the vendor does not
-     * have.
-     */
-    upstreamFormat: openaiTargets[0] ?? anthropicTarget ?? "responses",
-    anthropicEnabled: anthropicTarget !== null,
-    anthropicMode: anthropicRoute.kind === "passthrough" ? "native" : "translated",
-  };
 }
 
 /**
@@ -476,7 +269,7 @@ export function passthroughRoutes(dialects: readonly Dialect[] = []): SurfaceRou
 }
 
 /**
- * The routes an advanced-mode provider means, given the dialects its vendor
+ * The routes a preset-mode provider means, given the dialects its vendor
  * speaks.
  *
  * A surface is served natively when the vendor speaks that dialect, and by
@@ -498,45 +291,15 @@ export function presetRoutes(dialects: readonly Dialect[]): SurfaceRoutes {
   return out;
 }
 
-/** Old name kept as an alias for callers that predate the preset/custom split. */
-export const advancedRoutes = presetRoutes;
-
-/**
- * The routes a provider means, whichever way it says so.
- *
- * The precedence is the whole of the three modes:
- *
- *   - **passthrough** — nothing is translated, so every surface is answered in
- *     its own vocabulary;
- *   - **advanced** — the upstream is declared apart from the downstream, and
- *     the routes follow from that declaration;
- *   - **simple** — the route table decides, and a row without one is read from
- *     the columns that came before it.
- *
- * A stored table beats the declaration, because it is the more specific
- * statement: an operator who wrote one row by hand meant that row.
- */
+/** The routes a provider row means, from its stored mode and declaration. */
 export function routesOf(provider: {
   protocolMode?: string | null;
   surfaceRoutes?: readonly string[] | null;
   upstreamDialects?: readonly string[] | null;
-  upstreamFormat?: string | null;
-  openaiEnabled?: boolean | null;
-  anthropicEnabled?: boolean | null;
-  anthropicMode?: string | null;
-  kind?: string | null;
 }): SurfaceRoutes {
   const stored = parseRoutes(provider.surfaceRoutes);
   const dialects = (provider.upstreamDialects ?? []).filter(isDialect);
-  const mode = normalizeProtocolMode(provider.protocolMode, {
-    // A legacy row (no mode) that carries a broken table still means "custom,
-    // with a broken table" — not "passthrough with no dialects", which would
-    // take a working provider offline over one malformed entry.
-    hasRoutes:
-      stored !== null ||
-      (provider.protocolMode == null && (provider.surfaceRoutes?.length ?? 0) > 0),
-    upstreamDialects: dialects,
-  });
+  const mode = normalizeProtocolMode(provider.protocolMode);
   if (mode === "passthrough") return passthroughRoutes(dialects);
   if (mode === "preset") return presetRoutes(dialects.length > 0 ? dialects : ["chat"]);
   if (stored) return stored;

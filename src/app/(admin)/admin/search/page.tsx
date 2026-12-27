@@ -253,8 +253,8 @@ export default async function SearchAdminPage() {
                     {p.spec ? (
                       <SpecBadge drift={specDrift(p.spec)} t={t} />
                     ) : (
-                      <span title={t("admin.searchProviders.legacyHint")}>
-                        <Badge tone="neutral">{t("admin.searchProviders.legacy")}</Badge>
+                      <span title={t("admin.searchProviders.missingSpecHint")}>
+                        <Badge tone="danger">{t("admin.searchProviders.missingSpec")}</Badge>
                       </span>
                     )}
                   </TD>

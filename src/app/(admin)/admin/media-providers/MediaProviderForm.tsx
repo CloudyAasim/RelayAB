@@ -15,11 +15,9 @@ import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import {
   MEDIA_PROVIDER_UI_MODES,
   mediaCapabilityForModel,
-  normalizeMediaProviderMode,
   type MediaProviderMode,
   type MediaSpec,
 } from "@/lib/media/spec";
-import { normalizeMediaTemplateId } from "@/lib/media/seeds";
 import {
   MediaModelsEditor,
   modelRowsProblem,
@@ -73,15 +71,10 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
   const router = useRouter();
   const editing = Boolean(provider);
 
-  const requestedTemplateId = normalizeMediaTemplateId(
-    provider?.presetId || templates[0]?.id || "",
-  );
-  const initialTemplateId = templates.some((tpl) => tpl.id === requestedTemplateId)
-    ? requestedTemplateId
+  const initialTemplateId = templates.some((tpl) => tpl.id === provider?.presetId)
+    ? provider!.presetId!
     : templates[0]?.id || "";
-  const initialMode = normalizeMediaProviderMode(
-    provider?.mode ?? (editing ? "custom" : "preset"),
-  );
+  const initialMode: MediaProviderMode = provider?.mode ?? (editing ? "custom" : "preset");
 
   const [name, setName] = useState(provider?.name ?? "");
   const [baseUrl, setBaseUrl] = useState(

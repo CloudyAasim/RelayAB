@@ -9,8 +9,8 @@
  *                     parameter rules (`textSpecs`) apply.
  *   - `passthrough` — every surface is forwarded as it arrived; no rules apply.
  *
- * A pre-upgrade row without a stored mode keeps applying its rules if it has
- * any, which is what it did before the modes were redesigned.
+ * Retired mode spellings have no meaning here: only an explicit `custom`
+ * mode applies the rules.
  *
  * `activeSpecFor` is the single gate all proxy paths go through, so no call
  * site can forget the mode.
@@ -18,7 +18,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { activeModeOf, activeSpecFor, textSpecsActive } from "@/lib/protocol/text-specs";
+import { activeSpecFor, textSpecsActive } from "@/lib/protocol/text-specs";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf-8");
@@ -35,25 +35,15 @@ describe("which configuration is in effect", () => {
     );
   });
 
-  it("and a row written before the field keeps what it always did", () => {
-    // Otherwise every existing provider would silently stop applying its rules
-    // on upgrade — the rules would still be in the row, and doing nothing.
-    expect(textSpecsActive({ textSpecs: [spec("openai-chat")] })).toBe(true);
-    expect(textSpecsActive({ textSpecs: [] })).toBe(false);
-    expect(textSpecsActive({})).toBe(false);
-    // Retired mode spellings are still folded the way the migration folds them.
+  it("a missing or retired mode never activates the rules", () => {
+    expect(textSpecsActive({ textSpecs: [spec("openai-chat")] })).toBe(false);
     expect(textSpecsActive({ protocolMode: "simple", textSpecs: [spec("openai-chat")] })).toBe(
-      true,
+      false,
     );
-    expect(textSpecsActive({ protocolMode: "advanced", upstreamDialects: ["chat"] })).toBe(false);
-    expect(textSpecsActive({ protocolMode: "advanced", upstreamDialects: [] })).toBe(true);
-  });
-
-  it("exposes the legacy simple/advanced vocabulary", () => {
-    expect(activeModeOf({ protocolMode: "custom", textSpecs: [] })).toBe("advanced");
-    expect(activeModeOf({ protocolMode: "preset", textSpecs: [spec("openai-chat")] })).toBe(
-      "simple",
+    expect(textSpecsActive({ protocolMode: "advanced", textSpecs: [spec("openai-chat")] })).toBe(
+      false,
     );
+    expect(textSpecsActive({})).toBe(false);
   });
 });
 
@@ -109,12 +99,13 @@ describe("the mode is stored and migrated, not inferred on every read", () => {
     expect(sql).toMatch(/\{ table: "providers", column: "upstream_dialects", type: "TEXT" \}/);
   });
 
-  it("the v11 migration folds the retired modes onto the new three", () => {
+  it("the v13 cleanup migration coerces retired modes instead of folding them", () => {
     const sql = read("src", "lib", "db", "sqlite.ts");
-    expect(sql).toMatch(/version: 11/);
-    expect(sql).toMatch(/UPDATE providers SET protocol_mode = 'custom'\s*\n\s*WHERE protocol_mode = 'simple'/);
-    expect(sql).toMatch(/UPDATE providers SET protocol_mode = 'preset'\s*\n\s*WHERE protocol_mode = 'advanced'/);
-    expect(sql).toMatch(/UPDATE providers SET protocol_mode = 'custom'\s*\n\s*WHERE protocol_mode = 'advanced'/);
+    expect(sql).toMatch(/version: 13/);
+    expect(sql).toMatch(/protocol_mode NOT IN \('preset','custom','passthrough'\)/);
+    expect(sql).toMatch(/mode NOT IN \('preset','custom','passthrough'\)/);
+    expect(sql).not.toMatch(/version: 11/);
+    expect(sql).not.toMatch(/version: 12/);
   });
 
   it("both write paths carry the mode and its routing", () => {
@@ -124,7 +115,7 @@ describe("the mode is stored and migrated, not inferred on every read", () => {
       /JSON\.stringify\(merged\.surfaceRoutes \?\? \[\]\),\s*\n\s*merged\.protocolMode,\s*\n\s*JSON\.stringify\(merged\.upstreamDialects \?\? \[\]\),\s*\n\s*merged\.updatedAt,/,
     );
     expect(repo, "the UPDATE has no column for it").toMatch(
-      /surface_routes = \?, protocol_mode = \?,\s*\n\s*upstream_dialects = \?, updated_at = \?/,
+      /text_specs = \?, surface_routes = \?,\s*\n\s*protocol_mode = \?, upstream_dialects = \?, updated_at = \?/,
     );
   });
 

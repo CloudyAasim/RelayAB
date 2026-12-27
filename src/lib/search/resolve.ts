@@ -93,7 +93,7 @@ export function searchServiceUsability(
 ): { usable: boolean; reason: string | null } {
   const config = effectiveSearchConfig(row);
   if (!config) {
-    return { usable: false, reason: "这个搜索服务没有可用的地址（也没有对应的内置模板）" };
+    return { usable: false, reason: "这个搜索服务缺少有效的协议配置（spec）或地址" };
   }
 
   const auth = config.spec.auth;

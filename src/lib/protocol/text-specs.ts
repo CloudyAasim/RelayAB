@@ -109,28 +109,13 @@ export function specForSurface(
  *
  * Only custom mode applies `textSpecs`. Preset mode is routing-only (one or more
  * upstream dialects, every surface derived); passthrough forwards everything
- * untouched. A pre-upgrade row with no stored mode keeps applying its rules if
- * it has any, which is what it did before the modes were redesigned.
+ * untouched.
  */
 export function textSpecsActive(provider: {
   protocolMode?: string | null;
-  upstreamDialects?: readonly string[] | null;
-  surfaceRoutes?: readonly string[] | null;
   textSpecs?: readonly string[] | null;
 }): boolean {
-  const mode = provider.protocolMode;
-  if (mode === "custom" || mode === "simple") return true;
-  if (mode === "advanced") return !(provider.upstreamDialects?.length ?? 0);
-  if (mode === "preset" || mode === "passthrough") return false;
-  return Boolean(provider.textSpecs?.length);
-}
-
-/**
- * Legacy view of the same question: `advanced` means the rules are live.
- * Kept so older callers can keep asking in their own vocabulary.
- */
-export function activeModeOf(provider: Parameters<typeof textSpecsActive>[0]): "simple" | "advanced" {
-  return textSpecsActive(provider) ? "advanced" : "simple";
+  return provider.protocolMode === "custom";
 }
 
 /**

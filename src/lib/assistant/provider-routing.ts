@@ -50,10 +50,9 @@ export function routesAfterPatch(
   ) {
     return null;
   }
-  const mode = normalizeProtocolMode(patch.protocolMode ?? provider.protocolMode, {
-    hasRoutes: (provider.surfaceRoutes ?? []).length > 0,
-    upstreamDialects: provider.upstreamDialects,
-  }) as ProtocolMode;
+  const mode = normalizeProtocolMode(
+    patch.protocolMode ?? provider.protocolMode,
+  ) as ProtocolMode;
   const dialects = (
     (patch.upstreamDialects as Dialect[] | undefined) ?? provider.upstreamDialects ?? []
   ).filter((d): d is Dialect =>

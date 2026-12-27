@@ -75,7 +75,7 @@ function base(over: Record<string, unknown> = {}): Record<string, unknown> {
 const imageProvider = {
   id: "p-image",
   name: "我的 MiniMax 图片",
-  templateId: "minimax-image",
+  templateId: "minimax",
   baseUrl: "https://vendor.test",
   apiKey: "vendor-key",
   models: [
@@ -135,16 +135,12 @@ describe("assistant media provider config", () => {
     );
   });
 
-  it("keeps retired template ids resolving to their consolidated replacements", () => {
-    expect(templateSpecFor("openai-images-edit", "image.edit", "gpt-image-1")?.transport.path).toBe(
-      "/images/edits",
-    );
-    expect(templateModels("minimax-speech")).toContainEqual({
-      upstreamId: "speech-2.8-hd",
-      capability: "audio.tts",
-    });
-    expect(templateSpecFor("minimax-video", "video.generate", "MiniMax-H3")?.transport.path).toBe(
-      "/v2/video_generation",
+  it("rejects retired template ids instead of resolving them", () => {
+    expect(templateModels("minimax-speech")).toEqual([]);
+    expect(templateSpecFor("openai-images-edit", "image.edit", "gpt-image-1")).toBeNull();
+    expect(templateSpecFor("minimax-video", "video.generate", "MiniMax-H3")).toBeNull();
+    expect(mediaProvidersProblem([{ ...imageProvider, templateId: "minimax-image" }])).toMatch(
+      /未知的协议模板/,
     );
   });
 
@@ -184,7 +180,7 @@ describe("assistant media provider config", () => {
           {
             id: "p-speech",
             name: "我的语音",
-            templateId: "minimax-speech",
+            templateId: "minimax",
             baseUrl: "https://speech.test",
             apiKey: "speech-key",
             models: [
@@ -349,7 +345,7 @@ describe("assistant media provider config", () => {
       name: "我的 MiniMax 图片",
       authMode: "key",
       autoSelectAll: false,
-      templateId: "minimax-image",
+      templateId: "minimax",
       baseUrl: "https://vendor.test",
       encryptedApiKey: encryptSecret("vendor-key"),
       models: imageProvider.models,

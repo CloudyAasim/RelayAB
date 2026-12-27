@@ -82,7 +82,7 @@ describe("the search settings page is the list, and nothing else", () => {
 
   it("takes its state from the provider rows", () => {
     expect(SEARCH_PAGE).toContain("admin.searchProviders.spec");
-    expect(SEARCH_PAGE).toContain("admin.searchProviders.legacy");
+    expect(SEARCH_PAGE).toContain("admin.searchProviders.missingSpec");
   });
 });
 

@@ -45,10 +45,8 @@ import {
   withTransaction,
 } from "./sqlite";
 import {
-  MEDIA_PROVIDER_ACCEPTED_MODES,
   MEDIA_PROVIDER_MODES,
   isPassthroughMode,
-  normalizeMediaProviderMode,
   parseMediaSpec,
   validateMediaSpecs,
   type MediaCapability,
@@ -57,7 +55,7 @@ import {
   type MediaSpec,
   type PublicMediaProvider,
 } from "../media/spec";
-import { MEDIA_TEMPLATES, normalizeMediaTemplateId } from "../media/seeds";
+import { MEDIA_TEMPLATES } from "../media/seeds";
 import { compareText } from "../utils";
 
 export interface CreateMediaProviderInput {
@@ -102,14 +100,12 @@ export function normalizeProviderMode(
   presetId?: string,
 ): { mode: MediaProviderMode; presetId: string; passthroughPaths: string[] } {
   const raw = mode ?? "custom";
-  // Legacy spellings stay readable, but a typo must never silently land on
-  // `custom` and quietly disable the passthrough the operator just set up.
-  if (!MEDIA_PROVIDER_ACCEPTED_MODES.includes(raw as string)) {
+  if (!(MEDIA_PROVIDER_MODES as readonly string[]).includes(raw as string)) {
     throw new MediaProviderValidationError([
       `mode must be one of: ${MEDIA_PROVIDER_MODES.join(", ")}`,
     ]);
   }
-  const resolved = normalizeMediaProviderMode(raw);
+  const resolved = raw as MediaProviderMode;
   const cleaned = (paths ?? [])
     .map((value) => value.trim())
     .filter((value) => value.length > 0);
@@ -127,7 +123,7 @@ export function normalizeProviderMode(
   }
 
   if (resolved === "preset") {
-    const id = normalizeMediaTemplateId(presetId ?? "");
+    const id = (presetId ?? "").trim();
     if (!id || !MEDIA_TEMPLATES[id]) {
       throw new MediaProviderValidationError([
         `presetId must be one of: ${Object.keys(MEDIA_TEMPLATES).join(", ")}`,

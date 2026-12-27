@@ -49,10 +49,7 @@ export function emptyFormValues(): ProviderFormValues {
 
 export function formValuesFromProvider(provider: ProviderRecord): ProviderFormValues {
   const upstreamDialects = upstreamDialectsFromProvider(provider);
-  const protocolMode = normalizeProtocolMode(provider.protocolMode, {
-    hasRoutes: (provider.surfaceRoutes ?? []).length > 0,
-    upstreamDialects,
-  });
+  const protocolMode = normalizeProtocolMode(provider.protocolMode);
   return {
     name: provider.name,
     kind: provider.kind,

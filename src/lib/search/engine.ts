@@ -170,14 +170,9 @@ function resolveValue(value: unknown, scope: Record<string, unknown>): unknown {
  * it is what lets an operator put a prefix in the address (`…/v1`) and have it
  * survive. A path does **not** replace the base's path.
  *
- * **An empty path means the address is the whole endpoint.** That is the rule
- * the rows written before the protocol existed are read under: a Tavily row's
- * address was the complete endpoint, and the old code sent it as it stood.
- * The engine used to turn the empty path into a `/` and sent
- * `https://api.tavily.com/search/` — one byte different from what the old
- * adapter sent, on every request, to every deployment that had a row written
- * before the protocol. It is fixed here, and the test that pins it is
- * `tests/unit/search-protocol.test.ts`.
+ * **An empty path means the address is the whole endpoint** — the engine sends
+ * the address exactly as stored, without appending a `/`. The test that pins
+ * it is `tests/unit/search-protocol.test.ts`.
  */
 export function buildSearchRequest(
   spec: SearchSpec,

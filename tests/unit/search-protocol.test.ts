@@ -27,6 +27,7 @@ import { parseSearchSpec, validateSearchSpec } from "@/lib/search/spec";
 import { buildSearchRequest, executeSearch, parseSearchResults } from "@/lib/search/engine";
 import {
   BRAVE_TEMPLATE,
+  OPENAI_COMPATIBLE_TEMPLATE,
   SEARCH_TEMPLATES,
   SEARXNG_TEMPLATE,
   TAVILY_TEMPLATE,
@@ -118,33 +119,29 @@ describe("the request each vendor receives is the one it used to receive", () =>
 });
 
 // ---------------------------------------------------------------------------
-// 2. A row written before the protocol still behaves the old way
+// 2. A row's spec is the only configuration source
 // ---------------------------------------------------------------------------
 
-describe("a row written before the protocol is read the old way", () => {
-  it("a Tavily row's address was the whole endpoint, and still is", () => {
+describe("a row needs a spec to answer", () => {
+  it("rows without a spec cannot answer, even when kind names a template", () => {
+    for (const kind of ["tavily", "searxng", "brave"]) {
+      expect(
+        effectiveSearchConfig({
+          kind,
+          baseUrl: "https://proxy.example.com",
+          spec: null,
+        }),
+      ).toBeNull();
+    }
+  });
+
+  it("a spec with no row address uses the spec's own default", () => {
     const config = effectiveSearchConfig({
       kind: "tavily",
-      baseUrl: "https://proxy.example.com/tavily",
-      spec: null,
+      baseUrl: "",
+      spec: TAVILY_TEMPLATE.spec,
     });
     expect(config).not.toBeNull();
-    expect(config!.legacy).toBe(true);
-    expect(effectiveEndpoint(config!)).toBe("https://proxy.example.com/tavily");
-  });
-
-  it("a SearXNG row's address was a service root, and still is", () => {
-    const config = effectiveSearchConfig({
-      kind: "searxng",
-      baseUrl: "http://relay-search.web:8080",
-      spec: null,
-    });
-    expect(config).not.toBeNull();
-    expect(effectiveEndpoint(config!)).toBe("http://relay-search.web:8080/search");
-  });
-
-  it("a row with no address uses the template's default", () => {
-    const config = effectiveSearchConfig({ kind: "tavily", baseUrl: "", spec: null });
     expect(effectiveEndpoint(config!)).toBe("https://api.tavily.com/search");
   });
 
@@ -161,34 +158,27 @@ describe("a row written before the protocol is read the old way", () => {
       },
     });
     expect(config).not.toBeNull();
-    expect(config!.legacy).toBe(false);
     expect(effectiveEndpoint(config!)).toBe("https://api.tavily.com/v2/search");
   });
 
-  it("a kind that names no template and carries no spec says so instead of guessing", () => {
-    expect(effectiveSearchConfig({ kind: "serper", baseUrl: "https://s.example", spec: null })).toBeNull();
-  });
-
-  it("and the request it sends is the one the old adapter sent", () => {
-    // The pinning above covers the *template*. The rows written before the
-    // protocol are read differently — their address is the whole endpoint — and
-    // their request was the one that was never pinned. The engine turned the
-    // empty path into a "/" and sent `…/tavily/` instead of `…/tavily`: one
-    // byte different, on every request, to every deployment that had such a
-    // row. The promise in `effective.ts` is "one request does not change", so
-    // the promise is pinned here.
+  it("an empty path means the address is the endpoint itself", () => {
     const config = effectiveSearchConfig({
-      kind: "tavily",
-      baseUrl: "https://proxy.example.com/tavily",
-      spec: null,
+      kind: "openai-compatible",
+      baseUrl: "https://proxy.example.com/search",
+      spec: OPENAI_COMPATIBLE_TEMPLATE.spec,
     });
+    expect(config).not.toBeNull();
     const request = buildSearchRequest(config!.spec, config!.baseUrl, {
       query: "vendor api",
       limit: 6,
       apiKey: "secret",
     });
-    expect(request.url).toBe("https://proxy.example.com/tavily");
+    expect(request.url).toBe("https://proxy.example.com/search");
     expect(request.method).toBe("POST");
+  });
+
+  it("a kind that names no template and carries no spec says so instead of guessing", () => {
+    expect(effectiveSearchConfig({ kind: "serper", baseUrl: "https://s.example", spec: null })).toBeNull();
   });
 });
 

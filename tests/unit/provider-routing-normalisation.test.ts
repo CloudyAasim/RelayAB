@@ -53,7 +53,10 @@ describe("the stored table", () => {
   });
 
   it("round-trips a table that says nothing is served", () => {
-    const back = routesOf({ surfaceRoutes: serializeRoutes(ALL_OFF) });
+    const back = routesOf({
+      protocolMode: "custom",
+      surfaceRoutes: serializeRoutes(ALL_OFF),
+    });
     for (const surface of Object.keys(ALL_OFF) as Array<keyof SurfaceRoutes>) {
       expect(back[surface]).toEqual({ kind: "unsupported" });
     }
@@ -85,15 +88,13 @@ describe("the write boundary", () => {
     __resetDbForTest();
   });
 
-  it("derives the columns from the table", async () => {
+  it("keeps the table and drops the retired columns", async () => {
     const created = await createProvider({
       name: "V",
       kind: "openai",
       apiKey: "sk-x",
       modelMapping: { m: "m" },
     });
-    // A Responses vendor: the Chat surface is a passthrough (it speaks Chat),
-    // the Responses surface is native.
     const updated = await updateProvider(created.id, {
       surfaceRoutes: serializeRoutes({
         "openai-chat": { kind: "passthrough" },
@@ -105,19 +106,10 @@ describe("the write boundary", () => {
     // Sending only a route table implies custom mode.
     expect(updated!.protocolMode).toBe("custom");
     expect(routesOf(updated!)["openai-responses"]).toEqual({ kind: "passthrough" });
-    // The legacy columns the non-text endpoints still read are derived from the
-    // routes: the vendor's own protocol is the Responses surface's dialect, not
-    // the Chat surface's.
-    const flags = getOne<{
-      upstream_format: string;
-      openai_enabled: number;
-      anthropic_enabled: number;
-    }>("SELECT upstream_format, openai_enabled, anthropic_enabled FROM providers WHERE id = ?", [
-      created.id,
-    ]);
-    expect(flags!.upstream_format).toBe("responses");
-    expect(flags!.openai_enabled).toBe(1);
-    expect(flags!.anthropic_enabled).toBe(0);
+    const columns = getOne<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM pragma_table_info('providers') WHERE name IN ('upstream_format','openai_enabled','anthropic_enabled','anthropic_mode','text_spec','active_mode')",
+    );
+    expect(columns!.n).toBe(0);
   });
 
   it("lets an explicit route table replace the previous one", async () => {
@@ -206,7 +198,7 @@ describe("the write boundary", () => {
   });
 });
 
-describe("the migration", () => {
+describe("the v13 cleanup migration", () => {
   const originalPath = process.env.RELAY_DB_PATH;
   let dir = "";
 
@@ -228,144 +220,90 @@ describe("the migration", () => {
     getOne<{ n: number }>("SELECT COUNT(*) AS n FROM sqlite_master");
   }
 
-  /** A row written before the table existed: the columns are all there is. */
-  function insertLegacyRow(id: string, format: string, anthropicOn: number): void {
+  /** Put the database back at schema version 12 so reopening runs v13. */
+  function rewindTo12(): void {
+    run("DELETE FROM schema_version WHERE version >= 13");
+  }
+
+  it("drops the retired provider columns and Realtime leftovers", async () => {
+    await open();
+    for (const column of [
+      "upstream_format",
+      "openai_enabled",
+      "anthropic_enabled",
+      "anthropic_mode",
+      "text_spec",
+      "active_mode",
+      "realtime_url",
+    ]) {
+      run(`ALTER TABLE providers ADD COLUMN ${column} TEXT`);
+    }
+    run("ALTER TABLE users ADD COLUMN realtime_model TEXT");
+    run("ALTER TABLE assistant_settings ADD COLUMN realtime_config TEXT");
+    run("CREATE TABLE assistant_realtime_threads (id TEXT PRIMARY KEY)");
+    rewindTo12();
+
+    await open();
+
+    const providerColumns = getOne<{ n: number }>(
+      "SELECT COUNT(*) AS n FROM pragma_table_info('providers') WHERE name IN ('upstream_format','openai_enabled','anthropic_enabled','anthropic_mode','text_spec','active_mode','realtime_url')",
+    )!;
+    expect(providerColumns.n).toBe(0);
+    expect(
+      getOne<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM pragma_table_info('users') WHERE name = 'realtime_model'",
+      )!.n,
+    ).toBe(0);
+    expect(
+      getOne<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM pragma_table_info('assistant_settings') WHERE name = 'realtime_config'",
+      )!.n,
+    ).toBe(0);
+    expect(
+      getOne<{ n: number }>(
+        "SELECT COUNT(*) AS n FROM sqlite_master WHERE type = 'table' AND name = 'assistant_realtime_threads'",
+      )!.n,
+    ).toBe(0);
+  });
+
+  it("coerces retired modes and unknown preset ids instead of keeping compatibility shims", async () => {
+    await open();
     run(
       `INSERT INTO providers
          (id, name, kind, base_url, encrypted_api_key, model_mapping, model_configs,
-          enabled, priority, headers, upstream_format, openai_enabled,
-          anthropic_enabled, anthropic_base_url, anthropic_mode, text_specs,
-          active_mode, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [
-        id,
-        "Legacy",
-        "openai",
-        "https://api.example.test/v1",
-        "enc",
-        "{}",
-        "{}",
-        1,
-        1,
-        "{}",
-        format,
-        1,
-        anthropicOn,
-        null,
-        "native",
-        "[]",
-        null,
-        "2026-01-01",
-        "2026-01-01",
-      ],
+          enabled, priority, headers, text_specs, surface_routes, protocol_mode,
+          upstream_dialects, created_at, updated_at)
+       VALUES ('r1','Old','openai',NULL,'enc','{}','{}',1,1,'{}','[]','[]','simple','[]','2026-01-01','2026-01-01')`,
     );
-  }
-
-  it("gives every row a passthrough table for the dialect it was serving", async () => {
-    await open();
-    insertLegacyRow("r1", "chat", 0);
-
-    // Pretend the database is still at the version before the migrations.
-    run("DELETE FROM schema_version WHERE version > 3");
-    await open();
-
-    const row = getOne<{
-      surface_routes: string;
-      protocol_mode: string;
-      upstream_dialects: string;
-    }>(
-      "SELECT surface_routes, protocol_mode, upstream_dialects FROM providers WHERE id = 'r1'",
-    );
-    expect(row).toBeTruthy();
-    expect(row!.protocol_mode).toBe("passthrough");
-    expect(JSON.parse(row!.upstream_dialects)).toEqual(["chat"]);
-    const routes = routesOf({
-      protocolMode: row!.protocol_mode,
-      upstreamDialects: JSON.parse(row!.upstream_dialects),
-      surfaceRoutes: JSON.parse(row!.surface_routes),
-    });
-    // v12 turns the row into raw passthrough: the Chat surface is native and
-    // the other surfaces are no longer translated.
-    expect(routes["openai-chat"]).toEqual({ kind: "passthrough" });
-    expect(routes["openai-responses"]).toEqual({ kind: "unsupported" });
-    expect(routes["anthropic-messages"]).toEqual({ kind: "unsupported" });
-  });
-
-  it("completes a table that mentions only some of the surfaces", async () => {
-    await open();
-    insertLegacyRow("r2", "responses", 0);
     run(
-      `UPDATE providers SET surface_routes = ? WHERE id = 'r2'`,
-      [JSON.stringify([JSON.stringify({ surface: "openai-chat", kind: "passthrough" })])],
+      `INSERT INTO media_providers
+         (id, name, base_url, encrypted_api_key, enabled, priority, mode,
+          preset_id, passthrough_paths, models, specs, created_at, updated_at)
+       VALUES
+         ('m1','Old spec','https://a','enc',1,1,'advanced','','[]','{}','[]','2026-01-01','2026-01-01'),
+         ('m2','Old preset','https://b','enc',1,1,'preset','minimax-image','[]','{}','[]','2026-01-01','2026-01-01'),
+         ('m3','Current preset','https://c','enc',1,1,'preset','minimax','[]','{}','[]','2026-01-01','2026-01-01')`,
     );
-    run("DELETE FROM schema_version WHERE version > 3");
+    rewindTo12();
+
     await open();
 
-    const row = getOne<{ surface_routes: string }>(
-      "SELECT surface_routes FROM providers WHERE id = 'r2'",
-    );
-    const stored = JSON.parse(row!.surface_routes) as string[];
-    expect(stored).toHaveLength(4);
-    const routes = routesOf({ surfaceRoutes: stored });
-    expect(routes["openai-chat"]).toEqual({ kind: "passthrough" });
-    // The surfaces the table did not mention were not served, and still are not.
-    expect(routes["anthropic-messages"]).toEqual({ kind: "unsupported" });
-  });
-
-  it("keeps a pre-v12 passthrough row serving the surfaces its table carried", async () => {
-    await open();
-    insertLegacyRow("r5", "chat", 0);
-    const allFour = [
-      { surface: "openai-chat", kind: "passthrough" },
-      { surface: "openai-responses", kind: "passthrough" },
-      { surface: "anthropic-messages", kind: "passthrough" },
-      { surface: "gemini-generate", kind: "passthrough" },
-    ].map((entry) => JSON.stringify(entry));
-    run(
-      "UPDATE providers SET protocol_mode = 'passthrough', surface_routes = ? WHERE id = 'r5'",
-      [JSON.stringify(allFour)],
-    );
-    run("DELETE FROM schema_version WHERE version > 11");
-    await open();
-
-    const row = getOne<{ protocol_mode: string; upstream_dialects: string; surface_routes: string }>(
-      "SELECT protocol_mode, upstream_dialects, surface_routes FROM providers WHERE id = 'r5'",
-    );
-    expect(row!.protocol_mode).toBe("passthrough");
-    expect(JSON.parse(row!.upstream_dialects).sort()).toEqual([
-      "anthropic",
-      "chat",
-      "gemini",
-      "responses",
-    ]);
-    const routes = routesOf({
-      protocolMode: row!.protocol_mode,
-      upstreamDialects: JSON.parse(row!.upstream_dialects),
-      surfaceRoutes: JSON.parse(row!.surface_routes),
-    });
-    for (const route of Object.values(routes)) expect(route).toEqual({ kind: "passthrough" });
-  });
-
-  it("folds the retired protocol modes onto passthrough with their dialects", async () => {
-    await open();
-    insertLegacyRow("r3", "chat", 0);
-    insertLegacyRow("r4", "chat", 0);
-    run("UPDATE providers SET protocol_mode = 'simple' WHERE id = 'r3'");
-    run(
-      `UPDATE providers SET protocol_mode = 'advanced', upstream_dialects = '["chat"]' WHERE id = 'r4'`,
-    );
-    run("DELETE FROM schema_version WHERE version > 10");
-    await open();
-
-    const r3 = getOne<{ protocol_mode: string; upstream_dialects: string }>(
-      "SELECT protocol_mode, upstream_dialects FROM providers WHERE id = 'r3'",
-    );
-    const r4 = getOne<{ protocol_mode: string; upstream_dialects: string }>(
-      "SELECT protocol_mode, upstream_dialects FROM providers WHERE id = 'r4'",
-    );
-    expect(r3!.protocol_mode).toBe("passthrough");
-    expect(JSON.parse(r3!.upstream_dialects)).toEqual(["chat"]);
-    expect(r4!.protocol_mode).toBe("passthrough");
-    expect(JSON.parse(r4!.upstream_dialects)).toEqual(["chat"]);
+    expect(
+      getOne<{ protocol_mode: string }>("SELECT protocol_mode FROM providers WHERE id = 'r1'")!
+        .protocol_mode,
+    ).toBe("passthrough");
+    expect(
+      getOne<{ mode: string }>("SELECT mode FROM media_providers WHERE id = 'm1'")!.mode,
+    ).toBe("custom");
+    const oldPreset = getOne<{ mode: string; preset_id: string }>(
+      "SELECT mode, preset_id FROM media_providers WHERE id = 'm2'",
+    )!;
+    expect(oldPreset.mode).toBe("custom");
+    expect(oldPreset.preset_id).toBe("");
+    expect(
+      getOne<{ mode: string; preset_id: string }>(
+        "SELECT mode, preset_id FROM media_providers WHERE id = 'm3'",
+      ),
+    ).toEqual({ mode: "preset", preset_id: "minimax" });
   });
 });

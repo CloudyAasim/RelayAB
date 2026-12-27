@@ -408,8 +408,8 @@ export interface MediaModelConfig {
  *
  *   - `preset`      — a built-in vendor template supplies the specs; the
  *                     operator only picks the template and its models.
- *   - `custom`      — the operator writes the declarative specs (the advanced
- *                     path, still supporting every feature of the engine).
+ *   - `custom`      — the operator writes the declarative specs directly,
+ *                     supporting every feature of the engine.
  *   - `passthrough` — vendor paths are forwarded verbatim under
  *                     `/v1/raw/<provider>/…`; `passthroughPaths` optionally
  *                     narrows which prefixes may be called.
@@ -426,34 +426,12 @@ export const MEDIA_PROVIDER_MODES: readonly MediaProviderMode[] = [
   "passthrough",
 ];
 
-/** Values accepted on write: the current three plus pre-upgrade aliases. */
-export const MEDIA_PROVIDER_ACCEPTED_MODES: readonly string[] = [
-  ...MEDIA_PROVIDER_MODES,
-  "spec",
-  "advanced",
-  "simple",
-  "restricted",
-];
-
 /** The three modes the admin panel offers. */
 export const MEDIA_PROVIDER_UI_MODES = MEDIA_PROVIDER_MODES;
 export type MediaProviderUiMode = MediaProviderMode;
 
-/**
- * Normalise a stored mode onto the current vocabulary.
- *
- * Pre-upgrade rows used `spec` / `advanced` / `simple` / `restricted`. They are
- * folded onto the new modes so an existing database remains routable.
- */
-export function normalizeMediaProviderMode(mode: unknown): MediaProviderMode {
-  if (mode === "preset" || mode === "custom" || mode === "passthrough") return mode;
-  if (mode === "restricted" || mode === "passthrough") return "passthrough";
-  if (mode === "spec" || mode === "advanced" || mode === "simple") return "custom";
-  return "custom";
-}
-
 export function isPassthroughMode(mode: MediaProviderMode): boolean {
-  return normalizeMediaProviderMode(mode) === "passthrough";
+  return mode === "passthrough";
 }
 
 /**

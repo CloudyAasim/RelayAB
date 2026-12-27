@@ -19,14 +19,11 @@
  *
  * ## The `spec` column
  *
- * A row may carry a **search spec** — the declarative description of how to
- * talk to that vendor (`src/lib/search/spec.ts`). With one, the row describes
- * a vendor this build has never heard of, and adding it needs no code change
- * and no redeploy.
- *
- * A row **without** a spec is a row written before the protocol existed. Its
- * `kind` selects a built-in template and its address is read the old way; see
- * `src/lib/search/effective.ts` for exactly how, and why the old way is kept.
+ * A row carries a **search spec** — the declarative description of how to
+ * talk to that vendor (`src/lib/search/spec.ts`). The admin panel seeds it
+ * from a built-in template or lets the operator write one directly; every row
+ * saved by this repository stores it. A row whose stored spec is missing or
+ * corrupt cannot answer and is skipped.
  */
 import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
@@ -61,14 +58,10 @@ export interface SearchProviderRecord {
    *
    * The same idea as a chat model's client-visible name: the deployment
    * publishes a catalogue, the caller names one of the entries, and the gateway
-   * routes to it. Empty for a row written before this existed — such a row is
-   * still the deployment's service, it just cannot be named yet.
+   * routes to it.
    */
   serviceId: string;
-  /**
-   * Which template this row uses when it carries no spec of its own, and a
-   * label for it in the panel and in usage rows.
-   */
+  /** Vendor label used in the panel and in usage rows. */
   kind: string;
   baseUrl: string;
   encryptedApiKey: string;
@@ -76,12 +69,7 @@ export interface SearchProviderRecord {
   priority: number;
   /** Whole credits charged per call through this backend. */
   creditsPerCall: number;
-  /**
-   * The row's own spec, when it has one.
-   *
-   * Null means "use the template this row's `kind` names" — which is every
-   * row written before the protocol existed.
-   */
+  /** The row's own spec. Null only for corrupted or legacy rows. */
   spec: SearchSpec | null;
   createdAt: string;
   updatedAt: string;
@@ -100,7 +88,7 @@ export interface CreateSearchProviderInput {
   enabled?: boolean;
   priority?: number;
   creditsPerCall?: number;
-  /** The row's own spec, when it describes a vendor this build has no template for. */
+  /** The row's own spec. Omitted on create = use the built-in template named by `kind`. */
   spec?: unknown;
   /**
    * The name clients use to ask for this service. Derived from the display
@@ -117,7 +105,7 @@ export interface UpdateSearchProviderInput {
   enabled?: boolean;
   priority?: number;
   creditsPerCall?: number;
-  /** The row's own spec. `null` clears it and returns the row to its template. */
+  /** The row's own spec. Required on every readable row; `null` is refused. */
   spec?: unknown;
   /** The name clients use to ask for this service. */
   serviceId?: string;
@@ -175,9 +163,8 @@ async function uniqueServiceId(base: string): Promise<string> {
 /**
  * Read the stored spec back.
  *
- * A corrupt column must not take down the read. The row then reads as "no
- * spec", which means "use the template this row's kind names" — the same
- * behaviour a row written before the protocol had.
+ * A corrupt column must not take down the read; the row then reads as "no
+ * spec" and is reported unusable until the operator saves a valid one.
  */
 function parseStoredSpec(raw: unknown): SearchSpec | null {
   if (raw === null || raw === undefined || raw === "") return null;
@@ -212,16 +199,11 @@ function isHttpUrl(value: string): boolean {
 /**
  * The rules that make a row usable.
  *
- * A row that carries a spec is checked by the **protocol's own validator**,
- * not by a second set of rules here. That is the whole point of
- * `parseSearchSpec`: a rule that exists in one place and not the other is a
- * rule that is checked in the panel and not in the assistant, and that has
- * already happened once in this codebase (`statusMap`).
- *
- * A row without a spec falls back to its template's rules, which is what the
- * three built-in vendors need: a keyed API without a key can never answer, so
- * a row that cannot answer is refused at save time rather than discovered by a
- * failing search later.
+ * A row is checked by the **protocol's own validator**, not by a second set of
+ * rules here. That is the whole point of `parseSearchSpec`: a rule that exists
+ * in one place and not the other is a rule that is checked in the panel and not
+ * in the assistant, and that has already happened once in this codebase
+ * (`statusMap`).
  */
 function validate(input: {
   name: string;
@@ -237,44 +219,33 @@ function validate(input: {
   if (!input.kind.trim()) issues.push("kind is required");
   if (input.kind.length > 60) issues.push("kind is too long");
 
-  let spec: SearchSpec | null = null;
-  if (input.spec !== undefined && input.spec !== null) {
-    const parsed = parseSearchSpec(input.spec);
-    if (!parsed.ok) {
-      issues.push(...parsed.errors);
-    } else {
-      spec = parsed.spec;
-    }
-  }
-
   if (input.baseUrl.trim() && !isHttpUrl(input.baseUrl.trim())) {
     issues.push("base URL must be http(s)");
   }
 
-  if (spec) {
-    // The spec's own address, unless the row has one.
-    const address = input.baseUrl.trim() || spec.baseUrl?.trim() || "";
-    if (!address) {
-      issues.push("base URL is required: 这个 spec 没有自带地址");
-    }
-    const auth = spec.auth;
-    if (auth && auth.type !== "none" && auth.required !== false && !input.apiKey.trim()) {
-      issues.push(`${spec.displayName ?? spec.vendor ?? "该服务商"} requires an API key`);
-    }
-  } else {
+  if (input.spec === undefined || input.spec === null) {
     const template = searchTemplateByKind(input.kind);
     if (!template) {
       issues.push(
         `kind "${input.kind}" 没有内置模板 — 请给它一份 spec，或者用 ${SEARCH_PROVIDER_KINDS.join(" / ")}`,
       );
     } else {
-      const address = input.baseUrl.trim() || template.spec.baseUrl?.trim() || "";
+      issues.push("spec is required");
+    }
+  } else {
+    const parsed = parseSearchSpec(input.spec);
+    if (!parsed.ok) {
+      issues.push(...parsed.errors);
+    } else {
+      const spec = parsed.spec;
+      // The spec's own address, unless the row has one.
+      const address = input.baseUrl.trim() || spec.baseUrl?.trim() || "";
       if (!address) {
-        issues.push(`${template.name} requires a base URL`);
+        issues.push(`${spec.displayName ?? spec.vendor ?? "该服务商"} requires a base URL`);
       }
-      const auth = template.spec.auth;
+      const auth = spec.auth;
       if (auth && auth.type !== "none" && auth.required !== false && !input.apiKey.trim()) {
-        issues.push(`${template.name} requires an API key`);
+        issues.push(`${spec.displayName ?? spec.vendor ?? "该服务商"} requires an API key`);
       }
     }
   }
@@ -295,18 +266,25 @@ export async function createSearchProvider(
   const key = input.apiKey?.trim() ?? "";
   const baseUrl = input.baseUrl?.trim() ?? "";
   const creditsPerCall = input.creditsPerCall ?? 1;
+  // A built-in kind is shorthand for its template; the row still stores the
+  // resolved spec so every readable row has one authoritative document.
+  const specInput =
+    input.spec === undefined || input.spec === null
+      ? searchTemplateByKind(input.kind)?.spec
+      : input.spec;
   const issues = validate({
     name: input.name,
     kind: input.kind,
     baseUrl,
     apiKey: key,
     creditsPerCall,
-    spec: input.spec,
+    spec: specInput,
   });
   if (issues.length) throw new SearchProviderValidationError(issues);
 
   const serviceId = await resolveServiceId(input.serviceId, input.name, input.kind);
-  const parsedSpec = input.spec === undefined || input.spec === null ? null : parseStoredSpec(input.spec);
+  const parsedSpec = parseStoredSpec(specInput);
+  if (!parsedSpec) throw new SearchProviderValidationError(["spec is required"]);
   const now = new Date().toISOString();
   const record: SearchProviderRecord = {
     id: generateId(),
@@ -436,8 +414,18 @@ export async function updateSearchProvider(
   const name = patch.name === undefined ? existing.name : patch.name.trim();
   const creditsPerCall =
     patch.creditsPerCall === undefined ? existing.creditsPerCall : Math.trunc(patch.creditsPerCall);
-  const spec =
-    patch.spec === undefined ? existing.spec : patch.spec === null ? null : parseStoredSpec(patch.spec);
+  let specInput: unknown =
+    patch.spec === undefined ? existing.spec : patch.spec;
+  // Changing the vendor without supplying a spec replaces the stored spec with
+  // the new vendor's built-in template when one exists.
+  if (patch.kind !== undefined && patch.spec === undefined && existing.spec?.vendor !== kind) {
+    specInput = searchTemplateByKind(kind)?.spec ?? null;
+  }
+  if (specInput === null || specInput === undefined) {
+    throw new SearchProviderValidationError(["spec is required"]);
+  }
+  const spec = parseStoredSpec(specInput);
+  if (!spec) throw new SearchProviderValidationError(["spec is required"]);
 
   // Validation needs to know whether a usable key exists after the merge, not
   // just whether this patch carried one.
@@ -448,7 +436,7 @@ export async function updateSearchProvider(
     baseUrl,
     apiKey: keyPresent ? "present" : "",
     creditsPerCall,
-    spec: patch.spec === undefined ? existing.spec : patch.spec,
+    spec: specInput,
   });
   if (issues.length) throw new SearchProviderValidationError(issues);
 

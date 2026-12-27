@@ -68,7 +68,7 @@ import {
 import { checkProposal, type ProposalKind } from "./proposal-validation";
 import { describeRoutes, routesAfterPatch, routesOfProvider } from "./provider-routing";
 import { providerDrift } from "../media/drift";
-import { MEDIA_TEMPLATES, normalizeMediaTemplateId } from "../media/seeds";
+import { MEDIA_TEMPLATES } from "../media/seeds";
 import { isSpecMode, type MediaCapability, type MediaSpec } from "../media/spec";
 import { readProtocolDoc } from "../docs/protocol-doc";
 import { getPublicUrl } from "../config";
@@ -5081,14 +5081,12 @@ async function proposeMediaProviderUpdate(
   if (typeof args.baseUrl === "string") patch.baseUrl = args.baseUrl.trim();
   if (typeof args.enabled === "boolean") patch.enabled = args.enabled;
   if (typeof args.mode === "string") patch.mode = args.mode;
-  if (typeof args.presetId === "string") patch.presetId = normalizeMediaTemplateId(args.presetId);
+  if (typeof args.presetId === "string") patch.presetId = args.presetId.trim();
   if (Array.isArray(args.passthroughPaths)) patch.passthroughPaths = args.passthroughPaths;
   if (args.models && typeof args.models === "object") patch.models = args.models;
 
   if (args.mode === "preset") {
-    const presetId = normalizeMediaTemplateId(
-      (patch.presetId as string | undefined) ?? provider.presetId,
-    );
+    const presetId = (patch.presetId as string | undefined) ?? provider.presetId;
     if (!presetId || !MEDIA_TEMPLATES[presetId]) {
       return fail(ctx, "mediaPresetInvalid", {
         presets: Object.keys(MEDIA_TEMPLATES).join(", "),
@@ -5407,13 +5405,12 @@ async function proposeMediaProviderCreate(
   }
   if (Array.isArray(args.specs)) spec.specs = args.specs;
   if (typeof args.mode === "string") spec.mode = args.mode;
-  if (typeof args.presetId === "string") spec.presetId = normalizeMediaTemplateId(args.presetId);
+  if (typeof args.presetId === "string") spec.presetId = args.presetId.trim();
   if (Array.isArray(args.passthroughPaths)) spec.passthroughPaths = args.passthroughPaths;
   if (typeof args.enabled === "boolean") spec.enabled = args.enabled;
 
   if (spec.mode === "preset") {
-    const presetId =
-      typeof spec.presetId === "string" ? normalizeMediaTemplateId(spec.presetId) : "";
+    const presetId = typeof spec.presetId === "string" ? spec.presetId : "";
     if (!presetId || !MEDIA_TEMPLATES[presetId]) {
       return fail(ctx, "mediaPresetInvalid", {
         presets: Object.keys(MEDIA_TEMPLATES).join(", "),
@@ -5540,7 +5537,6 @@ async function listSearchProvidersTool(full = false): Promise<ToolResult> {
          */
         baseUrl: row.baseUrl || null,
         endpoint: config ? effectiveEndpoint(config) : null,
-        legacy: config?.legacy ?? true,
         ...(drift && drift.kind === "differs"
           ? {
               templateDrift: {

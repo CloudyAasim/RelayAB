@@ -340,14 +340,10 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 | `upstreamDialects` | **上游方言**（`passthrough` 与 `preset` 读）。厂商自己的 API 会说哪几种方言；透传只服务这些协议，协议模式把其余接口转换到第一个声明的方言 |
 | `textSpecs` | **参数规则**（仅 `custom` 模式执行）。其他模式下保存但不执行 |
 
-旧的 `upstream_format` / `openai_enabled` / `anthropic_enabled` / `anthropic_mode`
-四列现在是**从路由表推导出来的摘要**，不再决定路由，实体和 API 也不再暴露它们。旧行在
-迁移 v4 中补齐路由表、迁移 v11 把旧的 `simple` / `advanced` 折叠到
-`custom` / `preset`，迁移 v12 把已有服务商切到透传并保留它们原本服务的所有方言
-（协议转换与参数规则作为测试版备选保留）。这四列仍然写着，因为那些不是文本生成的端点（embeddings / rerank /
-moderation / 模型目录）要读它们，而它们没有自己的逐面表。`upstream_format` 现在说的是
-「厂商自己的协议」；`anthropic_mode` 是 `native`（厂商自己的 `/v1/messages`）还是
-`translated`（网关转换）。
+旧版的 `upstream_format` / `openai_enabled` / `anthropic_enabled` / `anthropic_mode`
+列已删除：路由只由 `protocol_mode`、`upstream_dialects` 与 `surface_routes` 决定。
+不是文本生成的端点（embeddings / rerank / moderation / 模型目录）也通过同一个路由表判断
+`providerFaces`。数据库迁移 v13 清理旧的模式值并删除上述历史列；应用不再读取或写入它们。
 
 ### 7.3 端点 → 上游路径
 
@@ -360,10 +356,10 @@ moderation / 模型目录）要读它们，而它们没有自己的逐面表。`
 
 三个实现细节：
 
-- **路由表是唯一的答案。** 旧的四列是从它推导出来的摘要，写给那些不是文本生成的
-  端点用。
-- **旧行由迁移接住。** 迁移 v4 给路由表出现之前写入的行补齐路由表（按旧列推导，行为
-  不变），迁移 v11 把旧的模式值折叠到新三档；应用层只读路由表和 `protocolMode`。
+- **路由表是唯一的答案。** 所有端点（包括 embeddings / rerank / moderation / 模型目录）
+  都从 `protocol_mode`、`upstream_dialects` 与 `surface_routes` 推导出要访问的协议。
+- **没有旧兼容层。** 迁移 v13 把未知或已废弃的模式值归到当前三档，并删除旧的服务商列；
+  应用不再解释 `simple` / `advanced` 等旧拼写。
 - **流式也跟着走**：客户端要流时，网关向上游要流，把上游的帧翻译成客户端要的那一套
   （`src/lib/protocol/stream-frames.ts`），所以四个客户端面在四种上游方言下都是逐块到达。
 

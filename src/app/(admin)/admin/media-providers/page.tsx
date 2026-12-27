@@ -8,7 +8,7 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listMediaProviders, toPublicMediaProvider } from "@/lib/db/media-providers";
 import { MEDIA_TEMPLATES } from "@/lib/media/seeds";
-import { isPassthroughMode, normalizeMediaProviderMode, servedCapabilities } from "@/lib/media/spec";
+import { isPassthroughMode, servedCapabilities } from "@/lib/media/spec";
 import { Card } from "@/components/ui/Card";
 import {
   Table,
@@ -88,9 +88,9 @@ export default async function MediaProvidersPage() {
                             : undefined
                         }
                       >
-                        {normalizeMediaProviderMode(p.mode) === "preset" && p.presetId
+                        {p.mode === "preset" && p.presetId
                           ? `${t("admin.mediaProviders.mode.preset")} · ${p.presetId}`
-                          : t(`admin.mediaProviders.mode.${normalizeMediaProviderMode(p.mode)}`)}
+                          : t(`admin.mediaProviders.mode.${p.mode}`)}
                       </Badge>
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">{p.id}</div>

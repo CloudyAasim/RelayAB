@@ -205,13 +205,9 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 | `modelMapping` | `model_mapping` | TEXT NOT NULL DEFAULT `'{}'` | 客户端模型 → 上游真实模型，JSON 对象文本。推荐恒等映射 |
 | `modelConfigs` | `model_configs` | TEXT NOT NULL DEFAULT `'{}'` | 可选的每模型配置，JSON 对象文本 —— 见 §3.1 |
 | `headers` | `headers` | TEXT NOT NULL DEFAULT `'{}'` | 可选的附加请求头（如 Azure 的 `api-version`），JSON 对象文本 |
-| `upstreamFormat` | `upstream_format` | TEXT NOT NULL DEFAULT `'responses'` | **由路由表推导**：`"responses" \| "chat" \| "anthropic" \| "gemini"`，厂商自己的原生协议。它是为那些不是文本生成的端点（embeddings / rerank / moderation / 模型目录）写的摘要，不再是路由的依据 |
-| `openaiEnabled` | `openai_enabled` | INTEGER NOT NULL DEFAULT 1 | **由路由表推导**：OpenAI 侧的面（`/v1/chat/completions`、`/v1/responses`）是否被服务 |
-| `anthropicEnabled` | `anthropic_enabled` | INTEGER NOT NULL DEFAULT 0 | **由路由表推导**：Anthropic Messages 面（`/anthropic/v1/messages`、`/v1/messages`）是否被服务 |
 | `anthropicBaseUrl` | `anthropic_base_url` | TEXT NULL | Anthropic 面**原样透传**时的 base URL。`NULL` = 由 `base_url` 推导（会去掉一个结尾的 `/v1`）。当厂商的 Anthropic 端点是子路径时需显式设置，如 `https://api.deepseek.com/anthropic` |
-| `anthropicMode` | `anthropic_mode` | TEXT NOT NULL DEFAULT `'native'` | **由路由表推导**：`native` = Anthropic 面原样透传（厂商自己的 `/v1/messages`）；`translated` = 网关把请求改写成厂商说的那种方言 |
-| `surfaceRoutes` | `surface_routes` | TEXT NULL | **路由表**：每个客户端面一行（`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`），每行说三件事之一：不支持 / 原样透传 / 路由到某个方言。JSON 数组文本（每个面一个 JSON 文档，四个面都写全）。`NULL` = 这一行写在路由表之前，路由由旧列推导 |
-| `protocolMode` | `protocol_mode` | TEXT NULL | 生效的配置模式：`passthrough`（默认推荐：只服务声明的上游协议，原样转发）/ `preset`（协议模式 · 预设，测试版：声明上游方言，所有客户端面自动路由）/ `custom`（协议模式 · 自定义，测试版：路由表和参数规则说了算）。旧值由迁移 v11 折叠，迁移 v12 将已有行切到透传 |
+| `surfaceRoutes` | `surface_routes` | TEXT NULL | **路由表**：每个客户端面一行（`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`），每行说三件事之一：不支持 / 原样透传 / 路由到某个方言。JSON 数组文本（每个面一个 JSON 文档，四个面都写全） |
+| `protocolMode` | `protocol_mode` | TEXT NULL | 生效的配置模式：`passthrough`（默认推荐：只服务声明的上游协议，原样转发）/ `preset`（协议模式 · 预设，测试版：声明上游方言，所有客户端面自动路由）/ `custom`（协议模式 · 自定义，测试版：路由表和参数规则说了算）。写入只接受这三种值；迁移 v13 把其他值收敛为 `passthrough` |
 | `upstreamDialects` | `upstream_dialects` | TEXT NULL | 厂商自己的 API 会说哪几种方言（`chat` / `responses` / `anthropic` / `gemini`），JSON 数组文本。**`passthrough` 与 `preset` 模式都读它** |
 | `textSpecs` | `text_specs` | TEXT NOT NULL DEFAULT `'[]'` | 每个兼容接口的参数规则，JSON 字符串数组。**只有 `custom` 模式执行** |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
@@ -232,8 +228,8 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 > | `gemini-generate` | `POST /v1beta/models/{model}:generateContent` |
 >
 > 四个面**共用**同一把 API Key、`modelMapping` 与 `modelConfigs` —— 对同一个厂商这些
-> 都是一样的。`upstream_format` / `openai_enabled` / `anthropic_enabled` /
-> `anthropic_mode` 四列现在是这张表的**摘要**，由它推导而来，不再是路由的依据。
+> 都是一样的。旧版的 `upstream_format` / `openai_enabled` / `anthropic_enabled` /
+> `anthropic_mode` 四列已由迁移 v13 删除；所有端点都直接读路由表。
 >
 > 各个面在路由中如何协作见
 > [architecture.md §7](architecture.md#7-上游-provider-与模型映射)。
@@ -268,13 +264,11 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
   "model_mapping": "{\"MiniMax-M3\":\"MiniMax-M3\"}",
   "model_configs": "{}",
   "headers": "{}",
-  "upstream_format": "responses",
-  "openai_enabled": 1,
-  "anthropic_enabled": 0,
   "anthropic_base_url": null,
+  "text_specs": "[]",
   "surface_routes": "[\"{\\\"surface\\\":\\\"openai-chat\\\",\\\"kind\\\":\\\"passthrough\\\"}\",\"{\\\"surface\\\":\\\"openai-responses\\\",\\\"kind\\\":\\\"passthrough\\\"}\",\"{\\\"surface\\\":\\\"anthropic-messages\\\",\\\"kind\\\":\\\"unsupported\\\"}\",\"{\\\"surface\\\":\\\"gemini-generate\\\",\\\"kind\\\":\\\"route\\\",\\\"dialect\\\":\\\"responses\\\"}\"]",
-  "protocol_mode": "simple",
-  "upstream_dialects": "[]",
+  "protocol_mode": "custom",
+  "upstream_dialects": "[\"chat\"]",
   "enabled": 1,
   "priority": 1,
   "created_at": "2026-09-21T08:00:00.000Z",
@@ -290,7 +284,7 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 > {"surface":"anthropic-messages","kind":"unsupported"}
 > {"surface":"gemini-generate","kind":"route","dialect":"responses"}
 > ```
-> `protocol_mode` 为 `advanced` 时，`upstream_dialects` 才是被读的那一列。
+> `protocol_mode` 为 `preset` / `passthrough` 时读取 `upstream_dialects`；为 `custom` 时读取 `surface_routes`。
 
 > **模型映射请用恒等映射。** `model_mapping` 的左列会原样出现在 `GET /v1/models`
 > 并被写进用量日志。把 `claude-sonnet-4-6` 这类名字指向非 Anthropic 的上游模型会造成
@@ -310,7 +304,7 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 | `encryptedApiKey` | `encrypted_api_key` | TEXT NOT NULL | AES-256-GCM 加密的上游 Key |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | 路由优先级（数字小优先） |
-| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | 接入模式：`preset`（选内置基础协议模板，specs 由模板派生）、`custom`（自己写 spec）或 `passthrough`（原样透传，走 `/v1/raw`）。旧值 `spec`/`advanced`/`simple` 由迁移 v11 折叠为 `custom`，`restricted` 折叠为 `passthrough` |
+| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | 接入模式：`preset`（选内置基础协议模板，specs 由模板派生）、`custom`（自己写 spec）或 `passthrough`（原样透传，走 `/v1/raw`）。写入只接受这三种值（`spec`/`advanced`/`simple`/`restricted` 不再接受）；迁移 v13 将历史值与未知模板 id 归为 `custom` |
 | `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | 仅 `preset` 使用：内置模板 id（如 `openai-image`）；保存时从模板派生 `specs` |
 | `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | 仅 `passthrough` 使用：允许的路径前缀，JSON 数组文本。留空 = 不限制；其他模式忽略 |
 | `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | 客户端模型名 → `MediaModelConfig`（含 `upstreamId` / `pricePerItem` / `enabled`），JSON 对象文本。后台按行编辑，不直接写 JSON |

@@ -13,13 +13,7 @@
  */
 import { z } from "zod";
 import { MEDIA_CAPABILITIES, type MediaCapability, type MediaSpec } from "../media/spec";
-import {
-  MEDIA_TEMPLATES,
-  normalizeMediaTemplateId,
-  resolveMediaTemplate,
-} from "../media/seeds";
-
-export { normalizeMediaTemplateId };
+import { MEDIA_TEMPLATES } from "../media/seeds";
 
 export const ASSISTANT_MEDIA_AUTH_MODES = ["account", "gateway", "key"] as const;
 export type AssistantMediaAuthMode = (typeof ASSISTANT_MEDIA_AUTH_MODES)[number];
@@ -99,7 +93,7 @@ export interface AssistantMediaTemplateOption {
 }
 
 export function templateSpecs(templateId: string): MediaSpec[] | null {
-  const template = resolveMediaTemplate(templateId);
+  const template = MEDIA_TEMPLATES[templateId];
   return template ? template.specs : null;
 }
 
@@ -111,7 +105,7 @@ export function templateCapabilities(templateId: string): MediaCapability[] {
 export function templateModels(
   templateId: string,
 ): Array<{ upstreamId: string; capability: MediaCapability }> {
-  const template = resolveMediaTemplate(templateId);
+  const template = MEDIA_TEMPLATES[templateId];
   if (!template) return [];
   const out: Array<{ upstreamId: string; capability: MediaCapability }> = [];
   for (const [clientId, raw] of Object.entries(template.models ?? {})) {
@@ -162,7 +156,7 @@ export function templateSpecFor(
     (spec) => spec.capability === capability,
   );
   if (specs.length === 0) return null;
-  const template = resolveMediaTemplate(templateId);
+  const template = MEDIA_TEMPLATES[templateId];
   let clientId = upstreamId;
   if (template) {
     const match = Object.entries(template.models ?? {}).find(
@@ -210,7 +204,7 @@ export function mediaProvidersProblem(
       if (!isHttpUrl(provider.baseUrl)) {
         return `媒体服务商「${provider.name}」的 Base URL 必须是 http(s) 地址。`;
       }
-      if (!resolveMediaTemplate(provider.templateId)) {
+      if (!MEDIA_TEMPLATES[provider.templateId]) {
         return `媒体服务商「${provider.name}」使用了未知的协议模板：${provider.templateId}`;
       }
       capabilities = new Set(templateCapabilities(provider.templateId));

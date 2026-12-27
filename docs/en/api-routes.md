@@ -69,10 +69,9 @@ this endpoint is decided by the provider's **route table** (`surface_routes`), i
   answer back into the Chat structure.
 
 So a Chat client can be served by a Responses vendor and the other way round — the
-two dialects are converted into one another. Rows written before the route table
-existed have no table: their routing is derived from the old columns, and their
-Chat surface still goes to the vendor's `/chat/completions` (a Chat body must not
-be posted to the Responses endpoint).
+two dialects are converted into one another. Routing is decided only by
+`protocol_mode`, `upstream_dialects` and `surface_routes`; there is no legacy
+column fallback.
 
 **Error body** (applies to every `/v1/*` endpoint, including all the public proxy
 ones below):
@@ -701,7 +700,7 @@ OpenAI-shaped media endpoints, driven by a **declarative adapter protocol** (see
 | `GET /v1/media/jobs/{id}` | — | Poll: `status` ∈ `queued`/`running`/`succeeded`/`failed`; on success `result` has the same shape as the synchronous route (`{created,data:[…]}`) |
 | `DELETE /v1/media/jobs/{id}` | — | Cancel: a queued job fails at once, a running one aborts upstream, `error.code = job_cancelled` |
 | `ANY /v1/raw/[provider]/[...path]` | the vendor own body / query (plus `?model=`) | **Verbatim passthrough**: method, path, query, body and response are forwarded untouched, with only that provider key injected. `?model=` is required (whitelist + billing); a submit (non-GET) 2xx is billed once, polls are not |
-> Whether `/v1/raw` is open depends on the provider **mode**: `preset` and `custom` keep it closed (use the spec routes); `passthrough` opens it, and its optional path allowlist narrows it to those prefixes (`/v1/videos` allows `/v1/videos/up_1` but not `/v1/videos-admin`). An empty allowlist means any path. Migration v11 folds the legacy values: `spec`/`advanced`/`simple` → `custom`, `restricted` → `passthrough`.
+> Whether `/v1/raw` is open depends on the provider **mode**: `preset` and `custom` keep it closed (use the spec routes); `passthrough` opens it, and its optional path allowlist narrows it to those prefixes (`/v1/videos` allows `/v1/videos/up_1` but not `/v1/videos-admin`). An empty allowlist means any path. Writes accept only these three values and old spellings are no longer compatible; migration v13 cleans historical mode values from existing data.
 
 > **After a restart**: a job that already reached the vendor (specs with `async.poll`) is **resumed** — the upstream task keeps running whether or not this process does. Jobs that never reached the vendor, and synchronous vendors (no upstream task to resume), are marked `failed` / `job_interrupted` and must be submitted again.
 | `GET /v1/audio/voices` | none | Lists the voices this deployment can speak with (see §2.6.1) |

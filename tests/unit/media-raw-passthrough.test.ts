@@ -244,8 +244,7 @@ describe("raw media passthrough", () => {
       error: { code: "passthrough_disabled" },
     });
 
-    // A canonical passthrough with paths behaves as the old "restricted": the
-    // list narrows the route, matched by whole segments.
+    // A passthrough with paths narrows the route, matched by whole segments.
     const narrowed = await seed("passthrough", ["/v1/videos"]);
     const allowed = await call(rawGET, {
       plain: narrowed.plain,
@@ -265,30 +264,6 @@ describe("raw media passthrough", () => {
     expect(((await blocked.json()) as { error: { code: string } })).toMatchObject({
       error: { code: "path_not_allowed" },
     });
-  });
-
-  it("rows already stored under a legacy value keep their meaning", async () => {
-    // New writes are canonical, so force the column back to what a row written
-    // before the collapse actually holds on disk.
-    const restricted = await seed("passthrough", ["/v1/videos"]);
-    run("UPDATE media_providers SET mode = 'restricted' WHERE id = ?", [restricted.providerId]);
-    const blocked = await call(rawGET, {
-      plain: restricted.plain,
-      providerId: restricted.providerId,
-      sub: "/v1/images",
-      query: "model=image-01",
-    });
-    expect(blocked.status).toBe(403);
-
-    const legacySpec = await seed("custom");
-    run("UPDATE media_providers SET mode = 'advanced' WHERE id = ?", [legacySpec.providerId]);
-    const refused = await call(rawGET, {
-      plain: legacySpec.plain,
-      providerId: legacySpec.providerId,
-      sub: "/v1/anything",
-      query: "model=image-01",
-    });
-    expect(refused.status).toBe(400);
   });
 
   it("lets an unrestricted passthrough through on any path", async () => {

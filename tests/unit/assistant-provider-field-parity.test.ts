@@ -202,13 +202,10 @@ describe("the protocol fields the assistant offers", () => {
     expect(db).toMatch(/patch\.surfaceRoutes !== undefined/);
   });
 
-  it("and the routing they write ends up on the route table", () => {
-    // The route table is the answer; the legacy columns the non-text endpoints
-    // read are derived from it and never written by hand.
+  it("and the routing they write ends up only on the route table", () => {
     const db = readFileSync(join(process.cwd(), "src", "lib", "db", "providers.ts"), "utf-8");
     expect(db).toMatch(/surfaceRoutes: serializeRoutes\(routes\)/);
-    expect(db).toMatch(/derivedFaceFlags\(routes\)/);
-    expect(db).toMatch(/flags\.upstreamFormat/);
+    expect(db).not.toMatch(/derivedFaceFlags|upstream_format|openai_enabled|anthropic_enabled|anthropic_mode|active_mode/);
   });
 });
 
