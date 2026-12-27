@@ -29,7 +29,7 @@ import { encryptSecret } from "../crypto/secrets";
 import { generateId } from "../crypto/hashing";
 import { getAll, getOne, run, toDbBool, fromDbBool } from "./sqlite";
 import { parseSearchSpec, type SearchSpec } from "../search/spec";
-import { searchTemplateByKind } from "../search/templates";
+import { searchTemplateByKind, specForLegacyRow } from "../search/templates";
 import {
   SERVICE_ID_PATTERN as SERVICE_ID_RULES,
   slugifyServiceId,
@@ -417,9 +417,18 @@ export async function updateSearchProvider(
   let specInput: unknown =
     patch.spec === undefined ? existing.spec : patch.spec;
   // Changing the vendor without supplying a spec replaces the stored spec with
-  // the new vendor's built-in template when one exists.
-  if (patch.kind !== undefined && patch.spec === undefined && existing.spec?.vendor !== kind) {
-    specInput = searchTemplateByKind(kind)?.spec ?? null;
+  // the new vendor's built-in template when one exists. A row saved before the
+  // protocol existed has no spec; the first edit (even a toggle) stores its
+  // built-in template instead of rejecting every write forever.
+  if (patch.spec === undefined) {
+    const kindChanged = patch.kind !== undefined && patch.kind !== existing.kind;
+    if (specInput === null || specInput === undefined) {
+      specInput = kindChanged
+        ? searchTemplateByKind(kind)?.spec ?? null
+        : specForLegacyRow(kind, baseUrl);
+    } else if (kindChanged) {
+      specInput = searchTemplateByKind(kind)?.spec ?? null;
+    }
   }
   if (specInput === null || specInput === undefined) {
     throw new SearchProviderValidationError(["spec is required"]);

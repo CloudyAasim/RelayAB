@@ -278,3 +278,20 @@ export function searchTemplateById(id: string): SearchTemplate | null {
 export function searchTemplateByKind(kind: string): SearchTemplate | null {
   return BY_ID.get(kind) ?? null;
 }
+
+/**
+ * The spec a row without one is upgraded to on its next save.
+ *
+ * A row written before the protocol stored the whole endpoint for the vendors
+ * whose template carries its own address (Tavily, Brave) and the service root
+ * for SearXNG. Keeping the stored address as the whole endpoint in the first
+ * case is what stops an upgrade from turning `…/search` into `…/search/search`.
+ */
+export function specForLegacyRow(kind: string, baseUrl: string): SearchSpec | null {
+  const template = searchTemplateByKind(kind);
+  if (!template) return null;
+  if (template.spec.baseUrl && baseUrl.trim()) {
+    return { ...template.spec, transport: { ...template.spec.transport, path: "" } };
+  }
+  return template.spec;
+}

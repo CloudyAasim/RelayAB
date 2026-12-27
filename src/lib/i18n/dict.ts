@@ -1245,6 +1245,7 @@ const zhCN: Dict = {
   "admin.searchProviders.missingSpec": "缺少协议",
   "admin.searchProviders.missingSpecHint": "这条记录没有保存可用的协议配置，请编辑并套用模板或填写 spec。",
   "admin.searchProviders.specRequired": "请先套用模板或填写协议（spec）。",
+  "admin.searchProviders.specInvalidJson": "协议（spec）必须是合法的 JSON。",
   "admin.docs.searchProtocol.title": "搜索适配协议",
   "admin.docs.searchProtocol.desc": "搜索后端的声明式协议全文（同仓库文件），新增厂商只改 JSON。",
   "admin.search.title": "搜索设置",
@@ -3473,6 +3474,7 @@ const en: Dict = {
   "admin.searchProviders.missingSpecHint":
     "This row has no usable saved protocol; edit it and apply a template or write a spec.",
   "admin.searchProviders.specRequired": "Apply a template or write a spec first.",
+  "admin.searchProviders.specInvalidJson": "The protocol (spec) must be valid JSON.",
   "admin.docs.searchProtocol.title": "Search adapter protocol",
   "admin.docs.searchProtocol.desc": "The full search-backend protocol (same as the repository file); adding a vendor is a JSON edit.",
   "admin.searchProviders.defaultEndpoint": "Official default endpoint",

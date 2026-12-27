@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { tOr } from "@/lib/i18n/dict";
+import { specForLegacyRow } from "@/lib/search/templates";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Input, Textarea } from "@/components/ui/Input";
 import { NumericInput } from "@/components/ui/NumericInput";
@@ -49,6 +50,20 @@ interface Props {
 }
 
 /**
+ * The spec the form opens with.
+ *
+ * A stored spec wins. A row whose spec is missing opens with its built-in
+ * template filled in, so opening an older row and saving repairs it instead of
+ * refusing every save until the operator clicks a template.
+ */
+function initialSpecText(provider: SearchProviderRow | undefined): string {
+  if (provider?.spec) return JSON.stringify(provider.spec, null, 2);
+  if (!provider) return "";
+  const spec = specForLegacyRow(provider.kind, provider.baseUrl);
+  return spec ? JSON.stringify(spec, null, 2) : "";
+}
+
+/**
  * Add or edit one search backend.
  *
  * The screen is the search adapter protocol made concrete: a backend is a
@@ -75,9 +90,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
     provider?.creditsPerCall ?? 1,
   );
   const [enabled, setEnabled] = useState(provider?.enabled ?? true);
-  const [specText, setSpecText] = useState(
-    provider?.spec ? JSON.stringify(provider.spec, null, 2) : "",
-  );
+  const [specText, setSpecText] = useState(() => initialSpecText(provider));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -127,16 +140,20 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
   function loadTemplate(template: SearchTemplateOption): void {
     // The name is display-only data, so the prefill follows the locale in force
     // when the operator clicks; `kind` and the spec are what route requests and
-    // therefore stay exactly as the template defines them.
-    setName(tOr(t, `searchTemplates.${template.id}.name`, template.name));
+    // therefore stay exactly as the template defines them. Editing keeps the
+    // operator's own display name.
+    if (!editing || !name.trim()) {
+      setName(tOr(t, `searchTemplates.${template.id}.name`, template.name));
+    }
     setKind(template.id);
     setSpecText(JSON.stringify(template.spec, null, 2));
     const spec = template.spec as { baseUrl?: string };
-    // The template's address is a service root. Loading a template therefore
-    // replaces an address that used to be a whole endpoint — otherwise the
-    // root and the path would be added together and the request would go to
-    // `…/search/search`.
-    setBaseUrl(spec.baseUrl?.trim() ?? "");
+    const templateBase = spec.baseUrl?.trim() ?? "";
+    // A template that carries its own address replaces the old one — including
+    // a legacy row whose stored address was the whole endpoint, which would
+    // otherwise become `…/search/search`. A template without one (SearXNG)
+    // must keep the operator's address instead of clearing it.
+    if (templateBase || !baseUrl.trim()) setBaseUrl(templateBase);
   }
 
   async function save(): Promise<void> {
@@ -171,6 +188,13 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
         setError(t("admin.searchProviders.specRequired"));
         return;
       }
+      let parsedSpec: unknown;
+      try {
+        parsedSpec = JSON.parse(specText);
+      } catch {
+        setError(t("admin.searchProviders.specInvalidJson"));
+        return;
+      }
       const payload: Record<string, unknown> = {
         name: name.trim(),
         // The spec names the vendor, so the `kind` follows it.
@@ -178,7 +202,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
         baseUrl: baseUrl.trim(),
         enabled,
         creditsPerCall: parsedCredits,
-        spec: JSON.parse(specText),
+        spec: parsedSpec,
       };
       if (parsedPriority !== undefined) payload.priority = parsedPriority;
       // A blank client name resets it to the slug derived from the service
