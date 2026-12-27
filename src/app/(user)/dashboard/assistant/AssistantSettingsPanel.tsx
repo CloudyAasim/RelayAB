@@ -42,6 +42,7 @@ import {
   type GatewayMediaModelOption,
   type MediaProviderDraft,
 } from "./AssistantMediaSettings";
+import { normalizeMediaTemplateId } from "@/lib/assistant/media-config";
 import { CredentialNotice } from "./AssistantCredentialNotice";
 import type { AssistantMediaProviderPublic } from "@/lib/assistant/media-config";
 import {
@@ -159,7 +160,7 @@ function mediaDraftsFromPublic(
         name: provider.name,
         authMode: provider.authMode ?? "key",
         autoSelectAll: provider.autoSelectAll ?? false,
-        templateId: provider.templateId,
+        templateId: normalizeMediaTemplateId(provider.templateId),
         baseUrl: provider.baseUrl,
         apiKey: "",
         hasApiKey: provider.hasApiKey,

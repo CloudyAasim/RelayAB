@@ -8,7 +8,7 @@
  * the user is paying their own vendor.
  */
 import { decryptSecret } from "../crypto/secrets";
-import { MEDIA_TEMPLATES } from "../media/seeds";
+import { resolveMediaTemplate } from "../media/seeds";
 import { buildMediaScope, executeMedia, type MediaExecuteResult } from "../media/engine";
 import type { MediaCapability, MediaProvider } from "../media/spec";
 import type { CatalogueVoice } from "../media/voices";
@@ -81,7 +81,7 @@ export function assistantMediaProviderList(
 }
 
 function syntheticProvider(provider: AssistantMediaProviderStored): MediaProvider {
-  const template = MEDIA_TEMPLATES[provider.templateId];
+  const template = resolveMediaTemplate(provider.templateId);
   const models: MediaProvider["models"] = {};
   for (const model of provider.models) {
     models[model.upstreamId] = {

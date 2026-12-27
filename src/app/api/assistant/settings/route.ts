@@ -33,6 +33,7 @@ import { MAX_SEARCH_RESULTS } from "@/lib/assistant/web-search";
 import {
   AssistantMediaProviderInputSchema,
   mediaProvidersProblem,
+  normalizeMediaTemplateId,
 } from "@/lib/assistant/media-config";
 
 export const dynamic = "force-dynamic";
@@ -357,6 +358,7 @@ export async function PUT(req: Request): Promise<Response> {
         ...provider,
         authMode,
         autoSelectAll: authMode !== "key" && provider.autoSelectAll !== false,
+        templateId: normalizeMediaTemplateId(provider.templateId),
       };
     });
     const problem = mediaProvidersProblem(normalizedProviders!);

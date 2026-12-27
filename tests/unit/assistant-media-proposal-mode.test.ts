@@ -27,9 +27,17 @@ describe("media provider proposals can carry the mode", () => {
       name: "assistant-made",
       models: { "img-1": { upstreamId: "img-1" } },
       mode: "preset",
-      presetId: "openai-images",
+      presetId: "openai-image",
     });
     expect(gate.ok).toBe(true);
+    // Retired ids stay accepted and resolve to the merged template.
+    const legacy = checkProposal("media_provider.create", {
+      name: "assistant-made-legacy",
+      models: { "img-1": { upstreamId: "img-1" } },
+      mode: "preset",
+      presetId: "openai-images-edit",
+    });
+    expect(legacy.ok).toBe(true);
   });
 
   it("accepts custom mode on create", () => {
@@ -61,7 +69,7 @@ describe("media provider proposals can carry the mode", () => {
     expect(TOOLS).toContain('enum: ["preset", "custom", "passthrough"]');
     // And the executors copy them into the payload rather than dropping them.
     expect(TOOLS).toContain("patch.mode = args.mode");
-    expect(TOOLS).toContain("patch.presetId = args.presetId.trim()");
+    expect(TOOLS).toContain("patch.presetId = normalizeMediaTemplateId(args.presetId)");
     expect(TOOLS).toContain("patch.passthroughPaths = args.passthroughPaths");
     expect(TOOLS).toContain("spec.mode = args.mode");
   });

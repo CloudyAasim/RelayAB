@@ -179,7 +179,7 @@ Endpoints: `/v1/images/{generations,edits}`, `/v1/videos/generations`,
 **Adding a media vendor is normally just a table edit in the admin panel** —
 models (client model name, upstream model name, credits per call, enabled) are
 edited row by row, and their capability is derived from the active protocol.
-There are three modes: `preset` picks a built-in vendor template, `custom` is
+There are three modes: `preset` picks a built-in basic protocol template, `custom` is
 where the declarative spec JSON lives (auth, path, request/response mapping,
 error rules, async polling), and `passthrough` forwards vendor paths verbatim
 under `/v1/raw`. The full protocol is in

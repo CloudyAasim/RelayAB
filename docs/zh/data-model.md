@@ -310,8 +310,8 @@ function checkKeyStatus({ key, user, requestedModel }): KeyValidationResult {
 | `encryptedApiKey` | `encrypted_api_key` | TEXT NOT NULL | AES-256-GCM 加密的上游 Key |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | 路由优先级（数字小优先） |
-| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | 接入模式：`preset`（选内置厂商模板，specs 由模板派生）、`custom`（自己写 spec）或 `passthrough`（原样透传，走 `/v1/raw`）。旧值 `spec`/`advanced`/`simple` 由迁移 v11 折叠为 `custom`，`restricted` 折叠为 `passthrough` |
-| `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | 仅 `preset` 使用：内置模板 id（如 `openai-images`）；保存时从模板派生 `specs` |
+| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | 接入模式：`preset`（选内置基础协议模板，specs 由模板派生）、`custom`（自己写 spec）或 `passthrough`（原样透传，走 `/v1/raw`）。旧值 `spec`/`advanced`/`simple` 由迁移 v11 折叠为 `custom`，`restricted` 折叠为 `passthrough` |
+| `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | 仅 `preset` 使用：内置模板 id（如 `openai-image`）；保存时从模板派生 `specs` |
 | `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | 仅 `passthrough` 使用：允许的路径前缀，JSON 数组文本。留空 = 不限制；其他模式忽略 |
 | `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | 客户端模型名 → `MediaModelConfig`（含 `upstreamId` / `pricePerItem` / `enabled`），JSON 对象文本。后台按行编辑，不直接写 JSON |
 | `specs` | `specs` | TEXT NOT NULL DEFAULT `'[]'` | `MediaSpec[]`，JSON 数组文本 —— 协议格式见 [模型适配协议/README.md](../模型适配协议/README.md) |

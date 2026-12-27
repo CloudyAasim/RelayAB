@@ -34,7 +34,7 @@ describe("a spec that has not moved", () => {
     // learn to ignore the output.
     expect(specDrift(stored(MINIMAX_STT_SPEC))).toEqual({
       kind: "in-sync",
-      templateId: "minimax-speech",
+      templateId: "minimax",
     });
     expect(specDrift(stored(MINIMAX_TTS_SPEC)).kind).toBe("in-sync");
   });
@@ -63,7 +63,7 @@ describe("a spec left behind by a change to its template", () => {
     const drift = specDrift(behind);
     expect(drift.kind).toBe("differs");
     if (drift.kind !== "differs") return;
-    expect(drift.templateId).toBe("minimax-speech");
+    expect(drift.templateId).toBe("minimax");
   });
 
   it("names the path, because a verdict alone is not actionable", () => {
@@ -82,7 +82,7 @@ describe("a spec left behind by a change to its template", () => {
     const lines = driftReport([{ name: "MiniMax Speech (TTS + ASR)", specs: [behind] }]);
     expect(lines.length).toBeGreaterThan(0);
     expect(lines[0]).toContain("MiniMax Speech (TTS + ASR)");
-    expect(lines[0]).toContain("minimax-speech");
+    expect(lines[0]).toContain("minimax");
   });
 });
 

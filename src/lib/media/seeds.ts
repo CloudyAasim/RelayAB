@@ -704,34 +704,35 @@ export const ASYNC_VIDEO_SPEC: MediaSpec = {
   metadata: { modes: ["text-to-video"], async: true },
 };
 
-/** Importable starting points an operator can load and then adjust. */
-export const MEDIA_TEMPLATES: Record<
-  string,
-  { name: string; baseUrl: string; models: Record<string, unknown>; specs: MediaSpec[] }
-> = {
-  // The generic OpenAI-compatible protocols come first: they cover most
-  // vendors and are the templates people reach for most often.
-  "openai-images": {
-    name: "OpenAI Images（通用图片）",
+export interface MediaTemplateDefinition {
+  name: string;
+  baseUrl: string;
+  models: Record<string, unknown>;
+  specs: MediaSpec[];
+}
+
+/**
+ * Importable starting points an operator can load and then adjust.
+ *
+ * Kept deliberately small: one template per basic wire protocol instead of one
+ * per endpoint or vendor capability. The old per-endpoint templates
+ * (`openai-images-edit`, MiniMax video/speech splits) are aliases below, so a
+ * saved row or assistant media provider that names one still resolves.
+ */
+export const MEDIA_TEMPLATES: Record<string, MediaTemplateDefinition> = {
+  // Generic OpenAI-compatible protocols first: they cover most vendors.
+  "openai-image": {
+    name: "OpenAI 图片（生成 + 编辑）",
     baseUrl: "https://api.openai.com/v1",
     models: {
       "gpt-image-1": { upstreamId: "gpt-image-1", pricePerItem: 0, enabled: true },
       "dall-e-3": { upstreamId: "dall-e-3", pricePerItem: 0, enabled: true },
       "dall-e-2": { upstreamId: "dall-e-2", pricePerItem: 0, enabled: true },
     },
-    specs: [OPENAI_IMAGE_SPEC],
-  },
-  "openai-images-edit": {
-    name: "OpenAI Images 编辑（通用）",
-    baseUrl: "https://api.openai.com/v1",
-    models: {
-      "gpt-image-1": { upstreamId: "gpt-image-1", pricePerItem: 0, enabled: true },
-      "dall-e-2": { upstreamId: "dall-e-2", pricePerItem: 0, enabled: true },
-    },
-    specs: [OPENAI_IMAGE_EDIT_SPEC],
+    specs: [OPENAI_IMAGE_SPEC, OPENAI_IMAGE_EDIT_SPEC],
   },
   "openai-audio": {
-    name: "OpenAI Audio（通用语音）",
+    name: "OpenAI 语音（合成 + 识别 + 翻译）",
     baseUrl: "https://api.openai.com/v1",
     models: {
       "gpt-4o-mini-tts": { upstreamId: "gpt-4o-mini-tts", pricePerItem: 0, enabled: true },
@@ -742,7 +743,7 @@ export const MEDIA_TEMPLATES: Record<
     specs: [OPENAI_TTS_SPEC, OPENAI_STT_SPEC, OPENAI_TRANSLATE_SPEC],
   },
   "openai-video": {
-    name: "OpenAI Videos（通用视频）",
+    name: "OpenAI 视频（同步）",
     baseUrl: "https://api.openai.com/v1",
     models: { "video-01": { upstreamId: "video-01", pricePerItem: 0, enabled: true } },
     specs: [OPENAI_VIDEO_SPEC],
@@ -753,34 +754,51 @@ export const MEDIA_TEMPLATES: Record<
     models: { "video-01": { upstreamId: "video-01", pricePerItem: 0, enabled: true } },
     specs: [ASYNC_VIDEO_SPEC],
   },
-  "minimax-image": {
-    name: "MiniMax Image",
+  minimax: {
+    name: "MiniMax（图片 / 视频 / 语音）",
     baseUrl: "https://api.minimaxi.com",
     models: {
       "image-01": { upstreamId: "image-01", pricePerItem: 0, enabled: true },
       "image-01-live": { upstreamId: "image-01-live", pricePerItem: 0, enabled: true },
-    },
-    specs: [MINIMAX_IMAGE_SPEC],
-  },
-  "minimax-video": {
-    name: "MiniMax Video (V1 + V2)",
-    baseUrl: "https://api.minimaxi.com",
-    models: {
       "minimax-hailuo-02": { upstreamId: "MiniMax-Hailuo-02", pricePerItem: 0, enabled: true },
       "minimax-t2v-01": { upstreamId: "T2V-01", pricePerItem: 0, enabled: true },
       "minimax-h3": { upstreamId: "MiniMax-H3", pricePerItem: 0, enabled: true },
-    },
-    // Two specs, one capability: `models` is what routes each model to the API
-    // version it actually speaks.
-    specs: [MINIMAX_VIDEO_V1_SPEC, MINIMAX_VIDEO_V2_SPEC],
-  },
-  "minimax-speech": {
-    name: "MiniMax Speech (TTS + ASR)",
-    baseUrl: "https://api.minimaxi.com",
-    models: {
       "speech-2.8-hd": { upstreamId: "speech-2.8-hd", pricePerItem: 0, enabled: true },
       "asr-1.0": { upstreamId: "asr-1.0", pricePerItem: 0, enabled: true },
     },
-    specs: [MINIMAX_TTS_SPEC, MINIMAX_STT_SPEC],
+    specs: [
+      MINIMAX_IMAGE_SPEC,
+      MINIMAX_VIDEO_V1_SPEC,
+      MINIMAX_VIDEO_V2_SPEC,
+      MINIMAX_TTS_SPEC,
+      MINIMAX_STT_SPEC,
+    ],
   },
 };
+
+/**
+ * Retired template ids → their consolidated replacement.
+ *
+ * The ids lived in `media_providers.preset_id` and assistant media settings;
+ * removing them outright would make an existing row unopenable or drop its
+ * template. Reading and writing both normalize through this table.
+ */
+export const LEGACY_MEDIA_TEMPLATE_IDS: Readonly<Record<string, string>> = {
+  "openai-images": "openai-image",
+  "openai-images-edit": "openai-image",
+  "minimax-image": "minimax",
+  "minimax-video": "minimax",
+  "minimax-speech": "minimax",
+};
+
+export function normalizeMediaTemplateId(templateId: string): string {
+  const trimmed = templateId.trim();
+  return LEGACY_MEDIA_TEMPLATE_IDS[trimmed] ?? trimmed;
+}
+
+/** Resolve a template by current or retired id. */
+export function resolveMediaTemplate(
+  templateId: string,
+): MediaTemplateDefinition | undefined {
+  return MEDIA_TEMPLATES[normalizeMediaTemplateId(templateId)];
+}

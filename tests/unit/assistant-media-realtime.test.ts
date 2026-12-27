@@ -102,19 +102,19 @@ describe("assistant media provider config", () => {
     currentStore = null;
   });
 
-  it("puts the generic OpenAI-compatible templates first", () => {
-    const ids = Object.keys(MEDIA_TEMPLATES);
-    expect(ids.slice(0, 5)).toEqual([
-      "openai-images",
-      "openai-images-edit",
+  it("exposes only the consolidated basic templates, generic ones first", () => {
+    expect(Object.keys(MEDIA_TEMPLATES)).toEqual([
+      "openai-image",
       "openai-audio",
       "openai-video",
       "async-video",
+      "minimax",
     ]);
-    expect(templateModels("openai-images")).toContainEqual({
-      upstreamId: "gpt-image-1",
-      capability: "image.generate",
-    });
+    const image = templateModels("openai-image");
+    expect(image).toContainEqual({ upstreamId: "gpt-image-1", capability: "image.generate" });
+    expect(image).toContainEqual({ upstreamId: "gpt-image-1", capability: "image.edit" });
+    expect(image).toContainEqual({ upstreamId: "dall-e-2", capability: "image.edit" });
+    expect(image).not.toContainEqual({ upstreamId: "dall-e-3", capability: "image.edit" });
     expect(templateModels("openai-audio")).toContainEqual({
       upstreamId: "tts-1",
       capability: "audio.tts",
@@ -122,14 +122,27 @@ describe("assistant media provider config", () => {
     expect(MEDIA_TEMPLATES["openai-audio"].baseUrl).toBe("https://api.openai.com/v1");
   });
 
-  it("derives template models with capabilities", () => {
-    const image = templateModels("minimax-image");
+  it("derives template models with capabilities, including one combined MiniMax template", () => {
+    const image = templateModels("minimax");
     expect(image).toContainEqual({ upstreamId: "image-01-live", capability: "image.generate" });
-    const speech = templateModels("minimax-speech");
-    expect(speech).toContainEqual({ upstreamId: "speech-2.8-hd", capability: "audio.tts" });
-    expect(speech).toContainEqual({ upstreamId: "asr-1.0", capability: "audio.stt" });
-    const video = templateModels("minimax-video");
-    expect(video).toContainEqual({ upstreamId: "MiniMax-H3", capability: "video.generate" });
+    expect(image).toContainEqual({ upstreamId: "speech-2.8-hd", capability: "audio.tts" });
+    expect(image).toContainEqual({ upstreamId: "asr-1.0", capability: "audio.stt" });
+    expect(image).toContainEqual({ upstreamId: "MiniMax-H3", capability: "video.generate" });
+    // A scoped video model must not inherit the Template's unscoped image spec.
+    expect(image).not.toContainEqual({ upstreamId: "MiniMax-H3", capability: "image.generate" });
+    expect(templateSpecFor("minimax", "video.generate", "MiniMax-H3")?.transport.path).toBe(
+      "/v2/video_generation",
+    );
+  });
+
+  it("keeps retired template ids resolving to their consolidated replacements", () => {
+    expect(templateSpecFor("openai-images-edit", "image.edit", "gpt-image-1")?.transport.path).toBe(
+      "/images/edits",
+    );
+    expect(templateModels("minimax-speech")).toContainEqual({
+      upstreamId: "speech-2.8-hd",
+      capability: "audio.tts",
+    });
     expect(templateSpecFor("minimax-video", "video.generate", "MiniMax-H3")?.transport.path).toBe(
       "/v2/video_generation",
     );
@@ -190,6 +203,9 @@ describe("assistant media provider config", () => {
     expect(body.ok).toBe(true);
     expect(body.data.settings.mediaProviders).toHaveLength(2);
     expect(body.data.settings.mediaProviders[0].hasApiKey).toBe(true);
+    expect(
+      (body.data.settings.mediaProviders[0] as unknown as { templateId?: string }).templateId,
+    ).toBe("minimax");
     expect(JSON.stringify(body.data.settings)).not.toContain("vendor-key");
 
     // Saving again without keys keeps the encrypted secret.

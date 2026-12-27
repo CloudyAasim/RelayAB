@@ -55,7 +55,7 @@ describe("spec-check on the built-in templates", () => {
   });
 
   it("accepts a bare spec array too", async () => {
-    const result = await checkSpecDocument(MEDIA_TEMPLATES["minimax-video"].specs);
+    const result = await checkSpecDocument(MEDIA_TEMPLATES["minimax"].specs);
     expect(result.ok).toBe(true);
   });
 
@@ -181,7 +181,7 @@ describe("spec-check catches the bugs that reached production", () => {
   it("flags a model no spec claims", async () => {
     const result = await checkSpecDocument({
       models: { ...models, "orphan-model": { upstreamId: "x", pricePerItem: 1, enabled: true } },
-      specs: MEDIA_TEMPLATES["minimax-video"].specs,
+      specs: MEDIA_TEMPLATES["minimax"].specs,
     });
     expect(result.lines.join("\n")).toContain("orphan-model");
   });

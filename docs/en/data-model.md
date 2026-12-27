@@ -335,8 +335,8 @@ instead carries an array of declarative specs.
 | `encryptedApiKey` | `encrypted_api_key` | TEXT NOT NULL | Upstream key encrypted with AES-256-GCM |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | Routing priority (lower number wins) |
-| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | How the provider is spoken to: `preset` (pick a built-in vendor template; specs come from it), `custom` (write the spec yourself) or `passthrough` (the vendor's own paths under `/v1/raw`). Legacy `spec`/`advanced`/`simple` are folded to `custom` and `restricted` to `passthrough` by migration v11 |
-| `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | `preset` only: the built-in template id (e.g. `openai-images`); saving derives `specs` from it |
+| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | How the provider is spoken to: `preset` (pick a built-in basic protocol template; specs come from it), `custom` (write the spec yourself) or `passthrough` (the vendor's own paths under `/v1/raw`). Legacy `spec`/`advanced`/`simple` are folded to `custom` and `restricted` to `passthrough` by migration v11 |
+| `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | `preset` only: the built-in template id (e.g. `openai-image`); saving derives `specs` from it |
 | `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | `passthrough` only: the allowed path prefixes as a JSON array. Empty = any path. Ignored by the other modes |
 | `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | Client model name → `MediaModelConfig` (which carries `upstreamId` / `pricePerItem` / `enabled`), as a JSON object. Edited as rows in the admin panel, never as raw JSON |
 | `specs` | `specs` | TEXT NOT NULL DEFAULT `'[]'` | `MediaSpec[]` as a JSON array — see [模型适配协议/README.md](../模型适配协议/README.md) |

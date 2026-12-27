@@ -1,10 +1,10 @@
 # 模型适配协议（媒体能力 · specVersion 1）
 
 > 新增或调整 **图片 / 视频 / 语音 / 音乐** 服务商时，只改后台配置，**不改代码、不重新部署**。
-> 模型在后台表格里逐行编辑；协议有 `preset`（内置厂商模板）、`custom`（自己写 spec JSON）、
+> 模型在后台表格里逐行编辑；协议有 `preset`（内置基础协议模板）、`custom`（自己写 spec JSON）、
 > `passthrough`（`/v1/raw` 原样透传）三档。
 >
-> 后台路径：`/admin/media-providers`　协议全文：本文　示例模板：后台的「厂商模板」下拉框
+> 后台路径：`/admin/media-providers`　协议全文：本文　示例模板：后台的「基础协议模板」下拉框
 
 **本协议只有一个版本（`specVersion: 1`）——这是第一个也是唯一的版本。** 没有分支版本、没有厂商专用字段。
 §2 列出每个机制，以及它各自防止哪一类故障；这些都是真实厂商文档写出来的 spec 实测撞出来的。
@@ -1929,11 +1929,11 @@ JSON），所以代理的空闲超时不会掐断慢调用；真正的期限由 
 src/lib/media/spec.ts                    协议类型 + parseMediaSpec + validateMediaSpecs
 src/lib/media/engine.ts                  引擎：作用域、原语、上游调用、编码归一、错误、异步
 src/lib/media/handler.ts                 鉴权 → 解析 → 额度 → 执行 → 计费
-src/lib/media/seeds.ts                   内置模板（OpenAI 通用图片/图片编辑/语音/视频、通用异步视频、MiniMax 图/视频V1+V2/语音）
+src/lib/media/seeds.ts                   内置模板（OpenAI 图片/语音/视频、通用异步视频、MiniMax 综合）
 src/lib/db/media-providers.ts            媒体服务商仓储 + 按模型选 spec
 src/app/api/v1/{images,videos,audio}/…   六个对外端点
 src/app/api/admin/media-providers/…      管理端点
-src/app/(admin)/admin/media-providers/   后台页面（spec 编辑器 + 模板按钮）
+src/app/(admin)/admin/media-providers/   后台页面（协议编辑框 + 模板选择）
 
 scripts/spec-check.ts                    判官：静态检查 + 用合成上游跑引擎探针
                                         （pnpm spec-check <file.json>，不联网、不需密钥）

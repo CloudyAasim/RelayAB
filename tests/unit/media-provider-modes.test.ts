@@ -83,12 +83,33 @@ describe("media provider modes", () => {
   it("derives specs and presetId from a built-in template", async () => {
     const provider = await createMediaProvider({
       ...base("preset"),
-      presetId: "openai-images",
+      presetId: "openai-image",
     });
     expect(provider.mode).toBe("preset");
-    expect(provider.presetId).toBe("openai-images");
-    expect(provider.specs).toEqual(MEDIA_TEMPLATES["openai-images"].specs);
+    expect(provider.presetId).toBe("openai-image");
+    expect(provider.specs).toEqual(MEDIA_TEMPLATES["openai-image"].specs);
     expect(provider.passthroughPaths).toEqual([]);
+  });
+
+  it("folds retired template ids onto the consolidated templates", async () => {
+    const image = await createMediaProvider({
+      ...base("preset"),
+      presetId: "openai-images-edit",
+    });
+    expect(image.presetId).toBe("openai-image");
+    expect(image.specs).toEqual(MEDIA_TEMPLATES["openai-image"].specs);
+
+    const mini = await createMediaProvider({
+      ...base("preset"),
+      presetId: "minimax-speech",
+    });
+    expect(mini.presetId).toBe("minimax");
+    expect(mini.specs).toEqual(MEDIA_TEMPLATES["minimax"].specs);
+
+    // A row written before the consolidation also reads back normalized.
+    const { run } = await import("@/lib/db/sqlite");
+    run("UPDATE media_providers SET preset_id = 'minimax-video' WHERE id = ?", [mini.id]);
+    expect((await getMediaProviderById(mini.id))?.presetId).toBe("minimax");
   });
 
   it("refuses a preset without a known template", async () => {
@@ -155,10 +176,10 @@ describe("media provider modes", () => {
     const created = await createMediaProvider(base("custom"));
     const updated = await updateMediaProvider(created.id, {
       mode: "preset",
-      presetId: "openai-images",
+      presetId: "openai-image",
     });
     expect(updated?.mode).toBe("preset");
-    expect(updated?.presetId).toBe("openai-images");
-    expect(updated?.specs).toEqual(MEDIA_TEMPLATES["openai-images"].specs);
+    expect(updated?.presetId).toBe("openai-image");
+    expect(updated?.specs).toEqual(MEDIA_TEMPLATES["openai-image"].specs);
   });
 });

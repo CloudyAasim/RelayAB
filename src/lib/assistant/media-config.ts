@@ -13,7 +13,13 @@
  */
 import { z } from "zod";
 import { MEDIA_CAPABILITIES, type MediaCapability, type MediaSpec } from "../media/spec";
-import { MEDIA_TEMPLATES } from "../media/seeds";
+import {
+  MEDIA_TEMPLATES,
+  normalizeMediaTemplateId,
+  resolveMediaTemplate,
+} from "../media/seeds";
+
+export { normalizeMediaTemplateId };
 
 export const ASSISTANT_MEDIA_AUTH_MODES = ["account", "gateway", "key"] as const;
 export type AssistantMediaAuthMode = (typeof ASSISTANT_MEDIA_AUTH_MODES)[number];
@@ -93,7 +99,7 @@ export interface AssistantMediaTemplateOption {
 }
 
 export function templateSpecs(templateId: string): MediaSpec[] | null {
-  const template = MEDIA_TEMPLATES[templateId];
+  const template = resolveMediaTemplate(templateId);
   return template ? template.specs : null;
 }
 
@@ -105,17 +111,27 @@ export function templateCapabilities(templateId: string): MediaCapability[] {
 export function templateModels(
   templateId: string,
 ): Array<{ upstreamId: string; capability: MediaCapability }> {
-  const template = MEDIA_TEMPLATES[templateId];
+  const template = resolveMediaTemplate(templateId);
   if (!template) return [];
   const out: Array<{ upstreamId: string; capability: MediaCapability }> = [];
   for (const [clientId, raw] of Object.entries(template.models ?? {})) {
     const declared = (raw as { upstreamId?: unknown } | null)?.upstreamId;
     const upstreamId =
       typeof declared === "string" && declared.trim() ? declared.trim() : clientId;
-    const scoped = template.specs.find((spec) => spec.models?.includes(clientId));
-    const unscoped = template.specs.find((spec) => !spec.models || spec.models.length === 0);
-    const spec = scoped ?? unscoped ?? template.specs[0];
-    if (spec) out.push({ upstreamId, capability: spec.capability });
+    // A model can speak more than one capability of one protocol (an image
+    // model that both generates and edits). Scoped specs take precedence; a
+    // model no spec scopes falls back to the template's unscoped specs, which
+    // is how a vendor-level template's image models get image.generate while
+    // its scoped video/speech models keep their own capability.
+    const scoped = template.specs.filter((spec) => spec.models?.includes(clientId));
+    const chosen =
+      scoped.length > 0
+        ? scoped
+        : template.specs.filter((spec) => !spec.models || spec.models.length === 0);
+    const specs = chosen.length > 0 ? chosen : template.specs.slice(0, 1);
+    for (const capability of [...new Set(specs.map((spec) => spec.capability))]) {
+      out.push({ upstreamId, capability });
+    }
   }
   return out;
 }
@@ -146,7 +162,7 @@ export function templateSpecFor(
     (spec) => spec.capability === capability,
   );
   if (specs.length === 0) return null;
-  const template = MEDIA_TEMPLATES[templateId];
+  const template = resolveMediaTemplate(templateId);
   let clientId = upstreamId;
   if (template) {
     const match = Object.entries(template.models ?? {}).find(
@@ -194,7 +210,7 @@ export function mediaProvidersProblem(
       if (!isHttpUrl(provider.baseUrl)) {
         return `媒体服务商「${provider.name}」的 Base URL 必须是 http(s) 地址。`;
       }
-      if (!MEDIA_TEMPLATES[provider.templateId]) {
+      if (!resolveMediaTemplate(provider.templateId)) {
         return `媒体服务商「${provider.name}」使用了未知的协议模板：${provider.templateId}`;
       }
       capabilities = new Set(templateCapabilities(provider.templateId));

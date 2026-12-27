@@ -19,6 +19,7 @@ import {
   type MediaProviderMode,
   type MediaSpec,
 } from "@/lib/media/spec";
+import { normalizeMediaTemplateId } from "@/lib/media/seeds";
 import {
   MediaModelsEditor,
   modelRowsProblem,
@@ -72,8 +73,12 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
   const router = useRouter();
   const editing = Boolean(provider);
 
-  const initialTemplateId =
-    provider?.presetId || templates[0]?.id || "";
+  const requestedTemplateId = normalizeMediaTemplateId(
+    provider?.presetId || templates[0]?.id || "",
+  );
+  const initialTemplateId = templates.some((tpl) => tpl.id === requestedTemplateId)
+    ? requestedTemplateId
+    : templates[0]?.id || "";
   const initialMode = normalizeMediaProviderMode(
     provider?.mode ?? (editing ? "custom" : "preset"),
   );
@@ -359,40 +364,58 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
       )}
 
       {mode === "custom" && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-medium text-foreground">
-              {t("admin.mediaProviders.specs")}
-            </span>
-            {templates.map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => loadTemplate(tpl.id)}
-                className="text-xs font-normal text-primary hover:underline"
-              >
-                {tpl.name}
-              </button>
-            ))}
+        <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1">
+              <p className="text-sm font-medium text-foreground">
+                {t("admin.mediaProviders.specs")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t("admin.mediaProviders.specsHint")}
+              </p>
+            </div>
             <Button
               type="button"
               size="sm"
               variant="outline"
               onClick={importModelsFromSpecs}
-              className="ml-auto"
             >
               {t("admin.mediaProviders.modelsImport")}
             </Button>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="media-provider-specs-template"
+              className="shrink-0 text-xs text-muted-foreground"
+            >
+              {t("admin.mediaProviders.specsTemplate")}
+            </label>
+            <Select
+              id="media-provider-specs-template"
+              value=""
+              onChange={(e) => {
+                if (e.target.value) loadTemplate(e.target.value);
+              }}
+              className="h-8 w-auto max-w-full min-w-[12rem] py-1 text-xs"
+            >
+              <option value="">{t("admin.mediaProviders.specsTemplatePlaceholder")}</option>
+              {templates.map((tpl) => (
+                <option key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+
           <Textarea
             value={specsText}
             onChange={(e) => setSpecsText(e.target.value)}
             rows={12}
             spellCheck={false}
             aria-label={t("admin.mediaProviders.specs")}
-            className="font-mono text-xs leading-relaxed"
+            className="bg-background font-mono text-xs leading-relaxed"
           />
-          <p className="text-xs text-muted-foreground">{t("admin.mediaProviders.specsHint")}</p>
         </div>
       )}
 

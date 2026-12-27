@@ -57,7 +57,7 @@ import {
   type MediaSpec,
   type PublicMediaProvider,
 } from "../media/spec";
-import { MEDIA_TEMPLATES } from "../media/seeds";
+import { MEDIA_TEMPLATES, normalizeMediaTemplateId } from "../media/seeds";
 import { compareText } from "../utils";
 
 export interface CreateMediaProviderInput {
@@ -127,7 +127,7 @@ export function normalizeProviderMode(
   }
 
   if (resolved === "preset") {
-    const id = (presetId ?? "").trim();
+    const id = normalizeMediaTemplateId(presetId ?? "");
     if (!id || !MEDIA_TEMPLATES[id]) {
       throw new MediaProviderValidationError([
         `presetId must be one of: ${Object.keys(MEDIA_TEMPLATES).join(", ")}`,

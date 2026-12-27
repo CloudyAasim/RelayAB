@@ -43,6 +43,7 @@ import {
   type UsageLog,
 } from "./types";
 import { normalizeMediaProviderMode, type MediaProvider } from "../media/spec";
+import { normalizeMediaTemplateId } from "../media/seeds";
 import { localPlanTypeOf, normalizeHost, type Plan, type PlanPoolEntry, type PlanUpstream } from "../plans/types";
 import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import {
@@ -1672,7 +1673,7 @@ export function rowToMediaProvider(row: Record<string, unknown>): MediaProvider 
     enabled: fromDbBool(row.enabled),
     priority: Number(row.priority ?? 0),
     mode: normalizeMediaProviderMode(row.mode),
-    presetId: typeof row.preset_id === "string" ? row.preset_id : "",
+    presetId: normalizeMediaTemplateId(typeof row.preset_id === "string" ? row.preset_id : ""),
     passthroughPaths: Array.isArray(parseJson(String(row.passthrough_paths ?? "[]"), []))
       ? (parseJson(String(row.passthrough_paths ?? "[]"), []) as string[])
       : [],

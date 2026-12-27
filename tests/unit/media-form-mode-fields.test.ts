@@ -27,6 +27,22 @@ describe("media provider form fields follow the mode", () => {
     expect(block).toContain("admin.mediaProviders.specs");
   });
 
+  it("puts the template picker, model import, JSON editor and title in one framed box", () => {
+    const block = SOURCE.slice(
+      SOURCE.indexOf('{mode === "custom" && ('),
+      SOURCE.indexOf('{mode === "passthrough" && ('),
+    );
+    expect(block).toContain('className="space-y-3 rounded-md border border-border bg-muted/20 p-3"');
+    expect(block).toContain("admin.mediaProviders.specs");
+    expect(block).toContain("admin.mediaProviders.specsTemplate");
+    expect(block).toContain("admin.mediaProviders.modelsImport");
+    expect(block).toContain("<Select");
+    expect(block).toContain("<Textarea");
+    expect(block).toContain("templates.map((tpl) => (");
+    // The old loose row of template links is gone.
+    expect(block).not.toContain("text-primary hover:underline");
+  });
+
   it("renders the template picker only in preset mode", () => {
     expect(SOURCE).toContain('{mode === "preset" && (');
     const block = SOURCE.slice(SOURCE.indexOf('{mode === "preset" && ('));

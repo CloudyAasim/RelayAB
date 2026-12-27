@@ -157,7 +157,7 @@ Anthropic 面同样由协议模式决定：厂商自己说 Anthropic 时原样�
 `/v1/audio/{speech,transcriptions,music}`、`/v1/audio/voices`。
 
 **加一个媒体服务商默认只改后台里的表格** —— 模型（客户端模型名、上游模型名、单次积分、
-启停）按行编辑，能力由当前协议自动识别；接入模式分三档：`preset` 选内置厂商模板即可，
+启停）按行编辑，能力由当前协议自动识别；接入模式分三档：`preset` 选内置基础协议模板即可，
 `custom` 才需要写声明式 spec JSON（鉴权、路径、请求/响应映射、错误规则、异步轮询），
 `passthrough` 走 `/v1/raw` 原样透传。协议全文见
 [docs/模型适配协议/README.md](docs/模型适配协议/README.md)，配套离线校验器
