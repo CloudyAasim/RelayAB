@@ -90,23 +90,6 @@ const USER_SECTION_IDS = [
 export type UserDocId = (typeof USER_SECTION_IDS)[number];
 
 /**
- * Old chapter slugs that now live inside a merged chapter.
- *
- * Deep links and bookmarks to `/docs/openai`, `/docs/anthropic`,
- * `/docs/endpoints` and the rest keep landing on the page that absorbed them
- * instead of bouncing to the index. They are not in the outline and not in the
- * generated index — only a resolver for incoming URLs.
- */
-const LEGACY_USER_DOC_IDS: Readonly<Record<string, UserDocId>> = {
-  endpoints: "start",
-  sdks: "start",
-  openai: "protocols",
-  anthropic: "protocols",
-  gemini: "protocols",
-  responses: "protocols",
-};
-
-/**
  * The chapters `DocsContent` renders.
  *
  * Excludes the two that are not a `section === "…"` branch of that component:
@@ -176,37 +159,17 @@ export function isUserDocId(value: string): value is UserDocId {
   return (USER_SECTION_IDS as readonly string[]).includes(value);
 }
 
-/**
- * The chapter a URL slug means: a current id, or the merged chapter that
- * absorbed an old one. `null` for anything else.
- */
+/** The chapter a URL slug means, or `null` for an unknown slug. */
 export function resolveUserDocId(value: string): UserDocId | null {
-  if (isUserDocId(value)) return value;
-  return LEGACY_USER_DOC_IDS[value] ?? null;
+  return isUserDocId(value) ? value : null;
 }
-
-/**
- * Old admin chapter slugs that now live inside a merged chapter, so bookmarks
- * and links from the assistant keep landing on the page that absorbed them.
- */
-const LEGACY_ADMIN_DOC_IDS: Readonly<Record<string, AdminDocId>> = {
-  settings: "overview",
-  ops: "overview",
-  faces: "providers",
-  routes: "providers",
-  mapping: "providers",
-  trouble: "providers",
-  quota: "usage",
-  "spec-check": "media",
-};
 
 export function isAdminDocId(value: string): value is AdminDocId {
   return (ADMIN_SECTION_IDS as readonly string[]).includes(value);
 }
 
 export function resolveAdminDocId(value: string): AdminDocId | null {
-  if (isAdminDocId(value)) return value;
-  return LEGACY_ADMIN_DOC_IDS[value] ?? null;
+  return isAdminDocId(value) ? value : null;
 }
 
 /** Every user-doc chapter id, in outline order. */

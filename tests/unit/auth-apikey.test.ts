@@ -171,9 +171,8 @@ describe("resolveAuthHeader", () => {
     expect(out).toBe("Bearer sk-relay-abc");
   });
 
-  it("accepts the legacy ?api_key= query param (OpenAI-compatible clients)", () => {
-    const out = resolveAuthHeader(request("/v1/models?api_key=sk-relay-abc"));
-    expect(out).toBe("Bearer sk-relay-abc");
+  it("does not accept the retired ?api_key= query param", () => {
+    expect(resolveAuthHeader(request("/v1/models?api_key=sk-relay-abc"))).toBeNull();
   });
 
   it("falls back to a raw Authorization header so errors stay precise", () => {

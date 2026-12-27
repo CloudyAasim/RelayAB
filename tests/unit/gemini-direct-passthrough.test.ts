@@ -74,8 +74,8 @@ async function setupGeminiProvider(): Promise<void> {
   });
 }
 
-/** A row written before the table existed: the older columns decide. */
-async function setupLegacyProvider(): Promise<void> {
+/** A chat-only provider whose dialect list decides the surface. */
+async function setupChatOnlyProvider(): Promise<void> {
   await createProvider({
     name: "Test Chat",
     kind: "openai",
@@ -353,7 +353,7 @@ describe("a row that predates the route table", () => {
     // before the table existed keeps its traffic — the Gemini body is still
     // rewritten into the pivot's shape on the way out.
     const { key, userId } = await setup();
-    await setupLegacyProvider();
+    await setupChatOnlyProvider();
 
     const fetchImpl = vi.fn(
       async (_url: string | URL | Request, _init?: RequestInit) =>

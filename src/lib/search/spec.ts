@@ -77,10 +77,7 @@ export interface SearchTransport {
    * the base's own path: a base of `https://api.example.com/v1` with a path
    * of `/search` asks for `https://api.example.com/v1/search`. The **base
    * address** is one concept for every vendor: the service root, not the full
-   * endpoint. That is the difference this protocol fixes — the old column
-   * meant "the whole endpoint" for Tavily and Brave and "the service root" for
-   * SearXNG, which is how a Tavily URL ended up in a Brave row and was only
-   * discovered at request time.
+   * endpoint.
    *
    * **An empty path means the address is the whole endpoint**, so a user can
    * point the assistant at a search service that publishes one exact URL.

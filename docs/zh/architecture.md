@@ -343,7 +343,7 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 旧版的 `upstream_format` / `openai_enabled` / `anthropic_enabled` / `anthropic_mode`
 列已删除：路由只由 `protocol_mode`、`upstream_dialects` 与 `surface_routes` 决定。
 不是文本生成的端点（embeddings / rerank / moderation / 模型目录）也通过同一个路由表判断
-`providerFaces`。数据库迁移 v13 清理旧的模式值并删除上述历史列；应用不再读取或写入它们。
+`providerFaces`。应用不再读取或写入它们。
 
 ### 7.3 端点 → 上游路径
 
@@ -358,8 +358,7 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 
 - **路由表是唯一的答案。** 所有端点（包括 embeddings / rerank / moderation / 模型目录）
   都从 `protocol_mode`、`upstream_dialects` 与 `surface_routes` 推导出要访问的协议。
-- **没有旧兼容层。** 迁移 v13 把未知或已废弃的模式值归到当前三档，并删除旧的服务商列；
-  应用不再解释 `simple` / `advanced` 等旧拼写。
+- **没有旧兼容层。** 应用只接受当前的三种模式，不解释 `simple` / `advanced` 等旧拼写。
 - **流式也跟着走**：客户端要流时，网关向上游要流，把上游的帧翻译成客户端要的那一套
   （`src/lib/protocol/stream-frames.ts`），所以四个客户端面在四种上游方言下都是逐块到达。
 

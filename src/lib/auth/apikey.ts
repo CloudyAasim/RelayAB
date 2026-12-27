@@ -21,13 +21,7 @@ import { getApiKeyByPlaintext } from "../db/keys";
 import { getUserById } from "../db/users";
 import { ensureBootstrapped } from "../db/bootstrap";
 import { modelAllowedFor } from "./model-access";
-import {
-  ApiKeySchema,
-  UserSchema,
-  type ApiKey,
-  type User,
-  type KeyValidationResult,
-} from "../db/types";
+import type { ApiKey, User, KeyValidationResult } from "../db/types";
 
 // ---------------------------------------------------------------------------
 // Bearer parsing
@@ -67,11 +61,9 @@ export function parseBearer(authHeader: string | null | undefined): string | nul
  *   1. `Authorization: Bearer <key>`   — OpenAI spec; what RelayAB mints keys for
  *   2. `x-api-key: <key>`             — Anthropic convention; many gateways
  *      (including OnlyOffice's Anthropic template) send the key this way
- *   3. `?api_key=<key>` query param   — legacy OpenAI-style clients and some
- *      "OpenAI-compatible" integrations (e.g. OnlyOffice's OpenAI template)
- *   4. `x-goog-api-key: <key>`        — the Google SDKs' convention, which is
+ *   3. `x-goog-api-key: <key>`        — the Google SDKs' convention, which is
  *      what a Gemini client sends
- *   5. `?key=<key>` query param       — the Gemini REST examples' convention
+ *   4. `?key=<key>` query param       — the Gemini REST examples' convention
  *
  * Returns an `Authorization`-shaped string (`Bearer <key>`) so the result can
  * be fed straight into `authenticateBearer`, or `null` when no carrier is
@@ -89,14 +81,8 @@ export function resolveAuthHeader(req: Request): string | null {
     return `Bearer ${xApiKey.trim()}`;
   }
 
+  // The Google carriers.
   const url = new URL(req.url);
-  const queryKey = url.searchParams.get("api_key");
-  if (queryKey && queryKey.length > 0) {
-    return `Bearer ${queryKey}`;
-  }
-
-  // The Google carriers. Checked after the OpenAI ones so that a client which
-  // sends both does not silently pick the wrong one.
   const xGoogKey = req.headers.get("x-goog-api-key");
   if (xGoogKey && xGoogKey.trim().length > 0) {
     return `Bearer ${xGoogKey.trim()}`;
@@ -291,72 +277,6 @@ export async function authenticateBearer(args: {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Parse an API key record from a Redis hash.
- * Internal to this module; the M4 repository will own this.
- */
-function parseApiKeyFromHash(raw: Record<string, string>): ApiKey | null {
-  try {
-    const strVal = (v: unknown): string => String(v ?? "");
-    return ApiKeySchema.parse({
-      id: raw.id,
-      userId: raw.userId,
-      label: raw.label,
-      expiresAt: raw.expiresAt && raw.expiresAt !== "" ? raw.expiresAt : null,
-      forceDisabled: strVal(raw.forceDisabled) === "1",
-      enabled: strVal(raw.enabled) === "1",
-      allowedModels: raw.allowedModels ? raw.allowedModels.split(",").filter(Boolean) : [],
-      createdAt: raw.createdAt,
-      lastUsedAt: raw.lastUsedAt && raw.lastUsedAt !== "" ? raw.lastUsedAt : null,
-    });
-  } catch {
-    return null;
-  }
-}
-
-function parseUserFromHash(raw: Record<string, string>): User | null {
-  try {
-    // Back-compat: pre-pool records kept the allocation under
-    // `quotaTypePerKey` / `quotaLimitPerKey`.
-    const quotaType =
-      (raw.quotaType as "credits" | "tokens" | undefined) ??
-      (raw.quotaTypePerKey as "credits" | "tokens" | undefined) ??
-      "credits";
-    const quotaLimit =
-      raw.quotaLimit && raw.quotaLimit !== ""
-        ? Number(raw.quotaLimit)
-        : raw.quotaLimitPerKey && raw.quotaLimitPerKey !== ""
-          ? Number(raw.quotaLimitPerKey)
-          : 0;
-    const quotaUsed =
-      raw.quotaUsed && raw.quotaUsed !== "" ? Number(raw.quotaUsed) : 0;
-    const maxActiveKeys =
-      raw.maxActiveKeys && raw.maxActiveKeys !== ""
-        ? Number(raw.maxActiveKeys)
-        : 0;
-    const allowedModels = raw.allowedModels
-      ? raw.allowedModels.split(",").filter(Boolean)
-      : [];
-    return UserSchema.parse({
-      id: raw.id,
-      username: raw.username,
-      passwordHash: raw.passwordHash,
-      role: raw.role,
-      displayName: raw.displayName,
-      createdAt: raw.createdAt,
-      updatedAt: raw.updatedAt,
-      lastLoginAt: raw.lastLoginAt && raw.lastLoginAt !== "" ? raw.lastLoginAt : null,
-      quotaType,
-      quotaLimit,
-      quotaUsed,
-      maxActiveKeys,
-      allowedModels,
-    });
-  } catch {
-    return null;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Error → HTTP mapping

@@ -557,7 +557,7 @@ binary/stream/sse 回传、空结果检测、按 `successCount` 计费。
 在仓库里则用命令行版本（跑真引擎，CI 用）：
 
 ```bash
-# 校验一个 specs 数组文件（也兼容旧的 { "models": {…}, "specs": [ … ] } 文件）
+# 校验一个 { "models": {…}, "specs": [ … ] } 文件或一个 specs 数组
 pnpm spec-check my-specs.json
 ```
 

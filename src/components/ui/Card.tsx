@@ -1,38 +1,22 @@
 /**
- * Card — surface container with backward-compat header and shadcn-style compound.
+ * Card — surface container.
  *
- * Legacy API (still supported for existing callers):
  *   <Card>
  *     <CardHeader title="…" description="…" action={…} />
  *     …content…
  *   </Card>
- *
- * New shadcn-style compound (use for new code):
- *   <Card>
- *     <CardHeaderNew>
- *       <CardTitle>…</CardTitle>
- *       <CardDescription>…</CardDescription>
- *     </CardHeaderNew>
- *     <CardContent>…</CardContent>
- *   </Card>
  */
 import { cn, exactTitle } from "@/lib/utils";
-import {
-  forwardRef,
-  type HTMLAttributes,
-  type ReactNode,
-} from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode } from "react";
 
 /** Card root container. */
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
   /**
    * Inset the card's own content (`p-4 sm:p-6`).
    *
-   * Defaults to true because the overwhelming majority of call sites are
-   * written as `<Card><CardHeader …/>…</Card>` and expect the surface to pad
-   * itself. Pass `padded={false}` when composing with the compound parts
-   * (`CardHeaderNew` / `CardContent`), which carry their own padding the way
-   * shadcn/ui defines them — otherwise the padding doubles up.
+   * Defaults to true because most call sites expect the surface to pad itself.
+   * Pass `padded={false}` when composing with a table or other child that pads
+   * its own content.
    */
   padded?: boolean;
 }
@@ -52,10 +36,7 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
 );
 Card.displayName = "Card";
 
-/**
- * Legacy CardHeader — accepts the old (title, description, action) props.
- * Kept so existing pages continue to compile.
- */
+/** Card header with an optional description and action. */
 function CardHeader({
   title,
   description,
@@ -77,63 +58,6 @@ function CardHeader({
     </div>
   );
 }
-
-/* --- New shadcn-style compound components --- */
-
-const CardHeaderNew = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn("flex flex-col gap-1.5 p-4 sm:p-6", className)}
-      {...props}
-    />
-  ),
-);
-CardHeaderNew.displayName = "CardHeaderNew";
-
-const CardTitle = forwardRef<HTMLHeadingElement, HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
-    <h3
-      ref={ref}
-      className={cn("text-base font-semibold leading-none tracking-tight sm:text-lg", className)}
-      {...props}
-    />
-  ),
-);
-CardTitle.displayName = "CardTitle";
-
-const CardDescription = forwardRef<HTMLParagraphElement, HTMLAttributes<HTMLParagraphElement>>(
-  ({ className, ...props }, ref) => (
-    <p
-      ref={ref}
-      className={cn("text-xs text-muted-foreground sm:text-sm", className)}
-      {...props}
-    />
-  ),
-);
-CardDescription.displayName = "CardDescription";
-
-const CardContent = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn("p-4 pt-0 sm:p-6 sm:pt-0", className)}
-      {...props}
-    />
-  ),
-);
-CardContent.displayName = "CardContent";
-
-const CardFooter = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(
-  ({ className, ...props }, ref) => (
-    <div
-      ref={ref}
-      className={cn("flex items-center p-4 pt-0 sm:p-6 sm:pt-0", className)}
-      {...props}
-    />
-  ),
-);
-CardFooter.displayName = "CardFooter";
 
 /**
  * StatCard — small stat card for dashboard overviews.
@@ -237,13 +161,4 @@ function StatCard({
   );
 }
 
-export {
-  Card,
-  CardHeader,
-  CardHeaderNew,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-  StatCard,
-};
+export { Card, CardHeader, StatCard };

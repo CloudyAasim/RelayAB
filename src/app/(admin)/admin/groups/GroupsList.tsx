@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Table";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { useT } from "@/components/i18n/I18nProvider";
@@ -228,19 +228,26 @@ export function GroupsList({
       </Card>
 
       {editing && (
-        <Modal open onClose={() => setEditing(null)} wide title={t("admin.groups.edit")}>
-          <GroupForm
-            group={editing}
-            memberCount={editing.memberCount}
-            modelGroups={modelGroups}
-            searchServices={searchServices}
-            plans={plans}
-            onClose={() => setEditing(null)}
-            onSaved={() => {
-              setEditing(null);
-              window.location.reload();
-            }}
-          />
+        <Modal open={true} onOpenChange={(o) => { if (!o) (() => setEditing(null))(); }}>
+          <ModalContent wide>
+            <ModalHeader>
+              <ModalTitle>{t("admin.groups.edit")}</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <GroupForm
+                group={editing}
+                memberCount={editing.memberCount}
+                modelGroups={modelGroups}
+                searchServices={searchServices}
+                plans={plans}
+                onClose={() => setEditing(null)}
+                onSaved={() => {
+                  setEditing(null);
+                  window.location.reload();
+                }}
+              />
+            </ModalBody>
+          </ModalContent>
         </Modal>
       )}
     </div>

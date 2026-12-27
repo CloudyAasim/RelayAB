@@ -2,7 +2,7 @@
  * Button — shadcn/ui style with CVA variants.
  *
  * Variants (shadcn canonical):
- *   - default / primary  : primary filled (alias: primary)
+ *   - default           : primary filled
  *   - destructive       : danger filled
  *   - outline           : bordered
  *   - secondary         : muted surface
@@ -10,7 +10,7 @@
  *   - link              : underlined text
  *
  * Sizes:
- *   - default / md      : h-9 px-4 (alias: md)
+ *   - default           : h-9 px-4
  *   - sm                : h-8 px-3
  *   - lg                : h-10 px-6
  *   - icon              : h-9 w-9 (square)
@@ -51,21 +51,18 @@ export type ButtonSize = NonNullable<VariantProps<typeof buttonVariants>["size"]
 export interface ButtonProps
   extends ButtonHTMLAttributes<HTMLButtonElement>,
     Omit<VariantProps<typeof buttonVariants>, "variant" | "size"> {
-  variant?: ButtonVariant | "primary";
-  size?: ButtonSize | "md";
+  variant?: ButtonVariant;
+  size?: ButtonSize;
   loading?: boolean;
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant, size, loading, disabled, children, ...rest }, ref) => {
-    // Map legacy aliases to canonical shadcn variants.
-    const resolvedVariant = variant === "primary" ? "default" : variant;
-    const resolvedSize = size === "md" ? "default" : size;
     return (
       <button
         ref={ref}
         disabled={disabled || loading}
-        className={cn(buttonVariants({ variant: resolvedVariant, size: resolvedSize }), className)}
+        className={cn(buttonVariants({ variant, size }), className)}
         {...rest}
       >
         {loading && (

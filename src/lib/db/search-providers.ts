@@ -69,7 +69,7 @@ export interface SearchProviderRecord {
   priority: number;
   /** Whole credits charged per call through this backend. */
   creditsPerCall: number;
-  /** The row's own spec. Null only for corrupted or legacy rows. */
+  /** The row's own spec. Null when the row has none; such a row cannot answer. */
   spec: SearchSpec | null;
   createdAt: string;
   updatedAt: string;

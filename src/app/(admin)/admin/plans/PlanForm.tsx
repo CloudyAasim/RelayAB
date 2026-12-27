@@ -74,13 +74,7 @@ interface Props {
   onSaved?: () => void;
 }
 
-/**
- * The rows a plan starts with.
- *
- * A plan written before plans had several addresses carries only `baseUrl` /
- * `probePath`; it is presented as the as-yet-unbound catch-all rather than
- * forced into a row with a host, because that is exactly what it is.
- */
+/** The rows a plan starts with: its stored upstreams, or one blank row. */
 function seedRows(plan?: PublicPlan): UpstreamRow[] {
   const stored = plan?.upstreams ?? [];
   if (stored.length > 0) {
@@ -97,8 +91,8 @@ function seedRows(plan?: PublicPlan): UpstreamRow[] {
       key: "default",
       ...(plan ? { id: "default" } : {}),
       host: "",
-      baseUrl: plan?.baseUrl ?? "",
-      probePath: plan?.probePath || DEFAULT_PROBE_PATH,
+      baseUrl: "",
+      probePath: DEFAULT_PROBE_PATH,
     },
   ];
 }

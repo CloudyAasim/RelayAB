@@ -21,8 +21,6 @@ export default async function PublicDocsSectionPage({
   // the query: `/docs/parameters?p=voices-korean`. Read on the server so a deep
   // link opens that page rather than page one and then jumping to it.
   const page = Array.isArray(sp.p) ? sp.p[0] : sp.p;
-  // Old slugs of merged chapters (`openai`, `anthropic`, `endpoints`, ...)
-  // resolve to the page that absorbed them, so existing bookmarks keep working.
   const resolved = resolveUserDocId(section);
   if (!resolved) notFound();
   // The document is one page; the slug only chooses which guide opens, so a

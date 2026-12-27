@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useTransition } from "react";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { wireErrorMessage } from "@/lib/i18n/api-errors";
 import { RefreshCw, Pencil, Trash2, Zap } from "lucide-react";
@@ -276,38 +276,45 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title={t("admin.providers.edit")} wide>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <ProviderForm
-          form={form}
-          baseUrlRequired={false}
-          apiKeyRequired={false}
-          modelsActions={
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={syncModels}
-              loading={syncing}
-            >
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              {t("admin.providers.fetchModels")}
-            </Button>
-          }
-        />
+      <Modal open={open} onOpenChange={(o) => { if (!o) (onClose)(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{t("admin.providers.edit")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <form onSubmit={handleSubmit} className="space-y-4">
+              <ProviderForm
+                form={form}
+                baseUrlRequired={false}
+                apiKeyRequired={false}
+                modelsActions={
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={syncModels}
+                    loading={syncing}
+                  >
+                    <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                    {t("admin.providers.fetchModels")}
+                  </Button>
+                }
+              />
 
-        <FormStatus error={error} />
+              <FormStatus error={error} />
 
-        <FormFooter>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button type="submit" loading={loading}>
-            {t("common.save")}
-          </Button>
-        </FormFooter>
-      </form>
-    </Modal>
+              <FormFooter>
+                <Button type="button" variant="ghost" onClick={onClose}>
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" loading={loading}>
+                  {t("common.save")}
+                </Button>
+              </FormFooter>
+            </form>
+          </ModalBody>
+        </ModalContent>
+      </Modal>
 
     <ModelPickerModal
       open={pickerOpen}

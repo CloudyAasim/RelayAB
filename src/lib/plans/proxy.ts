@@ -28,13 +28,7 @@
  *     sends one, so a default fills the gap.
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
-import {
-  normalizeHost,
-  selectUpstream,
-  upstreamsOf,
-  type Plan,
-  type PlanUpstream,
-} from "./types";
+import { normalizeHost, selectUpstream, type Plan, type PlanUpstream } from "./types";
 
 export interface PlanTarget {
   url: URL;
@@ -123,7 +117,7 @@ export function resolvePlanTarget(args: {
   host?: string | null;
 }): PlanTarget {
   const { plan, suffix, search, host } = args;
-  const upstreams = upstreamsOf(plan);
+  const upstreams = plan.upstreams;
   const upstream = selectUpstream(upstreams, host);
   if (!upstream) {
     const known = upstreams

@@ -97,16 +97,10 @@ export default async function AdminUsagePage({ searchParams }: UsagePageProps) {
     to: toParam,
     tzOffsetMinutes: tzOffsetMinutes,
   });
-  // `?scope=plan` predates the tier split; bookmarks and the old standalone
-  // page still use it, so it maps onto the plan ledger instead of 404ing.
-  const legacyPlanScope = first(sp.scope) === "plan";
-  const billing: Billing =
-    first(sp.billing) === "plan" || legacyPlanScope ? "plan" : "usage";
+  const billing: Billing = first(sp.billing) === "plan" ? "plan" : "usage";
   const requestedScope = first(sp.scope);
   const scope: Scope =
-    !legacyPlanScope && (requestedScope === "key" || requestedScope === "model")
-      ? requestedScope
-      : "all";
+    requestedScope === "key" || requestedScope === "model" ? requestedScope : "all";
   // Plan usage is not billed by this relay, so the credits figure is zero on
   // every row and bar there; the ranking metric is one of the vendor's own
   // counts. The tab is hidden for that ledger, but a URL can still carry it.

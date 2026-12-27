@@ -20,8 +20,7 @@
 
 > Implementation note: these client-visible paths (`/v1/*`) are handled directly by Next.js Route Handlers.
 > Two path prefixes are supported:
-> - `/v1/*` (recommended, use this directly)
-> - `/api/v1/*` (kept for backwards compatibility)
+> - `/v1/*` (recommended public path; `next.config.mjs` rewrites it internally to `/api/v1/*`)
 
 ### 1.1 `POST /v1/chat/completions`
 
@@ -645,8 +644,6 @@ truncated (cap of 1000 entries).
   "ok": true,
   "data": {
     "range": {"key": "7d", "from": "2026-09-20T16:00:00.000Z", "to": "2026-09-27T16:00:00.000Z", "grain": "day"},
-    "totals": {"requests": 1, "promptTokens": 1000, "completionTokens": 500, "totalTokens": 1500, "creditsUsed": 2000},
-    "breakdown": [{"day": "2026-09-27", "promptTokens": 1000, "completionTokens": 500, "creditsUsed": 2000, "requests": 1}],
     "summary": {"requests": 1, "promptTokens": 1000, "completionTokens": 500, "totalTokens": 1500, "creditsUsed": 2000},
     "series": [{"bucket": "2026-09-27", "requests": 1, "promptTokens": 1000, "completionTokens": 500, "totalTokens": 1500, "creditsUsed": 2000}],
     "byKey": [{"id": "<keyId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
@@ -657,8 +654,6 @@ truncated (cap of 1000 entries).
 }
 ```
 
-> `totals` / `breakdown` are v1 compatibility fields; the admin panel's **Usage** page uses
-> `summary` / `series` / `by*`.
 > Range figures come from `usage_buckets`: older hours are **merged** into UTC-day rows (every
 > counter is summed first, then only the hours just folded in are removed), so every range is
 > complete at whatever resolution it has aged into and never understates usage.
@@ -700,7 +695,7 @@ OpenAI-shaped media endpoints, driven by a **declarative adapter protocol** (see
 | `GET /v1/media/jobs/{id}` | — | Poll: `status` ∈ `queued`/`running`/`succeeded`/`failed`; on success `result` has the same shape as the synchronous route (`{created,data:[…]}`) |
 | `DELETE /v1/media/jobs/{id}` | — | Cancel: a queued job fails at once, a running one aborts upstream, `error.code = job_cancelled` |
 | `ANY /v1/raw/[provider]/[...path]` | the vendor own body / query (plus `?model=`) | **Verbatim passthrough**: method, path, query, body and response are forwarded untouched, with only that provider key injected. `?model=` is required (whitelist + billing); a submit (non-GET) 2xx is billed once, polls are not |
-> Whether `/v1/raw` is open depends on the provider **mode**: `preset` and `custom` keep it closed (use the spec routes); `passthrough` opens it, and its optional path allowlist narrows it to those prefixes (`/v1/videos` allows `/v1/videos/up_1` but not `/v1/videos-admin`). An empty allowlist means any path. Writes accept only these three values and old spellings are no longer compatible; migration v13 cleans historical mode values from existing data.
+> Whether `/v1/raw` is open depends on the provider **mode**: `preset` and `custom` keep it closed (use the spec routes); `passthrough` opens it, and its optional path allowlist narrows it to those prefixes (`/v1/videos` allows `/v1/videos/up_1` but not `/v1/videos-admin`). An empty allowlist means any path. Only these three values are accepted; old spellings are no longer compatible.
 
 > **After a restart**: a job that already reached the vendor (specs with `async.poll`) is **resumed** — the upstream task keeps running whether or not this process does. Jobs that never reached the vendor, and synchronous vendors (no upstream task to resume), are marked `failed` / `job_interrupted` and must be submitted again.
 | `GET /v1/audio/voices` | none | Lists the voices this deployment can speak with (see §2.6.1) |

@@ -107,15 +107,14 @@ describe("the settings offer the model's parameters, and only the caller's", () 
     );
   });
 
-  it("and the columns exist on an existing deployment, not only in a fresh schema", () => {    for (const column of [
+  it("and the columns exist in the assistant settings schema", () => {
+    for (const column of [
       "context_length",
       "max_output_tokens",
       "temperature",
       "top_p",
     ]) {
-      expect(SQLITE, `${column} is only in the fresh schema`).toContain(
-        `{ table: "assistant_settings", column: "${column}"`,
-      );
+      expect(SQLITE, `${column} is missing from the schema`).toContain(column);
     }
   });
 

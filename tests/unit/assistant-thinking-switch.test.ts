@@ -78,13 +78,8 @@ describe("the switch is stored, saved and sent", () => {
   const ROUTE = read("src", "app", "api", "assistant", "settings", "route.ts");
   const CLIENT = read("src", "lib", "assistant", "client.ts");
 
-  it("has a column, and a migration that adds it", () => {
-    // A column with no migration is a column that exists only on a fresh
-    // database, and the assistant on the existing one has no switch.
+  it("has a column in the assistant settings schema", () => {
     expect(SQLITE).toMatch(/thinking_type\s+TEXT/);
-    expect(SQLITE).toMatch(
-      /\{ table: "assistant_settings", column: "thinking_type", type: "TEXT" \}/,
-    );
   });
 
   it("is written by the insert, not only by the type", () => {

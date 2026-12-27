@@ -11,7 +11,7 @@
  *     rather than to zero when the shape is unknown.
  */
 import { describe, it, expect } from "vitest";
-import { publicPathOf } from "@/lib/plans/forward";
+import { publicPathOf } from "@/lib/plans/path";
 import { parseMiniMaxRemains } from "@/lib/plans/quota";
 
 describe("publicPathOf", () => {

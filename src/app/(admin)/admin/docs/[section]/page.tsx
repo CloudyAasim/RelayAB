@@ -16,7 +16,7 @@ export default async function AdminDocsSectionPage({
   const { section } = await params;
   // This route streams (the /admin segment has a loading boundary), so a thrown
   // notFound() would render the 404 body with an already-sent 200. Send people
-  // back to the docs index instead — a stale slug is a bookmark, not an error.
+  // back to the docs index instead.
   const resolved = resolveAdminDocId(section);
   if (!resolved) redirect(`/admin/docs/${ADMIN_DOC_DEFAULT}`);
 

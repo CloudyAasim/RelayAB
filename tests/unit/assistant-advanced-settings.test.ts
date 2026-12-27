@@ -90,9 +90,9 @@ describe("advanced request settings persist", () => {
     expect(stored?.extraParams).toEqual({});
   });
 
-  it("has schema and migration columns", () => {
-    expect(SQLITE).toContain('{ table: "assistant_settings", column: "system_prompt"');
-    expect(SQLITE).toContain('{ table: "assistant_settings", column: "extra_params"');
+  it("has schema columns", () => {
+    expect(SQLITE).toContain("system_prompt");
+    expect(SQLITE).toContain("extra_params");
     expect(SCHEMA).toContain("systemPrompt: z.string().max(8000)");
     expect(SCHEMA).toContain("extraParams: z.record(z.string(), z.unknown())");
     expect(DB).toContain("system_prompt");

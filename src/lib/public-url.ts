@@ -6,10 +6,8 @@
  * Resolution order:
  *   1. Database settings (admin configurable) - highest priority
  *   2. RELAY_PUBLIC_URL - explicit override (recommended on self-hosted)
- *   3. VERCEL_URL - legacy Vercel fallback, still honoured so a rollback to
- *      the old deployment keeps producing correct links without a code change
- *   4. request headers - x-forwarded-proto + x-forwarded-host
- *   5. http://localhost:3000 - last-resort local default
+ *   3. request headers - x-forwarded-proto + x-forwarded-host
+ *   4. http://localhost:3000 - last-resort local default
  *
  * On a self-hosted box behind nginx, step 4 is what makes the app work with
  * zero configuration — but it is an *implicit* dependency: if the proxy ever
@@ -69,7 +67,7 @@ function getPublicUrlSafe(): string {
   }
 }
 
-/** True when an explicit override or VERCEL_URL already answered the question. */
+/** True when an explicit RELAY_PUBLIC_URL already answered the question. */
 function envProvidedUrl(): boolean {
   try {
     const cfg = getPublicUrlSafe();
@@ -85,9 +83,8 @@ function envProvidedUrl(): boolean {
  * Resolution order:
  *   1. Database settings (admin configurable)
  *   2. RELAY_PUBLIC_URL environment variable
- *   3. Vercel automatic URL
- *   4. Request headers
- *   5. localhost fallback
+ *   3. Request headers
+ *   4. localhost fallback
  */
 export async function resolvePublicUrl(): Promise<string> {
   // Priority 1: Check database settings (admin configurable)

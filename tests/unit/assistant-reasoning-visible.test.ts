@@ -103,9 +103,7 @@ describe("the reasoning reaches the screen", () => {
   it("and it is kept, so a reload shows the same turn", () => {
     // Live display without storage reads as the assistant hiding it: the
     // reasoning is there during the turn and gone afterwards.
-    expect(read("src", "lib", "db", "sqlite.ts")).toMatch(
-      /table: "assistant_messages", column: "reasoning"/,
-    );
+    expect(read("src", "lib", "db", "sqlite.ts")).toMatch(/reasoning\s+TEXT/);
     expect(CHAT).toMatch(/reasoning: turn\.reasoning \|\| null/);
     expect(read("src", "lib", "assistant", "schema.ts")).toMatch(
       /reasoning: \(row\.reasoning as string \| null\) \?\? null/,

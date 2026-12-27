@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { AnnouncementForm } from "./AnnouncementForm";
 
@@ -16,18 +16,20 @@ export function CreateAnnouncementButton() {
   return (
     <>
       <Button onClick={() => setOpen(true)}>{t("admin.announcements.new")}</Button>
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title={t("admin.announcements.new")}
-        wide
-      >
-        <AnnouncementForm
-          onSaved={() => {
-            setOpen(false);
-            router.refresh();
-          }}
-        />
+      <Modal open={open} onOpenChange={(o) => { if (!o) (() => setOpen(false))(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{t("admin.announcements.new")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <AnnouncementForm
+              onSaved={() => {
+                setOpen(false);
+                router.refresh();
+              }}
+            />
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </>
   );

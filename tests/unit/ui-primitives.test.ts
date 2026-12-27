@@ -12,24 +12,20 @@ function readFile(name: string): string {
 }
 
 describe("UI primitives: file presence", () => {
-  it("Button.tsx exports Button + buttonVariants + legacy aliases", () => {
+  it("Button.tsx exports Button + buttonVariants", () => {
     const f = readFile("Button.tsx");
     expect(f).toContain("export const Button");
     expect(f).toContain("buttonVariants");
-    // Aliases for backward compatibility: primary -> default, md -> default
-    expect(f).toMatch(/variant\?: ButtonVariant \| "primary"/);
-    expect(f).toMatch(/size\?: ButtonSize \| "md"/);
+    expect(f).not.toContain('"primary"');
+    expect(f).not.toContain('"md"');
   });
 
-  it("Card.tsx exports compound API + StatCard", () => {
+  it("Card.tsx exports Card, CardHeader and StatCard", () => {
     const f = readFile("Card.tsx");
     expect(f).toContain("const Card");
-    expect(f).toContain("const CardHeader");
-    expect(f).toContain("const CardTitle");
-    expect(f).toContain("const CardDescription");
-    expect(f).toContain("const CardContent");
-    expect(f).toContain("const CardFooter");
+    expect(f).toContain("function CardHeader");
     expect(f).toContain("function StatCard");
+    expect(f).not.toContain("CardHeaderNew");
   });
 
   it("DropdownMenu.tsx exports full primitive set", () => {
@@ -76,11 +72,11 @@ describe("UI primitives: file presence", () => {
     expect(f).toContain("ToastContextProvider");
   });
 
-  it("Modal.tsx exports Radix Dialog API + LegacyModal shim", () => {
+  it("Modal.tsx exports the Radix Dialog API without a legacy shim", () => {
     const f = readFile("Modal.tsx");
     expect(f).toContain("Modal");
     expect(f).toContain("ModalContent");
-    expect(f).toContain("LegacyModal");
+    expect(f).not.toContain("LegacyModal");
   });
 
   it("Lazy.tsx exports lazyLoad helper", () => {

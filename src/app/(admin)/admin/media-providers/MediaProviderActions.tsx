@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
@@ -119,20 +119,22 @@ export function MediaProviderActions({
         </Button>
       </div>
 
-      <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title={t("admin.mediaProviders.edit")}
-        wide
-      >
-        <MediaProviderForm
-          provider={provider}
-          templates={templates}
-          onSaved={() => {
-            setEditOpen(false);
-            startTransition(() => window.location.reload());
-          }}
-        />
+      <Modal open={editOpen} onOpenChange={(o) => { if (!o) (() => setEditOpen(false))(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{t("admin.mediaProviders.edit")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <MediaProviderForm
+              provider={provider}
+              templates={templates}
+              onSaved={() => {
+                setEditOpen(false);
+                startTransition(() => window.location.reload());
+              }}
+            />
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </>
   );

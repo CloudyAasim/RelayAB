@@ -234,29 +234,13 @@ export const UserSchema = z.object({
   updatedAt: z.string(),
   lastLoginAt: z.string().nullable(),
   // ----- Admin-controlled policy (see DEFAULT_USER_ALLOCATION above) -----
-  quotaType: QuotaTypeSchema.default(DEFAULT_USER_ALLOCATION.quotaType),
-  quotaLimit: z
-    .number()
-    .int()
-    .nonnegative()
-    .default(DEFAULT_USER_ALLOCATION.quotaLimit),
-  quotaUsed: z.number().int().nonnegative().default(0),
-  maxActiveKeys: z
-    .number()
-    .int()
-    .nonnegative()
-    .default(DEFAULT_USER_ALLOCATION.maxActiveKeys),
-  allowedModels: z
-    .array(z.string())
-    .nullable()
-    .default(null),
-  allowedSearchProviders: z
-    .array(z.string())
-    .nullable()
-    .default(null),
-  allowedPlans: z
-    .array(z.string())
-    .default([]),
+  quotaType: QuotaTypeSchema,
+  quotaLimit: z.number().int().nonnegative(),
+  quotaUsed: z.number().int().nonnegative(),
+  maxActiveKeys: z.number().int().nonnegative(),
+  allowedModels: z.array(z.string()).nullable(),
+  allowedSearchProviders: z.array(z.string()).nullable(),
+  allowedPlans: z.array(z.string()),
   /**
    * The group whose policy this account mirrors, or null for a hand-managed
    * account.
@@ -265,7 +249,7 @@ export const UserSchema = z.object({
    * edit to the user must not change them — see `lib/db/groups.ts` for the
    * propagation that keeps the copy current.
    */
-  groupId: z.string().nullable().default(null),
+  groupId: z.string().nullable(),
 });
 export type User = z.infer<typeof UserSchema>;
 
@@ -524,7 +508,7 @@ export const ProviderSchema = z.object({
   kind: ProviderKindSchema,
   baseUrl: z.string().nullable(),
   encryptedApiKey: z.string().min(1), // base64
-  // Simple client→upstream model name mapping (for backwards compatibility)
+  // Client → upstream model name mapping.
   modelMapping: z.record(z.string(), z.string()),
   // Detailed model configurations (context length, output, cost)
   modelConfigs: z.record(z.string(), ModelConfigSchema).optional().default({}),

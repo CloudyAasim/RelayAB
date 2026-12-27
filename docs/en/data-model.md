@@ -226,7 +226,7 @@ routing and rotation, ordered by `priority`.
 | `headers` | `headers` | TEXT NOT NULL DEFAULT `'{}'` | Optional extra request headers (e.g. Azure's `api-version`), as a JSON object |
 | `anthropicBaseUrl` | `anthropic_base_url` | TEXT NULL | Base URL for the Anthropic surface when it is **passed through**. `NULL` = derive it from `base_url` (one trailing `/v1` is stripped). Set it explicitly when the vendor's Anthropic endpoint is a sub-path, e.g. `https://api.deepseek.com/anthropic` |
 | `surfaceRoutes` | `surface_routes` | TEXT NULL | **The route table**: one row per client surface (`openai-chat` / `openai-responses` / `anthropic-messages` / `gemini-generate`), each saying one of three things: not served / passed through / routed to a dialect. JSON array text (one JSON document per surface, all four written) |
-| `protocolMode` | `protocol_mode` | TEXT NULL | Which configuration is in effect: `passthrough` (default/recommended: serve only the declared upstream protocols and forward as-is) / `preset` (protocol mode · preset, beta: declare upstream dialects and route every client surface automatically) / `custom` (protocol mode · custom, beta: the route table and parameter rules decide). Writes accept only these three; migration v13 coerces anything else to `passthrough` |
+| `protocolMode` | `protocol_mode` | TEXT NULL | Which configuration is in effect: `passthrough` (default/recommended: serve only the declared upstream protocols and forward as-is) / `preset` (protocol mode · preset, beta: declare upstream dialects and route every client surface automatically) / `custom` (protocol mode · custom, beta: the route table and parameter rules decide). Only these three values are accepted |
 | `upstreamDialects` | `upstream_dialects` | TEXT NULL | Which dialects the vendor's own API speaks (`chat` / `responses` / `anthropic` / `gemini`), as a JSON array. **Both passthrough and preset read it** |
 | `textSpecs` | `text_specs` | TEXT NOT NULL DEFAULT `'[]'` | Per-interface parameter rules, as a JSON array of strings. **Only custom mode executes them** |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
@@ -249,8 +249,8 @@ routing and rotation, ordered by `priority`.
 >
 > The four surfaces **share** the same API key, `modelMapping` and `modelConfigs` —
 > those are identical for a given vendor. The old `upstream_format` / `openai_enabled` /
-> `anthropic_enabled` / `anthropic_mode` columns were dropped by migration v13; every
-> endpoint reads the route table directly.
+> `anthropic_enabled` / `anthropic_mode` columns have been removed; every endpoint
+> reads the route table directly.
 >
 > See [architecture.md §7](architecture.md#7-upstream-providers-and-model-mapping)
 > for how the surfaces interact during routing.
@@ -329,7 +329,7 @@ instead carries an array of declarative specs.
 | `encryptedApiKey` | `encrypted_api_key` | TEXT NOT NULL | Upstream key encrypted with AES-256-GCM |
 | `enabled` | `enabled` | INTEGER NOT NULL | 0/1 |
 | `priority` | `priority` | INTEGER NOT NULL DEFAULT 0 | Routing priority (lower number wins) |
-| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | How the provider is spoken to: `preset` (pick a built-in basic protocol template; specs come from it), `custom` (write the spec yourself) or `passthrough` (the vendor's own paths under `/v1/raw`). Writes accept only these three (`spec`/`advanced`/`simple`/`restricted` are refused); migration v13 coerces historical values and unknown template ids to `custom` |
+| `mode` | `mode` | TEXT NOT NULL DEFAULT `'custom'` | How the provider is spoken to: `preset` (pick a built-in basic protocol template; specs come from it), `custom` (write the spec yourself) or `passthrough` (the vendor's own paths under `/v1/raw`). Only these three values are accepted |
 | `presetId` | `preset_id` | TEXT NOT NULL DEFAULT `''` | `preset` only: the built-in template id (e.g. `openai-image`); saving derives `specs` from it |
 | `passthroughPaths` | `passthrough_paths` | TEXT NOT NULL DEFAULT `'[]'` | `passthrough` only: the allowed path prefixes as a JSON array. Empty = any path. Ignored by the other modes |
 | `models` | `models` | TEXT NOT NULL DEFAULT `'{}'` | Client model name → `MediaModelConfig` (which carries `upstreamId` / `pricePerItem` / `enabled`), as a JSON object. Edited as rows in the admin panel, never as raw JSON |
@@ -442,7 +442,6 @@ session at once.
 |---|---|---|
 | `settings` | `key` TEXT PK, `value` TEXT NOT NULL | A small key/value bag (currently just `publicUrl`). A table rather than one settings blob, so adding a setting does not need a schema change |
 | `meta` | `key` TEXT PK, `value` TEXT NOT NULL | Records whether the one-time bootstrap has run. The Redis version claimed this slot with `SETNX`; here an INSERT that violates the primary key is the same trick expressed in SQL, and it is race-free inside a transaction |
-| `schema_version` | `version` INTEGER PK | Pinned to `1`. There is no released SQLite schema yet, so this is bookkeeping for the first change that will actually need it |
 
 `meta` currently holds exactly one row: `key = 'initialized'`.
 

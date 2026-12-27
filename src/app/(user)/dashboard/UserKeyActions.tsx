@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
@@ -143,134 +143,140 @@ export function UserKeyActions({
         <MoreHorizontal className="h-4 w-4" />
       </Button>
 
-      <Modal
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        title={label}
-      >
-        <div className="space-y-2">
-          <Button
-            variant="outline"
-            className="w-full justify-start"
-            onClick={() => {
-              setMenuOpen(false);
-              setEditOpen(true);
-            }}
-          >
-            <Edit3 className="mr-2 h-4 w-4" />
-            {t("common.edit")}
-          </Button>
+      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) (() => setMenuOpen(false))(); }}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{label}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <div className="space-y-2">
+              <Button
+                variant="outline"
+                className="w-full justify-start"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setEditOpen(true);
+                }}
+              >
+                <Edit3 className="mr-2 h-4 w-4" />
+                {t("common.edit")}
+              </Button>
 
-          {isForceDisabled ? (
-            <div className="flex items-center gap-2 px-3 py-2 text-sm text-orange-600">
-              <Ban className="h-4 w-4" />
-              {t("admin.keys.status.forceDisabled")}
+              {isForceDisabled ? (
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-orange-600">
+                  <Ban className="h-4 w-4" />
+                  {t("admin.keys.status.forceDisabled")}
+                </div>
+              ) : enabled ? (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    toggle();
+                  }}
+                  disabled={loading}
+                >
+                  <Power className="mr-2 h-4 w-4" />
+                  {t("admin.keys.action.disable")}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    toggle();
+                  }}
+                  disabled={loading}
+                >
+                  <Power className="mr-2 h-4 w-4" />
+                  {t("admin.keys.action.enable")}
+                </Button>
+              )}
+
+              <div className="border-t border-border pt-2">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-destructive hover:bg-destructive/10"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    remove();
+                  }}
+                  disabled={loading}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  {t("common.delete")}
+                </Button>
+              </div>
             </div>
-          ) : enabled ? (
-            <Button
-              variant="outline"
-              className="w-full justify-start"
-              onClick={() => {
-                setMenuOpen(false);
-                toggle();
-              }}
-              disabled={loading}
-            >
-              <Power className="mr-2 h-4 w-4" />
-              {t("admin.keys.action.disable")}
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              className="w-full justify-start"
-              onClick={() => {
-                setMenuOpen(false);
-                toggle();
-              }}
-              disabled={loading}
-            >
-              <Power className="mr-2 h-4 w-4" />
-              {t("admin.keys.action.enable")}
-            </Button>
-          )}
-
-          <div className="border-t border-border pt-2">
-            <Button
-              variant="ghost"
-              className="w-full justify-start text-destructive hover:bg-destructive/10"
-              onClick={() => {
-                setMenuOpen(false);
-                remove();
-              }}
-              disabled={loading}
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("common.delete")}
-            </Button>
-          </div>
-        </div>
+          </ModalBody>
+        </ModalContent>
       </Modal>
 
-      <Modal
-        open={editOpen}
-        onClose={() => {
+      <Modal open={editOpen} onOpenChange={(o) => { if (!o) (() => {
           setEditOpen(false);
           reset();
-        }}
-        title={t("dashboard.keyActions.editTitle")}
-      >
-        <form onSubmit={save} className="space-y-4">
-          <Input
-            label={t("admin.keys.create.label")}
-            required
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-          />
-          <Input
-            label={t("dashboard.createKey.expiresAt")}
-            type="datetime-local"
-            value={expiresAt}
-            onChange={(e) => setExpiresAt(e.target.value)}
-            hint={apiKey.expiresAt ? `${t("common.current")}: ${formatDate(apiKey.expiresAt, timeZone)}` : undefined}
-          />
-          {!apiKey.planId && (
-            <Input
-              label={t("admin.keys.create.allowedModels")}
-              labelHint={t("admin.keys.create.allowedModelsHint")}
-              value={allowedModels}
-              onChange={(e) => setAllowedModels(e.target.value)}
-            />
-          )}
-          <label
-            htmlFor="api-key-enabled"
-            className="flex items-center gap-2 text-sm text-foreground"
-          >
-            {/* "Is this key live" is a switch, not a checkbox. */}
-            <Switch
-              id="api-key-enabled"
-              checked={enabled}
-              onCheckedChange={setEnabled}
-              disabled={isForceDisabled}
-            />
-            {t("dashboard.keyActions.enabled")}
-            {isForceDisabled && (
-              <span className="text-xs text-orange-600">({t("admin.keys.status.forceDisabled")})</span>
-            )}
-          </label>
-          {error && (
-            <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {error}
-            </div>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="ghost" onClick={() => { setEditOpen(false); reset(); }}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" loading={loading}>
-              {t("common.save")}
-            </Button>
-          </div>
-        </form>
+        })(); }}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{t("dashboard.keyActions.editTitle")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <form onSubmit={save} className="space-y-4">
+              <Input
+                label={t("admin.keys.create.label")}
+                required
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+              />
+              <Input
+                label={t("dashboard.createKey.expiresAt")}
+                type="datetime-local"
+                value={expiresAt}
+                onChange={(e) => setExpiresAt(e.target.value)}
+                hint={apiKey.expiresAt ? `${t("common.current")}: ${formatDate(apiKey.expiresAt, timeZone)}` : undefined}
+              />
+              {!apiKey.planId && (
+                <Input
+                  label={t("admin.keys.create.allowedModels")}
+                  labelHint={t("admin.keys.create.allowedModelsHint")}
+                  value={allowedModels}
+                  onChange={(e) => setAllowedModels(e.target.value)}
+                />
+              )}
+              <label
+                htmlFor="api-key-enabled"
+                className="flex items-center gap-2 text-sm text-foreground"
+              >
+                {/* "Is this key live" is a switch, not a checkbox. */}
+                <Switch
+                  id="api-key-enabled"
+                  checked={enabled}
+                  onCheckedChange={setEnabled}
+                  disabled={isForceDisabled}
+                />
+                {t("dashboard.keyActions.enabled")}
+                {isForceDisabled && (
+                  <span className="text-xs text-orange-600">({t("admin.keys.status.forceDisabled")})</span>
+                )}
+              </label>
+              {error && (
+                <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {error}
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={() => { setEditOpen(false); reset(); }}>
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" loading={loading}>
+                  {t("common.save")}
+                </Button>
+              </div>
+            </form>
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </div>
   );

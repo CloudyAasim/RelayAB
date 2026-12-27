@@ -35,7 +35,7 @@
  */
 import { decryptSecret } from "@/lib/crypto/secrets";
 import { planRequestHeaders, resolvePlanTarget, type PlanTarget } from "./proxy";
-import { defaultUpstream, isLocalPlan, upstreamsOf, type Plan, type PlanUpstream } from "./types";
+import { defaultUpstream, isLocalPlan, type Plan, type PlanUpstream } from "./types";
 
 /** `current_*_status` value meaning "this plan does not include the model". */
 export const PLAN_STATUS_NOT_INCLUDED = 3;
@@ -177,7 +177,7 @@ export async function readPlanQuota(
   if (isLocalPlan(plan)) {
     return { ok: true, status: 200, latencyMs: 0, path: "", windows: [], unparsed: false };
   }
-  const chosen = upstream ?? defaultUpstream(upstreamsOf(plan));
+  const chosen = upstream ?? defaultUpstream(plan.upstreams);
   const probePath = (chosen?.probePath || plan.probePath || "/v1/token_plan/remains").trim();
 
   let target: PlanTarget;

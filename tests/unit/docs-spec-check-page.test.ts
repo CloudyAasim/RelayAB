@@ -22,18 +22,16 @@ const JUDGE = join(process.cwd(), "scripts", "spec-check.ts");
 const DICT = readFileSync(join(process.cwd(), "src", "lib", "i18n", "dict.ts"), "utf8");
 
 describe("admin docs: judge page", () => {
-  it("lives in the media chapter, with its old slug resolving there", () => {
+  it("lives in the media chapter and old slugs are not accepted", () => {
     expect(isAdminDocId("spec-check")).toBe(false);
     expect(ADMIN_SECTION_IDS).toContain("media");
-    expect(resolveAdminDocId("spec-check")).toBe("media");
+    expect(resolveAdminDocId("spec-check")).toBeNull();
   });
 
-  it("is reachable without tripping the unknown-slug redirect in middleware", () => {
-    // An unregistered slug would 307 back to the index, so the page would look
-    // broken even though the component renders fine.
-    expect(isKnownDocsPath("/admin/docs/spec-check")).toBe(true);
-    expect(isKnownDocsPath("/admin/docs/spec-check/")).toBe(true);
+  it("is reachable through its canonical media slug", () => {
+    expect(isKnownDocsPath("/admin/docs/spec-check")).toBe(false);
     expect(isKnownDocsPath("/admin/docs/media")).toBe(true);
+    expect(isKnownDocsPath("/admin/docs/media/")).toBe(true);
     expect(isKnownDocsPath("/admin/docs/not-a-chapter")).toBe(false);
   });
 

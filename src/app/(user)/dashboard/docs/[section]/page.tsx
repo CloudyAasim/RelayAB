@@ -24,8 +24,7 @@ export default async function DocsSectionPage({
   const sp = await searchParams;
   const page = Array.isArray(sp.p) ? sp.p[0] : sp.p;
   // Streams (the dashboard has a loading boundary), so a thrown notFound()
-  // would produce a soft 404. Old slugs of merged chapters resolve to their
-  // new page; anything unknown goes back to the index.
+  // would produce a soft 404; anything unknown goes back to the index.
   const resolved = resolveUserDocId(section);
   if (!resolved) redirect(`/dashboard/docs/${USER_DOC_DEFAULT}`);
   // Same screen as the index; the slug only chooses the guide that opens.

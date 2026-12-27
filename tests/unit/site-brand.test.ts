@@ -74,16 +74,9 @@ describe("site brand settings", () => {
     expect(supportContactHref("  ")).toBeNull();
   });
 
-  it("uses the legacy RELAY_SITE_NAME only when the setting is empty", () => {
-    const previous = process.env.RELAY_SITE_NAME;
-    process.env.RELAY_SITE_NAME = "EnvName";
-    try {
-      expect(siteNameFromSettings({ siteName: "" })).toBe("EnvName");
-      expect(siteNameFromSettings({ siteName: "DbName" })).toBe("DbName");
-    } finally {
-      if (previous === undefined) delete process.env.RELAY_SITE_NAME;
-      else process.env.RELAY_SITE_NAME = previous;
-    }
+  it("falls back to the default name when no site name is configured", () => {
+    expect(siteNameFromSettings({ siteName: "" })).toBe("RelayAB");
+    expect(siteNameFromSettings({ siteName: "DbName" })).toBe("DbName");
   });
 
   it("serves an uploaded icon as its own content type, and 404s for an unknown id", async () => {

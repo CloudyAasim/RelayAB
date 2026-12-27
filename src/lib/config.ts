@@ -131,9 +131,8 @@ const schema = z.object({
    * reverse proxy, etc.).
    *
    * Resolution order when unset (see `resolvePublicUrl`):
-   *   1. VERCEL_URL          — injected automatically by Vercel
-   *   2. request headers     — x-forwarded-proto + x-forwarded-host / host
-   *   3. http://localhost:3000 — local dev
+   *   1. request headers     — x-forwarded-proto + x-forwarded-host / host
+   *   2. http://localhost:3000 — local dev
    *
    * Keeping this optional matters: the Deploy Button asks for exactly one
    * value, and a self-hoster shouldn't have to tell the app its own address.
@@ -231,7 +230,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): z.infer<typeof
       readSecret("RELAY_AUTH", env) ??
       (isTest ? "test-relay-auth-must-be-8-chars-long-padding" : undefined),
     // Left undefined when unset; `resolvePublicUrl()` derives a sensible
-    // value from VERCEL_URL or the incoming request at render time.
+    // value from the incoming request at render time.
     RELAY_PUBLIC_URL: emptyToUndefined(env.RELAY_PUBLIC_URL),
     // Left undefined when unset: the console then shares the public URL's
     // host, and `getConsoleUrl()` falls back to it.
@@ -373,12 +372,7 @@ function trimSlash(url: string): string {
  *
  * Order:
  *   1. RELAY_PUBLIC_URL — explicit override, for custom domains/proxies
- *   2. VERCEL_URL       — legacy fallback. Vercel used to inject this
- *                         automatically; it is still honoured so that
- *                         rolling back to the old deployment needs no code
- *                         change, but a self-hosted box should set
- *                         RELAY_PUBLIC_URL instead.
- *   3. http://localhost:3000 — local dev
+ *   2. http://localhost:3000 — local dev
  *
  * This cannot see the request, so on a self-hosted box behind an unknown
  * domain it falls back to localhost. Server components should prefer
@@ -389,13 +383,6 @@ function trimSlash(url: string): string {
 export function getPublicUrl(): string {
   const cfg = loadConfig();
   if (cfg.RELAY_PUBLIC_URL) return trimSlash(cfg.RELAY_PUBLIC_URL);
-
-  const vercel = process.env.VERCEL_URL?.trim();
-  if (vercel) {
-    // VERCEL_URL is a bare host ("my-app.vercel.app"), not a full URL.
-    const host = vercel.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-    return `https://${host}`;
-  }
 
   return "http://localhost:3000";
 }

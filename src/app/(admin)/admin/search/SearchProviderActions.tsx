@@ -6,7 +6,7 @@ import { Pencil, Power, PowerOff, Search, Star, Trash2 } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { SearchProviderForm, type SearchProviderRow, type SearchTemplateOption } from "./SearchProviderForm";
 import { SearchProviderTestModal } from "./SearchProviderTestModal";
 
@@ -156,19 +156,21 @@ export function SearchProviderActions({
         <Trash2 className="h-4 w-4" />
       </Button>
 
-      <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title={t("admin.searchProviders.editTitle", { name: provider.name })}
-        wide
-      >
-        <SearchProviderForm
-          provider={provider}
-          templates={templates}
-          onSaved={() => {
-            setEditOpen(false);
-          }}
-        />
+      <Modal open={editOpen} onOpenChange={(o) => { if (!o) (() => setEditOpen(false))(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{t("admin.searchProviders.editTitle", { name: provider.name })}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <SearchProviderForm
+              provider={provider}
+              templates={templates}
+              onSaved={() => {
+                setEditOpen(false);
+              }}
+            />
+          </ModalBody>
+        </ModalContent>
       </Modal>
 
       <SearchProviderTestModal

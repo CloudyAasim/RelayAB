@@ -27,7 +27,7 @@ import { loadHeatmapSeriesCached, loadUsageReportCached } from "@/lib/usage/load
 import { UsageReportView } from "@/components/usage/UsageReportView";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
 import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
-import { upstreamsOf, isLocalPlan } from "@/lib/plans/types";
+import { isLocalPlan } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { SectionPageLayout } from "@/components/layouts";
@@ -199,7 +199,7 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
               // Two real surfaces, each with a path that exists. The old example
               // (/v1/messages) was neither: it was the OpenAI base with an
               // Anthropic suffix, and a client copying it got a 404.
-              const endpoints = upstreamsOf(plan).flatMap((u) => {
+              const endpoints = plan.upstreams.flatMap((u) => {
                 const gateway = u.host ? `https://${u.host}` : base;
                 return [
                   {

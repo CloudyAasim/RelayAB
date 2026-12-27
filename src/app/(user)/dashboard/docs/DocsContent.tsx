@@ -617,7 +617,6 @@ POST /v1beta/models/{model}:streamGenerateContent`}
   -H "Content-Type: application/json" \\
   -d '{"model": "YOUR_MODEL_ID","input": "Hello!"}'`}
           />
-          <p className="text-xs text-muted-foreground">{t("docs.responses.alias")}</p>
         </div>
       </Card>
       </div>
@@ -1003,7 +1002,7 @@ function CopyButton({ value, small }: { value: string; small?: boolean }) {
   const [copied, setCopied] = useState(false);
   return (
     <Button
-      size={small ? "sm" : "md"}
+      size={small ? "sm" : "default"}
       variant="secondary"
       onClick={async () => {
         try {

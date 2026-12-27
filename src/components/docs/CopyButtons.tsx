@@ -15,12 +15,10 @@ export function CopyButtons({
   options,
   copiedLabel,
   failLabel,
-  size = "sm",
 }: {
   options: Array<{ key: string; label: string; value: string }>;
   copiedLabel: string;
   failLabel: string;
-  size?: "sm" | "md";
 }) {
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -41,7 +39,7 @@ export function CopyButtons({
         <Button
           key={option.key}
           type="button"
-          size={size}
+          size="sm"
           variant="secondary"
           onClick={() => run(option.key, option.value)}
         >

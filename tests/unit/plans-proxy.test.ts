@@ -12,7 +12,7 @@
 import { describe, it, expect } from "vitest";
 import { encryptSecret } from "@/lib/crypto/secrets";
 import { planRequestHeaders, resolvePlanTarget } from "@/lib/plans/proxy";
-import { normalizeHost, selectUpstream, upstreamsOf, type Plan, type PlanUpstream } from "@/lib/plans/types";
+import { normalizeHost, selectUpstream, type Plan, type PlanUpstream } from "@/lib/plans/types";
 
 const KEY = "sk-upstream-plan-credential";
 
@@ -26,6 +26,7 @@ function makePlan(baseUrl: string): Plan {
     enabled: true,
     priority: 0,
     probePath: "/v1/token_plan/remains",
+    upstreams: [{ id: "default", host: "", baseUrl, probePath: "/v1/token_plan/remains" }],
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   };
@@ -88,24 +89,6 @@ describe("multi-upstream selection", () => {
     it("returns undefined when there is neither a match nor a catch-all", () => {
       const bound = UPSTREAMS.filter((u) => u.host);
       expect(selectUpstream(bound, "platform.example.com")).toBeUndefined();
-    });
-  });
-
-  describe("upstreamsOf", () => {
-    it("synthesises a catch-all for a row written before plans had several", () => {
-      const legacy = {
-        baseUrl: "https://api.minimax.io",
-        probePath: "/v1/token_plan/remains",
-        upstreams: undefined,
-      };
-      expect(upstreamsOf(legacy)).toEqual([
-        { id: "default", host: "", baseUrl: legacy.baseUrl, probePath: legacy.probePath },
-      ]);
-      // The synthesised row is what a host-less probe finds, so an old plan
-      // keeps answering instead of failing every call.
-      expect(selectUpstream(upstreamsOf(legacy), "anything.example")?.baseUrl).toBe(
-        legacy.baseUrl,
-      );
     });
   });
 

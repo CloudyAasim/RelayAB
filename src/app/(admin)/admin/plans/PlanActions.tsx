@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Activity, Pencil, Power, PowerOff, Trash2 } from "lucide-react";
@@ -150,35 +150,39 @@ export function PlanActions({
         </Button>
       </div>
 
-      <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title={localOnly || isLocalPlan(plan) ? t("admin.plans.editOther") : t("admin.plans.edit")}
-        wide
-      >
-        <PlanForm
-          plan={plan}
-          providers={providers}
-          localOnly={localOnly}
-          onSaved={() => {
-            setEditOpen(false);
-            startTransition(() => window.location.reload());
-          }}
-        />
+      <Modal open={editOpen} onOpenChange={(o) => { if (!o) (() => setEditOpen(false))(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{localOnly || isLocalPlan(plan) ? t("admin.plans.editOther") : t("admin.plans.edit")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <PlanForm
+              plan={plan}
+              providers={providers}
+              localOnly={localOnly}
+              onSaved={() => {
+                setEditOpen(false);
+                startTransition(() => window.location.reload());
+              }}
+            />
+          </ModalBody>
+        </ModalContent>
       </Modal>
 
-      <Modal
-        open={probeOpen}
-        onClose={() => setProbeOpen(false)}
-        title={t("admin.plans.probe.title")}
-        wide
-      >
-        {probeError && <ProbeFailureText failure={probeError} />}
-        {probe ? (
-          <ProbeResult result={probe} />
-        ) : (
-          !probeError && <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
-        )}
+      <Modal open={probeOpen} onOpenChange={(o) => { if (!o) (() => setProbeOpen(false))(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{t("admin.plans.probe.title")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            {probeError && <ProbeFailureText failure={probeError} />}
+            {probe ? (
+              <ProbeResult result={probe} />
+            ) : (
+              !probeError && <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
+            )}
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </>
   );

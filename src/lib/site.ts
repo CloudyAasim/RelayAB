@@ -13,13 +13,9 @@ import {
   type SiteFavicon,
 } from "./site-brand";
 
-/** The configured name, falling back to the legacy env var and then the default. */
+/** The configured name, falling back to the default. */
 export function siteNameFromSettings(settings: Pick<AppSettings, "siteName">): string {
-  return (
-    settings.siteName?.trim() ||
-    process.env.RELAY_SITE_NAME?.trim() ||
-    DEFAULT_SITE_NAME
-  );
+  return settings.siteName?.trim() || DEFAULT_SITE_NAME;
 }
 
 /** Icons in priority order; equal priorities keep their stored order. */

@@ -93,19 +93,12 @@ describe("the engine honours it, not the screen", () => {
 });
 
 describe("the mode is stored and migrated, not inferred on every read", () => {
-  it("the mode, dialects and routes columns exist on an existing database", () => {
+  it("the mode, dialects and routes columns live in the base schema", () => {
     const sql = read("src", "lib", "db", "sqlite.ts");
-    expect(sql).toMatch(/\{ table: "providers", column: "protocol_mode", type: "TEXT" \}/);
-    expect(sql).toMatch(/\{ table: "providers", column: "upstream_dialects", type: "TEXT" \}/);
-  });
-
-  it("the v13 cleanup migration coerces retired modes instead of folding them", () => {
-    const sql = read("src", "lib", "db", "sqlite.ts");
-    expect(sql).toMatch(/version: 13/);
-    expect(sql).toMatch(/protocol_mode NOT IN \('preset','custom','passthrough'\)/);
-    expect(sql).toMatch(/mode NOT IN \('preset','custom','passthrough'\)/);
-    expect(sql).not.toMatch(/version: 11/);
-    expect(sql).not.toMatch(/version: 12/);
+    for (const column of ["protocol_mode", "upstream_dialects", "surface_routes"]) {
+      expect(sql).toContain(column);
+    }
+    expect(sql).not.toMatch(/DATA_MIGRATIONS|ADDED_COLUMNS|schema_version/);
   });
 
   it("both write paths carry the mode and its routing", () => {

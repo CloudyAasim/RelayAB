@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import type { ApiKey } from "@/lib/db/types";
@@ -136,208 +136,214 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
       </Button>
 
       {/* Action Menu Modal */}
-      <Modal
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        title={displayLabel}
-      >
-        <div className="space-y-2">
-          {effectiveStatus === "force_disabled" ? (
-            <p className="text-sm text-muted-foreground py-2">
-              {t("admin.keys.status.forceDisabled")}
-            </p>
-          ) : effectiveStatus === "enabled" ? (
-            <Button
-              variant="outline"
-              className="w-full justify-start"
-              onClick={() => {
-                setMenuOpen(false);
-                toggle(false);
-              }}
-              disabled={loading}
-            >
-              <Power className="mr-2 h-4 w-4" />
-              {t("admin.keys.action.disable")}
-            </Button>
-          ) : (
-            <Button
-              variant="outline"
-              className="w-full justify-start"
-              onClick={() => {
-                setMenuOpen(false);
-                toggle(true);
-              }}
-              disabled={loading}
-            >
-              <Power className="mr-2 h-4 w-4" />
-              {t("admin.keys.action.enable")}
-            </Button>
-          )}
+      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) (() => setMenuOpen(false))(); }}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{displayLabel}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <div className="space-y-2">
+              {effectiveStatus === "force_disabled" ? (
+                <p className="text-sm text-muted-foreground py-2">
+                  {t("admin.keys.status.forceDisabled")}
+                </p>
+              ) : effectiveStatus === "enabled" ? (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    toggle(false);
+                  }}
+                  disabled={loading}
+                >
+                  <Power className="mr-2 h-4 w-4" />
+                  {t("admin.keys.action.disable")}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    toggle(true);
+                  }}
+                  disabled={loading}
+                >
+                  <Power className="mr-2 h-4 w-4" />
+                  {t("admin.keys.action.enable")}
+                </Button>
+              )}
 
-          {/* Force-disable is an admin override over the key's own state, so it
-              must be available even when the key is already disabled —
-              otherwise the admin has to enable it first just to lock it. */}
-          {effectiveStatus !== "force_disabled" && (
-            <Button
-              variant="outline"
-              className="w-full justify-start text-orange-600 hover:text-orange-700"
-              onClick={() => {
-                setMenuOpen(false);
-                forceDisable();
-              }}
-              disabled={loading}
-            >
-              <Ban className="mr-2 h-4 w-4" />
-              {t("admin.keys.action.forceDisable")}
-            </Button>
-          )}
+              {/* Force-disable is an admin override over the key's own state, so it
+                  must be available even when the key is already disabled —
+                  otherwise the admin has to enable it first just to lock it. */}
+              {effectiveStatus !== "force_disabled" && (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start text-orange-600 hover:text-orange-700"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    forceDisable();
+                  }}
+                  disabled={loading}
+                >
+                  <Ban className="mr-2 h-4 w-4" />
+                  {t("admin.keys.action.forceDisable")}
+                </Button>
+              )}
 
-          {effectiveStatus === "force_disabled" && (
-            <Button
-              variant="outline"
-              className="w-full justify-start"
-              onClick={() => {
-                setMenuOpen(false);
-                clearForceDisable();
-              }}
-              disabled={loading}
-            >
-              <Power className="mr-2 h-4 w-4" />
-              {t("admin.keys.action.removeForceDisable")}
-            </Button>
-          )}
+              {effectiveStatus === "force_disabled" && (
+                <Button
+                  variant="outline"
+                  className="w-full justify-start"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    clearForceDisable();
+                  }}
+                  disabled={loading}
+                >
+                  <Power className="mr-2 h-4 w-4" />
+                  {t("admin.keys.action.removeForceDisable")}
+                </Button>
+              )}
 
-          <Button
-            variant="outline"
-            className="w-full justify-start"
-            onClick={() => {
-              setRenameValue(displayLabel);
-              setEditExpiresAt(toLocalInput(apiKey.expiresAt));
-              setEditModels(apiKey.allowedModels.join(", "));
-              setRenameError(null);
-              setMenuOpen(false);
-              setRenameModal(true);
-            }}
-            disabled={loading}
-          >
-            <Pencil className="mr-2 h-4 w-4" />
-            {t("common.edit")}
-          </Button>
+              <Button
+                variant="outline"
+                className="w-full justify-start"
+                onClick={() => {
+                  setRenameValue(displayLabel);
+                  setEditExpiresAt(toLocalInput(apiKey.expiresAt));
+                  setEditModels(apiKey.allowedModels.join(", "));
+                  setRenameError(null);
+                  setMenuOpen(false);
+                  setRenameModal(true);
+                }}
+                disabled={loading}
+              >
+                <Pencil className="mr-2 h-4 w-4" />
+                {t("common.edit")}
+              </Button>
 
-          <div className="border-t border-border pt-2">
-            <Button
-              variant="ghost"
-              className="w-full justify-start text-destructive hover:bg-destructive/10"
-              onClick={() => {
-                setMenuOpen(false);
-                remove();
-              }}
-              disabled={loading}
-            >
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("common.delete")}
-            </Button>
-          </div>
-        </div>
+              <div className="border-t border-border pt-2">
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-destructive hover:bg-destructive/10"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    remove();
+                  }}
+                  disabled={loading}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  {t("common.delete")}
+                </Button>
+              </div>
+            </div>
+          </ModalBody>
+        </ModalContent>
       </Modal>
 
-      <Modal
-        open={renameModal}
-        onClose={() => setRenameModal(false)}
-        title={t("dashboard.keyActions.editTitle")}
-      >
-        <div className="space-y-3">
-          <Input
-            label={t("admin.keys.create.label")}
-            value={renameValue}
-            onChange={(e) => {
-              setRenameValue(e.target.value);
-              setRenameError(null);
-            }}
-            error={renameError ?? undefined}
-            maxLength={64}
-          />
-          <Input
-            label={t("dashboard.createKey.expiresAt")}
-            type="datetime-local"
-            value={editExpiresAt}
-            onChange={(e) => setEditExpiresAt(e.target.value)}
-            disabled={Boolean(apiKey.planId)}
-          />
-          {!apiKey.planId && (
-            <Input
-              label={t("admin.keys.create.allowedModels")}
-              labelHint={t("admin.keys.create.allowedModelsHint")}
-              value={editModels}
-              onChange={(e) => setEditModels(e.target.value)}
-            />
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="outline" onClick={() => setRenameModal(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              loading={renameLoading}
-              onClick={async () => {
-                const trimmed = renameValue.trim();
-                if (!trimmed) {
-                  setRenameError(t("admin.keys.rename.errorEmpty"));
-                  return;
-                }
-                if (trimmed.length > 64) {
-                  setRenameError(t("admin.keys.rename.errorTooLong"));
-                  return;
-                }
-                setRenameLoading(true);
-                setRenameError(null);
-                try {
-                  /**
-                   * The stored value, not the translation.
-                   *
-                   * The form was opened with the translated name, so saving it
-                   * unchanged would write the translation into the row — and the
-                   * marker would be gone, in every language. Unchanged means
-                   * unchanged: the stored marker goes back.
-                   */
-                  const label = trimmed === displayLabel ? apiKey.label : trimmed;
-                  const res = await fetch(`/api/admin/keys/${apiKey.id}`, {
-                    method: "PATCH",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                      label,
-                      expiresAt: editExpiresAt
-                        ? new Date(editExpiresAt).toISOString()
-                        : null,
-                      ...(apiKey.planId
-                        ? {}
-                        : {
-                            allowedModels: editModels
-                              .split(",")
-                              .map((s) => s.trim())
-                              .filter(Boolean),
-                          }),
-                    }),
-                  });
-                  const json = await res.json();
-                  if (!res.ok || !json.ok) {
-                    setRenameError(
-                      apiErrorMessage(t, json?.error?.code, t("common.failed")),
-                    );
-                    return;
-                  }
-                  setRenameModal(false);
-                  window.location.reload();
-                } catch {
-                  setRenameError(apiErrorMessage(t, undefined, t("common.failed")));
-                } finally {
-                  setRenameLoading(false);
-                }
-              }}
-            >
-              {t("common.save")}
-            </Button>
-          </div>
-        </div>
+      <Modal open={renameModal} onOpenChange={(o) => { if (!o) (() => setRenameModal(false))(); }}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{t("dashboard.keyActions.editTitle")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <div className="space-y-3">
+              <Input
+                label={t("admin.keys.create.label")}
+                value={renameValue}
+                onChange={(e) => {
+                  setRenameValue(e.target.value);
+                  setRenameError(null);
+                }}
+                error={renameError ?? undefined}
+                maxLength={64}
+              />
+              <Input
+                label={t("dashboard.createKey.expiresAt")}
+                type="datetime-local"
+                value={editExpiresAt}
+                onChange={(e) => setEditExpiresAt(e.target.value)}
+                disabled={Boolean(apiKey.planId)}
+              />
+              {!apiKey.planId && (
+                <Input
+                  label={t("admin.keys.create.allowedModels")}
+                  labelHint={t("admin.keys.create.allowedModelsHint")}
+                  value={editModels}
+                  onChange={(e) => setEditModels(e.target.value)}
+                />
+              )}
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="outline" onClick={() => setRenameModal(false)}>
+                  {t("common.cancel")}
+                </Button>
+                <Button
+                  loading={renameLoading}
+                  onClick={async () => {
+                    const trimmed = renameValue.trim();
+                    if (!trimmed) {
+                      setRenameError(t("admin.keys.rename.errorEmpty"));
+                      return;
+                    }
+                    if (trimmed.length > 64) {
+                      setRenameError(t("admin.keys.rename.errorTooLong"));
+                      return;
+                    }
+                    setRenameLoading(true);
+                    setRenameError(null);
+                    try {
+                      /**
+                       * The stored value, not the translation.
+                       *
+                       * The form was opened with the translated name, so saving it
+                       * unchanged would write the translation into the row — and the
+                       * marker would be gone, in every language. Unchanged means
+                       * unchanged: the stored marker goes back.
+                       */
+                      const label = trimmed === displayLabel ? apiKey.label : trimmed;
+                      const res = await fetch(`/api/admin/keys/${apiKey.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          label,
+                          expiresAt: editExpiresAt
+                            ? new Date(editExpiresAt).toISOString()
+                            : null,
+                          ...(apiKey.planId
+                            ? {}
+                            : {
+                                allowedModels: editModels
+                                  .split(",")
+                                  .map((s) => s.trim())
+                                  .filter(Boolean),
+                              }),
+                        }),
+                      });
+                      const json = await res.json();
+                      if (!res.ok || !json.ok) {
+                        setRenameError(
+                          apiErrorMessage(t, json?.error?.code, t("common.failed")),
+                        );
+                        return;
+                      }
+                      setRenameModal(false);
+                      window.location.reload();
+                    } catch {
+                      setRenameError(apiErrorMessage(t, undefined, t("common.failed")));
+                    } finally {
+                      setRenameLoading(false);
+                    }
+                  }}
+                >
+                  {t("common.save")}
+                </Button>
+              </div>
+            </div>
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </>
   );

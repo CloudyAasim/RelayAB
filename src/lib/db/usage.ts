@@ -602,12 +602,26 @@ export async function listRecentUsage(
 // Aggregate
 // ---------------------------------------------------------------------------
 
+/** An all-zero aggregate, for keys with no running counter row. */
+function emptyAggregate(): UsageAggregate {
+  return {
+    promptTokens: 0,
+    completionTokens: 0,
+    totalTokens: 0,
+    creditsUsed: 0,
+    images: 0,
+    requestCount: 0,
+    cachedPromptTokens: 0,
+    cacheReportedPromptTokens: 0,
+    cacheReportedRequests: 0,
+  };
+}
+
 /**
  * Aggregate totals for many keys at once.
  *
- * Reads the running counters in one query. Keys with no counter row (never
- * used, or predating it) are backfilled from their logs so the next load is a
- * single read again — the same self-healing behaviour as the Redis version.
+ * Reads the running counters in one query; keys with no counter row have no
+ * recorded usage. Date-ranged queries still read the buckets separately.
  */
 export async function aggregateByKeyMany(
   apiKeyIds: readonly string[],
@@ -615,21 +629,7 @@ export async function aggregateByKeyMany(
   if (apiKeyIds.length === 0) return [];
 
   const totals = readKeyTotalsMany(apiKeyIds);
-  const out = new Array<UsageAggregate>(apiKeyIds.length);
-  const missing: number[] = [];
-  totals.forEach((totalsForKey, index) => {
-    if (totalsForKey) out[index] = totalsForKey;
-    else missing.push(index);
-  });
-
-  if (missing.length > 0) {
-    const filled = await Promise.all(missing.map((index) => aggregateByKey(apiKeyIds[index])));
-    missing.forEach((index, n) => {
-      out[index] = filled[n];
-    });
-  }
-
-  return out;
+  return totals.map((totalsForKey) => totalsForKey ?? emptyAggregate());
 }
 
 /**
@@ -644,13 +644,7 @@ export async function aggregateByKey(
 ): Promise<UsageAggregate> {
   // All-time totals come from the running counter (one indexed row read).
   if (!opts.from && !opts.to) {
-    const totals = readKeyTotals(apiKeyId);
-    if (totals) return totals;
-    // Never-used key, or one whose usage predates the counter. Aggregating its
-    // logs is cheap here (a single indexed scan), so unlike the Redis version
-    // there is no need to backfill the counter — the next call recomputes the
-    // same answer from the same rows.
-    return aggregateByKeyRange(apiKeyId, EPOCH, FAR_FUTURE);
+    return readKeyTotals(apiKeyId) ?? emptyAggregate();
   }
   return aggregateByKeyRange(
     apiKeyId,
@@ -667,20 +661,7 @@ export async function aggregateByUser(
   apiKeyIds: string[],
   opts: { from?: string; to?: string } = {},
 ): Promise<UsageAggregate> {
-  if (apiKeyIds.length === 0) {
-    return {
-      promptTokens: 0,
-      completionTokens: 0,
-      totalTokens: 0,
-      creditsUsed: 0,
-      images: 0,
-      requestCount: 0,
-      cachedPromptTokens: 0,
-      cacheReportedPromptTokens: 0,
-      cacheReportedRequests: 0,
-
-    };
-  }
+  if (apiKeyIds.length === 0) return emptyAggregate();
 
   // Unranged: sum the counters rather than re-reading every log.
   if (!opts.from && !opts.to) {
@@ -861,10 +842,7 @@ function aggregateByKeyRange(
   };
 }
 
-/**
- * Read the running totals for a key. Returns null when the counter is absent
- * (a key that has never been used) so the caller can aggregate its logs.
- */
+/** Read the running totals for a key, or null when it has never been used. */
 function readKeyTotals(apiKeyId: string): UsageAggregate | null {
   const row = getOne<Record<string, unknown>>(
     "SELECT * FROM usage_totals WHERE api_key_id = ?",

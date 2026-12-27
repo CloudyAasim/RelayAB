@@ -26,7 +26,14 @@ describe("db types - schemas", () => {
       createdAt: "2026-09-21T08:00:00.000Z",
       updatedAt: "2025-01-01T00:00:00.000Z",
       lastLoginAt: null,
-      disabled: false,
+      quotaType: "credits" as const,
+      quotaLimit: 0,
+      quotaUsed: 0,
+      maxActiveKeys: 0,
+      allowedModels: null,
+      allowedSearchProviders: null,
+      allowedPlans: [],
+      groupId: null,
     };
     expect(() => UserSchema.parse(u)).not.toThrow();
   });

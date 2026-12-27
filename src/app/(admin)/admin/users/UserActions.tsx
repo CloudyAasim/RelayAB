@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import type { PublicUser } from "@/lib/db/types";
 import { MoreHorizontal, KeyRound, Trash2 } from "lucide-react";
@@ -54,75 +54,81 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
         <MoreHorizontal className="h-4 w-4" />
       </Button>
 
-      <Modal
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        title={serverUser.username}
-      >
-        <div className="space-y-2">
-          <Button
-            variant="outline"
-            className="w-full justify-start"
-            onClick={runReset}
-            disabled={isResetting || pending !== null}
-          >
-            <KeyRound className="mr-2 h-4 w-4" />
-            {t("admin.users.action.resetPassword")}
-          </Button>
-
-          <div className="border-t border-border pt-2">
-            <form
-              method="POST"
-              action={`/api/admin/users/${serverUser.id}/delete-form`}
-              onSubmit={(e) => {
-                if (!confirm(t("admin.users.action.confirmDelete"))) {
-                  e.preventDefault();
-                  return;
-                }
-                setPending("delete");
-              }}
-            >
-              <input type="hidden" name="userId" value={serverUser.id} />
+      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) (() => setMenuOpen(false))(); }}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{serverUser.username}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <div className="space-y-2">
               <Button
-                type="submit"
-                variant="ghost"
-                className="w-full justify-start text-destructive hover:bg-destructive/10"
-                loading={pending === "delete"}
-                disabled={pending !== null}
+                variant="outline"
+                className="w-full justify-start"
+                onClick={runReset}
+                disabled={isResetting || pending !== null}
               >
-                <Trash2 className="mr-2 h-4 w-4" />
-                {t("common.delete")}
+                <KeyRound className="mr-2 h-4 w-4" />
+                {t("admin.users.action.resetPassword")}
               </Button>
-            </form>
-          </div>
 
-          {resetError && (
-            <div className="mt-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-              {resetError}
+              <div className="border-t border-border pt-2">
+                <form
+                  method="POST"
+                  action={`/api/admin/users/${serverUser.id}/delete-form`}
+                  onSubmit={(e) => {
+                    if (!confirm(t("admin.users.action.confirmDelete"))) {
+                      e.preventDefault();
+                      return;
+                    }
+                    setPending("delete");
+                  }}
+                >
+                  <input type="hidden" name="userId" value={serverUser.id} />
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    className="w-full justify-start text-destructive hover:bg-destructive/10"
+                    loading={pending === "delete"}
+                    disabled={pending !== null}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    {t("common.delete")}
+                  </Button>
+                </form>
+              </div>
+
+              {resetError && (
+                <div className="mt-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {resetError}
+                </div>
+              )}
             </div>
-          )}
-        </div>
+          </ModalBody>
+        </ModalContent>
       </Modal>
 
-      <Modal
-        open={passwordModal !== null}
-        onClose={() => setPasswordModal(null)}
-        title={t("admin.users.action.passwordReset")}
-      >
-        <div className="space-y-3">
-          <p className="text-sm text-muted-foreground">{serverUser.username}</p>
-          {passwordModal && (
-            <div className="rounded-md border border-warning/30 bg-warning/10 p-3 font-mono text-sm break-all select-all">
-              {passwordModal}
+      <Modal open={passwordModal !== null} onOpenChange={(o) => { if (!o) (() => setPasswordModal(null))(); }}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{t("admin.users.action.passwordReset")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">{serverUser.username}</p>
+              {passwordModal && (
+                <div className="rounded-md border border-warning/30 bg-warning/10 p-3 font-mono text-sm break-all select-all">
+                  {passwordModal}
+                </div>
+              )}
+              <p className="text-xs text-muted-foreground">
+                {t("admin.users.action.passwordResetHint")}
+              </p>
+              <div className="flex justify-end pt-2">
+                <Button onClick={() => setPasswordModal(null)}>{t("common.close")}</Button>
+              </div>
             </div>
-          )}
-          <p className="text-xs text-muted-foreground">
-            {t("admin.users.action.passwordResetHint")}
-          </p>
-          <div className="flex justify-end pt-2">
-            <Button onClick={() => setPasswordModal(null)}>{t("common.close")}</Button>
-          </div>
-        </div>
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </>
   );

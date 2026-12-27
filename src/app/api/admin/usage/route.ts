@@ -9,9 +9,8 @@
  * `usage_buckets`, whose older hours are merged into day rows rather than
  * deleted — so every range is complete at whatever resolution it has aged into.
  *
- * The response keeps the v1 `totals` + `breakdown` shape and adds the richer
- * `summary` / `series` / `byKey` / `byModel` / `byUser` fields the usage page
- * consumes. See docs/api-routes.md.
+ * The response carries `summary` / `series` / `byKey` / `byModel` / `byUser`.
+ * See docs/api-routes.md.
  */
 import { NextResponse } from "next/server";
 import { listAllApiKeyIdsForUsage } from "@/lib/db/keys";
@@ -53,16 +52,6 @@ export async function GET(req: Request): Promise<Response> {
     ok: true,
     data: {
       range: rangeToJson(report.range),
-      // v1 compatibility.
-      totals: report.summary,
-      breakdown: report.series.map((point) => ({
-        day: point.bucket,
-        promptTokens: point.promptTokens,
-        completionTokens: point.completionTokens,
-        creditsUsed: point.creditsUsed,
-        requests: point.requests,
-      })),
-      // Rich shape.
       summary: report.summary,
       series: report.series,
       byKey: report.byKey,

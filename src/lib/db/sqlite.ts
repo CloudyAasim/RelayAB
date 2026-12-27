@@ -44,9 +44,7 @@ import {
 } from "./types";
 import type { MediaProvider, MediaProviderMode } from "../media/spec";
 import { localPlanTypeOf, normalizeHost, type Plan, type PlanPoolEntry, type PlanUpstream } from "../plans/types";
-import { slugifyServiceId, uniqueServiceId } from "../search/service-id";
 import { normalizeProtocolMode } from "../protocol/surface-routes";
-import { MEDIA_TEMPLATES } from "../media/seeds";
 
 /**
  * `node:sqlite` is a Node builtin (>= 22.5), but the bundlers in this project
@@ -65,16 +63,10 @@ export type Database = InstanceType<typeof DatabaseSync>;
 // ---------------------------------------------------------------------------
 
 /**
- * Applied in order on every open; each statement is idempotent
- * (`IF NOT EXISTS`), so this doubles as the migration mechanism. There is no
- * released SQLite schema yet, so `schema_version` is bookkeeping for the first
- * change that will need it rather than a used facility today.
+ * The complete current schema. Every statement is idempotent (`IF NOT EXISTS`),
+ * so opening an existing database with the same tables is a no-op.
  */
 const SCHEMA = `
-CREATE TABLE IF NOT EXISTS schema_version (
-  version     INTEGER PRIMARY KEY
-);
-
 CREATE TABLE IF NOT EXISTS users (
   id             TEXT PRIMARY KEY,
   username       TEXT NOT NULL UNIQUE,
@@ -89,7 +81,12 @@ CREATE TABLE IF NOT EXISTS users (
   quota_limit    INTEGER NOT NULL,
   quota_used     INTEGER NOT NULL DEFAULT 0,
   max_active_keys INTEGER NOT NULL,
-  allowed_models TEXT NOT NULL DEFAULT 'null'
+  allowed_models TEXT NOT NULL DEFAULT 'null',
+  allowed_search_providers TEXT NOT NULL DEFAULT 'null',
+  allowed_plans            TEXT NOT NULL DEFAULT '[]',
+  group_id                 TEXT,
+  assistant_prompt_muted   INTEGER NOT NULL DEFAULT 0,
+  assistant_prompt_closed  INTEGER NOT NULL DEFAULT 0
 );
 
 -- Assignment templates for access scope only. Quota and key caps belong to the
@@ -117,6 +114,7 @@ CREATE TABLE IF NOT EXISTS api_keys (
   force_disabled INTEGER NOT NULL DEFAULT 0,
   enabled        INTEGER NOT NULL,
   allowed_models TEXT NOT NULL DEFAULT '[]',
+  plan_id        TEXT,
   created_at     TEXT NOT NULL,
   last_used_at   TEXT
 );
@@ -187,6 +185,7 @@ CREATE TABLE IF NOT EXISTS search_providers (
   -- this vendor. Every row saved by the repository stores one; a row that
   -- carries a spec can describe a vendor this build has never heard of.
   spec              TEXT NOT NULL DEFAULT '',
+  service_id        TEXT NOT NULL DEFAULT '',
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL
 );
@@ -227,6 +226,10 @@ CREATE TABLE IF NOT EXISTS plans (
   enabled           INTEGER NOT NULL DEFAULT 1,
   priority          INTEGER NOT NULL DEFAULT 1,
   probe_path        TEXT NOT NULL DEFAULT '/v1/token_plan/remains',
+  upstreams         TEXT NOT NULL DEFAULT '[]',
+  local_model       TEXT NOT NULL DEFAULT '',
+  pool              TEXT NOT NULL DEFAULT '[]',
+  local_type        TEXT NOT NULL DEFAULT 'translation',
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL
 );
@@ -307,7 +310,10 @@ CREATE TABLE IF NOT EXISTS usage_totals (
   total_tokens      INTEGER NOT NULL DEFAULT 0,
   credits_used      INTEGER NOT NULL DEFAULT 0,
   images            INTEGER NOT NULL DEFAULT 0,
-  requests          INTEGER NOT NULL DEFAULT 0
+  requests          INTEGER NOT NULL DEFAULT 0,
+  cached_prompt_tokens         INTEGER,
+  cache_reported_prompt_tokens INTEGER,
+  cache_reported_requests      INTEGER
 );
 
 -- Small key/value bag (currently just publicUrl). A table rather than a
@@ -380,6 +386,10 @@ CREATE TABLE IF NOT EXISTS assistant_settings (
   -- change what an existing assistant does.
   web_search_default INTEGER,
   web_search_limit   INTEGER,
+  search_base_url    TEXT,
+  encrypted_search_api_key TEXT,
+  search_source      TEXT,
+  search_service_id  TEXT,
   media_providers    TEXT NOT NULL DEFAULT '[]',
   created_at         TEXT NOT NULL,
   updated_at         TEXT NOT NULL
@@ -529,7 +539,10 @@ CREATE TABLE IF NOT EXISTS media_jobs (
   created_at  TEXT NOT NULL,
   started_at  TEXT,
   finished_at TEXT,
-  expires_at  TEXT NOT NULL
+  expires_at  TEXT NOT NULL,
+  upstream_task_id TEXT,
+  provider_id      TEXT,
+  poll_owner       TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_media_jobs_user ON media_jobs(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_media_jobs_status ON media_jobs(status);
@@ -629,467 +642,10 @@ export function getDb(): Database {
   conn.exec("PRAGMA synchronous = NORMAL");
 
   conn.exec(SCHEMA);
-  for (const col of ADDED_COLUMNS) addColumnIfMissing(conn, col);
-  // Recorded for the first migration that needs it; harmless while unused.
-  conn.prepare("INSERT OR IGNORE INTO schema_version (version) VALUES (1)").run();
-  applyDataMigrations(conn);
 
   db = conn;
   g[DB_GLOBAL_KEY] = conn;
   return conn;
-}
-
-/**
- * Data migrations, in version order.
- *
- * `schema_version` holds the version the database is **at**; a version that is
- * missing means the migration that introduced it has not run yet. Each one runs
- * exactly once, and is written so that running it twice would be harmless —
- * a migration that is not idempotent is a migration that can half-run.
- */
-const DATA_MIGRATIONS: ReadonlyArray<{ version: number; apply: (conn: Database) => void }> = [
-  {
-    /**
-     * v2 — the feature-wide search switch becomes the provider rows.
-     *
-     * There used to be a switch beside the provider list that turned web
-     * search off for the whole deployment. It was a second source of truth for
-     * a fact the rows already carry: "is this backend wanted right now?".
-     *
-     * The switch is gone, and the state it held is moved into the rows it
-     * governed — a deployment that had switched search off gets all of its
-     * provider rows disabled, which is what "off" meant to it, and what the
-     * operator sees afterwards. Without this, such a deployment would have
-     * woken up with search on.
-     */
-    version: 2,
-    apply: (conn) => {
-      conn.exec(`
-        UPDATE search_providers
-           SET enabled = 0
-         WHERE enabled = 1
-           AND EXISTS (
-             SELECT 1 FROM settings WHERE key = 'searchEnabled' AND value = 'false'
-           )
-      `);
-    },
-  },
-  {
-    /**
-     * v3 — every search service gets a name a client can ask for.
-     *
-     * The rows that existed before the name was a thing have none, and a
-     * service nobody can name is a service nobody can choose: the catalogue
-     * would list it with an empty id and a client asking for it would be
-     * told there is no such service.
-     *
-     * So each of them is given one, derived from its display name — "自建
-     * SearXNG" becomes `searxng` — and the derivation happens **here**, once,
-     * so the name is stored and stays put when the display name is later
-     * edited. A name that is computed on every read would change under the
-     * clients that had already learned it.
-     */
-    version: 3,
-    apply: (conn) => {
-      const rows = conn
-        .prepare("SELECT id, name, kind, service_id FROM search_providers")
-        .all() as Array<{ id: string; name: string; kind: string; service_id: string }>;
-      const taken = new Set<string>();
-      for (const row of rows) {
-        if (row.service_id) {
-          taken.add(row.service_id);
-        }
-      }
-      for (const row of rows) {
-        if (row.service_id) continue;
-        const serviceId = uniqueServiceId(slugifyServiceId(row.name, row.kind), taken);
-        taken.add(serviceId);
-        conn.prepare("UPDATE search_providers SET service_id = ? WHERE id = ?").run(serviceId, row.id);
-      }
-    },
-  },
-  {
-    /**
-     * v5 — an async job keeps the upstream task id.
-     *
-     * The vendor's task keeps running whether or not this process does, so the
-     * id is what makes a job resumable after a restart: without it the only
-     * honest thing to do with a running row is fail it (job_interrupted).
-     * provider_id pins the vendor the id belongs to — a model re-pointed at
-     * another provider must not be polled with the new credentials.
-     */
-    version: 5,
-    apply: (conn) => {
-      const columns = new Set(
-        (conn.prepare("PRAGMA table_info(media_jobs)").all() as Array<{ name?: string }>).map((c) =>
-          String(c.name ?? ""),
-        ),
-      );
-      if (!columns.has("upstream_task_id")) {
-        conn.exec("ALTER TABLE media_jobs ADD COLUMN upstream_task_id TEXT");
-      }
-      if (!columns.has("provider_id")) {
-        conn.exec("ALTER TABLE media_jobs ADD COLUMN provider_id TEXT");
-      }
-      if (!columns.has("poll_owner")) {
-        conn.exec("ALTER TABLE media_jobs ADD COLUMN poll_owner TEXT");
-      }
-      conn.exec("CREATE INDEX IF NOT EXISTS idx_media_jobs_upstream ON media_jobs(upstream_task_id)");
-    },
-  },
-  {
-    /**
-     * v7 — the one docs announcement becomes the first announcement row.
-     *
-     * `settings.announcement` was a single string the public docs page printed
-     * above the catalogue. It could not be scheduled, could not expire, could
-     * not be taken down without erasing the text, and logged-in users never saw
-     * it at all.
-     *
-     * The rows replace it, so the stored text has to move with it: an operator
-     * who had written something there would otherwise redeploy into a docs page
-     * that had gone quiet, with the text still sitting in a settings key nothing
-     * reads any more. It is migrated as one announcement, enabled, with no
-     * window — which is exactly what it was: live from when it was written until
-     * somebody removed it.
-     *
-     * The first line becomes the title because a row needs one and the old field
-     * had none; the body keeps the **whole** text, first line included, so
-     * nothing is lost if that first line was the sentence that mattered. The
-     * settings row is deleted afterwards, which is also what makes this
-     * idempotent.
-     */
-    version: 7,
-    apply: (conn) => {
-      const row = conn
-        .prepare("SELECT value FROM settings WHERE key = 'announcement'")
-        .get() as { value: string } | undefined;
-      const text = String(row?.value ?? "").trim();
-      if (text) {
-        const firstLine = text.split("\n")[0].trim();
-        const title = (firstLine || text).slice(0, 120);
-        const now = new Date().toISOString();
-        conn
-          .prepare(
-            `INSERT INTO announcements
-               (id, title, body, level, pinned, enabled, starts_at, ends_at, created_at, updated_at)
-             VALUES (?, ?, ?, 'info', 0, 1, NULL, NULL, ?, ?)`,
-          )
-          .run(`ann_${now.replace(/[^0-9]/g, "").slice(0, 17)}`, title, text, now, now);
-      }
-      conn.prepare("DELETE FROM settings WHERE key = 'announcement'").run();
-    },
-  },
-  {
-    /**
-     * v8 — grants stop outliving the models they name.
-     *
-     * Removing a model from a provider used to leave its name in every grant
-     * that mentioned it. The account stayed "allowed" a model no provider
-     * serves, the user page showed it under 「其他模型」, and nothing in the
-     * picker could take it off — because the picker only knows the catalogue.
-     *
-     * Re-running is harmless: the prune is a fixed point, and the version row
-     * keeps it from running at all after the first time.
-     */
-    version: 8,
-    apply: (conn) => {
-      pruneUnknownModels(conn);
-    },
-  },
-  {
-    /**
-     * v9 — groups stop carrying quota.
-     *
-     * Quota and the active-key cap are what an account *has*, not which models
-     * it *may use*. Keeping them on the template made the group screen read
-     * like a place to set a member's balance, and every group edit silently
-     * re-granted quota — overwriting recharges an admin had made by hand.
-     *
-     * Members keep whatever their own rows already carry: those values were
-     * copied at assignment and are not touched here.
-     */
-    version: 9,
-    apply: (conn) => {
-      dropColumnIfPresent(conn, "user_groups", "quota_type");
-      dropColumnIfPresent(conn, "user_groups", "quota_limit");
-      dropColumnIfPresent(conn, "user_groups", "max_active_keys");
-    },
-  },
-  {
-    /**
-     * v10 — unrestricted scope stops being spelled "[]".
-     *
-     * `allowed_models` and `allowed_search_providers` used to read an empty
-     * array as "no additional restriction". That made "allow nothing"
-     * unstatable: an operator who unchecked every item on purpose granted
-     * everything instead. The two meanings are split apart — the JSON text
-     * `null` is "no restriction was set", `[]` is "nothing is allowed" — and
-     * enforcement follows suit.
-     *
-     * **What this writes is exactly what each row was already being read as**:
-     * every `[]` the old code could produce meant unrestricted — the column
-     * defaults, the group save, the all-toggles — so each becomes `null` and
-     * not one account changes access. A deliberate allow-nothing could not
-     * exist under the old reading, so nothing that meant it is lost. Plans are
-     * untouched: `[]` there has always meant "no plan may be keyed".
-     *
-     * Re-running is harmless: `null` rows are not `[]` anymore, and the
-     * version row keeps this from running at all after the first time.
-     */
-    version: 10,
-    apply: (conn) => {
-      conn.exec(`
-        UPDATE users SET allowed_models = 'null' WHERE allowed_models = '[]';
-        UPDATE users
-           SET allowed_search_providers = 'null'
-         WHERE allowed_search_providers = '[]';
-        UPDATE user_groups SET allowed_models = 'null' WHERE allowed_models = '[]';
-        UPDATE user_groups
-           SET allowed_search_providers = 'null'
-         WHERE allowed_search_providers = '[]';
-      `);
-    },
-  },
-  {
-    /**
-     * v13 — old provider shapes are removed rather than kept compatible.
-     *
-     * Invalid or retired mode spellings are coerced onto the current modes,
-     * unknown preset ids are dropped from preset mode, and the old provider
-     * face columns plus leftover Realtime tables/columns are deleted.
-     */
-    version: 13,
-    apply: (conn) => {
-      conn.exec(`
-        UPDATE providers SET protocol_mode = 'passthrough'
-         WHERE protocol_mode IS NULL OR protocol_mode NOT IN ('preset','custom','passthrough');
-        UPDATE media_providers SET mode = 'custom'
-         WHERE mode IS NULL OR mode NOT IN ('preset','custom','passthrough');
-      `);
-
-      const presets = conn
-        .prepare("SELECT id, preset_id FROM media_providers WHERE mode = 'preset'")
-        .all() as Array<{ id: string; preset_id: string | null }>;
-      for (const row of presets) {
-        if (!row.preset_id || !MEDIA_TEMPLATES[row.preset_id]) {
-          conn
-            .prepare("UPDATE media_providers SET mode = 'custom', preset_id = '' WHERE id = ?")
-            .run(row.id);
-        }
-      }
-
-      for (const column of [
-        "upstream_format",
-        "openai_enabled",
-        "anthropic_enabled",
-        "anthropic_mode",
-        "text_spec",
-        "active_mode",
-        "realtime_url",
-      ]) {
-        dropColumnIfPresent(conn, "providers", column);
-      }
-      dropColumnIfPresent(conn, "users", "realtime_model");
-      dropColumnIfPresent(conn, "assistant_settings", "realtime_config");
-      conn.exec("DROP TABLE IF EXISTS assistant_realtime_threads");
-    },
-  },
-];
-
-function applyDataMigrations(conn: Database): void {
-  const current = conn.prepare("SELECT MAX(version) AS version FROM schema_version").get() as
-    | { version: number | null }
-    | undefined;
-  const from = Number(current?.version ?? 0);
-  for (const migration of DATA_MIGRATIONS) {
-    if (migration.version <= from) continue;
-    migration.apply(conn);
-    conn.prepare("INSERT OR IGNORE INTO schema_version (version) VALUES (?)").run(migration.version);
-  }
-}
-
-/**
- * Columns added after the first release.
- *
- * `CREATE TABLE IF NOT EXISTS` cannot widen a table that already exists, so a
- * deployed database would keep the old shape and every query naming one of
- * these would fail at runtime — long after the build that introduced it had
- * gone green, and only on the deployment that actually had old data. Adding a
- * column is the one migration SQLite has no `IF NOT EXISTS` for, so the table
- * is asked instead.
- */
-const ADDED_COLUMNS: ReadonlyArray<{ table: string; column: string; type: string }> = [
-  // Files the user attached to a message. A JSON array of artefact references,
-  // beside `content` rather than inside it, for the same reason tool artefacts
-  // are not: the model's context and the stored transcript should not grow by
-  // however large someone's screenshot is.
-  { table: "assistant_messages", column: "attachments", type: "TEXT" },
-  // One JSON document per compatibility interface the provider serves.
-  { table: "providers", column: "text_specs", type: "TEXT" },
-  // How each client surface reaches this provider: one entry per surface, each
-  // saying "not answered", "passed through as it arrived" or "routed to a
-  // dialect".
-  { table: "providers", column: "surface_routes", type: "TEXT" },
-  // Which configuration is in effect: preset / custom / passthrough.
-  { table: "providers", column: "protocol_mode", type: "TEXT" },
-  // The dialects the vendor's own API speaks. Preset and passthrough read it.
-  { table: "providers", column: "upstream_dialects", type: "TEXT" },
-  // The built-in media template a `preset` provider follows. Empty for custom
-  // and passthrough rows; the template's specs are stored on save so an
-  // operator's edits are not overwritten by a later template change.
-  { table: "media_providers", column: "preset_id", type: "TEXT NOT NULL DEFAULT ''" },
-  // What the upstream served from, and wrote into, its own prompt cache. Two
-  // columns rather than one because they are opposite events that look alike in
-  // a usage table, and because only the read is a discount. Nullable so "this
-  // vendor reported no cache" stays distinguishable from "0 cached".
-  { table: "usage_logs", column: "cached_prompt_tokens", type: "INTEGER" },
-  { table: "usage_logs", column: "cache_write_tokens", type: "INTEGER" },
-  // The same three facts on `usage_totals`, which is where the all-time figures
-  // come from. Without them that view could not produce a cache hit rate at all,
-  // and the only honest-looking thing it had to say was 「未上报」 — which claims
-  // the vendor never reported a cache, rather than saying this view cannot see
-  // one. Two views of the same deployment disagreeing about the same vendor is
-  // worse than either number being wrong.
-  { table: "usage_totals", column: "cached_prompt_tokens", type: "INTEGER" },
-  { table: "usage_totals", column: "cache_reported_prompt_tokens", type: "INTEGER" },
-  { table: "usage_totals", column: "cache_reported_requests", type: "INTEGER" },
-  // The assistant's model parameters. All four nullable and all four default
-  // to null, so upgrading cannot change the requests an existing assistant
-  // makes — the failure mode of a defaulted sampling parameter is a model
-  // that quietly answers differently after a deploy.
-  { table: "assistant_settings", column: "context_length", type: "INTEGER" },
-  { table: "assistant_settings", column: "max_output_tokens", type: "INTEGER" },
-  { table: "assistant_settings", column: "temperature", type: "REAL" },
-  { table: "assistant_settings", column: "top_p", type: "REAL" },
-  { table: "assistant_messages", column: "reasoning", type: "TEXT" },
-  { table: "assistant_settings", column: "reasoning_effort", type: "TEXT" },
-  // Whether the model thinks at all, as opposed to how hard. A separate column
-  // because on several vendors the two are different fields: MiniMax tunes depth
-  // with `reasoning_effort` but switches thinking with `thinking.type`, and a
-  // request that can only carry the first can never turn thinking off. Folding
-  // them into one value would have to invent a vocabulary the vendors do not
-  // share.
-  { table: "assistant_settings", column: "thinking_type", type: "TEXT" },
-  // Advanced request configuration: a custom system prompt appended after the
-  // built-in one, and free-form JSON merged into the Chat Completions body.
-  { table: "assistant_settings", column: "system_prompt", type: "TEXT" },
-  { table: "assistant_settings", column: "extra_params", type: "TEXT NOT NULL DEFAULT '{}'" },
-  // Which credential the assistant spends, and the model it spends it on for
-  // the account path. Both nullable so that upgrading cannot move anybody: NULL
-  // reads as the key path, which is what every existing row is.
-  { table: "assistant_settings", column: "credential_mode", type: "TEXT" },
-  { table: "assistant_settings", column: "account_model", type: "TEXT" },
-  // Web-search preferences and the per-conversation choice. All nullable:
-  // NULL means "use the default", which is exactly what a row written before
-  // these existed should mean.
-  { table: "assistant_settings", column: "web_search_default", type: "INTEGER" },
-  { table: "assistant_settings", column: "web_search_limit", type: "INTEGER" },
-  // The user's own search service: one complete endpoint URL, and the key for
-  // it encrypted with the deployment's master key. Nullable throughout — a
-  // null address means "no service of my own", which is what every existing
-  // row means, so an upgrade changes nobody's behaviour.
-  { table: "assistant_settings", column: "search_base_url", type: "TEXT" },
-  { table: "assistant_settings", column: "encrypted_search_api_key", type: "TEXT" },
-  // Which search backend the assistant uses. NULL means "the old rule": the
-  // user's own service when there is an address, the deployment's otherwise.
-  // "deployment" is the explicit "not mine, even though I have one" — the
-  // state a user needs when their own service is down for a while and they
-  // still want the assistant to search.
-  { table: "assistant_settings", column: "search_source", type: "TEXT" },
-  // Which of the deployment's search services the assistant searches with, by
-  // its client-visible name. NULL means "the deployment's default one", which
-  // is what every account had before the services could be named at all.
-  { table: "assistant_settings", column: "search_service_id", type: "TEXT" },
-  // Per-user media providers (JSON array) for the assistant. Defaults to an
-  // empty list so upgrading preserves every existing assistant's behaviour.
-  { table: "assistant_settings", column: "media_providers", type: "TEXT NOT NULL DEFAULT '[]'" },
-  { table: "assistant_threads", column: "web_search", type: "INTEGER" },
-  // Per-provider search price. Rows created before this existed keep the
-  // previous global default of one credit rather than becoming free.
-  { table: "search_providers", column: "credits_per_call", type: "INTEGER NOT NULL DEFAULT 1" },
-  // The search adapter protocol. Empty for every existing row, which reads as
-  // "use the built-in template this row's kind names" — so an upgrade cannot
-  // change what a single request looks like.
-  { table: "search_providers", column: "spec", type: "TEXT NOT NULL DEFAULT ''" },
-  // The name a **client** uses to ask for this search service, the way a model
-  // name is what a client uses to ask for a chat model. Empty for rows written
-  // before this existed: they are still the deployment's service, they just
-  // cannot be named yet.
-  { table: "search_providers", column: "service_id", type: "TEXT NOT NULL DEFAULT ''" },
-  // Which of the deployment's search services this account may use, by their
-  // client-visible names. The JSON text `null` is the column default, which
-  // reads as "no additional restriction" — the same statement `allowed_models`
-  // makes — so every existing row keeps the access it already had and an
-  // upgrade cannot quietly take search away from anybody.
-  { table: "users", column: "allowed_search_providers", type: "TEXT NOT NULL DEFAULT 'null'" },
-  // Which subscription plans this account may reach, by plan id. Empty means
-  // "no plan may be keyed" — the fail-closed answer, the same one the
-  // enforcement (`includes`) always gave, so an upgrade changes nobody's reach.
-  { table: "users", column: "allowed_plans", type: "TEXT NOT NULL DEFAULT '[]'" },
-  // The plan a key belongs to. NULL for an ordinary relay key; set for a key
-  // minted on the plans page, which is a *second kind of credential* rather
-  // than a relay key with extra rights: it names the upstream account its
-  // requests go to, and it is never charged against the relay balance. Keeping
-  // it on the key is what lets a client be handed nothing but an address and a
-  // secret — the address is the ordinary `/v1`, the secret picks the plan.
-  { table: "api_keys", column: "plan_id", type: "TEXT" },
-  // The addresses one plan answers on, one per gateway host, as JSON. Empty for
-  // every row written before plans could hold several: a row's `base_url` still
-  // is the single address it forwards to, so `rowToPlan` synthesises that
-  // catch-all instead of leaving the plan unroutable after an upgrade.
-  { table: "plans", column: "upstreams", type: "TEXT NOT NULL DEFAULT '[]'" },
-  // The model name a local plan's clients call. Empty on every passthrough
-  // plan, and on every row written before local plans existed — which is the
-  // same thing, so no migration has to touch a single row: `isLocalPlan` reads
-  // `kind`, and only a row an operator deliberately made local is one.
-  { table: "plans", column: "local_model", type: "TEXT NOT NULL DEFAULT ''" },
-  // The `(provider, model)` pairs a local plan spreads its traffic over, as
-  // JSON. Empty on passthrough plans and on every pre-existing row; a local
-  // plan saved without one is refused at the repository, so an empty pool on a
-  // local row can only mean a hand-edited database.
-  { table: "plans", column: "pool", type: "TEXT NOT NULL DEFAULT '[]'" },
-  // What a local plan is for. Existing local rows are high-concurrency
-  // translation services, which is what the default names; passthrough rows
-  // leave it empty and the reader ignores it.
-  { table: "plans", column: "local_type", type: "TEXT NOT NULL DEFAULT 'translation'" },
-  // Request parameters a local plan forces into every call, as JSON. Empty on
-  // passthrough plans and on local rows that keep the client's own body.
-  { table: "plans", column: "parameters", type: "TEXT NOT NULL DEFAULT '{}'" },
-  // The group an account is assigned to, if any. NULL for a hand-managed
-  // account and for every row written before groups existed. No foreign key:
-  // SQLite cannot add one to an existing table, so `deleteGroup` unbinds its
-  // members in the repository instead.
-  { table: "users", column: "group_id", type: "TEXT" },
-  // Dismissal state for the dashboard's "enable the AI assistant key" callout.
-  // `muted` is the account-level "don't show again"; `closed` is the close
-  // button, cleared when the credential is next enabled so a later disable
-  // brings the reminder back once.
-  { table: "users", column: "assistant_prompt_muted", type: "INTEGER NOT NULL DEFAULT 0" },
-  { table: "users", column: "assistant_prompt_closed", type: "INTEGER NOT NULL DEFAULT 0" },
-];
-
-function addColumnIfMissing(
-  conn: Database,
-  { table, column, type }: { table: string; column: string; type: string },
-): void {
-  const existing = conn.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
-  if (existing.length === 0 || existing.some((c) => c.name === column)) return;
-  // The table and column names are literals in ADDED_COLUMNS, never input.
-  conn.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-}
-
-/**
- * Drop a column a later design removed from a table.
- *
- * The old column was `NOT NULL` without a default, so leaving it in place would
- * make every insert that no longer names it fail — it has to go, not just stop
- * being read. Names are literals in DATA_MIGRATIONS, never input.
- */
-function dropColumnIfPresent(conn: Database, table: string, column: string): void {
-  const existing = conn.prepare(`PRAGMA table_info(${table})`).all() as Array<{ name: string }>;
-  if (!existing.some((c) => c.name === column)) return;
-  conn.exec(`ALTER TABLE ${table} DROP COLUMN ${column}`);
 }
 
 /** Test-only: drop the cached handle so the next call reopens. */
@@ -1245,9 +801,8 @@ function parseNullableStringArray(raw: string): string[] | null {
  * which left the account advertised as allowed a model nobody serves — the
  * 「其他模型」 bucket on the user page, with no checkbox to remove it.
  *
- * Callers are the provider repository (after a mapping or a provider changes)
- * and the v8 data migration (to clean up rows that predate the repository
- * guard). It is a fixed point: a second run rewrites nothing.
+ * Callers are the provider repository after a mapping or a provider changes.
+ * It is a fixed point: a second run rewrites nothing.
  *
  * A **key's** grant that would be pruned to empty is left alone. On api_keys
  * `[]` means "no extra restriction on top of the owner's scope", so emptying
@@ -1442,16 +997,8 @@ export function rowToMediaProvider(row: Record<string, unknown>): MediaProvider 
   } as MediaProvider;
 }
 
-/**
- * The upstream table stored on a plan row.
- *
- * `db/plans.ts` validates and serialises this, so anything malformed here came
- * from an older release or a hand-edited database: an entry without a base URL
- * is dropped rather than forwarded to nowhere, and a list that ends up empty
- * degrades to the row's own `base_url` — an upgrade must not make a plan that
- * was serving stop matching every host.
- */
-function planUpstreams(raw: unknown, baseUrl: string, probePath: string): PlanUpstream[] {
+/** The upstream table stored on a plan row. */
+function planUpstreams(raw: unknown): PlanUpstream[] {
   const parsed = parseJson<unknown>(String(raw ?? "[]"), []);
   const rows: unknown[] = Array.isArray(parsed) ? parsed : [];
   const upstreams: PlanUpstream[] = [];
@@ -1467,17 +1014,14 @@ function planUpstreams(raw: unknown, baseUrl: string, probePath: string): PlanUp
       ...(typeof u.probePath === "string" && u.probePath ? { probePath: u.probePath } : {}),
     });
   }
-  return upstreams.length > 0 ? upstreams : [{ id: "default", host: "", baseUrl, probePath }];
+  return upstreams;
 }
 
 /**
  * The `(provider, model)` pool stored on a local plan row.
  *
- * Unlike `planUpstreams` there is no sensible single-entry fallback — a pool
- * with no usable entry has nowhere to send anything — so bad rows degrade to an
- * empty pool and the local-plan entry point answers `plan_unavailable` rather
- * than picking an arbitrary provider. Entries are kept per `(provider, model)`,
- * not per model: the same client model served by two providers is two entries.
+ * Entries are kept per `(provider, model)`, not per model: the same client
+ * model served by two providers is two entries.
  */
 function planPool(raw: unknown): PlanPoolEntry[] {
   const parsed = parseJson<unknown>(String(raw ?? "[]"), []);
@@ -1502,16 +1046,10 @@ function planPool(raw: unknown): PlanPoolEntry[] {
   return pool;
 }
 
-/** The forced request parameters stored on a local plan row. */
+/** The forced request parameters stored on a local plan pool entry. */
 function planParameters(raw: unknown): Record<string, unknown> {
-  // The legacy plan-level column is JSON text; a pool entry's own value is
-  // already an object because the pool column was parsed as a whole.
-  if (typeof raw === "object" && raw !== null && !Array.isArray(raw)) {
-    return raw as Record<string, unknown>;
-  }
-  const parsed = parseJson<unknown>(String(raw ?? "{}"), {});
-  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
-    ? (parsed as Record<string, unknown>)
+  return typeof raw === "object" && raw !== null && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
     : {};
 }
 
@@ -1524,20 +1062,6 @@ export function rowToPlan(row: Record<string, unknown>): Plan {
   const kind = (typeof row.kind === "string" && row.kind ? row.kind : "custom") as Plan["kind"];
   const local = kind === "local";
   const pool = planPool(row.pool);
-  if (local) {
-    // Rows written while parameters were a single plan-wide object: spread
-    // that value onto entries that carry none of their own, so the admin sees
-    // the effective configuration per model and the next save persists it
-    // there instead of dropping it.
-    const legacy = planParameters(row.parameters);
-    if (Object.keys(legacy).length > 0) {
-      for (const entry of pool) {
-        if (!entry.parameters || Object.keys(entry.parameters).length === 0) {
-          entry.parameters = { ...legacy };
-        }
-      }
-    }
-  }
   return {
     id: String(row.id),
     name: String(row.name),
@@ -1547,11 +1071,7 @@ export function rowToPlan(row: Record<string, unknown>): Plan {
     enabled: fromDbBool(row.enabled),
     priority: Number(row.priority ?? 0),
     probePath,
-    // `planUpstreams` synthesises a catch-all row for an empty table, which is
-    // right for a pre-`upstreams` passthrough row and wrong for a local plan:
-    // that plan has no address at all, and a fabricated one would make it look
-    // like it could forward verbatim.
-    upstreams: local ? [] : planUpstreams(row.upstreams, baseUrl, probePath),
+    upstreams: local ? [] : planUpstreams(row.upstreams),
     localModel: typeof row.local_model === "string" ? row.local_model : "",
     pool,
     ...(local ? { localType: localPlanTypeOf(row.local_type) } : {}),

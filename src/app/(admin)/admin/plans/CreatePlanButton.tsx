@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { PlanForm } from "./PlanForm";
 import type { PlanProviderOption } from "@/lib/plans/types";
@@ -31,20 +31,22 @@ export function CreatePlanButton({
       <Button onClick={() => setOpen(true)}>{t("admin.plans.new")}</Button>
       {/* The button says 「添加服务商」 like the other provider pages, but the
           dialog itself still has to say what it creates. */}
-      <Modal
-        open={open}
-        onClose={() => setOpen(false)}
-        title={localOnly ? t("admin.plans.new.otherTitle") : t("admin.plans.new.title")}
-        wide
-      >
-        <PlanForm
-          providers={providers}
-          localOnly={localOnly}
-          onSaved={() => {
-            setOpen(false);
-            router.refresh();
-          }}
-        />
+      <Modal open={open} onOpenChange={(o) => { if (!o) (() => setOpen(false))(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{localOnly ? t("admin.plans.new.otherTitle") : t("admin.plans.new.title")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <PlanForm
+              providers={providers}
+              localOnly={localOnly}
+              onSaved={() => {
+                setOpen(false);
+                router.refresh();
+              }}
+            />
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </>
   );

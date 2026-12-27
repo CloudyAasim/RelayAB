@@ -344,8 +344,7 @@ The old `upstream_format` / `openai_enabled` / `anthropic_enabled` /
 `anthropic_mode` columns are deleted: routing is decided only by `protocol_mode`,
 `upstream_dialects` and `surface_routes`. Endpoints that are not text generation
 (embeddings / rerank / moderation / model catalogue) also derive `providerFaces`
-from the same route table. Database migration v13 cleans retired mode values and
-drops those historical columns; the application no longer reads or writes them.
+from the same route table. The application no longer reads or writes them.
 
 ### 7.3 Endpoint → Upstream Path
 
@@ -361,9 +360,8 @@ Three implementation details:
 - **The route table is the only answer.** Every endpoint, including embeddings /
   rerank / moderation / the model catalogue, derives the protocol it reaches from
   `protocol_mode`, `upstream_dialects` and `surface_routes`.
-- **No legacy compatibility layer.** Migration v13 coerces unknown or retired mode
-  values onto the current three and drops the old provider columns; the application
-  never interprets old spellings such as `simple` / `advanced`.
+- **No legacy compatibility layer.** The application accepts only the current three
+  modes and never interprets old spellings such as `simple` / `advanced`.
 - **The stream travels too**: when the client asks for a stream, the gateway asks the upstream for one and translates its frames into the client's shape (`src/lib/protocol/stream-frames.ts`), so all four client surfaces arrive piece by piece against all four upstream dialects.
 
 ### 7.4 Model Mapping Conventions

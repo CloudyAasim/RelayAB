@@ -309,8 +309,8 @@ const DEFAULT_VIDEO_RATIO = "16:9";
  * Where the gateway is reachable from the server.
  *
  * `config.getPublicUrl()` alone is not enough here. It reads
- * RELAY_PUBLIC_URL, then VERCEL_URL, then localhost — and a self-hosted
- * deployment behind nginx usually sets neither, so it answered
+ * RELAY_PUBLIC_URL and then localhost — and a self-hosted deployment behind
+ * nginx usually does not set RELAY_PUBLIC_URL, so it answered
  * "http://localhost:3000" and every `test_gateway_model` call died with
  * "fetch failed" from inside the container.
  *
@@ -5531,9 +5531,8 @@ async function listSearchProvidersTool(full = false): Promise<ToolResult> {
         /**
          * The address as it is stored, and the address the request will use.
          *
-         * Both, because they can differ: a row written before the protocol
-         * keeps the old reading of its address, and a row with a spec has its
-         * path appended to the root.
+         * Both, because they can differ: the row's own address overrides the
+         * spec's default, and the spec's path is appended to the root.
          */
         baseUrl: row.baseUrl || null,
         endpoint: config ? effectiveEndpoint(config) : null,

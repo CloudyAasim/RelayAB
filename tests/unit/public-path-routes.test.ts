@@ -1,16 +1,15 @@
 /**
  * `next.config.mjs` rewrites `/v1/:path*` to `/api/v1/:path*`, but Next only
  * applies a rewrite when no file-system route matches first. A hand-written
- * `src/app/v1/**` route therefore SHADOWS the rewrite â€?which is how
+ * `src/app/v1/**` route therefore SHADOWS the rewrite â€” which is how
  * `/v1/chat/completions` ended up served by a stale copy that predated
  * streaming support and returned 500 on `stream: true`.
  *
  * These invariants keep the public paths wired to the same handlers as the
- * `/api` ones. The single intentional exception is the
- * `/v1/chat/completions/responses` alias, which has no `/api` counterpart.
+ * `/api` ones: no hand-written route under `src/app/v1` may shadow a rewrite.
  */
 import { describe, it, expect } from "vitest";
-import { readdirSync, statSync } from "fs";
+import { existsSync, readdirSync, statSync } from "fs";
 import { join, relative } from "path";
 
 const ROOT = join(__dirname, "..", "..");
@@ -18,6 +17,7 @@ const PUBLIC_ROOT = join(ROOT, "src", "app", "v1");
 
 /** All route files under src/app/v1, as POSIX-ish relative paths. */
 function routeFiles(dir: string = PUBLIC_ROOT): string[] {
+  if (!existsSync(dir)) return [];
   const out: string[] = [];
   for (const entry of readdirSync(dir)) {
     const full = join(dir, entry);
@@ -31,8 +31,8 @@ function routeFiles(dir: string = PUBLIC_ROOT): string[] {
 }
 
 describe("public /v1 routes do not shadow the rewrite", () => {
-  it("only the /v1/chat/completions/responses alias has a hand-written route", () => {
-    expect(routeFiles()).toEqual(["chat/completions/responses/route.ts"]);
+  it("no hand-written route shadows the /v1 rewrite", () => {
+    expect(routeFiles()).toEqual([]);
   });
 
   it("the rewrite maps the public paths to the API routes", () => {

@@ -102,19 +102,15 @@ export interface Plan {
   id: string;
   name: string;
   kind: PlanKind;
-  /**
-   * The primary upstream's address, mirrored so a row written before plans had
-   * several addresses keeps answering exactly as it did. Read `upstreamsOf()`
-   * rather than this field: it is what actually routes.
-   */
+  /** The primary upstream's address, mirrored for the plan list and probes. */
   baseUrl: string;
   encryptedApiKey: string;
   enabled: boolean;
   priority: number;
-  /** The primary upstream's probe path, mirrored for the same reason. */
+  /** The primary upstream's probe path. */
   probePath: string;
-  /** Every host this plan answers on. Empty means "the mirrored `baseUrl`". */
-  upstreams?: PlanUpstream[];
+  /** Every host this plan answers on. Empty only on local plans. */
+  upstreams: PlanUpstream[];
   /**
    * The model name a local plan's clients call, e.g. `web-translate`. It is a
    * name of the plan's own choosing: no provider has to define it, and it is
@@ -180,20 +176,6 @@ export function defaultUpstream(
   upstreams: readonly PlanUpstream[],
 ): PlanUpstream | undefined {
   return upstreams.find((u) => !normalizeHost(u.host)) ?? upstreams[0];
-}
-
-/**
- * Every upstream a plan really has.
- *
- * Rows written before `upstreams` existed carry only `baseUrl`/`probePath`, and
- * so do test-built plans. Synthesising a catch-all for them keeps one code path
- * for both, and keeps an old row serving instead of failing every call.
- */
-export function upstreamsOf(
-  plan: Pick<Plan, "baseUrl" | "probePath" | "upstreams">,
-): PlanUpstream[] {
-  if (plan.upstreams && plan.upstreams.length > 0) return plan.upstreams;
-  return [{ id: "default", host: "", baseUrl: plan.baseUrl, probePath: plan.probePath }];
 }
 
 /** What leaves the server: the encrypted key never does. */

@@ -13,18 +13,18 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8");
 
-/** The opening `<Modal ...>` tag, tolerating `>` inside `={...}` expressions. */
+/** The opening `<ModalContent ...>` tag, tolerating `>` inside `={...}` expressions. */
 function modalTag(source: string): string {
-  const start = source.indexOf("<Modal");
-  expect(start, "no <Modal in this file").toBeGreaterThanOrEqual(0);
+  const start = source.indexOf("<ModalContent");
+  expect(start, "no <ModalContent in this file").toBeGreaterThanOrEqual(0);
   let depth = 0;
-  for (let i = start + "<Modal".length; i < source.length; i++) {
+  for (let i = start + "<ModalContent".length; i < source.length; i++) {
     const ch = source[i];
     if (ch === "{") depth++;
     else if (ch === "}") depth--;
     else if (ch === ">" && depth === 0) return source.slice(start, i + 1);
   }
-  throw new Error("unterminated <Modal tag");
+  throw new Error("unterminated <ModalContent tag");
 }
 
 const ADD_DIALOGS = [

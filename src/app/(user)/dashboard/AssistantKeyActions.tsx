@@ -15,7 +15,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { AccountCredentialPanel } from "@/lib/assistant/CredentialPanel";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
@@ -94,14 +94,17 @@ export function AssistantKeyActions({
         <MoreHorizontal className="h-4 w-4" />
       </Button>
 
-      <Modal
-        open={menuOpen}
-        onClose={() => setMenuOpen(false)}
-        title={t("settings.assistantCredential.title")}
-      >
-        {/* The row's prefix and status badge are server-rendered, so they only
-            catch up when the server is asked again. */}
-        <AccountCredentialPanel plain onChanged={() => router.refresh()} />
+      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) (() => setMenuOpen(false))(); }}>
+        <ModalContent>
+          <ModalHeader>
+            <ModalTitle>{t("settings.assistantCredential.title")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            {/* The row's prefix and status badge are server-rendered, so they only
+                catch up when the server is asked again. */}
+            <AccountCredentialPanel plain onChanged={() => router.refresh()} />
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </div>
   );

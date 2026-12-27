@@ -47,11 +47,6 @@ import {
 } from "./usage";
 import { isLocalPlan, type Plan } from "./types";
 
-// Re-exported so callers that already read the public path through this module
-// keep working; the definition lives in `path.ts` to keep the import graph
-// acyclic (`local.ts` reads it too).
-export { publicPathOf };
-
 /**
  * The plan a key is bound to, or `null` when it is an ordinary relay key.
  *

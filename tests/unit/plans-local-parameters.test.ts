@@ -333,48 +333,6 @@ describe("local plan forced parameters", () => {
     expect(calls[1].body).not.toHaveProperty("thinking");
   });
 
-  it("migrates a legacy plan-wide parameters value onto each pool entry", async () => {
-    const provider = await createProvider({
-      name: "DeepSeek",
-      kind: "openai",
-      baseUrl: "https://ds.test/v1",
-      apiKey: "sk-ds",
-      modelMapping: { "deepseek-chat": "deepseek-v3" },
-    });
-    const plan = await createPlan({
-      name: "翻译",
-      kind: "local",
-      localModel: "web-translate",
-      pool: [{ providerId: provider.id, model: "deepseek-chat" }],
-    });
-    // Simulate a row written by the previous build, where parameters lived on
-    // the plan rather than on each pool model.
-    run("UPDATE plans SET parameters = ? WHERE id = ?", [
-      JSON.stringify({ reasoning_effort: "low", thinking: { type: "disabled" } }),
-      plan.id,
-    ]);
-
-    const read = await getPlanById(plan.id);
-    expect(read!.pool![0].parameters).toEqual({
-      reasoning_effort: "low",
-      thinking: { type: "disabled" },
-    });
-
-    // The next save persists the value per entry and clears the legacy column.
-    await updatePlan(plan.id, { name: "改名" });
-    const stored = await getPlanById(plan.id);
-    expect(stored!.name).toBe("改名");
-    expect(stored!.pool![0].parameters).toEqual({
-      reasoning_effort: "low",
-      thinking: { type: "disabled" },
-    });
-    const legacyColumn = (await import("@/lib/db/sqlite")).getOne<{ parameters: string }>(
-      "SELECT parameters FROM plans WHERE id = ?",
-      [plan.id],
-    );
-    expect(legacyColumn?.parameters).toBe("{}");
-  });
-
   it("normalizes and round-trips the editor draft", () => {
     const result = normalizeLocalPlanParameters({
       reasoning_effort: " low ",

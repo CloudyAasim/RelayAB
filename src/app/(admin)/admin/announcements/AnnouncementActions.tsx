@@ -11,7 +11,7 @@
  */
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
-import { LegacyModal as Modal } from "@/components/ui/Modal";
+import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
@@ -118,19 +118,21 @@ export function AnnouncementActions({ announcement }: { announcement: Announceme
         </Button>
       </div>
 
-      <Modal
-        open={editOpen}
-        onClose={() => setEditOpen(false)}
-        title={t("admin.announcements.edit")}
-        wide
-      >
-        <AnnouncementForm
-          announcement={announcement}
-          onSaved={() => {
-            setEditOpen(false);
-            startTransition(() => window.location.reload());
-          }}
-        />
+      <Modal open={editOpen} onOpenChange={(o) => { if (!o) (() => setEditOpen(false))(); }}>
+        <ModalContent wide>
+          <ModalHeader>
+            <ModalTitle>{t("admin.announcements.edit")}</ModalTitle>
+          </ModalHeader>
+          <ModalBody>
+            <AnnouncementForm
+              announcement={announcement}
+              onSaved={() => {
+                setEditOpen(false);
+                startTransition(() => window.location.reload());
+              }}
+            />
+          </ModalBody>
+        </ModalContent>
       </Modal>
     </>
   );

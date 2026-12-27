@@ -12,10 +12,6 @@
  * `/v1/search` was refusing — and the fix was to give the state one home: the
  * rows.
  *
- * A deployment that had switched search off keeps that meaning: the
- * migration in `src/lib/db/sqlite.ts` folded the switch's "off" into the rows
- * it governed, so the state the operator set is still the state they see.
- *
  * What is left here is the one number that is not on a row: the price of the
  * **environment fallback**, which is the path a deployment uses before it has
  * any provider row at all.

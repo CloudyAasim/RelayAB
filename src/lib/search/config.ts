@@ -19,10 +19,6 @@
  * same fact, and the two could disagree — the panel said "on" while the
  * endpoint refused, or the panel said "off" while a request went through.
  *
- * A deployment that had deliberately switched the feature off keeps that
- * meaning: the switch's "off" was folded into the rows when this landed (see
- * the migration in `src/lib/db/sqlite.ts`), so the state the operator set is
- * still the state they see.
  */
 import { getSettings, type AppSettings } from "@/lib/db/settings";
 import { activeSearchBackendInfo } from "./resolve";

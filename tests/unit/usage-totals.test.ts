@@ -109,54 +109,6 @@ describe("usage running totals", () => {
     expect(agg.requestCount).toBe(2);
   });
 
-  it("aggregates a key whose usage predates the counter, without caching it", async () => {
-    // Simulate a key whose usage was recorded before counters existed: a log
-    // row with no `usage_totals` sibling.
-    //
-    // The Redis version wrote a backfilled counter on the first read, so the
-    // answer survived the logs being deleted. SQLite recomputes the same
-    // answer from the same indexed rows on every call (one SUM, no
-    // round-trip), so there is nothing to backfill and nothing to cache —
-    // the assertion below pins that contract instead: no counter row is
-    // created, and the aggregate always reflects the rows that are present.
-    const logId = "01LEGACYLOG";
-    getDb()
-      .prepare(
-        `INSERT INTO usage_logs
-           (id, api_key_id, user_id, provider_id, model, upstream_model,
-            prompt_tokens, completion_tokens, total_tokens, credits_used,
-            images, capability, status, error_message, billing_mode, created_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      )
-      .run(
-        logId,
-        "k1",
-        "u1",
-        "p1",
-        "MiniMax-M3",
-        "MiniMax-M3",
-        7,
-        8,
-        15,
-        2,
-        0,
-        null,
-        "success",
-        null,
-        "usage",
-        new Date().toISOString(),
-      );
-
-    // No counter row, so the aggregate is computed from the logs.
-    expect(getOne("SELECT api_key_id FROM usage_totals WHERE api_key_id = ?", ["k1"])).toBeNull();
-    expect((await aggregateByKey("k1")).totalTokens).toBe(15);
-    expect((await aggregateByKey("k1")).creditsUsed).toBe(2);
-
-    // Still nothing cached: removing the logs changes the answer.
-    run("DELETE FROM usage_logs WHERE api_key_id = ?", ["k1"]);
-    expect((await aggregateByKey("k1")).totalTokens).toBe(0);
-  });
-
   it("L1: aggregateByKeyMany stays accurate beyond MAX_LOGS_PER_KEY", async () => {
     // Record 3x the cap. The log list caps at 1000, but the running counter
     // holds the full amount — and aggregateByKeyMany is what

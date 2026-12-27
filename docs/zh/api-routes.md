@@ -20,8 +20,7 @@
 
 > 实现说明：这些客户端可见路径（`/v1/*`）由 Next.js Route Handlers 直接处理。
 > 支持两种路径格式：
-> - `/v1/*` （推荐，直接访问）
-> - `/api/v1/*` （兼容旧版）
+> - `/v1/*`（推荐对外路径，内部由 `next.config.mjs` 重写到 `/api/v1/*`）
 
 ### 1.1 `POST /v1/chat/completions`
 
@@ -602,8 +601,6 @@ OpenAI 自己的形状，所以客户端不用为它们写第二套解析。
   "ok": true,
   "data": {
     "range": {"key": "7d", "from": "2026-09-20T16:00:00.000Z", "to": "2026-09-27T16:00:00.000Z", "grain": "day"},
-    "totals": {"requests": 1, "promptTokens": 1000, "completionTokens": 500, "totalTokens": 1500, "creditsUsed": 2000},
-    "breakdown": [{"day": "2026-09-27", "promptTokens": 1000, "completionTokens": 500, "creditsUsed": 2000, "requests": 1}],
     "summary": {"requests": 1, "promptTokens": 1000, "completionTokens": 500, "totalTokens": 1500, "creditsUsed": 2000},
     "series": [{"bucket": "2026-09-27", "requests": 1, "promptTokens": 1000, "completionTokens": 500, "totalTokens": 1500, "creditsUsed": 2000}],
     "byKey": [{"id": "<keyId>", "requests": 1, "totalTokens": 1500, "creditsUsed": 2000}],
@@ -614,7 +611,6 @@ OpenAI 自己的形状，所以客户端不用为它们写第二套解析。
 }
 ```
 
-> `totals` / `breakdown` 是 v1 兼容字段；管理台「用量」页使用 `summary` / `series` / `by*`。
 > 区间数字来自 `usage_buckets`：较早小时的数据会被**合并**成 UTC 日记录（累加所有计数后
 > 只删除已并入的那些小时行），所以任何区间在任何粒度上都是完整的，不会因为老化而低估。
 > 当区间要求小时粒度、但窗口内已经存在日粒度记录时，响应里的 `range.grain` 会降为 `day`，
@@ -651,7 +647,7 @@ OpenAI 自己的形状，所以客户端不用为它们写第二套解析。
 | `GET /v1/media/jobs/{id}` | — | 查任务：`status` ∈ `queued`/`running`/`succeeded`/`failed`；成功时 `result` 与同步接口同形（`{created,data:[…]}`） |
 | `DELETE /v1/media/jobs/{id}` | — | 取消：排队中的直接失败，运行中的中止上游，`error.code = job_cancelled` |
 | `ANY /v1/raw/[provider]/[...path]` | 厂商原生 body / query（附加 `?model=`） | **原样透传**：方法、路径、query、body、响应都原样转发，只注入该服务商的密钥。`?model=` 必填（白名单 + 计费）；提交（非 GET）2xx 计一次费，轮询不计 |
-> `/v1/raw` 是否开放由服务商的**接入模式**决定：`模板预设`（preset）与 `自定义协议`（custom）关闭，走 spec 路由；`原样透传`（passthrough）开放，并可选择路径前缀白名单收窄范围（`/v1/videos` 放行 `/v1/videos/up_1`，不放行 `/v1/videos-admin`）；留空白名单表示不限制。写入只接受这三种值，旧拼写不再兼容；迁移 v13 会清理旧数据中的历史模式值。
+> `/v1/raw` 是否开放由服务商的**接入模式**决定：`模板预设`（preset）与 `自定义协议`（custom）关闭，走 spec 路由；`原样透传`（passthrough）开放，并可选择路径前缀白名单收窄范围（`/v1/videos` 放行 `/v1/videos/up_1`，不放行 `/v1/videos-admin`）；留空白名单表示不限制。只接受这三种值，旧拼写不再兼容。
 
 > **重启后**：已经到达上游的任务（spec 里有 `async.poll`）会**继续轮询**到出结果 —— 上游任务不会因为我们重启而停下。没到达上游的任务、以及同步厂商（没有上游任务可续）会标成 `failed` / `job_interrupted`，需要重新提交。
 | `GET /v1/audio/voices` | 无 | 列出本部署可用的音色（见 §2.6.1） |

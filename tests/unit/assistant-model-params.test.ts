@@ -167,18 +167,14 @@ describe("blank is not zero, everywhere on this path", () => {
     expect(PANEL).toMatch(/onChange=\{\(e\) => draft\.setText\(e\.target\.value\)\}/);
   });
 
-  it("and the columns exist on an existing deployment", () => {
-    // The table that matters is the one with rows in it; a fresh CREATE TABLE is
-    // not enough, which is why every one of these is also in ADDED_COLUMNS.
+  it("and the columns exist in the assistant settings schema", () => {
     for (const column of [
       "context_length",
       "max_output_tokens",
       "temperature",
       "top_p",
     ]) {
-      expect(SQLITE, `${column} is only in the fresh schema`).toContain(
-        `{ table: "assistant_settings", column: "${column}"`,
-      );
+      expect(SQLITE, `${column} is missing from the schema`).toContain(column);
     }
   });
 });

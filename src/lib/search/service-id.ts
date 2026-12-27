@@ -7,11 +7,8 @@
  * same rules: it goes into a JSON body, into a URL, and into somebody's
  * configuration file, so it has to survive being copied around by hand.
  *
- * This module is its own file because **two** places need it and one of them
- * is the database layer: the repository writes the name, and the schema
- * migration writes it for the rows that existed before it was a thing. A
- * module that imported the database would make that a cycle, so the rules live
- * here with nothing else in them.
+ * Kept in its own module with no database imports so the repository and the
+ * assistant tools can share the exact same rules.
  */
 
 /**

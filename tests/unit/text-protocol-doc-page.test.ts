@@ -264,13 +264,6 @@ describe("the user documentation names every public endpoint", () => {
       }
     };
     walk("src/app/api");
-    // …and the one public route that does not live under /api, because it
-    // was never a rewrite of an /api handler.
-    for (const extra of ["v1/chat/completions/responses"]) {
-      if (statSync(join(ROOT, "src", "app", ...extra.split("/"), "route.ts")).isFile()) {
-        out.push(`/${extra}`);
-      }
-    }
     return [...new Set(out)].sort();
   }
 
@@ -326,7 +319,6 @@ describe("the user documentation names every public endpoint", () => {
       "docs.anthropic.modelsDesc",
       "docs.anthropic.modelsExample",
       "docs.anthropic.modelsResponse",
-      "docs.responses.alias",
       "admin.docs.provider.textProtocol",
       "admin.docs.textProtocol.title",
       "admin.docs.textProtocol.desc",

@@ -51,10 +51,6 @@ const OPENAI_ROUTES: Record<string, () => Promise<Response>> = {
     const mod = await import("@/app/api/v1/responses/route");
     return mod.POST(json('{"model":"gpt-4o-mini","input":"hi"}'));
   },
-  "v1/chat/completions/responses": async () => {
-    const mod = await import("@/app/v1/chat/completions/responses/route");
-    return mod.POST(json('{"model":"gpt-4o-mini","input":"hi"}'));
-  },
   "v1/models": async () => {
     const mod = await import("@/app/api/v1/models/route");
     return mod.GET(new Request("https://relay.test/v1/models"));

@@ -442,15 +442,10 @@ describe("credential UI: one form, and a model on both paths", () => {
     expect(CHAT).toMatch(/const credentialMode = config\.mode;/);
   });
 
-  it("and the two new fields are added to an existing deployment", () => {
-    // Nullable columns in the fresh schema only would mean a deployment that
-    // already has rows never gets them, so the save would write to columns that
-    // do not exist. Both go through ADDED_COLUMNS for exactly that reason.
+  it("and the two fields live in the assistant settings schema", () => {
     const sqlite = read("lib/db/sqlite.ts");
     for (const column of ["credential_mode", "account_model"]) {
-      expect(sqlite, `${column} is only in the fresh schema`).toContain(
-        `{ table: "assistant_settings", column: "${column}"`,
-      );
+      expect(sqlite, `${column} is missing from the schema`).toContain(column);
     }
   });
 
@@ -615,8 +610,8 @@ describe("credential UI: one form, and a model on both paths", () => {
     expect(client).toMatch(
       /opts\.reasoningEffort !== undefined \? \{ reasoning_effort: opts\.reasoningEffort \}/,
     );
-    // Stored on an existing deployment, not just in the fresh schema.
-    expect(sqlite).toContain('{ table: "assistant_settings", column: "reasoning_effort"');
+    // Stored in the assistant settings schema.
+    expect(sqlite).toContain("reasoning_effort");
     // The blank option is its own answer rather than the lowest level.
     expect(SETTINGS_PANEL_SRC, "the blank option is missing").toContain(
       "assistant.settings.reasoningOff",

@@ -20,7 +20,7 @@ import { __resetDbForTest } from "@/lib/db/sqlite";
 import { createUser, getUserById, updateUser, incrementUserQuotaUsed } from "@/lib/db/users";
 import { createApiKey, listApiKeysByUser } from "@/lib/db/keys";
 import { checkKeyStatus } from "@/lib/auth/apikey";
-import { DEFAULT_USER_ALLOCATION, UserSchema } from "@/lib/db/types";
+import { DEFAULT_USER_ALLOCATION } from "@/lib/db/types";
 
 const NOW = new Date("2026-09-21T10:00:00Z").getTime();
 
@@ -50,21 +50,6 @@ describe("credit pool defaults", () => {
     expect(u.quotaUsed).toBe(0);
   });
 
-  it("UserSchema fills pool fields when a legacy record omits them", () => {
-    const parsed = UserSchema.parse({
-      id: "01J",
-      username: "legacy",
-      passwordHash: "$2a$12$xxx",
-      role: "user",
-      displayName: "Legacy",
-      createdAt: "2025-01-01T00:00:00.000Z",
-      updatedAt: "2025-01-01T00:00:00.000Z",
-      lastLoginAt: null,
-    });
-    expect(parsed.quotaType).toBe("credits");
-    expect(parsed.quotaLimit).toBe(0);
-    expect(parsed.quotaUsed).toBe(0);
-  });
 });
 
 describe("granting credits", () => {

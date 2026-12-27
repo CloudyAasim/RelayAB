@@ -32,9 +32,8 @@
  * - `probePath` is validated as a plain path here rather than trusted from the
  *   panel, because it is concatenated onto `baseUrl` when the admin clicks
  *   "probe" — the same origin/traversal checks the live proxy uses must hold.
- * - `upstreams` is the real routing table; `base_url` / `probe_path` are its
- *   mirror for the catch-all row, so a row written before plans had several
- *   addresses still answers exactly as it did. `mirrorPrimary` is the single
+ * - `upstreams` is the real routing table; `base_url` / `probe_path` mirror its
+ *   primary row for the plan list and probes. `mirrorPrimary` is the single
  *   place that keeps the two in step — never write one without the other.
  * - `pool` entries are checked against the providers that exist *right now*, via
  *   `listProvidersFresh` — the writer's view, not the cached one. A
@@ -54,7 +53,6 @@ import {
   isLocalPlan,
   isLocalPlanType,
   normalizeHost,
-  upstreamsOf,
   type LocalPlanType,
   type Plan,
   type PlanKind,
@@ -435,8 +433,8 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   run(
     `INSERT INTO plans
        (id, name, kind, base_url, encrypted_api_key, enabled, priority, probe_path,
-        upstreams, local_model, pool, local_type, parameters, created_at, updated_at)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        upstreams, local_model, pool, local_type, created_at, updated_at)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     [
       plan.id,
       plan.name,
@@ -450,7 +448,6 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
       localModel,
       JSON.stringify(pool),
       localType ?? "",
-      "{}",
       plan.createdAt,
       plan.updatedAt,
     ],
@@ -481,13 +478,22 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
   }
 
   // A patch that changes `baseUrl` without a new table is editing the
-  // catch-all's address — that is what those two fields have always meant.
-  // Rows bound to a host are left where they are. A local plan has no address
-  // table at all, so none of this applies to it.
-  let upstreams = local ? [] : upstreamsOf(existing);
+  // catch-all's address. Rows bound to a host are left where they are. A local
+  // plan has no address table at all, and switching one back to passthrough
+  // seeds its catch-all from the supplied address.
+  let upstreams = local ? [] : existing.upstreams;
   if (!local) {
     if (patch.upstreams !== undefined) {
       upstreams = normalizeUpstreams(patch.upstreams);
+    } else if (upstreams.length === 0) {
+      upstreams = [
+        {
+          id: "default",
+          host: "",
+          baseUrl: (patch.baseUrl ?? existing.baseUrl).trim(),
+          probePath: normalizeProbePath(patch.probePath ?? existing.probePath),
+        },
+      ];
     } else if (patch.baseUrl !== undefined || patch.probePath !== undefined) {
       const primary = defaultUpstream(upstreams);
       upstreams = upstreams.map((u) =>
@@ -548,7 +554,7 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
     `UPDATE plans SET
        name = ?, kind = ?, base_url = ?, encrypted_api_key = ?,
        enabled = ?, priority = ?, probe_path = ?, upstreams = ?,
-       local_model = ?, pool = ?, local_type = ?, parameters = ?, updated_at = ?
+       local_model = ?, pool = ?, local_type = ?, updated_at = ?
      WHERE id = ?`,
     [
       merged.name,
@@ -562,7 +568,6 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
       merged.localModel,
       JSON.stringify(pool),
       localType ?? "",
-      "{}",
       merged.updatedAt,
       id,
     ],

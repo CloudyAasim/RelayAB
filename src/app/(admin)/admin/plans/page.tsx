@@ -37,11 +37,7 @@ import { Badge } from "@/components/ui/Badge";
 import { CreatePlanButton } from "./CreatePlanButton";
 import { PlanActions } from "./PlanActions";
 import { getT } from "@/lib/i18n/server";
-import {
-  isLocalPlan,
-  upstreamsOf,
-  type PlanProviderOption,
-} from "@/lib/plans/types";
+import { isLocalPlan, type PlanProviderOption } from "@/lib/plans/types";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { Package } from "lucide-react";
 
@@ -115,7 +111,7 @@ export default async function PlansPage() {
                           columns read as pairs. Truncated like the providers
                           table: a vendor URL with a version path was setting
                           the width of the whole list. */}
-                      {upstreamsOf(p).map((u) => (
+                      {p.upstreams.map((u) => (
                         <div
                           key={u.id}
                           className="max-w-[18rem] truncate font-mono text-xs"
@@ -126,7 +122,7 @@ export default async function PlansPage() {
                       ))}
                     </TD>
                     <TD className="text-muted-foreground">
-                      {upstreamsOf(p).map((u) => {
+                      {p.upstreams.map((u) => {
                         const endpoint = u.host
                           ? `https://${u.host}/v1`
                           : t("admin.plans.upstream.catchAll");
