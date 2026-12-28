@@ -56,7 +56,9 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   // a plan is a paid upstream account the operator hands out one at a time, so
   // the default is nothing until a plan is explicitly granted.
   const allowed = fullUser?.allowedPlans ?? [];
-  const visible = plans.filter((p) => allowed.includes(p.id));
+  // 其它服务商 records share the plans table behind the scenes but are not
+  // subscription plans; they belong on the 其它 tab, never on this page.
+  const visible = plans.filter((p) => !isLocalPlan(p) && allowed.includes(p.id));
 
   // Plan keys are listed per plan, here and nowhere else. Plan usage is summed
   // from the vendor's own counts (see lib/plans/usage.ts) and does not touch the
@@ -114,28 +116,24 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
   );
 
   // Quotas are read concurrently: one vendor round trip each, and a slow plan
-  // should not delay the cards that already answered. A local plan has no
-  // vendor to ask — its card shows no quota panel at all.
+  // should not delay the cards that already answered.
   const quotaByPlan = new Map<string, PlanQuotaView>();
   await Promise.all(
-    visible
-      .filter((plan) => !isLocalPlan(plan))
-      .map(async (plan) => {
-        const q = await readPlanQuota(plan);
-        quotaByPlan.set(plan.id, {
-          ok: q.ok,
-          path: q.path,
-          windows: q.windows,
-          unparsed: q.unparsed,
-          rawBody: q.rawBody,
-        });
-      }),
+    visible.map(async (plan) => {
+      const q = await readPlanQuota(plan);
+      quotaByPlan.set(plan.id, {
+        ok: q.ok,
+        path: q.path,
+        windows: q.windows,
+        unparsed: q.unparsed,
+        rawBody: q.rawBody,
+      });
+    }),
   );
 
   const kindLabels: Record<string, string> = {
     minimax: t("admin.plans.kind.minimax"),
     custom: t("admin.plans.kind.custom"),
-    local: t("admin.plans.kind.local"),
   };
 
   const cardLabels = {
@@ -159,7 +157,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
     keyExpires: t("dashboard.plans.keyExpires"),
     keyLastUsed: t("dashboard.plans.keyLastUsed"),
     keyNeverUsed: t("dashboard.plans.keyNeverUsed"),
-    modelName: t("dashboard.plans.modelName"),
     // The vendor keys its windows by internal group names. A reader is not
     // expected to know that `general` means text and `video` means video
     // generation, so each known group is named; an unknown one falls back to
@@ -213,8 +210,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                 ];
               });
 
-              const local = isLocalPlan(plan);
-
               return (
                 <PlanCard
                   key={plan.id}
@@ -222,7 +217,6 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
                   id={plan.id}
                   kindLabel={kindLabels[plan.kind] ?? plan.kind}
                   defaultOpen={visible.length === 1}
-                  modelName={local ? plan.localModel : undefined}
                   quota={quotaByPlan.get(plan.id) ?? null}
                   keyCount={(planKeys.get(plan.id) ?? []).length}
                   keys={planKeys.get(plan.id) ?? []}

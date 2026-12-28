@@ -9,7 +9,7 @@ import { Activity, Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { PlanForm } from "./PlanForm";
 import { ProbeFailureText, ProbeResult } from "./ProbeResult";
 import { runProbe, type ProbeFailure, type ProbeResultData } from "./probe-client";
-import { isLocalPlan, type PlanProviderOption, type PublicPlan } from "@/lib/plans/types";
+import type { PublicPlan } from "@/lib/plans/types";
 
 /**
  * Row actions for the plan table: probe the account's quota, edit, toggle,
@@ -19,16 +19,7 @@ import { isLocalPlan, type PlanProviderOption, type PublicPlan } from "@/lib/pla
  * — the browser never holds it after the row is saved, which is also why the
  * edit form shows a blank password box.
  */
-export function PlanActions({
-  plan,
-  providers,
-  localOnly = false,
-}: {
-  plan: PublicPlan;
-  providers: PlanProviderOption[];
-  /** The 其它 tab edits only high-concurrency translation services. */
-  localOnly?: boolean;
-}) {
+export function PlanActions({ plan }: { plan: PublicPlan }) {
   const t = useT();
   const [editOpen, setEditOpen] = useState(false);
   const [probeOpen, setProbeOpen] = useState(false);
@@ -100,20 +91,16 @@ export function PlanActions({
       <div
         className={`flex flex-row items-center gap-1 ${isPending ? "opacity-60" : ""}`}
       >
-        {/* A local plan has no vendor account to ask; its pool entries are
-            this deployment's own providers, whose balances live elsewhere. */}
-        {!isLocalPlan(plan) && (
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={probeQuota}
-            loading={busy === "probe"}
-            title={t("admin.plans.probe")}
-            aria-label={t("admin.plans.probe")}
-          >
-            <Activity className="h-4 w-4" />
-          </Button>
-        )}
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={probeQuota}
+          loading={busy === "probe"}
+          title={t("admin.plans.probe")}
+          aria-label={t("admin.plans.probe")}
+        >
+          <Activity className="h-4 w-4" />
+        </Button>
         <Button
           size="icon"
           variant="ghost"
@@ -153,13 +140,11 @@ export function PlanActions({
       <Modal open={editOpen} onOpenChange={(o) => { if (!o) (() => setEditOpen(false))(); }}>
         <ModalContent wide>
           <ModalHeader>
-            <ModalTitle>{localOnly || isLocalPlan(plan) ? t("admin.plans.editOther") : t("admin.plans.edit")}</ModalTitle>
+            <ModalTitle>{t("admin.plans.edit")}</ModalTitle>
           </ModalHeader>
           <ModalBody>
             <PlanForm
               plan={plan}
-              providers={providers}
-              localOnly={localOnly}
               onSaved={() => {
                 setEditOpen(false);
                 startTransition(() => window.location.reload());

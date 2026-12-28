@@ -89,16 +89,12 @@ export interface PlanCardLabels {
   keyNeverUsed: string;
   keyStatus: string;
   keyActions: string;
-  /** Label beside a local plan's public model name. */
-  modelName: string;
 }
 
 export interface PlanCardProps {
   name: string;
   id: string;
   kindLabel: string;
-  /** A local plan's public model name; absent on passthrough plans. */
-  modelName?: string;
   quota: PlanQuotaView | null;
   /** How many keys this account already holds for this plan. */
   keyCount: number;
@@ -155,10 +151,8 @@ function headerSummary(
   labels: PlanCardLabels,
   quota: PlanQuotaView | null,
   keyCount: number,
-  modelName?: string,
 ): string {
   const bits: string[] = [];
-  if (modelName) bits.push(`${labels.modelName} ${modelName}`);
   if (quota) {
     if (quota.ok && quota.windows.length > 0) {
       for (const w of quota.windows) {
@@ -181,7 +175,6 @@ export function PlanCard({
   name,
   id,
   kindLabel,
-  modelName,
   quota,
   keyCount,
   keys,
@@ -192,7 +185,7 @@ export function PlanCard({
   defaultOpen = false,
 }: PlanCardProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const summary = headerSummary(labels, quota, keyCount, modelName);
+  const summary = headerSummary(labels, quota, keyCount);
   const bodyId = `plan-body-${id}`;
 
   return (

@@ -29,8 +29,8 @@ import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { getT } from "@/lib/i18n/server";
 import { isLocalPlan, localPlanTypeOf, type PlanProviderOption } from "@/lib/plans/types";
-import { CreatePlanButton } from "../plans/CreatePlanButton";
-import { PlanActions } from "../plans/PlanActions";
+import { CreateOtherProviderButton } from "./CreateOtherProviderButton";
+import { OtherProviderActions } from "./OtherProviderActions";
 import { Languages } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -55,7 +55,7 @@ export default async function OtherProvidersPage() {
   return (
     <ProvidersShell
       active="others"
-      actions={<CreatePlanButton providers={providerOptions} localOnly />}
+      actions={<CreateOtherProviderButton providers={providerOptions} />}
     >
       <Card padded={false} className="overflow-hidden">
         {services.length === 0 ? (
@@ -141,11 +141,7 @@ export default async function OtherProvidersPage() {
                     </Badge>
                   </TD>
                   <TD>
-                    <PlanActions
-                      plan={service}
-                      providers={providerOptions}
-                      localOnly
-                    />
+                    <OtherProviderActions plan={service} providers={providerOptions} />
                   </TD>
                 </TR>
               ))}

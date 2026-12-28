@@ -9,10 +9,6 @@
  * RelayAB does not know which models it serves or how it prices them, so its
  * row shows the account's addresses and the domain each one answers on.
  *
- * A local plan is the other shape: it names a model of its own and spreads
- * calls over a pool of this deployment's providers, so its row shows that model
- * name and the pool instead of an address.
- *
  * A plan holds several addresses because a vendor splits its own protocol
  * across hosts (MiniMax: `agent.minimax.cn` for Code traffic, `api.minimaxi.com`
  * for plain API traffic). Each row here binds one of this deployment's domains
@@ -22,7 +18,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listPlans, toPublicPlan } from "@/lib/db/plans";
-import { listProvidersFresh } from "@/lib/db/providers";
 import { Card } from "@/components/ui/Card";
 import {
   Table,
@@ -37,7 +32,7 @@ import { Badge } from "@/components/ui/Badge";
 import { CreatePlanButton } from "./CreatePlanButton";
 import { PlanActions } from "./PlanActions";
 import { getT } from "@/lib/i18n/server";
-import { isLocalPlan, type PlanProviderOption } from "@/lib/plans/types";
+import { isLocalPlan } from "@/lib/plans/types";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { Package } from "lucide-react";
 
@@ -49,20 +44,12 @@ export default async function PlansPage() {
   if (user.role !== "admin") redirect("/dashboard");
 
   const { t } = await getT();
-  // High-concurrency translation services (stored as local plans) moved to the
-  // 其它 provider tab: this page lists subscription passthrough plans only.
+  // 其它服务商 records share this table behind the scenes, but they are edited
+  // on their own tab and are not subscription plans.
   const plans = (await listPlans()).map(toPublicPlan).filter((plan) => !isLocalPlan(plan));
-  // Fresh read: the editor must see a provider created moments ago, and the
-  // cached list could still be answering with the state before that write.
-  const providerOptions: PlanProviderOption[] = (await listProvidersFresh()).map((p) => ({
-    id: p.id,
-    name: p.name,
-    enabled: p.enabled,
-    models: Object.keys(p.modelMapping),
-  }));
 
   return (
-    <ProvidersShell active="plans" actions={<CreatePlanButton providers={providerOptions} />}>
+    <ProvidersShell active="plans" actions={<CreatePlanButton />}>
       {/* `padded={false}` like the users table: the header band is a surface
           of its own, and a gutter around it makes the list look like a box
           floating inside the card. The empty state carries its own padding. */}
@@ -145,7 +132,7 @@ export default async function PlansPage() {
                       </Badge>
                     </TD>
                     <TD>
-                      <PlanActions plan={p} providers={providerOptions} />
+                      <PlanActions plan={p} />
                     </TD>
                   </TR>
                 );

@@ -167,8 +167,15 @@ describe("configuration forms use the shorthand-aware input", () => {
       expect(source).toContain("parseNumberShorthand");
       expect(source).not.toContain('type="number"');
     }
-    const planForm = read("src", "app", "(admin)", "admin", "plans", "PlanForm.tsx");
-    expect(planForm).toMatch(/id=\{`pool-weight-\$\{row\.key\}`\}[\s\S]{0,220}?NumericInput|NumericInput[\s\S]{0,220}?pool-weight/);
+    const otherForm = read(
+      "src",
+      "app",
+      "(admin)",
+      "admin",
+      "other-providers",
+      "OtherProviderForm.tsx",
+    );
+    expect(otherForm).toMatch(/id=\{`pool-weight-\$\{row\.key\}`\}[\s\S]{0,220}?NumericInput|NumericInput[\s\S]{0,220}?pool-weight/);
   });
 
   it("account quota fields", () => {

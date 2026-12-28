@@ -11,7 +11,14 @@ import { DICTS } from "@/lib/i18n/dict";
 const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), "utf-8");
 
 describe("其它服务商 configuration", () => {
-  const form = read("src", "app", "(admin)", "admin", "plans", "PlanForm.tsx");
+  const form = read(
+    "src",
+    "app",
+    "(admin)",
+    "admin",
+    "other-providers",
+    "OtherProviderForm.tsx",
+  );
   const other = read("src", "app", "(admin)", "admin", "other-providers", "page.tsx");
   const createRoute = read("src", "app", "api", "admin", "plans", "route.ts");
   const patchRoute = read("src", "app", "api", "admin", "plans", "[id]", "route.ts");
@@ -38,7 +45,7 @@ describe("其它服务商 configuration", () => {
       "app",
       "(admin)",
       "admin",
-      "plans",
+      "other-providers",
       "PoolParametersEditor.tsx",
     );
     expect(editor).toContain("admin.plans.parameters.reasoningEffort");

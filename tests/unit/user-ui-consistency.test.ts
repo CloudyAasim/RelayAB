@@ -135,7 +135,7 @@ describe("plans page: simplified and collapsible", () => {
     expect(card).toMatch(/aria-controls=\{open \? bodyId : undefined\}/);
     expect(card).toMatch(/\{open && \(/);
     // The header still summarizes what is inside while folded.
-    expect(card).toContain("headerSummary(labels, quota, keyCount, modelName)");
+    expect(card).toContain("headerSummary(labels, quota, keyCount)");
     // One plan has nothing to scan past and opens; several start folded.
     expect(page).toContain("defaultOpen={visible.length === 1}");
   });
@@ -378,43 +378,83 @@ describe("assistant credential is discoverable and one click away", () => {
   });
 });
 
-describe("high-concurrency translation service moved out of plans", () => {
+describe("其它服务商 is kept out of the plans interface", () => {
   const shell = read("src", "components", "admin", "ProvidersShell.tsx");
   const other = read("src", "app", "(admin)", "admin", "other-providers", "page.tsx");
+  const otherForm = read(
+    "src",
+    "app",
+    "(admin)",
+    "admin",
+    "other-providers",
+    "OtherProviderForm.tsx",
+  );
+  const otherCreate = read(
+    "src",
+    "app",
+    "(admin)",
+    "admin",
+    "other-providers",
+    "CreateOtherProviderButton.tsx",
+  );
+  const otherActions = read(
+    "src",
+    "app",
+    "(admin)",
+    "admin",
+    "other-providers",
+    "OtherProviderActions.tsx",
+  );
   const plans = read("src", "app", "(admin)", "admin", "plans", "page.tsx");
-  const form = read("src", "app", "(admin)", "admin", "plans", "PlanForm.tsx");
-  const createButton = read("src", "app", "(admin)", "admin", "plans", "CreatePlanButton.tsx");
+  const planForm = read("src", "app", "(admin)", "admin", "plans", "PlanForm.tsx");
+  const planActions = read("src", "app", "(admin)", "admin", "plans", "PlanActions.tsx");
+  const createPlan = read("src", "app", "(admin)", "admin", "plans", "CreatePlanButton.tsx");
+  const userPlans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
+  const planCard = read("src", "app", "(user)", "dashboard", "plans", "PlanCard.tsx");
   const layout = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
 
-  it("adds the 其它 tab at the same level as 文本 / 媒体 / 搜索 and puts local plans there", () => {
+  it("adds the 其它 tab at the same level as 文本 / 媒体 / 搜索 and keeps its UI there", () => {
     expect(DICTS["zh-CN"]["admin.providers.tabs.others"]).toBe("其它");
     expect(DICTS.en["admin.providers.tabs.others"]).toBe("Other");
     expect(shell).toMatch(/key: "others", href: "\/admin\/other-providers"/);
     expect(layout).toContain('"/admin/other-providers"');
     expect(other).toContain('active="others"');
-    expect(other).toContain("<CreatePlanButton providers={providerOptions} localOnly />");
-    expect(other).toContain("localOnly");
+    expect(other).toContain("<CreateOtherProviderButton providers={providerOptions} />");
+    expect(other).toContain("<OtherProviderActions plan={service} providers={providerOptions} />");
     expect(other).toContain(".filter(isLocalPlan)");
-  });
-
-  it("renames 本地模型池 to 高并发翻译服务 in both languages", () => {
-    expect(DICTS["zh-CN"]["admin.plans.kind.local"]).toBe("高并发翻译服务");
-    expect(DICTS.en["admin.plans.kind.local"]).toMatch(/High-concurrency translation service/);
+    expect(otherForm).toContain('kind: "local"');
+    expect(otherForm).toContain("admin.plans.localType");
+    expect(otherCreate).toContain('t("admin.plans.new.otherTitle")');
+    expect(otherActions).toContain('t("admin.plans.editOther")');
     expect(DICTS["zh-CN"]["admin.plans.new.otherTitle"]).toBe("添加其它服务");
     expect(DICTS["zh-CN"]["admin.plans.editOther"]).toBe("编辑其它服务");
     expect(DICTS["zh-CN"]["admin.otherProviders.empty.title"]).toBe("还没有其它服务。");
-    expect(DICTS["zh-CN"]["admin.otherProviders.empty.description"]).not.toContain("高并发翻译服务");
-    expect(DICTS["zh-CN"]["admin.docs.plans.title"]).toContain("高并发翻译服务");
-    expect(DICTS["zh-CN"]["docs.plans.line1"]).toContain("高并发翻译服务");
-    expect(DICTS["zh-CN"]["docs.plans.desc"]).not.toContain("本地模型池");
   });
 
-  it("keeps local plans out of the 套餐 tab and its kind picker", () => {
+  it("keeps 其它服务商 out of both admin and user plans pages", () => {
     expect(plans).toContain(".filter((plan) => !isLocalPlan(plan))");
-    expect(form).toContain('PLAN_KINDS.filter((value) => value !== "local")');
-    expect(form).toContain('localOnly ? t("admin.plans.otherName") : t("admin.plans.name")');
-    expect(form).toContain('kind: local ? "local" : kind');
-    expect(createButton).toContain('localOnly ? t("admin.plans.new.otherTitle")');
+    expect(plans).not.toContain("providerOptions");
+    expect(planForm).not.toContain("localOnly");
+    expect(planForm).not.toContain("localModel");
+    expect(planForm).not.toContain("PoolParametersEditor");
+    expect(planActions).not.toContain("localOnly");
+    expect(createPlan).not.toContain("localOnly");
+    expect(userPlans).toContain("!isLocalPlan(p)");
+    expect(userPlans).not.toContain("localModel");
+    expect(userPlans).not.toContain("dashboard.plans.modelName");
+    expect(planCard).not.toMatch(/modelName/);
+    expect(planCard).not.toContain("local plan");
+  });
+
+  it("removes the translation-service wording from plans i18n and docs", () => {
+    expect(DICTS["zh-CN"]["admin.plans.kind.local"]).toBeUndefined();
+    expect(DICTS.en["admin.plans.kind.local"]).toBeUndefined();
+    expect(DICTS["zh-CN"]["dashboard.plans.modelName"]).toBeUndefined();
+    expect(DICTS["zh-CN"]["admin.docs.plans.title"]).not.toContain("高并发翻译服务");
+    expect(DICTS.en["admin.docs.plans.title"]).not.toMatch(/translation service/i);
+    expect(DICTS["zh-CN"]["docs.plans.line1"]).not.toContain("高并发翻译服务");
+    expect(DICTS.en["docs.plans.line1"]).not.toMatch(/translation service/i);
+    expect(DICTS["zh-CN"]["docs.plans.desc"]).not.toContain("本地模型池");
   });
 });
 

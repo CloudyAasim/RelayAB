@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { PlanForm } from "./PlanForm";
-import type { PlanProviderOption } from "@/lib/plans/types";
 
 /**
  * "添加服务商" — opens the same editor used by the row actions.
@@ -14,14 +13,7 @@ import type { PlanProviderOption } from "@/lib/plans/types";
  * The label matches the other three provider pages ("add service provider"),
  * while the dialog keeps its own title so it still says what it creates: a plan.
  */
-export function CreatePlanButton({
-  providers,
-  localOnly = false,
-}: {
-  providers: PlanProviderOption[];
-  /** The 其它 tab creates only high-concurrency translation services. */
-  localOnly?: boolean;
-}) {
+export function CreatePlanButton() {
   const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -34,12 +26,10 @@ export function CreatePlanButton({
       <Modal open={open} onOpenChange={(o) => { if (!o) (() => setOpen(false))(); }}>
         <ModalContent wide>
           <ModalHeader>
-            <ModalTitle>{localOnly ? t("admin.plans.new.otherTitle") : t("admin.plans.new.title")}</ModalTitle>
+            <ModalTitle>{t("admin.plans.new.title")}</ModalTitle>
           </ModalHeader>
           <ModalBody>
             <PlanForm
-              providers={providers}
-              localOnly={localOnly}
               onSaved={() => {
                 setOpen(false);
                 router.refresh();
