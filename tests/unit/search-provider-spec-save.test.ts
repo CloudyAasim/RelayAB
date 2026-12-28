@@ -121,6 +121,18 @@ describe("the search provider form can save the protocol", () => {
     expect(FORM).toContain("if (!editing || !name.trim())");
   });
 
+  it("uses the same framed protocol editor style as the media provider form", () => {
+    expect(FORM).toContain(
+      'className="space-y-3 rounded-md border border-border bg-muted/20 p-3"',
+    );
+    expect(FORM).toContain("admin.searchProviders.specHint");
+    expect(FORM).toContain("admin.searchProviders.specTemplate");
+    expect(FORM).toContain('<Select');
+    expect(FORM).toContain('id="search-provider-spec-template"');
+    expect(FORM).toContain('className="bg-background font-mono text-xs leading-relaxed"');
+    expect(FORM).not.toContain("text-primary hover:underline");
+  });
+
   it("reports invalid JSON as a protocol error rather than a network failure", () => {
     expect(FORM).toContain('t("admin.searchProviders.specInvalidJson")');
     expect(DICT).toContain('"admin.searchProviders.specInvalidJson": "协议（spec）必须是合法的 JSON。"');

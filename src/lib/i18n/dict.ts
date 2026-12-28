@@ -1235,6 +1235,10 @@ const zhCN: Dict = {
   "admin.searchProviders.disable": "停用",
   "admin.searchProviders.editTitle": "编辑 {name}",
   "admin.searchProviders.spec": "协议（spec）",
+  "admin.searchProviders.specHint":
+    "选择基础模板填入，或直接编辑声明式协议 JSON；路径与响应解析都在这里定义。",
+  "admin.searchProviders.specTemplate": "基础协议模板",
+  "admin.searchProviders.specTemplatePlaceholder": "选择模板填入…",
   "admin.searchProviders.saved": "已保存",
   "admin.searchProviders.drift.inSync": "与模板一致",
   "admin.searchProviders.drift.differs": "与模板有 {count} 处不同",
@@ -3459,6 +3463,10 @@ const en: Dict = {
   "admin.searchProviders.creditsPerCall": "Credits per call",
   "admin.searchProviders.creditsInvalid": "Credits must be a non-negative integer.",
   "admin.searchProviders.spec": "Protocol (spec)",
+  "admin.searchProviders.specHint":
+    "Fill from a basic template, or edit the declarative protocol JSON directly; paths and response parsing live here.",
+  "admin.searchProviders.specTemplate": "Basic protocol template",
+  "admin.searchProviders.specTemplatePlaceholder": "Choose a template to fill…",
   "admin.searchProviders.saved": "Saved",
   "admin.searchProviders.drift.inSync": "Matches the template",
   "admin.searchProviders.drift.differs": "{count} differences from the template",

@@ -8,6 +8,7 @@ import { tOr } from "@/lib/i18n/dict";
 import { specForLegacyRow } from "@/lib/search/templates";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Input, Textarea } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { NumericInput } from "@/components/ui/NumericInput";
 import { parseNumberShorthand } from "@/lib/format/number";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
@@ -327,27 +328,54 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
         </label>
       </div>
 
-      <div>
-        <label className="mb-1.5 flex flex-wrap items-center gap-3 text-sm font-medium">
-          {t("admin.searchProviders.spec")}
-          {templates &&
-            templates.map((template) => (
-              <button
-                key={template.id}
-                type="button"
-                onClick={() => loadTemplate(template)}
-                title={tOr(t, `searchTemplates.${template.id}.description`, template.description)}
-                className="text-xs font-normal text-primary hover:underline"
-              >
-                {tOr(t, `searchTemplates.${template.id}.name`, template.name)}
-              </button>
-            ))}
-        </label>
+      <div className="space-y-3 rounded-md border border-border bg-muted/20 p-3">
+        <div className="min-w-0 space-y-1">
+          <p className="text-sm font-medium text-foreground">
+            {t("admin.searchProviders.spec")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("admin.searchProviders.specHint")}
+          </p>
+        </div>
+
+        {templates && templates.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label
+              htmlFor="search-provider-spec-template"
+              className="shrink-0 text-xs text-muted-foreground"
+            >
+              {t("admin.searchProviders.specTemplate")}
+            </label>
+            <Select
+              id="search-provider-spec-template"
+              value=""
+              onChange={(e) => {
+                const template = templates.find((row) => row.id === e.target.value);
+                if (template) loadTemplate(template);
+              }}
+              className="h-8 w-auto max-w-full min-w-[12rem] py-1 text-xs"
+            >
+              <option value="">{t("admin.searchProviders.specTemplatePlaceholder")}</option>
+              {templates.map((template) => (
+                <option
+                  key={template.id}
+                  value={template.id}
+                  title={tOr(t, `searchTemplates.${template.id}.description`, template.description)}
+                >
+                  {tOr(t, `searchTemplates.${template.id}.name`, template.name)}
+                </option>
+              ))}
+            </Select>
+          </div>
+        )}
+
         <Textarea
           value={specText}
           onChange={(e) => setSpecText(e.target.value)}
-          rows={14}
+          rows={12}
           spellCheck={false}
+          aria-label={t("admin.searchProviders.spec")}
+          className="bg-background font-mono text-xs leading-relaxed"
         />
       </div>
 
