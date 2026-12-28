@@ -24,6 +24,7 @@ const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf-8");
 
 const PROMPTS = read("src", "lib", "assistant", "prompts.ts");
+const PROMPTS_EN = read("src", "lib", "assistant", "prompts.en.ts");
 
 describe("the assistant is told RelayAB maps interfaces", () => {
   it("says so in the shared prompt, which both modes see", () => {
@@ -56,6 +57,13 @@ describe("the assistant is told RelayAB maps interfaces", () => {
     expect(PROMPTS, "the consequence of copying is not stated").toMatch(
       /照抄厂商文档会写出一份和实际行为不符的文档/,
     );
+  });
+
+  it("points at models.dev and the vendor's own docs for concrete model parameters", () => {
+    expect(PROMPTS).toContain("https://models.dev/");
+    expect(PROMPTS).toContain("模型厂商的官方文档");
+    expect(PROMPTS_EN).toContain("https://models.dev/");
+    expect(PROMPTS_EN).toContain("model vendor's official documentation");
   });
 
   it("removes the instruction that contradicted it", () => {
