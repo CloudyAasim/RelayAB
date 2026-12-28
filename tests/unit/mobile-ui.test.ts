@@ -71,7 +71,7 @@ describe("mobile usage visuals", () => {
     expect(chart).toContain("whitespace-nowrap tabular-nums");
     expect(chart).toContain('addEventListener("pointerdown"');
     expect(chart).toContain('event.key === "Escape"');
-    expect(chart).toContain("pointer-events-none absolute inset-x-0 top-1 z-20 flex");
+    expect(chart).toContain("tooltipAnchor(shownIndex)");
     expect(chart).toContain("w-max max-w-full");
     expect(chart).toContain("whitespace-nowrap font-medium");
     expect(chart).not.toContain('className="flex flex-wrap gap-x-2 gap-y-0.5 text-muted-foreground"');

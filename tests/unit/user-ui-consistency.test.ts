@@ -260,7 +260,7 @@ describe("usage statistics visuals", () => {
     expect(chart).toContain("aria-pressed={isActive}");
     expect(chart).toContain("onMouseEnter={() => setHover(index)}");
     expect(chart).toContain("onFocus={() => setHover(index)}");
-    expect(chart).toContain("pointer-events-none absolute inset-x-0 top-1 z-20 flex");
+    expect(chart).toContain("tooltipAnchor(shownIndex)");
     expect(chart).toContain("w-max max-w-full");
   });
 });

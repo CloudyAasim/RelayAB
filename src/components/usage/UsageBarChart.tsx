@@ -93,12 +93,15 @@ export function UsageBarChart({
   const values = points.map((point) => metricValue(point, metric));
   const max = Math.max(1, ...values);
 
-  // Keep the (auto-width) detail card inside the plot: the outer thirds align
-  // to their nearest edge, the middle third stays centred.
-  const edge = (index: number): "start" | "center" | "end" => {
-    if (index < points.length / 3) return "start";
-    if (index >= (points.length * 2) / 3) return "end";
-    return "center";
+  // Anchor the (auto-width) detail card to the hovered bar's centre, and only
+  // fall back to the plot's edges when that bar is too close to them. A fixed
+  // left/centre/right split by thirds made every bar in the left third show
+  // its card at the far left of the plot instead of over the bar.
+  const tooltipAnchor = (index: number): { align: "start" | "center" | "end"; left?: string } => {
+    const center = ((index + 0.5) / points.length) * 100;
+    if (center <= 15) return { align: "start" };
+    if (center >= 85) return { align: "end" };
+    return { align: "center", left: `${center}%` };
   };
 
   const tickCount = compact ? 3 : 5;
@@ -201,16 +204,18 @@ export function UsageBarChart({
                 </div>
               );
             })}
-            {shownIndex !== null && (
-              <div
-                className={cn(
-                  "pointer-events-none absolute inset-x-0 top-1 z-20 flex",
-                  edge(shownIndex) === "start" && "justify-start",
-                  edge(shownIndex) === "center" && "justify-center",
-                  edge(shownIndex) === "end" && "justify-end",
-                )}
-              >
-                <div className="w-max max-w-full rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md">
+            {shownIndex !== null && (() => {
+              const anchor = tooltipAnchor(shownIndex);
+              return (
+                <div
+                  className={cn(
+                    "pointer-events-none absolute top-1 z-20 w-max max-w-full rounded-md border border-border bg-popover px-2 py-1 text-xs leading-tight text-popover-foreground shadow-md",
+                    anchor.align === "start" && "left-0",
+                    anchor.align === "center" && "-translate-x-1/2",
+                    anchor.align === "end" && "right-0",
+                  )}
+                  style={anchor.left ? { left: anchor.left } : undefined}
+                >
                   <div className="whitespace-nowrap font-medium">
                     {bucketLabel(points[shownIndex].bucket, grain)}
                   </div>
@@ -223,8 +228,8 @@ export function UsageBarChart({
                     )}
                   </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
           <div className="relative mt-1 h-4 shrink-0 text-xs leading-none text-muted-foreground">
             {points.length <= 8 ? (
