@@ -57,7 +57,8 @@ describe("media provider form fields follow the mode", () => {
   it("offers all three modes from the stored value", () => {
     expect(SOURCE).toContain("<Select");
     expect(SOURCE).toContain("MEDIA_PROVIDER_UI_MODES.map");
-    expect(SOURCE).toContain('provider?.mode ?? (editing ? "custom" : "preset")');
+    expect(SOURCE).toContain('provider?.mode ?? "custom"');
+    expect(SOURCE).not.toContain('editing ? "custom" : "preset"');
     expect(SOURCE).not.toContain("normalizeMediaProviderMode");
   });
 

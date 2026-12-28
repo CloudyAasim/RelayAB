@@ -74,7 +74,9 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
   const initialTemplateId = templates.some((tpl) => tpl.id === provider?.presetId)
     ? provider!.presetId!
     : templates[0]?.id || "";
-  const initialMode: MediaProviderMode = provider?.mode ?? (editing ? "custom" : "preset");
+  // Creating a media provider starts in custom protocol mode; preset and
+  // passthrough are explicit choices.
+  const initialMode: MediaProviderMode = provider?.mode ?? "custom";
 
   const [name, setName] = useState(provider?.name ?? "");
   const [baseUrl, setBaseUrl] = useState(
