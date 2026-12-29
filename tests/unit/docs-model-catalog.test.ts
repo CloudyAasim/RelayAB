@@ -160,9 +160,10 @@ describe("the page renders what the catalogue now carries", () => {
     expect(CATALOG).toMatch(/Object\.entries\(meta\)\.filter/);
   });
 
-  it("the provider list is split the same way", () => {
-    expect(CATALOG).toMatch(/providers\.filter\(\(p\) => p\.kind !== "media"\)/);
-    expect(CATALOG).toMatch(/providers\.filter\(\(p\) => p\.kind === "media"\)/);
+  it("does not render the old provider list card", () => {
+    expect(CATALOG).not.toContain("ProviderList");
+    expect(CATALOG).not.toContain("docs.catalog.providerGroup");
+    expect(CATALOG).not.toContain("docs.catalog.modelCount");
   });
 });
 

@@ -15,7 +15,9 @@
 import { describe, it, expect } from "vitest";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { DocsModeProvider } from "@/components/docs/DocsModeContext";
 import { ModelCatalog } from "@/components/docs/ModelCatalog";
+import type { DocsMode } from "@/lib/docs/mode";
 import type { CatalogModel } from "@/lib/docs/catalog";
 
 // One chat model is enough: the component only renders a table for a group
@@ -52,14 +54,17 @@ const model: CatalogModel = {
   displayLabel: null,
 };
 
-function render(models: CatalogModel[]): string {
+function render(models: CatalogModel[], mode: DocsMode = "concise"): string {
   return renderToStaticMarkup(
-    h(ModelCatalog, {
-      models,
-      providers: [{ name: "Test Provider", enabled: true, modelCount: models.length }],
-      site: { name: "Test", description: "", supportContact: "" },
-      publicUrl: "https://example.test",
-    }),
+    h(
+      DocsModeProvider,
+      { value: mode },
+      h(ModelCatalog, {
+        models,
+        site: { name: "Test", description: "", supportContact: "" },
+        publicUrl: "https://example.test",
+      }),
+    ),
   );
 }
 
@@ -79,5 +84,10 @@ describe("ModelCatalog: the table width comes from the columns", () => {
     const cls = tableClasses(html);
     expect(cls).toContain("w-full");
     expect(html).toContain("overflow-x-auto");
+  });
+
+  it("hides the summary stats in concise mode and keeps them in full mode", () => {
+    expect(render([model], "concise")).not.toContain("https://example.test/v1");
+    expect(render([model], "full")).toContain("https://example.test/v1");
   });
 });

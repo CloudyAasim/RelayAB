@@ -16,7 +16,6 @@ import type { PublicAnnouncement } from "@/lib/announcements/types";
 
 interface Props {
   models: CatalogModel[];
-  providers: Array<{ name: string; enabled: boolean; modelCount: number }>;
   searchServices: Array<{
     id: string;
     name: string;

@@ -8,6 +8,7 @@ import { DocsContent } from "@/app/(user)/dashboard/docs/DocsContent";
 import { Input } from "@/components/ui/Input";
 import { DocsParameters } from "@/app/(user)/dashboard/docs/DocsParameters";
 import { useT } from "@/components/i18n/I18nProvider";
+import { DocsModeProvider } from "./DocsModeContext";
 import type { DocSection, GuideId, ProseUserDocId } from "@/lib/docs/sections";
 import { PARAMETERS_SECTION } from "@/lib/docs/custom";
 import type { DocGuide } from "@/lib/docs/custom";
@@ -199,7 +200,8 @@ export function UserDocsApp({
     chapterIndex >= 0 && chapterIndex < chapters.length - 1 ? chapters[chapterIndex + 1] : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
+    <DocsModeProvider value={mode}>
+      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
       {pageTitle && (
         <header className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
@@ -432,7 +434,8 @@ export function UserDocsApp({
           )}
         </aside>
       </div>
-    </div>
+      </div>
+    </DocsModeProvider>
   );
 }
 

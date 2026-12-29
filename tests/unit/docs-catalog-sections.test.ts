@@ -118,9 +118,16 @@ describe("docs catalogue includes search, other providers and plans", () => {
     expect(CATALOG_VIEW).toContain("docs.catalog.searchServices");
     expect(CATALOG_VIEW).toContain("docs.catalog.otherProviders");
     expect(CATALOG_VIEW).toContain("docs.catalog.plans");
-    expect(CATALOG_VIEW).toContain("docs.catalog.groupSearchDesc");
-    expect(CATALOG_VIEW).toContain("docs.catalog.groupOtherDesc");
-    expect(CATALOG_VIEW).toContain("docs.catalog.groupPlansDesc");
+    // Group descriptions and the provider list were removed on purpose.
+    for (const key of [
+      "docs.catalog.groupMediaDesc",
+      "docs.catalog.groupSearchDesc",
+      "docs.catalog.groupOtherDesc",
+      "docs.catalog.groupPlansDesc",
+      "docs.catalog.providerGroup",
+    ]) {
+      expect(CATALOG_VIEW).not.toContain(key);
+    }
     // Local-plan models are rendered under 其它, not as ordinary chat models.
     expect(CATALOG_VIEW).toContain("m.kind === \"chat\" && !m.planId");
   });

@@ -55,7 +55,6 @@ export async function UserDocsScreen({
       catalogue={
         <ModelCatalog
           models={catalog.models}
-          providers={catalog.providers}
           searchServices={catalog.searchServices}
           otherProviders={catalog.otherProviders}
           plans={catalog.plans}

@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { useT } from "@/components/i18n/I18nProvider";
+import { useDocsMode } from "./DocsModeContext";
 import { thinkingShape, type ThinkingShape } from "@/lib/docs/thinking";
 import type { CatalogModel } from "@/lib/docs/catalog";
 import { AnnouncementMarkdown } from "@/components/announcements/AnnouncementMarkdown";
@@ -30,7 +31,6 @@ import { cn, formatDate } from "@/lib/utils";
 
 interface Props {
   models: CatalogModel[];
-  providers: Array<{ name: string; enabled: boolean; modelCount: number }>;
   searchServices?: Array<{
     id: string;
     name: string;
@@ -105,7 +105,6 @@ type CatalogFilter = "all" | "chat" | "media" | "search" | "other" | "plans";
 
 export function ModelCatalog({
   models,
-  providers,
   searchServices = [],
   otherProviders = [],
   plans = [],
@@ -114,6 +113,7 @@ export function ModelCatalog({
   announcement = null,
 }: Props) {
   const t = useT();
+  const mode = useDocsMode();
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<CatalogFilter>("all");
 
@@ -191,32 +191,34 @@ export function ModelCatalog({
           </div>
         )}
 
-        <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <dt className="text-muted-foreground">{t("docs.catalog.baseUrl")}</dt>
-            <dd className="mt-0.5 break-all font-mono text-xs">{publicUrl}/v1</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("docs.catalog.chatModels")}</dt>
-            <dd className="mt-0.5 font-medium">{chatCount}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("docs.catalog.mediaModels")}</dt>
-            <dd className="mt-0.5 font-medium">{mediaCount}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("docs.catalog.searchServices")}</dt>
-            <dd className="mt-0.5 font-medium">{searchServices.length}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("docs.catalog.otherProviders")}</dt>
-            <dd className="mt-0.5 font-medium">{otherProviders.length}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">{t("docs.catalog.plans")}</dt>
-            <dd className="mt-0.5 font-medium">{plans.length}</dd>
-          </div>
-        </dl>
+        {mode === "full" && (
+          <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <dt className="text-muted-foreground">{t("docs.catalog.baseUrl")}</dt>
+              <dd className="mt-0.5 break-all font-mono text-xs">{publicUrl}/v1</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("docs.catalog.chatModels")}</dt>
+              <dd className="mt-0.5 font-medium">{chatCount}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("docs.catalog.mediaModels")}</dt>
+              <dd className="mt-0.5 font-medium">{mediaCount}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("docs.catalog.searchServices")}</dt>
+              <dd className="mt-0.5 font-medium">{searchServices.length}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("docs.catalog.otherProviders")}</dt>
+              <dd className="mt-0.5 font-medium">{otherProviders.length}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("docs.catalog.plans")}</dt>
+              <dd className="mt-0.5 font-medium">{plans.length}</dd>
+            </div>
+          </dl>
+        )}
       </Card>
 
       <Card className="p-3 sm:p-4">
@@ -265,7 +267,6 @@ export function ModelCatalog({
           <Card key={group} className="p-3 sm:p-4">
             <CardHeader
               title={isChat ? t("docs.catalog.groupChat") : t("docs.catalog.groupMedia")}
-              description={isChat ? undefined : t("docs.catalog.groupMediaDesc")}
             />
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -334,10 +335,7 @@ export function ModelCatalog({
 
       {show("search") && visibleSearch.length > 0 && (
         <Card className="p-3 sm:p-4">
-          <CardHeader
-            title={t("docs.catalog.searchServices")}
-            description={t("docs.catalog.groupSearchDesc")}
-          />
+          <CardHeader title={t("docs.catalog.searchServices")} />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -369,10 +367,7 @@ export function ModelCatalog({
 
       {show("other") && visibleOther.length > 0 && (
         <Card className="p-3 sm:p-4">
-          <CardHeader
-            title={t("docs.catalog.otherProviders")}
-            description={t("docs.catalog.groupOtherDesc")}
-          />
+          <CardHeader title={t("docs.catalog.otherProviders")} />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -409,10 +404,7 @@ export function ModelCatalog({
 
       {show("plans") && visiblePlans.length > 0 && (
         <Card className="p-3 sm:p-4">
-          <CardHeader
-            title={t("docs.catalog.plans")}
-            description={t("docs.catalog.groupPlansDesc")}
-          />
+          <CardHeader title={t("docs.catalog.plans")} />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -445,7 +437,6 @@ export function ModelCatalog({
         </Card>
       )}
 
-      <ProviderList providers={providers} />
     </div>
   );
 }
@@ -630,50 +621,5 @@ function Detail({ label, value, mono }: { label: string; value: string; mono?: b
       <dt className="text-muted-foreground">{label}</dt>
       <dd className={`break-all ${mono ? "font-mono" : ""}`}>{value}</dd>
     </div>
-  );
-}
-
-/**
- * The providers, split by what they serve.
- *
- * "MiniMax" appears in both lists in most deployments, which is the whole
- * reason a single undifferentiated list of names was not enough.
- */
-function ProviderList({
-  providers,
-}: {
-  providers: Array<{ name: string; enabled: boolean; modelCount: number; kind?: "chat" | "media" }>;
-}) {
-  const t = useT();
-  const groups: Array<{ kind: "chat" | "media"; rows: typeof providers }> = [
-    { kind: "chat", rows: providers.filter((p) => p.kind !== "media") },
-    { kind: "media", rows: providers.filter((p) => p.kind === "media") },
-  ];
-
-  return (
-    <Card className="p-3 sm:p-4">
-      <h3 className="text-sm font-medium text-foreground">{t("docs.catalog.providerGroup")}</h3>
-      {groups.map((g) => {
-        if (g.rows.length === 0) return null;
-        return (
-          <div key={g.kind} className="mt-3 first:mt-2">
-            <p className="text-xs text-muted-foreground">
-              {g.kind === "chat" ? t("docs.catalog.groupChat") : t("docs.catalog.groupMedia")}
-            </p>
-            <ul className="mt-1.5 space-y-1.5 text-sm text-muted-foreground">
-              {g.rows.map((p) => (
-                <li key={`${g.kind}:${p.name}`} className="flex flex-wrap items-center gap-2">
-                  <span className="font-medium text-foreground">{p.name}</span>
-                  <Badge tone={p.enabled ? "success" : "slate"}>
-                    {p.enabled ? t("docs.catalog.enabled") : t("docs.catalog.disabled")}
-                  </Badge>
-                  <span className="text-xs">{t("docs.catalog.modelCount", { n: p.modelCount })}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
-    </Card>
   );
 }
