@@ -13,7 +13,7 @@
  */
 import { listPlans } from "@/lib/db/plans";
 import type { ApiKey, User } from "@/lib/db/types";
-import { isLibreTranslatePlan, isLocalPlan, type Plan } from "./types";
+import { isLocalPlan, type Plan } from "./types";
 
 /** Enabled local plans whose model this account is granted access to. */
 export async function listAccessibleLocalPlans(
@@ -26,7 +26,6 @@ export async function listAccessibleLocalPlans(
   return plans.filter(
     (plan) =>
       isLocalPlan(plan) &&
-      !isLibreTranslatePlan(plan) &&
       plan.enabled &&
       Boolean(plan.localModel) &&
       allowed.has(plan.id),

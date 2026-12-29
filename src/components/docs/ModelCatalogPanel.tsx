@@ -27,7 +27,6 @@ interface Props {
     name: string;
     localModel: string;
     localType: string;
-    publicPath?: string;
   }>;
   plans: Array<{ id: string; name: string; kind: string }>;
   site: { name: string; description: string; supportContact: string };

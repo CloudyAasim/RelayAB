@@ -158,8 +158,6 @@ const baseConfig = {
       { source: "/anthropic/:path*", destination: "/api/anthropic/:path*" },
       // The Gemini surface: `/v1beta/models/{model}:generateContent`.
       { source: "/v1beta/:path*", destination: "/api/v1beta/:path*" },
-      // LibreTranslate-native surface for "other provider" services of that type.
-      { source: "/libretranslate/:path*", destination: "/api/libretranslate/:path*" },
     ];
   },
 

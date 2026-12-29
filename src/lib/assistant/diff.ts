@@ -312,7 +312,6 @@ export function renderLocalPlanDiff(
     ...section("字段变更", [
       patchedLine(patch, "localModel", plan.localModel ?? ""),
       patchedLine(patch, "localType", plan.localType ?? "translation"),
-      patchedLine(patch, "baseUrl", plan.baseUrl ?? ""),
       patchedLine(patch, "enabled", plan.enabled),
       patchedLine(patch, "priority", plan.priority),
     ]),

@@ -42,7 +42,6 @@ interface Props {
     name: string;
     localModel: string;
     localType: string;
-    publicPath?: string;
   }>;
   plans?: Array<{ id: string; name: string; kind: string }>;
   site: { name: string; description: string; supportContact: string };
@@ -134,7 +133,7 @@ export function ModelCatalog({
   const mediaModels = filteredModels.filter((m) => m.kind === "media");
   const visibleSearch = searchServices.filter((s) => match(s.id, s.name, s.kind));
   const visibleOther = otherProviders.filter((p) =>
-    match(p.id, p.name, p.localModel, p.localType, p.publicPath),
+    match(p.id, p.name, p.localModel, p.localType),
   );
   const visiblePlans = plans.filter((p) => match(p.id, p.name, p.kind));
 
@@ -382,9 +381,7 @@ export function ModelCatalog({
                 {visibleOther.map((provider) => (
                   <tr key={provider.id} className="border-b border-border/60 align-top">
                     <td className="py-2 pr-3">
-                      <code className="font-mono text-xs">
-                        {provider.publicPath ?? provider.localModel}
-                      </code>
+                      <code className="font-mono text-xs">{provider.localModel}</code>
                     </td>
                     <td className="py-2 pr-3 text-xs">
                       <span className="font-medium text-foreground">{provider.name}</span>

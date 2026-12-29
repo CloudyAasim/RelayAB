@@ -338,7 +338,6 @@ export async function POST(
         return updatePlan(claimed.targetId!, {
           ...(patch.localModel !== undefined ? { localModel: patch.localModel } : {}),
           ...(patch.localType !== undefined ? { localType: patch.localType } : {}),
-          ...(patch.baseUrl !== undefined ? { baseUrl: patch.baseUrl } : {}),
           ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
           ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
           ...(patch.modelParameters

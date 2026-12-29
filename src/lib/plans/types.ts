@@ -33,7 +33,7 @@ export const PLAN_KINDS: readonly PlanKind[] = ["minimax", "custom", "local"];
  * services. Unknown stored values fall back to `translation`, so a row written
  * before this field existed keeps working.
  */
-export const LOCAL_PLAN_TYPES = ["translation", "general", "libretranslate"] as const;
+export const LOCAL_PLAN_TYPES = ["translation", "general"] as const;
 export type LocalPlanType = (typeof LOCAL_PLAN_TYPES)[number];
 export const DEFAULT_LOCAL_PLAN_TYPE: LocalPlanType = "translation";
 
@@ -140,19 +140,6 @@ export function isLocalPlan(plan: Pick<Plan, "kind">): boolean {
 }
 
 /**
- * Whether a local plan is a LibreTranslate service.
- *
- * Such a plan is not a chat-model pool: it forwards the native LibreTranslate
- * API under `/libretranslate/*`, so the chat surfaces and their model catalogue
- * must skip it while the other-provider admin/access paths still include it.
- */
-export function isLibreTranslatePlan(
-  plan: Pick<Plan, "kind" | "localType">,
-): boolean {
-  return isLocalPlan(plan) && localPlanTypeOf(plan.localType) === "libretranslate";
-}
-
-/**
  * Lowercase a Host into the shape a `PlanUpstream.host` is stored in.
  *
  * Hosts arrive with the port nginx forwarded to (`agent.example.com:443`), in
@@ -192,10 +179,7 @@ export function defaultUpstream(
 }
 
 /** What leaves the server: the encrypted key never does. */
-export type PublicPlan = Omit<Plan, "encryptedApiKey"> & {
-  /** Whether an upstream credential is stored; the ciphertext never leaves the server. */
-  hasApiKey: boolean;
-};
+export type PublicPlan = Omit<Plan, "encryptedApiKey">;
 
 /**
  * A provider as the plan editor needs it: which client models it serves.

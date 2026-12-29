@@ -26,14 +26,7 @@
  */
 
 /** Path prefixes reachable from a browser document. */
-const CORS_PATH_PREFIXES = [
-  "/v1",
-  "/api/v1",
-  "/anthropic",
-  "/api/anthropic",
-  "/libretranslate",
-  "/api/libretranslate",
-] as const;
+const CORS_PATH_PREFIXES = ["/v1", "/api/v1", "/anthropic", "/api/anthropic"] as const;
 
 /** Headers a browser client may send. Echoed back when the browser asks. */
 const DEFAULT_ALLOWED_HEADERS = [

@@ -81,13 +81,6 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
   const [name, setName] = useState(plan?.name ?? "");
   const [localModel, setLocalModel] = useState(plan?.localModel ?? "");
   const [localType, setLocalType] = useState<LocalPlanType>(plan?.localType ?? "translation");
-  // Upstream is only meaningful for a LibreTranslate service; it shares the
-  // plan's base_url/encrypted_api_key columns with passthrough plans.
-  const [baseUrl, setBaseUrl] = useState(
-    plan?.localType === "libretranslate" ? plan.baseUrl ?? "" : "",
-  );
-  const [apiKey, setApiKey] = useState("");
-  const isLibretranslate = localType === "libretranslate";
   const [poolRows, setPoolRows] = useState<PoolRow[]>(() => seedPool(plan));
   const [parameterErrors, setParameterErrors] = useState<Record<string, string | null>>({});
   const [priority, setPriority] = useState(String(plan?.priority ?? 1));
@@ -136,77 +129,65 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
   async function save() {
     setSaved(false);
 
+    const wantedModel = localModel.trim();
+    if (!wantedModel) {
+      setError(t("admin.plans.localModel.required"));
+      return;
+    }
+    // A row the operator added and never filled in is not an entry; one with
+    // only half a pair is a mistake worth naming.
+    const keptPool = poolRows.filter((row) => row.providerId || row.model);
+    if (keptPool.length === 0) {
+      setError(t("admin.plans.pool.required"));
+      return;
+    }
+    const incomplete = keptPool.findIndex((row) => !row.providerId || !row.model);
+    if (incomplete !== -1) {
+      setError(t("admin.plans.pool.incomplete", { index: incomplete + 1 }));
+      return;
+    }
+    // Two rows with the same pair would let one shadow the other in the
+    // rotation; the server refuses it, so name it here before sending.
+    const seen = new Set<string>();
+    const duplicate = keptPool.findIndex((row) => {
+      const pair = `${row.providerId}\u0000${row.model}`;
+      if (seen.has(pair)) return true;
+      seen.add(pair);
+      return false;
+    });
+    if (duplicate !== -1) {
+      setError(t("admin.plans.pool.duplicate", { index: duplicate + 1 }));
+      return;
+    }
+    const weights = keptPool.map((row) => {
+      // An empty box is the default share (1), not a parked entry.
+      return parseNumberShorthand(row.weight) ?? 1;
+    });
+    if (!weights.some((w) => w > 0)) {
+      setError(t("admin.plans.pool.weight.required"));
+      return;
+    }
+    const parameterError = Object.values(parameterErrors).find((message) => Boolean(message));
+    if (parameterError) {
+      setError(parameterError);
+      return;
+    }
+
     const payload: Record<string, unknown> = {
       name,
       kind: "local",
       priority: parseNumberShorthand(priority) ?? 1,
       enabled,
     };
-
-    if (isLibretranslate) {
-      const wantedBase = baseUrl.trim();
-      if (!wantedBase) {
-        setError(t("admin.plans.libretranslate.baseUrl.required"));
-        return;
-      }
-      payload.localType = localType;
-      payload.baseUrl = wantedBase;
-      if (apiKey.trim()) payload.apiKey = apiKey.trim();
-    } else {
-      const wantedModel = localModel.trim();
-      if (!wantedModel) {
-        setError(t("admin.plans.localModel.required"));
-        return;
-      }
-      // A row the operator added and never filled in is not an entry; one with
-      // only half a pair is a mistake worth naming.
-      const keptPool = poolRows.filter((row) => row.providerId || row.model);
-      if (keptPool.length === 0) {
-        setError(t("admin.plans.pool.required"));
-        return;
-      }
-      const incomplete = keptPool.findIndex((row) => !row.providerId || !row.model);
-      if (incomplete !== -1) {
-        setError(t("admin.plans.pool.incomplete", { index: incomplete + 1 }));
-        return;
-      }
-      // Two rows with the same pair would let one shadow the other in the
-      // rotation; the server refuses it, so name it here before sending.
-      const seen = new Set<string>();
-      const duplicate = keptPool.findIndex((row) => {
-        const pair = `${row.providerId}\u0000${row.model}`;
-        if (seen.has(pair)) return true;
-        seen.add(pair);
-        return false;
-      });
-      if (duplicate !== -1) {
-        setError(t("admin.plans.pool.duplicate", { index: duplicate + 1 }));
-        return;
-      }
-      const weights = keptPool.map((row) => {
-        // An empty box is the default share (1), not a parked entry.
-        return parseNumberShorthand(row.weight) ?? 1;
-      });
-      if (!weights.some((w) => w > 0)) {
-        setError(t("admin.plans.pool.weight.required"));
-        return;
-      }
-      const parameterError = Object.values(parameterErrors).find((message) => Boolean(message));
-      if (parameterError) {
-        setError(parameterError);
-        return;
-      }
-
-      payload.localModel = wantedModel;
-      payload.localType = localType;
-      payload.pool = keptPool.map((row, index) => ({
-        ...(row.id ? { id: row.id } : {}),
-        providerId: row.providerId,
-        model: row.model,
-        weight: weights[index],
-        ...(Object.keys(row.parameters).length > 0 ? { parameters: row.parameters } : {}),
-      }));
-    }
+    payload.localModel = wantedModel;
+    payload.localType = localType;
+    payload.pool = keptPool.map((row, index) => ({
+      ...(row.id ? { id: row.id } : {}),
+      providerId: row.providerId,
+      model: row.model,
+      weight: weights[index],
+      ...(Object.keys(row.parameters).length > 0 ? { parameters: row.parameters } : {}),
+    }));
 
     setBusy(true);
     setError(null);
@@ -264,154 +245,123 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
         ))}
       </Select>
 
-      {isLibretranslate ? (
-        <div className="space-y-3">
-          <Input
-            label={t("admin.plans.libretranslate.baseUrl")}
-            labelHint={t("admin.plans.libretranslate.baseUrl.hint")}
-            value={baseUrl}
-            onChange={(e) => setBaseUrl(e.target.value)}
-            placeholder="http://127.0.0.1:5000"
-            spellCheck={false}
-            className="font-mono"
-            required
-          />
-          <Input
-            type="password"
-            autoComplete="off"
-            label={t("admin.plans.libretranslate.apiKey")}
-            hint={t("admin.plans.libretranslate.apiKey.hint")}
-            value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder={
-              plan?.hasApiKey ? t("admin.plans.libretranslate.apiKey.placeholder") : ""
-            }
-          />
-          <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            {t("admin.plans.libretranslate.endpointHint")}
-          </p>
-        </div>
+      <Input
+        label={t("admin.plans.localModel")}
+        labelHint={t("admin.plans.localModel.hint")}
+        value={localModel}
+        onChange={(e) => setLocalModel(e.target.value)}
+        placeholder="web-translate"
+        spellCheck={false}
+        className="font-mono"
+      />
+
+      <div>
+        <p className="flex items-center gap-1 text-sm font-medium text-foreground">
+          {t("admin.plans.pool")}
+          <InfoHint text={t("admin.plans.pool.hint")} label={t("admin.plans.pool")} />
+        </p>
+      </div>
+
+      {providers.length === 0 ? (
+        <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
+          {t("admin.plans.pool.noProviders")}
+        </p>
       ) : (
-        <>
-          <Input
-            label={t("admin.plans.localModel")}
-            labelHint={t("admin.plans.localModel.hint")}
-            value={localModel}
-            onChange={(e) => setLocalModel(e.target.value)}
-            placeholder="web-translate"
-            spellCheck={false}
-            className="font-mono"
-          />
+        <div className="space-y-3">
+          {poolRows.map((row, index) => {
+            const provider = providers.find((p) => p.id === row.providerId);
+            const models = provider?.models ?? [];
+            const providerMissing = Boolean(row.providerId) && !provider;
+            const modelMissing = Boolean(row.model) && !models.includes(row.model);
+            return (
+              <div
+                key={row.key}
+                className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_auto] items-end gap-3 rounded-md border border-border p-3"
+              >
+                <Select
+                  id={`pool-provider-${row.key}`}
+                  label={t("admin.plans.pool.provider")}
+                  value={row.providerId}
+                  onChange={(e) => changePoolProvider(row.key, e.target.value)}
+                >
+                  <option value="">{t("admin.plans.pool.provider.placeholder")}</option>
+                  {providers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.enabled
+                        ? p.name
+                        : t("admin.plans.pool.providerDisabled", { name: p.name })}
+                    </option>
+                  ))}
+                  {providerMissing && (
+                    <option value={row.providerId}>
+                      {t("admin.plans.pool.providerMissing", { id: row.providerId })}
+                    </option>
+                  )}
+                </Select>
+                <Select
+                  id={`pool-model-${row.key}`}
+                  label={t("admin.plans.pool.model")}
+                  value={row.model}
+                  disabled={!row.providerId}
+                  onChange={(e) => updatePoolRow(row.key, { model: e.target.value })}
+                >
+                  <option value="">{t("admin.plans.pool.model.placeholder")}</option>
+                  {models.map((model) => (
+                    <option key={model} value={model}>
+                      {model}
+                    </option>
+                  ))}
+                  {modelMissing && (
+                    <option value={row.model}>
+                      {t("admin.plans.pool.modelMissing", { model: row.model })}
+                    </option>
+                  )}
+                </Select>
+                <NumericInput
+                  id={`pool-weight-${row.key}`}
+                  allowBlank
+                  label={t("admin.plans.pool.weight")}
+                  value={parseNumberShorthand(row.weight)}
+                  onChange={(value) =>
+                    updatePoolRow(row.key, { weight: value === null ? "" : String(value) })
+                  }
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="shrink-0"
+                  disabled={poolRows.length === 1}
+                  aria-label={t("admin.plans.pool.remove")}
+                  title={t("admin.plans.pool.remove")}
+                  onClick={() => removePoolRow(row.key)}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+                <div className="col-span-4">
+                  <PoolParametersEditor
+                    rowKey={row.key}
+                    parameters={row.parameters}
+                    onChange={(parameters) => updatePoolRow(row.key, { parameters })}
+                    onError={(message) =>
+                      setParameterErrors((prev) => ({ ...prev, [row.key]: message }))
+                    }
+                  />
+                </div>
+                <p className="col-span-4 text-xs text-muted-foreground">
+                  {index + 1} / {poolRows.length}
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
-          <div>
-            <p className="flex items-center gap-1 text-sm font-medium text-foreground">
-              {t("admin.plans.pool")}
-              <InfoHint text={t("admin.plans.pool.hint")} label={t("admin.plans.pool")} />
-            </p>
-          </div>
-
-          {providers.length === 0 ? (
-            <p className="rounded-md border border-border p-3 text-sm text-muted-foreground">
-              {t("admin.plans.pool.noProviders")}
-            </p>
-          ) : (
-            <div className="space-y-3">
-              {poolRows.map((row, index) => {
-                const provider = providers.find((p) => p.id === row.providerId);
-                const models = provider?.models ?? [];
-                const providerMissing = Boolean(row.providerId) && !provider;
-                const modelMissing = Boolean(row.model) && !models.includes(row.model);
-                return (
-                  <div
-                    key={row.key}
-                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_auto] items-end gap-3 rounded-md border border-border p-3"
-                  >
-                    <Select
-                      id={`pool-provider-${row.key}`}
-                      label={t("admin.plans.pool.provider")}
-                      value={row.providerId}
-                      onChange={(e) => changePoolProvider(row.key, e.target.value)}
-                    >
-                      <option value="">{t("admin.plans.pool.provider.placeholder")}</option>
-                      {providers.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.enabled
-                            ? p.name
-                            : t("admin.plans.pool.providerDisabled", { name: p.name })}
-                        </option>
-                      ))}
-                      {providerMissing && (
-                        <option value={row.providerId}>
-                          {t("admin.plans.pool.providerMissing", { id: row.providerId })}
-                        </option>
-                      )}
-                    </Select>
-                    <Select
-                      id={`pool-model-${row.key}`}
-                      label={t("admin.plans.pool.model")}
-                      value={row.model}
-                      disabled={!row.providerId}
-                      onChange={(e) => updatePoolRow(row.key, { model: e.target.value })}
-                    >
-                      <option value="">{t("admin.plans.pool.model.placeholder")}</option>
-                      {models.map((model) => (
-                        <option key={model} value={model}>
-                          {model}
-                        </option>
-                      ))}
-                      {modelMissing && (
-                        <option value={row.model}>
-                          {t("admin.plans.pool.modelMissing", { model: row.model })}
-                        </option>
-                      )}
-                    </Select>
-                    <NumericInput
-                      id={`pool-weight-${row.key}`}
-                      allowBlank
-                      label={t("admin.plans.pool.weight")}
-                      value={parseNumberShorthand(row.weight)}
-                      onChange={(value) =>
-                        updatePoolRow(row.key, { weight: value === null ? "" : String(value) })
-                      }
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="shrink-0"
-                      disabled={poolRows.length === 1}
-                      aria-label={t("admin.plans.pool.remove")}
-                      title={t("admin.plans.pool.remove")}
-                      onClick={() => removePoolRow(row.key)}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                    <div className="col-span-4">
-                      <PoolParametersEditor
-                        rowKey={row.key}
-                        parameters={row.parameters}
-                        onChange={(parameters) => updatePoolRow(row.key, { parameters })}
-                        onError={(message) =>
-                          setParameterErrors((prev) => ({ ...prev, [row.key]: message }))
-                        }
-                      />
-                    </div>
-                    <p className="col-span-4 text-xs text-muted-foreground">
-                      {index + 1} / {poolRows.length}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {providers.length > 0 && (
-            <Button type="button" variant="outline" size="sm" onClick={addPoolRow}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              {t("admin.plans.pool.add")}
-            </Button>
-          )}
-        </>
+      {providers.length > 0 && (
+        <Button type="button" variant="outline" size="sm" onClick={addPoolRow}>
+          <Plus className="mr-1.5 h-4 w-4" />
+          {t("admin.plans.pool.add")}
+        </Button>
       )}
 
       <div className="grid grid-cols-2 gap-4">
