@@ -53,197 +53,8 @@ export function artifactsFromToolContent(content: string): ArtifactRef[] {
   }
 }
 
-/**
- * Split the assistant's prose into text and links.
- *
- * A previous version turned image-looking URLs in here into pictures as well,
- * which was wrong twice over: the artefact is already rendered by the tool
- * message directly above, so every generated image appeared twice; and when the
- * model *meant* to hand over a link, the reader got a second picture instead of
- * something clickable.
- *
- * The rule this encodes: pictures come from tool results, and a URL in prose is
- * a link, always. The system prompt tells the model the same thing.
- *
- * Only http(s) and same-origin paths become links. A `javascript:` or `data:`
- * URL in a model response has nowhere to go.
- */
-export type Segment =
-  | { kind: "text"; value: string }
-  | { kind: "link"; value: string; label: string };
-
-function isSafeUrl(url: string): boolean {
-  return /^https?:\/\//i.test(url) || url.startsWith("/");
-}
-
-const MARKDOWN_IMAGE = /!\[\s*([^\]]*)\s*\]\(\s*([^)\s]+)[^)]*\)/g;
-/**
- * A bare address, up to the punctuation that ends it.
- *
- * The stopping set has to carry the CJK marks as well as the ASCII ones. The
- * assistant answers in Chinese, so `见 https://y.com。` is the ordinary shape
- * of a sentence ending in a link — and with ASCII-only boundaries the `。` was
- * matched as part of the address, which put a full stop inside the `href` and
- * swallowed the sentence's last character into the link text.
- *
- * Both halves exclude them: the run must stop *before* a CJK mark, and the
- * last character must not be one either, or `https://y.com。后面` still
- * resolves to the whole run.
- */
-const BARE_URL = /https?:\/\/[^\s<>()，。、；：！？“”‘’《》【】（）]+[^\s<>().,;:!?，。、；：！？“”‘’《》【】（）]/gi;
-
-/**
- * One of our own artefact paths, matched by the shape it actually has.
- *
- * This runs before the generic relative-path matcher, and it has to. That
- * matcher treats any run of `/segment/segment` as a single path, so two
- * artefact addresses written back to back — which is what a model does when it
- * is listing the results of one turn that made two pictures — merge into one
- * token. The reader then gets a single link to
- * `…/artifacts/<id>/api/assistant/artifacts/<id>`, which is not an address
- * anything serves, so both pictures are unreachable from the prose.
- *
- * The id is a fixed 26 characters of base62, so this is not a guess: it cannot
- * swallow the `/` that starts the next address, which is the entire point.
- */
-const ARTIFACT_PATH = /\/api\/assistant\/artifacts\/[0-9A-Za-z]{26}(?:\?[^\s]*)?/g;
-
-/**
- * A root-relative path, which is how a model actually writes one of ours: it
- * copies `/api/assistant/artifacts/…` straight out of the tool result.
- *
- * Requires a second slash and no whitespace, so ordinary punctuation and bare
- * words are not mistaken for a path.
- *
- * The query string is part of the path. It used to be cut off, which turned
- * `/docs/usage/range?from=2026-01-01` into a link to `/docs/usage/range` —
- * silently the wrong address rather than an obvious failure.
- */
-const RELATIVE_PATH = /(?<![\w/])\/[A-Za-z0-9._~-]+(?:\/[A-Za-z0-9._~%-]+)*(?:\?[^\s]*)?/g;
-
-/** A fenced block, then an inline span. Fenced first: it contains the inline form. */
-const CODE_BLOCKS = [/```[\s\S]*?(?:```|$)/g, /`[^`\n]+`/g];
-
-/**
- * What a shielded piece of code is replaced with while the link matchers run.
- *
- * Two private-use characters with an index between them, **padded with spaces**.
- * The padding is not cosmetic: `BARE_URL` matches `[^\s<>()]+`, which a bare
- * private-use character satisfies, so an unpadded sentinel sitting next to a URL
- * would be swallowed into the href. A space stops it, and the restore removes
- * exactly the one space on each side.
- */
-const shieldFor = (index: number): string => ` \uE000${index}\uE001 `;
-const SHIELD_BACK = / \uE000(\d+)\uE001 /g;
-
-/**
- * Where `splitLinks` parks a matched link until it can be written back in
- * place. Private-use characters, and a different pair from the code shields
- * above, so neither can be mistaken for the other. No space padding here,
- * because unlike the shields these are *not* sitting next to a URL \u2014 they are
- * what the URL became, and the prose that surrounded it keeps its own spaces.
- * `split` keeps the delimiters, which is how the loop tells a placeholder from
- * prose.
- */
-const LINK_HOLD_SPLIT = /(\uE002\d+\uE003)/;
-
-/**
- * One piece of our own: replace every code span with a placeholder, so the link
- * matchers cannot see inside it.
- *
- * A URL in backticks is not a link — it is an *example* of a URL, and the whole
- * point of the backticks is that it is not to be followed. Running the matchers
- * over it anyway pulled the address out of the sentence and left an orphaned
- * backtick on each side; `markdownToHtml` then read what was left as an empty
- * code span, so a perfectly ordinary sentence rendered as its punctuation with
- * nothing between it.
- *
- * It also produced `href="https://…`，通过"` — an address assembled out of
- * model output, carrying the backtick and the Chinese comma it should have
- * stopped at.
- */
-function shieldCode(text: string): { masked: string; code: string[] } {
-  const code: string[] = [];
-  let masked = text;
-  for (const re of CODE_BLOCKS) {
-    masked = masked.replace(re, (match) => {
-      code.push(match);
-      return shieldFor(code.length - 1);
-    });
-  }
-  return { masked, code };
-}
-
-function restoreCode(segments: Segment[], code: string[]): Segment[] {
-  if (code.length === 0) return segments;
-  return segments.map((s) =>
-    s.kind === "text" ? { ...s, value: s.value.replace(SHIELD_BACK, (_m, i) => code[Number(i)] ?? "") } : s,
-  );
-}
-
-export function splitLinks(text: string): Segment[] {
-  const segments: Segment[] = [];
-  const { masked, code } = shieldCode(text);
-  const push = (segment: Segment): void => {
-    const last = segments[segments.length - 1];
-    if (last && last.kind === "text" && segment.kind === "text") {
-      last.value += segment.value;
-      return;
-    }
-    segments.push(segment);
-  };
-
-  /**
-   * Every match becomes a placeholder rather than a segment.
-   *
-   * These used to `push` the link and return a space, which left the prose
-   * to be appended once at the very end — so `Prose` rendered every link in
-   * the answer first and the sentence they came from afterwards, stripped of
-   * the words that had surrounded them. "见 https://x 就能看到。" rendered as
-   * `<a>https://x</a>见 就能看到。` — every answer that cites a URL, which is
-   * most of them, and it is on by default.
-   *
-   * A placeholder keeps the position: the link is written where it was found,
-   * and the text around it survives on both sides. The markers are private-use
-   * characters, a different pair from the ones `shieldCode` uses above, so
-   * neither can be mistaken for the other's and neither can appear in model
-   * output — a bare number would, since an answer that says "第 1 步" has one.
-   */
-  const links: Array<{ value: string; label: string }> = [];
-  const hold = (url: string, label: string): string => {
-    links.push({ value: url, label });
-    return `${links.length - 1}`;
-  };
-
-  // Markdown image syntax is a redundant reference to something already shown,
-  // so it becomes a plain link rather than a second picture - and never literal
-  // brackets, which is what it looked like before.
-  let rest = masked.replace(MARKDOWN_IMAGE, (_match, alt: string, url: string) => {
-    if (!isSafeUrl(url)) return _match;
-    return hold(url, alt.trim() || url);
-  });
-
-  rest = rest.replace(BARE_URL, (url: string) => (isSafeUrl(url) ? hold(url, url) : url));
-  rest = rest.replace(ARTIFACT_PATH, (url: string) => (isSafeUrl(url) ? hold(url, url) : url));
-  rest = rest.replace(RELATIVE_PATH, (url: string) => (isSafeUrl(url) ? hold(url, url) : url));
-
-  // Interleave text and links in the order they were written.
-  for (const piece of rest.split(LINK_HOLD_SPLIT)) {
-    if (!piece) continue;
-    if (/^\d+$/.test(piece)) {
-      const link = links[Number(piece.slice(1, -1))];
-      if (link) push({ kind: "link", value: link.value, label: link.label });
-      continue;
-    }
-    push({ kind: "text", value: piece });
-  }
-
-  // Restore before collapsing runs of spaces: the shields carry one space on each
-  // side to stop `BARE_URL` eating them, and collapsing first would merge them
-  // into the neighbouring text so the restore could no longer find them.
-  const restored = restoreCode(segments, code);
-  return restored.map((s) => (s.kind === "text" ? { ...s, value: s.value.replace(/[ \t]{2,}/g, " ") } : s));
-}
+export { splitLinks } from "@/lib/markdown-links";
+export type { Segment } from "@/lib/markdown-links";
 
 /**
  * One piece of an assistant message, in the order the model wrote it.
@@ -329,41 +140,19 @@ const PROSE_CLASS =
 /**
  * One contiguous run of prose, rendered as Markdown.
  *
- * Split by URL first so a link becomes a real anchor instead of being escaped
- * into text by the Markdown renderer. Each run is rendered separately, which
- * means a list interrupted by a link will break into blocks around it - an
- * acceptable price for not losing the link.
+ * Links are resolved inside `markdownToHtml`'s inline layer now. Splitting the
+ * source here before parsing turned every bare URL and path into a segment
+ * boundary, which shredded tables, lists and headings that happened to contain
+ * one — and `元/M` was being read as a root-relative path to `/M`.
  */
 function Prose({ text }: { text: string }) {
-  const segments = splitLinks(text);
-  if (segments.length === 1 && segments[0].kind === "text") {
-    return (
-      <div
-        className={PROSE_CLASS}
-        // The renderer escapes every input before emitting markup, and is the
-        // same audited path the docs panel uses.
-        dangerouslySetInnerHTML={{ __html: markdownToHtml(segments[0].value) }}
-      />
-    );
-  }
   return (
-    <div className={PROSE_CLASS}>
-      {segments.map((segment, i) =>
-        segment.kind === "link" ? (
-          <a
-            key={`${segment.value}-${i}`}
-            href={segment.value}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="underline underline-offset-2 hover:text-primary"
-          >
-            {segment.label}
-          </a>
-        ) : (
-          <span key={`t-${i}`} dangerouslySetInnerHTML={{ __html: markdownToHtml(segment.value) }} />
-        ),
-      )}
-    </div>
+    <div
+      className={PROSE_CLASS}
+      // The renderer escapes every input before emitting markup, and is the
+      // same audited path the docs panel uses.
+      dangerouslySetInnerHTML={{ __html: markdownToHtml(text) }}
+    />
   );
 }
 
@@ -378,9 +167,9 @@ function Prose({ text }: { text: string }) {
 /**
  * One answer's rendered text.
  *
- * `memo` because of what it costs to render: `splitThinkingParts`, then
- * `splitLinks` — five whole-text regular expressions — then a full Markdown
- * parse. Every delta that arrives rebuilds the transcript array, so without
+ * `memo` because of what it costs to render: `splitThinkingParts`, then a full
+ * Markdown parse (which resolves bare links in its inline layer). Every delta
+ * that arrives rebuilds the transcript array, so without
  * this every answer in the conversation re-ran all of that on every token,
  * including the ones that had been finished for minutes. With it, a message
  * whose props are unchanged is not touched, and only the streaming one grows.

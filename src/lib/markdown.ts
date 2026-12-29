@@ -25,6 +25,8 @@
  * one).
  */
 
+import { ARTIFACT_PATH, BARE_URL, RELATIVE_PATH, isSafeUrl } from "./markdown-links";
+
 const CODE_FENCE = /```(\w*)\s*$/;
 const CLOSING_FENCE = /^```\s*$/;
 const HEADING = /^(#{1,6})\s+(.*)$/;
@@ -88,30 +90,62 @@ export function inlineMarkdownToHtml(text: string): string {
   return renderInline(text);
 }
 
-/** Inline spans, applied after escaping so nothing can inject markup. */
+/** Private-use tokens for links held out of the escape/emphasis pass. */
+const LINK_TOKEN = (index: number): string => `${index}`;
+const LINK_TOKEN_RE = /(\d+)/g;
+
+/** A link destination that is safe to place in `href`. */
+function isSafeMarkdownHref(href: string): boolean {
+  // Docs legitimately use sibling-relative links (`data-model.md`,
+  // `../README.md`) and anchors, not only `/…` and `https://…`. An explicit
+  // scheme is allowed only for http(s)/mailto — nothing executable.
+  const scheme = /^([a-zA-Z][a-zA-Z0-9+.-]*):/.exec(href.trim());
+  if (!scheme) return true;
+  return /^(?:https?|mailto)$/i.test(scheme[1]);
+}
+
+/**
+ * Inline spans, applied after escaping so nothing can inject markup.
+ *
+ * Links are resolved here rather than by splitting the source beforehand:
+ * bare URLs and root-relative paths are held as tokens, the surrounding text
+ * is escaped and formatted, and only then are the anchors substituted. That
+ * keeps block structure (tables, lists, headings) intact even when a row
+ * contains a URL or a path.
+ */
 function renderInline(text: string): string {
   const codes: string[] = [];
   let out = text.replace(/`([^`]+)`/g, (_m, code: string) => {
     codes.push(code);
     return CODE_TOKEN(codes.length - 1);
   });
-  out = escapeHtml(out);
-  // A link with no destination is not a link. A model asked to cite a file
-  // sometimes writes `[点击查看]()` — and the link regex below requires a
-  // target, so it would survive as literal `[点击查看]()`, which reads as a
-  // broken control rather than as the words it was trying to say.
-  out = out.replace(/\[([^\]]+)\]\(\s*\)/g, "$1");
+
+  const links: Array<{ href: string; label: string }> = [];
+  const hold = (href: string, label: string): string => {
+    links.push({ href, label });
+    return LINK_TOKEN(links.length - 1);
+  };
+
+  // Explicit Markdown links/images first: their destinations must not be
+  // scanned as bare URLs a second time, and an empty target becomes plain text.
   out = out.replace(
-    /\[([^\]]+)\]\(([^)\s]+)\)/g,
-    (_m, label: string, href: string) =>
-      `<a href="${href}" target="_blank" rel="noreferrer noopener" class="underline underline-offset-2">${label}</a>`,
+    /!?\[([^\]]*)\]\(\s*([^)\s]*)\s*\)/g,
+    (match: string, label: string, href: string) => {
+      if (!href) return label;
+      if (!isSafeMarkdownHref(href)) return match;
+      const visible = label.trim();
+      return hold(href, visible || href);
+    },
   );
+
+  // Bare addresses and root-relative paths, outside code spans and links.
+  out = out.replace(BARE_URL, (url: string) => (isSafeUrl(url) ? hold(url, url) : url));
+  out = out.replace(ARTIFACT_PATH, (url: string) => (isSafeUrl(url) ? hold(url, url) : url));
+  out = out.replace(RELATIVE_PATH, (url: string) => (isSafeUrl(url) ? hold(url, url) : url));
+
+  out = escapeHtml(out);
   out = out.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   out = out.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
-  out = out.replace(/\u0000(\d+)\u0000/g, (_m, index: string) => {
-    const code = codes[Number(index)] ?? "";
-    return `<code class="rounded bg-muted px-1 py-0.5 text-[0.85em]">${escapeHtml(code)}</code>`;
-  });
   // Whatever backticks are left were never paired. The pairs are gone by now —
   // they are `<code>` elements — so these are the leftovers from a model that
   // opened a code span and then wrote prose instead, or closed one that was
@@ -122,6 +156,21 @@ function renderInline(text: string): string {
   // punctuation. Dropping the character leaves the words, which is what the
   // model meant.
   out = out.replace(/`/g, "");
+  out = out.replace(LINK_TOKEN_RE, (_m, index: string) => {
+    const link = links[Number(index)];
+    if (!link) return "";
+    const label = escapeHtml(link.label)
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+    return (
+      `<a href="${escapeHtml(link.href)}" target="_blank" rel="noreferrer noopener" ` +
+      `class="underline underline-offset-2">${label}</a>`
+    );
+  });
+  out = out.replace(/\u0000(\d+)\u0000/g, (_m, index: string) => {
+    const code = codes[Number(index)] ?? "";
+    return `<code class="rounded bg-muted px-1 py-0.5 text-[0.85em]">${escapeHtml(code)}</code>`;
+  });
   return out;
 }
 

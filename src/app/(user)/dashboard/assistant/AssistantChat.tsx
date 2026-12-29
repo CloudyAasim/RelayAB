@@ -427,7 +427,7 @@ export function AssistantChat({
    * localStorage so the change is instant; the stored value is what survives a
    * reload.
    */
-  const [pretty, setPretty] = useState(false);
+  const [pretty, setPretty] = useState(true);
 
   const [threads, setThreads] = useState<Thread[]>([]);
   const [threadId, setThreadId] = useState<string | null>(null);

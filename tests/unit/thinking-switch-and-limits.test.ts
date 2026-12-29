@@ -257,10 +257,12 @@ describe("a backtick nobody paired does not reach the screen", () => {
     expect(out).toContain("，国际区。");
   });
 
-  it("and a bare URL is not turned into one", () => {
-    // Not asserted as a feature so much as a floor: the renderer does not
-    // linkify, so anything that looks like a long link came from the text.
+  it("a bare URL becomes a link with the sentence punctuation left outside it", () => {
+    // The renderer now resolves bare URLs in its inline layer; the anchor
+    // must stop at the Chinese comma rather than swallowing the sentence.
     const out = markdownToHtml("地址是 https://api.minimaxi.com，国际区。");
-    expect(out).not.toContain("<a ");
+    expect(out).toContain('<a href="https://api.minimaxi.com"');
+    expect(out).toContain(">https://api.minimaxi.com</a>，国际区。");
+    expect(out).not.toContain("api.minimaxi.com，");
   });
 });
