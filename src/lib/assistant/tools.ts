@@ -97,6 +97,7 @@ import { resolveSearchBackendForAccount } from "../search/resolve";
 import { attributionKeyFor, runSearch } from "../search/billing";
 import { loadSearchConfig } from "../search/config";
 import { fetchPage, WebFetchError } from "./web-fetch";
+import { loadModelsDevCatalog, searchModelsDev } from "./models-dev";
 import { createDocReader } from "./docs-reader";
 import { DEFAULT_LOCALE, type Locale } from "../i18n/dict";
 import { toolDescription, toolRefusal } from "./tool-text";
@@ -542,6 +543,23 @@ function userTools(t: (key: string) => string): AssistantToolDef[] {
           url: { type: "string", description: t("fetch_page.url") },
         },
         required: ["url"],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "lookup_model_pricing",
+      description: t("lookup_model_pricing"),
+      parameters: {
+        type: "object",
+        properties: {
+          model: { type: "string", description: t("lookup_model_pricing.model") },
+          provider: { type: "string", description: t("lookup_model_pricing.provider") },
+          limit: { type: "integer", description: t("lookup_model_pricing.limit") },
+        },
+        required: ["model"],
         additionalProperties: false,
       },
     },
@@ -1297,6 +1315,32 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             description: t("propose_provider_create.modelMapping"),
             additionalProperties: { type: "string" },
           },
+          modelConfigs: {
+            type: "object",
+            description: t("propose_provider_create.modelConfigs"),
+            additionalProperties: {
+              type: "object",
+              properties: {
+                displayName: { type: "string" },
+                upstreamId: { type: "string" },
+                purpose: {
+                  type: "string",
+                  enum: ["chat", "embedding", "rerank", "moderation"],
+                },
+                contextLength: { type: "integer" },
+                maxOutputTokens: { type: "integer" },
+                reasoningLevels: { type: "array", items: { type: "string" } },
+                reasoningEffortSupported: { type: "boolean" },
+                thinkingSwitchSupported: { type: "boolean" },
+                inputCost: { type: "number" },
+                outputCost: { type: "number" },
+                cachedInputCost: { type: "number" },
+                cacheWriteCost: { type: "number" },
+                enabled: { type: "boolean" },
+              },
+              additionalProperties: false,
+            },
+          },
           anthropicBaseUrl: {
             type: "string",
             description: t("propose_provider_create.anthropicBaseUrl"),
@@ -1635,6 +1679,8 @@ export async function executeTool(
       return readDocsTool(args, ctx);
     case "fetch_page":
       return fetchPageTool(args, ctx);
+    case "lookup_model_pricing":
+      return lookupModelPricingTool(args, ctx);
     case "web_search":
       // Hiding the definition is not enough: a model that has seen the tool in
       // an earlier turn can emit the name anyway, and this turn said no.
@@ -5236,6 +5282,58 @@ async function proposeProviderCreate(
     spec.modelConfigs = configs;
   }
 
+  /**
+   * Per-model prices and parameters on creation.
+   *
+   * Without this the tool could only write 0/0 models and then had no way out
+   * of its own free-model gate except asking the user for a price — which is
+   * exactly what the assistant did instead of looking the price up. Keys must
+   * name a model from modelMapping so there is one source of truth for what
+   * the client calls and what the upstream is called.
+   */
+  if (args.modelConfigs !== undefined) {
+    if (
+      !args.modelConfigs ||
+      typeof args.modelConfigs !== "object" ||
+      Array.isArray(args.modelConfigs)
+    ) {
+      return fail(ctx, "modelConfigInvalid", { model: "", error: "modelConfigs must be an object" });
+    }
+    const defaults = (spec.modelConfigs as Record<string, Record<string, unknown>> | undefined) ?? {};
+    const mapping = (spec.modelMapping as Record<string, string> | undefined) ?? {};
+    for (const [clientId, rawPatch] of Object.entries(
+      args.modelConfigs as Record<string, unknown>,
+    )) {
+      if (!(clientId in defaults)) {
+        return fail(ctx, "modelNotInProvider", {
+          providerName: name.data,
+          model: clientId,
+          existing: Object.keys(mapping).join(", ") || "（无）",
+        });
+      }
+      if (!rawPatch || typeof rawPatch !== "object" || Array.isArray(rawPatch)) {
+        return fail(ctx, "modelConfigInvalid", {
+          model: clientId,
+          error: "each model config must be an object",
+        });
+      }
+      const built = buildModelConfigPatch(rawPatch as Record<string, unknown>, ctx.locale);
+      if ("error" in built) {
+        return fail(ctx, "modelConfigInvalid", { model: clientId, error: built.error });
+      }
+      defaults[clientId] = {
+        ...defaults[clientId],
+        ...built.patch,
+        clientId,
+        upstreamId:
+          typeof built.patch.upstreamId === "string"
+            ? built.patch.upstreamId
+            : mapping[clientId] ?? defaults[clientId].upstreamId,
+      };
+    }
+    spec.modelConfigs = defaults;
+  }
+
   if (typeof args.anthropicBaseUrl === "string") {
     // Empty means "derive it from baseUrl", which is stored as NULL — the same
     // distinction the editor makes. `""` would reach the Anthropic client as a
@@ -6028,6 +6126,54 @@ async function fetchPageTool(args: Record<string, unknown>, ctx: ToolContext): P
   } catch (err) {
     if (err instanceof WebFetchError) return fail(ctx, "webFetchRefused", { message: err.message });
     return fail(ctx, "fetchFailed", { message: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+/**
+ * Look a model's published pricing and limits up on models.dev.
+ *
+ * The prompt has always said concrete parameters live on models.dev or in the
+ * vendor's documentation. Without a tool that can actually read the catalogue
+ * the model fell back to asking the administrator for a price. The values here
+ * are USD per 1M tokens exactly as models.dev publishes them; RelayAB stores
+ * credits per 1M tokens where 1 CNY = 100 credits, so the model converts and
+ * states its conversion in the proposal rather than making the user do it.
+ */
+async function lookupModelPricingTool(
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const model = z.string().trim().min(1).max(200).safeParse(args.model);
+  if (!model.success) return fail(ctx, "modelNameRequired");
+  const provider = typeof args.provider === "string" ? args.provider.trim() : undefined;
+  const limit =
+    typeof args.limit === "number" && Number.isInteger(args.limit)
+      ? Math.max(1, Math.min(args.limit, 20))
+      : 8;
+  try {
+    const { catalog, fetchedAt, stale } = await loadModelsDevCatalog();
+    const matches = searchModelsDev(catalog, model.data, { provider, limit });
+    if (matches.length === 0) {
+      return fail(ctx, "modelsDevNoMatch", {
+        model: model.data,
+        provider: provider || "（未限定）",
+      });
+    }
+    return ok({
+      source: "https://models.dev/",
+      fetchedAt,
+      ...(stale ? { stale: true } : {}),
+      query: model.data,
+      ...(provider ? { providerFilter: provider } : {}),
+      priceUnit: "USD per 1M tokens (models.dev 原始数据，不是本系统的积分)",
+      creditConversion:
+        "本系统积分 = 人民币价（元/百万 token）× 100（即 1 元 = 100 积分）。models.dev 给的是美元价：优先查厂商官方人民币定价页；只有美元价时按当前汇率折算成人民币，并在提案 summary 和回复里写明原价、汇率与换算后的积分数。缓存价缺失时按 inputCost；缓存写入免费请显式填 0。",
+      matches,
+    });
+  } catch (err) {
+    return fail(ctx, "modelsDevUnavailable", {
+      message: err instanceof Error ? err.message : String(err),
+    });
   }
 }
 

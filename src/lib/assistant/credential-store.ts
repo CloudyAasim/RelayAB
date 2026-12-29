@@ -43,8 +43,10 @@ export const EMPTY_CREDENTIAL: CredentialState = {
 
 type Snapshot = {
   data: CredentialState;
-  /** null until the first fetch has answered; the panels show a real state. */
+  /** True only after a successful fetch (or mutation); a failure never invents "not created". */
   loaded: boolean;
+  /** A GET is in flight, so the data on screen may be about to change. */
+  refreshing: boolean;
   /** Non-null while a mutation is in flight, so several panels agree. */
   busy: string | null;
   error: CredentialError | null;
@@ -65,8 +67,34 @@ export interface CredentialError {
   message?: string;
 }
 
-let snapshot: Snapshot = { data: EMPTY_CREDENTIAL, loaded: false, busy: null, error: null };
+let snapshot: Snapshot = {
+  data: EMPTY_CREDENTIAL,
+  loaded: false,
+  refreshing: false,
+  busy: null,
+  error: null,
+};
 const listeners = new Set<() => void>();
+
+/**
+ * Ordering tokens for the two writers of this snapshot.
+ *
+ * A GET and a mutation can be in flight together: the assistant page starts a
+ * GET on mount, the user presses 一键启用 before it answers, and the POST comes
+ * back first. The older GET then landed second and overwrote "created" with
+ * "not created" — the banner the user had just dismissed came straight back
+ * and stayed, because `loaded` was already true and nothing fetched again.
+ *
+ * So every GET carries the refresh number and the mutation epoch it started
+ * under, and a result is written only if neither has moved since. Mutations
+ * bump the epoch before sending and always win over an older read.
+ */
+let refreshSeq = 0;
+let mutationEpoch = 0;
+let inFlight: Promise<void> | null = null;
+
+/** Broadcast key so a mutation in one tab wakes the others. */
+const REVISION_KEY = "relayab.assistant.credential.rev";
 
 function publish(next: Partial<Snapshot>): void {
   snapshot = { ...snapshot, ...next };
@@ -93,29 +121,57 @@ function readError(res: Response, body: unknown): CredentialError {
   return { code, message: message ?? code ?? `HTTP ${res.status}` };
 }
 
-async function refresh(): Promise<void> {
+/**
+ * Read the server's answer, but never let an old read overwrite a newer one.
+ *
+ * A failed read keeps the last known state instead of replacing it with
+ * EMPTY_CREDENTIAL: "the request failed" is not "you have no credential", and
+ * treating it as such is what made the assistant claim the key was missing
+ * during a blip. Only a first read that has never succeeded leaves `loaded`
+ * false, so the UI stays silent rather than showing a false warning.
+ */
+export async function refreshCredentialState(): Promise<void> {
+  const seq = ++refreshSeq;
+  const epochAtStart = mutationEpoch;
+  publish({ refreshing: true });
+  let superseded = false;
   try {
     const res = await fetch("/api/assistant/credentials", { cache: "no-store" });
     const json = (await res.json().catch(() => null)) as { data?: CredentialState } | null;
-    if (res.ok && json?.data) publish({ data: json.data, error: null });
-    else publish({ data: EMPTY_CREDENTIAL, error: readError(res, json) });
+    if (seq !== refreshSeq || epochAtStart !== mutationEpoch) {
+      superseded = true;
+      return;
+    }
+    if (res.ok && json?.data) publish({ data: json.data, loaded: true, error: null });
+    else publish({ error: readError(res, json) });
   } catch (err) {
+    if (seq !== refreshSeq || epochAtStart !== mutationEpoch) {
+      superseded = true;
+      return;
+    }
     // A thrown fetch has no code — there was no response to read one from.
     publish({
-      data: EMPTY_CREDENTIAL,
       error: { message: err instanceof Error ? err.message : String(err) },
     });
   } finally {
-    publish({ loaded: true });
+    // Only the newest read owns the refreshing flag; an older one finishing
+    // late must not clear the spinner of the read that replaced it.
+    if (!superseded && seq === refreshSeq) publish({ refreshing: false });
   }
 }
 
-let inFlight: Promise<void> | null = null;
-
-/** Fetch once no matter how many panels mount at the same time. */
-function ensureLoaded(): void {
-  if (snapshot.loaded || inFlight) return;
-  inFlight = refresh().finally(() => {
+/**
+ * Start a read unless one is already running.
+ *
+ * Called on every mount: a module-level singleton survives client-side
+ * navigation and a log-out/log-in in the same tab, so "loaded once per page
+ * lifetime" meant a state fetched on one screen was taken as truth on every
+ * later screen even after the account changed. A fresh mount is exactly the
+ * moment the server's answer is worth asking for again.
+ */
+export function ensureCredentialLoaded(): void {
+  if (inFlight) return;
+  inFlight = refreshCredentialState().finally(() => {
     inFlight = null;
   });
 }
@@ -134,10 +190,16 @@ export type CredentialAction =
  *
  * The response is written into the store directly rather than fetched again,
  * so the panel that made the change and the ones that did not all settle on the
- * same answer in the same tick.
+ * same answer in the same tick. The mutation epoch is bumped before the
+ * request leaves so any GET already in flight cannot overwrite this answer when
+ * it arrives afterwards.
  */
 export async function mutateCredential(action: CredentialAction): Promise<boolean> {
+  mutationEpoch += 1;
   publish({ busy: action, error: null });
+  // Any GET still in flight is now superseded; its finally will not clear
+  // this flag, so clear it here or the store would stay "refreshing" forever.
+  if (snapshot.refreshing) publish({ refreshing: false });
   try {
     const res = await fetch("/api/assistant/credentials", {
       method: "POST",
@@ -149,7 +211,12 @@ export async function mutateCredential(action: CredentialAction): Promise<boolea
       publish({ error: readError(res, json) });
       return false;
     }
-    publish({ data: json.data, error: null });
+    publish({ data: json.data, loaded: true, error: null });
+    try {
+      localStorage.setItem(REVISION_KEY, String(Date.now()));
+    } catch {
+      // Private mode or a full quota: cross-tab wake-up is best effort.
+    }
     return true;
   } catch (err) {
     publish({ error: { message: err instanceof Error ? err.message : String(err) } });
@@ -169,33 +236,55 @@ export function useCredentialStore(): Snapshot & {
   // effect in the render phase, which React is right to complain about and
   // which double-fires under StrictMode.
   useEffect(() => {
-    ensureLoaded();
+    ensureCredentialLoaded();
     /**
-     * Re-read when the tab becomes active again.
+     * Re-read when the tab becomes active again, comes back online, or another
+     * tab changes the credential.
      *
-     * `ensureLoaded` fetches once per page lifetime. That is right for the
-     * panels inside one page, and wrong for the one case that produced the bug
-     * report: the credential is created in another tab (or another window),
-     * and this tab's store keeps saying "not created" — so every account
-     * option stays disabled with no way to make it notice.
-     *
-     * One small GET on focus is cheap, and it is the only event that can tell
-     * this page somebody else changed the row.
+     * One GET on each of these is cheap, and they are the events that can tell
+     * this page somebody else (or another tab, or the network) changed the row.
      */
-    const onFocus = () => {
-      if (document.visibilityState === "visible") void refresh();
+    const refreshIfIdle = () => {
+      if (document.visibilityState === "visible") ensureCredentialLoaded();
     };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onFocus);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === REVISION_KEY) refreshIfIdle();
+    };
+    window.addEventListener("focus", refreshIfIdle);
+    window.addEventListener("online", refreshIfIdle);
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", refreshIfIdle);
     return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onFocus);
+      window.removeEventListener("focus", refreshIfIdle);
+      window.removeEventListener("online", refreshIfIdle);
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", refreshIfIdle);
     };
   }, []);
 
   return {
     ...value,
-    refresh: refresh,
+    refresh: () => void refreshCredentialState(),
     mutate: mutateCredential,
   };
+}
+
+/** Test-only: put the module singleton back to its first-load state. */
+export function __resetCredentialStoreForTest(): void {
+  refreshSeq = 0;
+  mutationEpoch = 0;
+  inFlight = null;
+  snapshot = {
+    data: EMPTY_CREDENTIAL,
+    loaded: false,
+    refreshing: false,
+    busy: null,
+    error: null,
+  };
+  listeners.clear();
+}
+
+/** Test-only: read the current snapshot without mounting a hook. */
+export function __getCredentialStoreSnapshotForTest(): Snapshot {
+  return snapshot;
 }

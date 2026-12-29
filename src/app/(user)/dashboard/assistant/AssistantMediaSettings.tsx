@@ -203,6 +203,7 @@ export function MediaProvidersEditor({
   const {
     data: credentialState,
     loaded: credentialLoaded,
+    refreshing: credentialRefreshing,
     busy: credentialBusy,
     mutate: mutateCredential,
   } = useCredentialStore();
@@ -489,10 +490,11 @@ export function MediaProvidersEditor({
               {provider.authMode === "account" ? (
                 accountUsable ? null : (
                   <CredentialNotice
-                    loading={!credentialLoaded}
+                    loading={!credentialLoaded || credentialRefreshing}
                     text={t("assistant.settings.wayAccountOff")}
                     onCreate={
                       credentialLoaded &&
+                      !credentialRefreshing &&
                       !credentialState?.created &&
                       !credentialBusy
                         ? () => activateCredential("create")
@@ -500,6 +502,7 @@ export function MediaProvidersEditor({
                     }
                     onEnable={
                       credentialLoaded &&
+                      !credentialRefreshing &&
                       credentialState?.created &&
                       !credentialState?.enabled &&
                       !credentialBusy

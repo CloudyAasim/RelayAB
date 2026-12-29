@@ -417,6 +417,7 @@ export function AssistantChat({
   const {
     data: credentialState,
     loaded: credentialLoaded,
+    refreshing: credentialRefreshing,
     busy: credentialBusy,
     mutate: mutateCredential,
   } = useCredentialStore();
@@ -1349,6 +1350,9 @@ export function AssistantChat({
   const accountCredentialBlocked =
     config.mode === "account" &&
     credentialLoaded &&
+    // While a fresh read is in flight the snapshot may be from an earlier page
+    // or an older account; don't flash a banner that is about to be disproved.
+    !credentialRefreshing &&
     !(credentialState.created && credentialState.enabled);
 
   async function activateCredential(): Promise<void> {

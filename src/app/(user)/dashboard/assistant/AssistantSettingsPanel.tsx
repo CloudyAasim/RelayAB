@@ -340,6 +340,7 @@ export function AssistantSettingsPanel({
   const {
     data: credentialState,
     loaded: credentialLoaded,
+    refreshing: credentialRefreshing,
     busy: credentialBusy,
     mutate: mutateCredential,
   } = useCredentialStore();
@@ -1013,15 +1014,19 @@ export function AssistantSettingsPanel({
         */}
         {mode === "account" && !accountUsable && (
           <CredentialNotice
-            loading={!credentialLoaded}
+            loading={!credentialLoaded || credentialRefreshing}
             text={t("assistant.settings.wayAccountOff")}
             onCreate={
-              credentialLoaded && !credentialState.created && !credentialBusy
+              credentialLoaded && !credentialRefreshing && !credentialState.created && !credentialBusy
                 ? () => activateCredential("create")
                 : undefined
             }
             onEnable={
-              credentialLoaded && credentialState.created && !credentialState.enabled && !credentialBusy
+              credentialLoaded &&
+              !credentialRefreshing &&
+              credentialState.created &&
+              !credentialState.enabled &&
+              !credentialBusy
                 ? () => activateCredential("enable")
                 : undefined
             }
@@ -1760,15 +1765,19 @@ export function AssistantSettingsPanel({
           */}
           {searchMode === "account" && !accountUsable && (
             <CredentialNotice
-              loading={!credentialLoaded}
+              loading={!credentialLoaded || credentialRefreshing}
               text={t("assistant.settings.searchService.needsCredential")}
               onCreate={
-                credentialLoaded && !credentialState.created && !credentialBusy
+                credentialLoaded && !credentialRefreshing && !credentialState.created && !credentialBusy
                   ? () => activateCredential("create")
                   : undefined
               }
               onEnable={
-                credentialLoaded && credentialState.created && !credentialState.enabled && !credentialBusy
+                credentialLoaded &&
+                !credentialRefreshing &&
+                credentialState.created &&
+                !credentialState.enabled &&
+                !credentialBusy
                   ? () => activateCredential("enable")
                   : undefined
               }
