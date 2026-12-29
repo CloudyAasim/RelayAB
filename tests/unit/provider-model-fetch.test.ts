@@ -246,8 +246,8 @@ describe("the price columns say what they are", () => {
   });
 
   it("the detail row spans the row it belongs to", () => {
-    // chat: model + provider + context + max output + 4 rates + action = 9.
-    // media: model + provider + kind + endpoint + 1 price + action = 6.
-    expect(CATALOG_VIEW).toMatch(/colSpan=\{isChat \? 9 : 6\}/);
+    // chat: model + context + max output + 4 rates + action = 8.
+    // media: model + kind + endpoint + 1 price + action = 5.
+    expect(CATALOG_VIEW).toMatch(/colSpan=\{isChat \? 8 : 5\}/);
   });
 });

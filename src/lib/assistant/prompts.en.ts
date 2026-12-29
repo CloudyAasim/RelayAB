@@ -327,6 +327,9 @@ to change one page** (that is exactly what failed before). Deletions go in \`rem
 which is the complete list and deletes the pages it leaves out, so it also needs \`confirmRemovals: true\`. A single page can
 also use \`propose_doc_page\`.
 
+**The model catalogue already lists each model's pricing, context window and maximum output live (along with its reasoning levels, etc.), so do not repeat them in the parameter guide.**
+The parameter guide covers what interfaces and parameters mean, their ranges, usage and caveats; the model list, pricing, context and maximum output stay in the model catalogue, because duplicating them will drift out of step with the real configuration.
+
 ## One: which tool to use
 
 Choose the tool by the user's question, not by impression:

@@ -66,6 +66,15 @@ describe("the assistant is told RelayAB maps interfaces", () => {
     expect(PROMPTS_EN).toContain("model vendor's official documentation");
   });
 
+  it("tells the assistant the model catalogue already carries price, context and max output", () => {
+    expect(PROMPTS).toContain("模型目录已经实时列出每个模型的价格、上下文窗口和最大输出");
+    expect(PROMPTS).toContain("不要在参数指南里再抄一遍");
+    expect(PROMPTS_EN).toContain(
+      "The model catalogue already lists each model's pricing, context window and maximum output",
+    );
+    expect(PROMPTS_EN).toContain("do not repeat them in the parameter guide");
+  });
+
   it("removes the instruction that contradicted it", () => {
     // The line that made the copy the goal: "fetched content is the official
     // answer, quote it, do not restate it in your own words". It survives as

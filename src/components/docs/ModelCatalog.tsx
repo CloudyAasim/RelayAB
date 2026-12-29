@@ -272,7 +272,6 @@ export function ModelCatalog({
                 <thead>
                   <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="py-2 pr-3 font-medium">{t("docs.catalog.model")}</th>
-                    <th className="py-2 pr-3 font-medium">{t("docs.catalog.providerOf")}</th>
                     {isChat ? (
                       <>
                         <th className="py-2 pr-3 font-medium">{t("docs.catalog.context")}</th>
@@ -501,19 +500,6 @@ function ModelRows({ model: m, isChat }: { model: CatalogModel; isChat: boolean 
             <p className="mt-1 max-w-prose text-xs leading-relaxed text-muted-foreground">{m.note}</p>
           )}
         </td>
-        <td className="py-2 pr-3 text-xs">
-          <span className="font-medium text-foreground">{m.source.name}</span>
-          {m.source.baseUrl && (
-            <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
-              {m.source.baseUrl}
-            </p>
-          )}
-          {m.source.priority !== null && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {t("docs.catalog.priority")}: {m.source.priority}
-            </p>
-          )}
-        </td>
         {isChat ? (
           <>
             <td className="py-2 pr-3 text-xs">{fmt(m.contextLength)}</td>
@@ -568,7 +554,7 @@ function ModelRows({ model: m, isChat }: { model: CatalogModel; isChat: boolean 
       </tr>
       {open && (
         <tr className="border-b border-border/60 bg-muted/20">
-          <td colSpan={isChat ? 9 : 6} className="px-3 py-2">
+          <td colSpan={isChat ? 8 : 5} className="px-3 py-2">
             <dl className="grid gap-x-6 gap-y-1 text-xs sm:grid-cols-2 lg:grid-cols-3">
               <Detail label={t("docs.catalog.base")} value={m.source.baseUrl ?? "—"} mono />
               <Detail

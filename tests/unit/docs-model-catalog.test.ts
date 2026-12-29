@@ -144,19 +144,11 @@ describe("the page renders what the catalogue now carries", () => {
     expect(CATALOG).toMatch(/t\("docs\.catalog\.kind"\)/);
   });
 
-  it("the provider column shows more than the name", () => {
-    // The old column was `{m.provider}` — a string that says the same thing
-    // for the chat provider and the media one. Scoped to the cell, and
-    // asserted on the *conditional* form: the base url appears twice in that
-    // cell (the test and the body), so looking for the bare name passes on a
-    // page that stopped showing it.
-    const cell = CATALOG.slice(
-      CATALOG.indexOf('<td className="py-2 pr-3 text-xs">'),
-      CATALOG.indexOf('{isChat ? (', CATALOG.indexOf('<td className="py-2 pr-3 text-xs">')),
-    );
-    expect(cell, "the provider cell is not where it was").toContain("m.source.name");
-    expect(cell).toContain("{m.source.baseUrl && (");
-    expect(cell).toContain("m.source.priority !== null && (");
+  it("does not show a provider column in the model tables", () => {
+    expect(CATALOG).not.toContain("docs.catalog.providerOf");
+    expect(CATALOG).not.toContain("m.source.name");
+    expect(CATALOG).not.toContain('<th className="py-2 pr-3 font-medium">{t("docs.catalog.providerOf")}</th>');
+    expect(CATALOG).toContain("colSpan={isChat ? 8 : 5}");
   });
 
   it("and the detail row renders the metadata that was being loaded and dropped", () => {

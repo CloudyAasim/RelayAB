@@ -1124,6 +1124,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "**写的是本部署映射之后的接口，不是上游厂商的原生接口。** 厂商文档用来确认上游的字段名和取值，\n" +
       "接口路径、我们转发和不转发什么、哪些转换是我们做的——这些必须来自 read_docs 和 list_providers。\n" +
       "把厂商原生接口照抄进来，用户照着调就会踩坑。\n" +
+      "模型目录已经实时列出每个模型的价格、上下文窗口和最大输出，不要在参数指南里重复写这些模型事实。\n" +
       "每页正文很长（一张音色表就三百多行），所以一页只写一类，别把整本塞进一页。\n" +
       "写之前遵循 Diátaxis 文档规范（https://diataxis.fr/）：先判断这一页是教程、操作指南、参考还是解释，" +
       "再按对应形态组织；需要核对规范时用 fetch_page 直接抓取该网站（不要经 web_search 搜索）。\n" +
@@ -1144,6 +1145,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "paths, what this gateway forwards and what it does not, and which conversions it performs — " +
       "those have to come from read_docs and list_providers.\n" +
       "Copying the vendor's native API in verbatim leaves users tripping over it.\n" +
+      "The model catalogue already lists each model's pricing, context window and maximum output " +
+      "live; do not repeat those model facts in the parameter guide.\n" +
       "Each page's body is long (a single voice table runs to three hundred lines), so write one " +
       "kind of thing per page rather than the whole book into one.\n" +
       "Before writing, follow the Diátaxis documentation framework (https://diataxis.fr/): decide " +
@@ -1164,7 +1167,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "**改一页就用这个**：只传这一页，其余页面会原样保留；不要为了改一页去用 propose_doc_pages" +
       "（那是整份替换，你要把所有页面重新发一遍，很容易漏页或截断）。\n" +
       "省略 title / body 表示沿用这一页现有的内容（新增页面不能省略）；remove=true 删掉这一页。\n" +
-      "内容规则与 propose_doc_pages 相同：写本部署映射之后的接口，不照抄厂商原生接口。\n" +
+      "内容规则与 propose_doc_pages 相同：写本部署映射之后的接口，不照抄厂商原生接口；" +
+      "模型目录已列出价格、上下文和最大输出，不要重复写。\n" +
       "id 是读者收藏的锚点：改已有页面时不要改 id；新增时只能用小写字母、数字和中划线。",
     en:
       "Propose a change to **one** parameter guide page — add, edit or remove it — which runs only " +
@@ -1175,7 +1179,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "Omitting title / body keeps what the page already has (a new page cannot omit them); " +
       "remove=true deletes the page.\n" +
       "The content rules are the same as propose_doc_pages: write about this deployment's mapped " +
-      "interface, not the vendor's native API.\n" +
+      "interface, not the vendor's native API; the model catalogue already lists pricing, context " +
+      "and maximum output, so do not repeat them.\n" +
       "The id is an anchor readers bookmark: do not change it on an existing page, and a new one " +
       "may only contain lowercase letters, digits and hyphens.",
   },
