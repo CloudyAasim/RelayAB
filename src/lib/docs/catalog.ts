@@ -137,6 +137,8 @@ export interface ModelCatalog {
     name: string;
     localModel: string;
     localType: string;
+    /** Public native path for non-model services such as LibreTranslate. */
+    publicPath?: string;
   }>;
   /** Subscription plans the reader may use; presence only, never bundled models. */
   plans: Array<{
@@ -377,12 +379,25 @@ export async function buildModelCatalog(
       if (plan.enabled) planRows.push({ id: plan.id, name: plan.name, kind: plan.kind });
       continue;
     }
-    if (!plan.enabled || !plan.localModel) continue;
+    if (!plan.enabled) continue;
+    const localType = localPlanTypeOf(plan.localType);
+    if (localType === "libretranslate") {
+      otherProviders.push({
+        id: plan.id,
+        name: plan.name,
+        localModel: plan.localModel ?? "",
+        localType,
+        publicPath: "/libretranslate",
+      });
+      // Native API, not a chat model: do not list it among chat completions.
+      continue;
+    }
+    if (!plan.localModel) continue;
     otherProviders.push({
       id: plan.id,
       name: plan.name,
       localModel: plan.localModel,
-      localType: localPlanTypeOf(plan.localType),
+      localType,
     });
     if (isHidden(plan.localModel)) continue;
     const note = applyNote(plan.localModel, plan.localModel);

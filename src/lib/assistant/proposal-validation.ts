@@ -176,6 +176,7 @@ export const LocalPlanArgsSchema = z
   .object({
     localModel: z.string().min(1).max(200).optional(),
     localType: z.enum(LOCAL_PLAN_TYPES).optional(),
+    baseUrl: z.string().min(1).max(500).optional(),
     enabled: z.boolean().optional(),
     priority: z.number().int().optional(),
     modelParameters: z

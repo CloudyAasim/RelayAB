@@ -31,9 +31,11 @@ export const PUBLIC_API_PREFIXES = [
   "/v1",
   "/anthropic",
   "/v1beta",
+  "/libretranslate",
   "/api/v1",
   "/api/anthropic",
   "/api/v1beta",
+  "/api/libretranslate",
 ] as const;
 
 /**

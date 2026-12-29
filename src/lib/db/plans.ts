@@ -52,6 +52,7 @@ import {
   defaultUpstream,
   isLocalPlan,
   isLocalPlanType,
+  localPlanTypeOf,
   normalizeHost,
   type LocalPlanType,
   type Plan,
@@ -139,6 +140,34 @@ function normalizeLocalType(value: unknown): LocalPlanType {
     throw new PlanValidationError([`localType must be one of: ${LOCAL_PLAN_TYPES.join(", ")}`]);
   }
   return value;
+}
+
+/**
+ * A LibreTranslate service's upstream origin.
+ *
+ * It is stored in the same `base_url` column passthrough plans use, so existing
+ * rows and readers needed no schema change. Query and fragment are refused for
+ * the same reason passthrough upstreams refuse them: the proxy appends the
+ * client's `/translate`, `/detect`, `/languages` path to this value.
+ */
+function normalizeLibreTranslateBaseUrl(value: string | undefined): string {
+  const v = (value ?? "").trim();
+  if (!v) {
+    throw new PlanValidationError(["baseUrl is required for a LibreTranslate service"]);
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(v);
+  } catch {
+    throw new PlanValidationError([`baseUrl "${v}" is not a valid URL`]);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new PlanValidationError(["baseUrl must be http or https"]);
+  }
+  if (parsed.search || parsed.hash) {
+    throw new PlanValidationError(["baseUrl must not contain a query or fragment"]);
+  }
+  return v.replace(/\/+$/, "");
 }
 
 
@@ -382,18 +411,19 @@ function upstreamsFor(
 }
 
 export function toPublicPlan(plan: Plan): PublicPlan {
-  const { encryptedApiKey: _unused, ...rest } = plan;
-  void _unused;
-  return rest;
+  const { encryptedApiKey, ...rest } = plan;
+  return { ...rest, hasApiKey: encryptedApiKey.length > 0 };
 }
 
 export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   const now = new Date().toISOString();
   const kind = normalizeKind(input.kind);
+  const local = isLocalPlan({ kind });
+  const localType = local ? normalizeLocalType(input.localType) : undefined;
+  const libre = local && localType === "libretranslate";
   const probePath = normalizeProbePath(input.probePath);
   const baseUrl = (input.baseUrl ?? "").trim();
   const apiKey = (input.apiKey ?? "").trim();
-  const local = isLocalPlan({ kind });
 
   // Which fields are required depends on the shape, so they are checked here
   // rather than by the caller: the admin API accepts one body for both, and a
@@ -408,17 +438,28 @@ export async function createPlan(input: CreatePlanInput): Promise<Plan> {
   const upstreams = local
     ? []
     : upstreamsFor(input.upstreams, [{ id: "default", host: "", baseUrl, probePath }]);
-  const primary = mirrorPrimary(upstreams, { baseUrl: local ? "" : baseUrl, probePath });
-  const localModel = local ? normalizeLocalModel(input.localModel) : "";
-  const pool = local ? await normalizePool(input.pool ?? []) : [];
-  const localType = local ? normalizeLocalType(input.localType) : undefined;
+  // A LibreTranslate service uses base_url for its upstream origin and the
+  // encrypted key for its optional upstream credential; the pool/local model
+  // fields belong to the chat-pool kind and stay empty.
+  const libreBaseUrl = libre ? normalizeLibreTranslateBaseUrl(baseUrl) : "";
+  const primary = mirrorPrimary(upstreams, {
+    baseUrl: local ? (libre ? libreBaseUrl : "") : baseUrl,
+    probePath,
+  });
+  const localModel = local && !libre ? normalizeLocalModel(input.localModel) : "";
+  const pool = local && !libre ? await normalizePool(input.pool ?? []) : [];
+  const encryptedApiKey = local
+    ? libre && apiKey
+      ? encryptSecret(apiKey)
+      : ""
+    : encryptSecret(apiKey);
 
   const plan: Plan = {
     id: generateId(),
     name: input.name,
     kind,
     baseUrl: primary.baseUrl,
-    encryptedApiKey: local ? "" : encryptSecret(apiKey),
+    encryptedApiKey,
     enabled: input.enabled ?? true,
     priority: input.priority ?? 1,
     probePath: primary.probePath,
@@ -461,12 +502,17 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
 
   const kind = patch.kind === undefined ? existing.kind : normalizeKind(patch.kind);
   const local = isLocalPlan({ kind });
+  const existingLocal = isLocalPlan(existing);
+  const existingLibre =
+    existingLocal && localPlanTypeOf(existing.localType ?? "translation") === "libretranslate";
+  const localType = local ? normalizeLocalType(patch.localType ?? existing.localType) : undefined;
+  const libre = local && localType === "libretranslate";
 
   // Turning a local plan back into a passthrough one has to bring the address and
   // the credential with it. Accepting the patch without them would leave a row
   // that looks configured, holds no upstream, and answers `plan_unavailable` on
   // every call — the kind of row nobody notices until a client is already down.
-  if (!local && isLocalPlan(existing)) {
+  if (!local && existingLocal) {
     const issues: string[] = [];
     if (patch.upstreams === undefined && !(patch.baseUrl ?? "").trim()) {
       issues.push("baseUrl is required when switching a local plan back to passthrough");
@@ -495,9 +541,9 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
         },
       ];
     } else if (patch.baseUrl !== undefined || patch.probePath !== undefined) {
-      const primary = defaultUpstream(upstreams);
+      const primaryUpstream = defaultUpstream(upstreams);
       upstreams = upstreams.map((u) =>
-        u === primary
+        u === primaryUpstream
           ? {
               ...u,
               baseUrl: (patch.baseUrl ?? u.baseUrl).trim(),
@@ -508,32 +554,58 @@ export async function updatePlan(id: string, patch: UpdatePlanInput): Promise<Pl
     }
   }
 
+  let localBaseUrl = "";
+  let localEncryptedApiKey = "";
+  let localModel = "";
+  let pool: PlanPoolEntry[] = [];
+  if (local) {
+    if (libre) {
+      const requestedBase =
+        patch.baseUrl !== undefined ? patch.baseUrl : existingLibre ? existing.baseUrl : "";
+      localBaseUrl = normalizeLibreTranslateBaseUrl(requestedBase);
+      const freshKey = patch.apiKey?.trim() ?? "";
+      localEncryptedApiKey = freshKey
+        ? encryptSecret(freshKey)
+        : existingLibre
+          ? existing.encryptedApiKey
+          : "";
+      localModel = "";
+      pool = [];
+    } else {
+      // The pool is only re-validated when the patch carries one. A rename would
+      // otherwise start failing because a provider was deleted in the meantime,
+      // and the request path skips entries whose provider is gone or switched off
+      // anyway. Switching from a LibreTranslate service needs fresh pool fields.
+      localModel = normalizeLocalModel(
+        patch.localModel ?? (existingLibre ? "" : existing.localModel),
+      );
+      pool =
+        patch.pool === undefined
+          ? existingLibre
+            ? []
+            : existing.pool ?? []
+          : await normalizePool(patch.pool);
+      if (pool.length === 0) {
+        throw new PlanValidationError(["pool must contain at least one provider/model pair"]);
+      }
+    }
+  }
+
   const primary = mirrorPrimary(upstreams, {
-    baseUrl: local ? "" : patch.baseUrl ?? existing.baseUrl,
+    baseUrl: local ? localBaseUrl : patch.baseUrl ?? existing.baseUrl,
     probePath: patch.probePath === undefined ? existing.probePath : normalizeProbePath(patch.probePath),
   });
-
-  // The pool is only re-validated when the patch carries one. A rename would
-  // otherwise start failing because a provider was deleted in the meantime, and
-  // the request path skips entries whose provider is gone or switched off anyway.
-  // A patch that *does* carry one gets the same check `createPlan` runs.
-  const localModel = local ? normalizeLocalModel(patch.localModel ?? existing.localModel) : "";
-  const pool = local
-    ? patch.pool === undefined
-      ? existing.pool ?? []
-      : await normalizePool(patch.pool)
-    : [];
-  if (local && pool.length === 0) {
-    throw new PlanValidationError(["pool must contain at least one provider/model pair"]);
-  }
-  const localType = local ? normalizeLocalType(patch.localType ?? existing.localType) : undefined;
 
   const merged: Plan = {
     ...existing,
     name: patch.name ?? existing.name,
     kind,
     baseUrl: primary.baseUrl,
-    encryptedApiKey: local ? "" : patch.apiKey ? encryptSecret(patch.apiKey) : existing.encryptedApiKey,
+    encryptedApiKey: local
+      ? localEncryptedApiKey
+      : patch.apiKey
+        ? encryptSecret(patch.apiKey)
+        : existing.encryptedApiKey,
     enabled: patch.enabled === undefined ? existing.enabled : patch.enabled,
     priority: patch.priority ?? existing.priority,
     probePath: primary.probePath,

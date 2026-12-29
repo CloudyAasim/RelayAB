@@ -1015,8 +1015,12 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
           localModel: { type: "string", description: t("propose_other_provider_update.localModel") },
           localType: {
             type: "string",
-            enum: ["translation", "general"],
+            enum: [...LOCAL_PLAN_TYPES],
             description: t("propose_other_provider_update.localType"),
+          },
+          baseUrl: {
+            type: "string",
+            description: t("propose_other_provider_update.baseUrl"),
           },
           enabled: { type: "boolean" },
           priority: {
@@ -3351,6 +3355,12 @@ async function listOtherProvidersTool(): Promise<ToolResult> {
       name: plan.name,
       localModel: plan.localModel ?? "",
       localType: localPlanTypeOf(plan.localType),
+      baseUrl: plan.baseUrl || null,
+      hasApiKey: plan.encryptedApiKey.length > 0,
+      publicPath:
+        isLocalPlan(plan) && localPlanTypeOf(plan.localType) === "libretranslate"
+          ? "/libretranslate"
+          : null,
       enabled: plan.enabled,
       priority: plan.priority,
       pool: (plan.pool ?? []).map((entry) => ({
@@ -3389,6 +3399,7 @@ async function proposeOtherProviderUpdate(
     patch.localType = args.localType;
   }
   if (typeof args.localModel === "string") patch.localModel = args.localModel.trim();
+  if (typeof args.baseUrl === "string") patch.baseUrl = args.baseUrl.trim();
   if (typeof args.enabled === "boolean") patch.enabled = args.enabled;
   if (typeof args.priority === "number" && Number.isInteger(args.priority)) {
     patch.priority = args.priority;

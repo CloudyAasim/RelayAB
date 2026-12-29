@@ -888,8 +888,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_other_provider_update": {
     "zh-CN":
       "提出一次「其它服务商」（本地套餐，如高并发翻译服务）的配置变更；不会立刻生效，" +
-      "管理员在界面上确认后才执行。可改：管理工作台里对应的对外模型名、服务类型、启用开关、优先级，" +
-      "以及按上游模型分别配置的请求参数（modelParameters）。\n" +
+      "管理员在界面上确认后才执行。可改：管理工作台里对应的对外模型名、服务类型、启用开关、优先级、" +
+      "LibreTranslate 地址（baseUrl），以及按上游模型分别配置的请求参数（modelParameters）。\n" +
       "每个模型接口不同，思考等级/思考开关等参数必须按池条目单独设置；\n" +
       "先用 list_other_providers 拿到 planId 和池条目 id，再只提交要改的条目。" +
       "每个条目的 parameters 会替换该模型原有的整组强制参数（不是字段级合并），" +
@@ -901,8 +901,8 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     en:
       "Propose a change to an \"other provider\" (a local plan such as the high-concurrency " +
       "translation service); it takes effect only after an administrator confirms it in the UI. " +
-      "It can change the public model name, service type, enabled switch and priority, and the " +
-      "per-upstream-model request parameters (modelParameters).\n" +
+      "It can change the public model name, service type, enabled switch, priority, LibreTranslate " +
+      "address (baseUrl), and the per-upstream-model request parameters (modelParameters).\n" +
       "Model interfaces differ, so thinking level/switch and other parameters must be configured " +
       "per pool entry; use list_other_providers first to obtain the planId and pool entry ids, then " +
       "submit only the entries to change. Each entry's parameters replace that model's whole forced " +
@@ -929,8 +929,16 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     en: "The new public model name clients call to reach this service",
   },
   "propose_other_provider_update.localType": {
-    "zh-CN": "服务类型：translation（快速高并发翻译）或 general（通用服务，预留）",
-    en: "Service type: translation (fast high-concurrency translation) or general (general service, reserved)",
+    "zh-CN":
+      "服务类型：translation（快速高并发翻译池）、general（通用服务，预留）或 " +
+      "libretranslate（LibreTranslate 原生接口，客户端走 /libretranslate/*）",
+    en:
+      "Service type: translation (fast high-concurrency translation pool), general (general " +
+      "service, reserved) or libretranslate (native LibreTranslate API under /libretranslate/*)",
+  },
+  "propose_other_provider_update.baseUrl": {
+    "zh-CN": "LibreTranslate 实例的根地址，例如 http://127.0.0.1:5000 或 https://lt.example.com",
+    en: "Root address of the LibreTranslate instance, e.g. http://127.0.0.1:5000 or https://lt.example.com",
   },
   "propose_other_provider_update.priority": {
     "zh-CN": "列表优先级，数字越小越靠前",

@@ -942,9 +942,20 @@ const zhCN: Dict = {
   "admin.plans.localModel.required": "请填写对外模型名称。",
   "admin.plans.localType": "类型",
   "admin.plans.localType.hint":
-    "标记这个其它服务商的用途；快速高并发翻译服务可额外配置思考等级等请求参数。",
+    "标记这个其它服务商的用途；快速高并发翻译服务可额外配置思考等级等请求参数；LibreTranslate 使用自建实例的原生接口。",
   "admin.plans.localType.translation": "快速高并发翻译",
   "admin.plans.localType.general": "通用服务（预留）",
+  "admin.plans.localType.libretranslate": "LibreTranslate 翻译服务",
+  "admin.plans.libretranslate.baseUrl": "LibreTranslate 地址",
+  "admin.plans.libretranslate.baseUrl.hint":
+    "LibreTranslate 实例的根地址，例如 http://127.0.0.1:5000 或 https://lt.example.com；客户端使用本部署的 /libretranslate 接口。",
+  "admin.plans.libretranslate.baseUrl.required": "请填写 LibreTranslate 地址。",
+  "admin.plans.libretranslate.apiKey": "上游 API Key（可选）",
+  "admin.plans.libretranslate.apiKey.hint":
+    "自建实例未启用 API Key 时留空；已保存的密钥不会回显，留空表示保持不变。",
+  "admin.plans.libretranslate.apiKey.placeholder": "留空沿用已保存的密钥",
+  "admin.plans.libretranslate.endpointHint":
+    "对外接口：/libretranslate/translate、/libretranslate/detect、/libretranslate/languages（使用本部署的 RelayAB 密钥）。",
   "admin.plans.parameters.title": "请求参数",
   "admin.plans.parameters.reasoningEffort": "思考等级",
   "admin.plans.parameters.reasoningEffort.hint":
@@ -3171,9 +3182,20 @@ const en: Dict = {
   "admin.plans.localModel.required": "Enter a public model name.",
   "admin.plans.localType": "Type",
   "admin.plans.localType.hint":
-    "Labels what this other service is for; the fast high-concurrency translation service can also force thinking levels and other request parameters.",
+    "Labels what this other service is for; the fast high-concurrency translation service can also force thinking levels and other request parameters; LibreTranslate forwards its native API to a self-hosted instance.",
   "admin.plans.localType.translation": "Fast high-concurrency translation",
   "admin.plans.localType.general": "General service (reserved)",
+  "admin.plans.localType.libretranslate": "LibreTranslate service",
+  "admin.plans.libretranslate.baseUrl": "LibreTranslate address",
+  "admin.plans.libretranslate.baseUrl.hint":
+    "Root address of the LibreTranslate instance, e.g. http://127.0.0.1:5000 or https://lt.example.com; clients use this deployment's /libretranslate surface.",
+  "admin.plans.libretranslate.baseUrl.required": "Enter the LibreTranslate address.",
+  "admin.plans.libretranslate.apiKey": "Upstream API key (optional)",
+  "admin.plans.libretranslate.apiKey.hint":
+    "Leave blank if the self-hosted instance does not require an API key; a saved key is never shown, and leaving this blank keeps it.",
+  "admin.plans.libretranslate.apiKey.placeholder": "Leave blank to keep the saved key",
+  "admin.plans.libretranslate.endpointHint":
+    "Public endpoints: /libretranslate/translate, /libretranslate/detect, /libretranslate/languages (authenticated with a RelayAB key).",
   "admin.plans.parameters.title": "Request parameters",
   "admin.plans.parameters.reasoningEffort": "Thinking level",
   "admin.plans.parameters.reasoningEffort.hint":

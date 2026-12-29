@@ -96,15 +96,33 @@ export default async function OtherProvidersPage() {
                     </Badge>
                   </TD>
                   <TD className="text-muted-foreground">
-                    <div
-                      className="max-w-[18rem] truncate font-mono text-xs"
-                      title={service.localModel ?? ""}
-                    >
-                      {service.localModel}
-                    </div>
+                    {localPlanTypeOf(service.localType) === "libretranslate" ? (
+                      <code className="font-mono text-xs">/libretranslate</code>
+                    ) : (
+                      <div
+                        className="max-w-[18rem] truncate font-mono text-xs"
+                        title={service.localModel ?? ""}
+                      >
+                        {service.localModel}
+                      </div>
+                    )}
                   </TD>
                   <TD className="text-muted-foreground">
-                    {(() => {
+                    {localPlanTypeOf(service.localType) === "libretranslate" ? (
+                      <div className="flex max-w-[18rem] items-center gap-1.5">
+                        <span
+                          className="min-w-0 flex-1 truncate font-mono text-xs"
+                          title={service.baseUrl}
+                        >
+                          {service.baseUrl}
+                        </span>
+                        {service.hasApiKey && (
+                          <Badge tone="neutral" className="shrink-0">
+                            API Key
+                          </Badge>
+                        )}
+                      </div>
+                    ) : (() => {
                       const lines = (service.pool ?? []).map((entry) => {
                         const provider = providerNames.get(entry.providerId) ?? entry.providerId;
                         return `${provider} · ${entry.model}${

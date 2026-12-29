@@ -41,7 +41,7 @@ import { anthropicModelList, openAIModelList } from "@/lib/proxy/model-catalog";
 import { normalizedPublicPathOf } from "./path";
 import { chooseLocalPlanTarget } from "./local-target";
 import { applyLocalPlanParameters } from "./parameters";
-import type { Plan } from "./types";
+import { isLibreTranslatePlan, type Plan } from "./types";
 
 /** Parse a JSON body that has to be an object; `null` on anything else. */
 async function readJsonObject(req: Request): Promise<Record<string, unknown> | null> {
@@ -183,6 +183,13 @@ export async function forwardLocalPlan(
   key: ApiKey,
 ): Promise<Response> {
   const path = normalizedPublicPathOf(req);
+  if (isLibreTranslatePlan(plan)) {
+    return proxyError(
+      404,
+      "not_found",
+      `Local plan '${plan.name}' is a LibreTranslate service; call /libretranslate/* instead`,
+    );
+  }
   if (path === "/v1/models") return localOpenAIModels(plan);
   if (path === "/anthropic/v1/models") return localAnthropicModels(plan);
   if (path === "/v1/chat/completions") return localChat(req, plan, key);
