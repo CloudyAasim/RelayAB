@@ -16,9 +16,9 @@ import { splitLinks } from "@/lib/markdown-links";
 
 const TABLE = `### Deepseek 服务商（api.deepseek.com）
 
-| 项目 | 官方（高峰时段¹） | 官方（闲时²） | 当前配置 | 对比 |
+| 项目 | 官方（高峰时段¹） | 官方（闲时²） | 当前配置（积分） | 对比 |
 |---|---|---|---|---|
-| deepseek-flash 输入 | 2 元/M → 200 积分 | 1 元/M → 100 积分 | 200 | ✅ 就是高峰价 |
+| deepseek-flash 输入 | 2 元/M | 1 元/M | 200 | ✅ 就是高峰价 |
 | **MiniMax/DeepSeek-Flash 输入** | **高峰 2.00 / 8.00 / 0.04** | 空闲 1.00 / 4.00 / 0.02 | 100 / 400 / 2 | ❌ |`;
 
 describe("pricing tables survive Markdown rendering", () => {
@@ -26,7 +26,7 @@ describe("pricing tables survive Markdown rendering", () => {
     const html = markdownToHtml(TABLE);
     expect(html).toContain('<div class="md-table-wrap"><table class="md-table">');
     expect(html.match(/<tr>/g)).toHaveLength(3); // header + 2 body rows
-    expect(html).toContain("2 元/M → 200 积分");
+    expect(html).toContain("<td class=\"md-cell-nowrap\">2 元/M</td>");
     expect(html).toContain("100 / 400 / 2");
     expect(html).toContain("<strong>MiniMax/DeepSeek-Flash 输入</strong>");
   });
@@ -38,7 +38,7 @@ describe("pricing tables survive Markdown rendering", () => {
   });
 
   it("does not treat a unit after CJK text as a path in splitLinks either", () => {
-    expect(splitLinks("2 元/M → 200 积分").filter((s) => s.kind === "link")).toEqual([]);
+    expect(splitLinks("2 元/M 和 200 积分").filter((s) => s.kind === "link")).toEqual([]);
     expect(splitLinks("100 积分/M").filter((s) => s.kind === "link")).toEqual([]);
   });
 

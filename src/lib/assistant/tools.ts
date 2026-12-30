@@ -3506,7 +3506,7 @@ async function listProvidersTool(): Promise<ToolResult> {
            * specific wrong conclusion twice in one session: the assistant saw
            * no prices in the output, said the prices had never been configured,
            * and the proposal's own before-snapshot went on to show four models
-           * priced at zero and two priced in yuan rather than credits. A missing
+           * priced at zero and two priced at a much smaller scale than credits. A missing
            * key in a read is not a missing value in the row, and the two are
            * indistinguishable from here unless the key is returned.
            *
@@ -6135,9 +6135,10 @@ async function fetchPageTool(args: Record<string, unknown>, ctx: ToolContext): P
  * The prompt has always said concrete parameters live on models.dev or in the
  * vendor's documentation. Without a tool that can actually read the catalogue
  * the model fell back to asking the administrator for a price. The values here
- * are USD per 1M tokens exactly as models.dev publishes them; RelayAB stores
- * credits per 1M tokens where 1 CNY = 100 credits, so the model converts and
- * states its conversion in the proposal rather than making the user do it.
+ * are the vendor's published prices in their original currency (USD per 1M
+ * tokens on models.dev). RelayAB's "credits" are a separate internal unit
+ * configured by the administrator, not currency: there is no conversion rule
+ * between the two, and the tool result says so explicitly.
  */
 async function lookupModelPricingTool(
   args: Record<string, unknown>,
@@ -6165,9 +6166,9 @@ async function lookupModelPricingTool(
       ...(stale ? { stale: true } : {}),
       query: model.data,
       ...(provider ? { providerFilter: provider } : {}),
-      priceUnit: "USD per 1M tokens (models.dev 原始数据，不是本系统的积分)",
-      creditConversion:
-        "本系统积分 = 人民币价（元/百万 token）× 100（即 1 元 = 100 积分）。models.dev 给的是美元价：优先查厂商官方人民币定价页；只有美元价时按当前汇率折算成人民币，并在提案 summary 和回复里写明原价、汇率与换算后的积分数。缓存价缺失时按 inputCost；缓存写入免费请显式填 0。",
+      priceUnit: "USD per 1M tokens (models.dev 原始数据，厂商原价，不是本系统的积分)",
+      creditPricingNote:
+        "本系统的「积分」是管理员自行设定的内部计价单位，不是货币，与任何货币都没有固定换算关系；不要把货币金额和积分画等号，也不要按系数或汇率把厂商价格换算成积分。需要填写或修改积分价时，参考该服务商已有模型的积分配置，或请管理员确认积分价；回复和提案 summary 里把厂商原价（注明币种）与管理员确认的积分价分开写。缓存价缺失时按 inputCost；缓存写入免费请显式填 0。",
       matches,
     });
   } catch (err) {

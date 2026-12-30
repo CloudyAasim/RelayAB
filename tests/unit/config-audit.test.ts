@@ -65,9 +65,9 @@ describe("the audit catches the configurations that were wrong", () => {
     expect(free.every((f) => f.blocking)).toBe(true);
   });
 
-  it("yuan written into a column that holds credits", () => {
-    // MiniMax-M2 was 2.1 / 8.4 — the yuan price, a hundredth of the credits
-    // every other row used. Plausible on its face; a hundred times wrong.
+  it("a value in another unit written into the credits field", () => {
+    // MiniMax-M2 was 2.1 / 8.4 next to credits-scale values for every other
+    // row. Plausible on its face, but off by a factor of a hundred.
     const found = auditModelConfigs({ ...GOOD, "MiniMax-M2": { inputCost: 2.1, outputCost: 8.4 } });
     const units = found.filter((f) => f.code === "unit_mismatch");
     expect(units).toHaveLength(1);

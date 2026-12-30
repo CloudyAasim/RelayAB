@@ -4,9 +4,9 @@
  *
  *  - five models sat at `inputCost: 0, outputCost: 0` while enabled, billing
  *    nothing at all, and nothing in the system said so;
- *  - one model's rates were `2.1 / 8.4` — yuan per million — sitting in the
- *    same table as `210 / 840`, which is the same number in credits. A hundred
- *    times off, and it looked like a plausible rate;
+ *  - one model's rates were `2.1 / 8.4` sitting in the same table as
+ *    `210 / 840`: a hundred times off, a plausible-looking value written in
+ *    the wrong unit;
  *  - several models had `cachedInputCost` set and `cacheWriteCost` absent, so a
  *    write fell back to the input price rather than to the free rate the vendor
  *    actually charges.
@@ -48,8 +48,12 @@ export type Finding = {
  */
 export const findingKey = (code: Finding["code"], clientId: string): string => `${code}:${clientId}`;
 
-/** A rate is in yuan rather than credits if it is small and another is not. */
-const CREDITS_FLOOR = 20; // 0.2 元/百万 token
+/**
+ * Magnitude threshold for the unit sanity check: a value this small next to
+ * much larger sibling rates is likely written in a different unit, not a
+ * deliberately cheap model. It says nothing about any currency exchange rate.
+ */
+const CREDITS_FLOOR = 20;
 
 function isNumber(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v);
@@ -107,7 +111,7 @@ export function auditModelConfigs(
       });
     }
 
-    // 2.1 next to 210 is yuan next to credits, not a cheap model.
+    // 2.1 next to 210 is the wrong unit or scale, not a cheap model.
     if (
       inCredits.length > 0 &&
       isNumber(input) &&
@@ -118,9 +122,10 @@ export function auditModelConfigs(
         code: "unit_mismatch",
         clientId,
         message:
-          `输入价 ${input} 与同一服务商里其它模型的 ${inCredits[0][1]} 量级差约 100 倍——` +
-          `1 元 = 100 积分，本系统的价格单位是「每 100 万 token 的积分」。` +
-          `确认这是积分不是元。`,
+          `输入价 ${input} 与同一服务商里其它模型的 ${inCredits[0][1]} 量级相差约 ${Math.round(
+            (inCredits[0][1] as number) / input,
+          )} 倍。本系统的价格单位是「每 100 万 token 的积分」，积分由管理员自行设定，不是货币；` +
+          `请确认这里填的是积分价，而不是把其它单位的数值直接填进了积分字段。`,
         blocking: true,
         fields: ["inputCost", "outputCost"],
       });

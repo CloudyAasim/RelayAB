@@ -36,7 +36,7 @@ describe("assistant: provider creation carries looked-up prices", () => {
       JSON.stringify({
         name: "MiniMax CN",
         baseUrl: "https://api.minimaxi.com/v1",
-        summary: "接入 MiniMax，按 models.dev 美元价折算为积分",
+        summary: "接入 MiniMax，积分价由管理员确认",
         modelMapping: { "minimax-m4": "MiniMax-M4" },
         modelConfigs: {
           "minimax-m4": {

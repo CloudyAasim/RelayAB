@@ -63,9 +63,11 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "**什么时候必须用它**：有一件事你不知道答案，而猜错的代价比多问一句大。" +
       "典型的是需要人做决定或需要只有他知道的事——要不要开某个客户端接口、" +
       "你更想要哪种做法、私有模型确实查不到的定价。\n\n" +
-      "**模型参数和公开定价不要直接问用户**：先调用 lookup_model_pricing 查 models.dev，" +
-      "再按需用 web_search/fetch_page 查厂商官方文档或定价页；查到了就自己换算填进提案。" +
-      "只有这些途径都查不到时才用 ask_user 确认一次。\n\n" +
+      "**模型参数和厂商公开价格不要直接问用户**：先调用 lookup_model_pricing 查 models.dev，" +
+      "再按需用 web_search/fetch_page 查厂商官方文档或定价页。" +
+      "但本系统的「积分」是管理员自行设定的内部计价单位，不是货币，没有和货币的固定换算规则——" +
+      "不要把厂商价格换算成积分。积分价可以参考该服务商已有配置，需要时用 ask_user 向管理员确认积分价" +
+      "（附上查到的厂商原价，不要把原价换算成积分）。\n\n" +
       "**什么时候不要用**：文档里写着答案的（先去查文档）、用户刚才说过的、" +
       "你自己能定一个合理默认并把它讲清楚的。\n\n" +
       "**用了它之后必须停止**。不要再调用任何其他工具，不要接着往下做，" +
@@ -79,10 +81,13 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "costs more than asking one more question. The typical cases are a decision only a person can " +
       "make, or a fact only they know — whether a client interface should be served, which approach " +
       "they would rather have, the price of a private model that cannot be found anywhere.\n\n" +
-      "**Do not ask the user for model parameters or published prices**: call lookup_model_pricing " +
+      "**Do not ask the user for model parameters or vendor list prices**: call lookup_model_pricing " +
       "against models.dev first, then web_search/fetch_page the vendor's official documentation or " +
-      "pricing page as needed, and convert and fill in the proposal yourself. Use ask_user only " +
-      "after those fail.\n\n" +
+      "pricing page as needed. But \"credits\" in this deployment are an internal unit set by the " +
+      "administrator, not currency, and there is no fixed conversion rule between credits and any " +
+      "currency — never convert a vendor price into credits. For credit prices, prefer the existing " +
+      "configuration for that provider, or ask the administrator with ask_user (include the vendor's " +
+      "original price; do not convert it).\n\n" +
       "**When you must not use it**: the answer is in the documentation (go and read the docs), the " +
       "user just told you, or you can pick a sensible default yourself and explain it clearly.\n\n" +
       "**After using it you must stop.** Do not call any other tool, do not carry on with the work, " +
@@ -220,10 +225,11 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "查询 models.dev 上某个模型的公开参数、上下文窗口、最大输出、思考档位和价格。" +
       "**凡是需要填或核对模型价格、上下文、最大输出、思考等级、模态时，先调用这个工具**，" +
       "不要凭记忆编，也不要直接把「价格是多少」甩给用户。\n" +
-      "返回的价格单位是**美元 / 百万 token**（models.dev 原始值，字段 costUsdPerMillionTokens）；" +
-      "本系统价格单位是**积分 / 百万 token**，换算规则：**1 元 = 100 积分**，即人民币价 × 100。" +
-      "美元价需要先按厂商官方人民币价或当前汇率折算成人民币，并在提案 summary 和回复里" +
-      "写明原价、汇率和换算结果。\n" +
+      "返回的价格是厂商公布的原币种价格（models.dev 为**美元 / 百万 token**，字段 costUsdPerMillionTokens），" +
+      "只作为原币种参考。本系统的价格单位是**积分 / 百万 token**：「积分」是管理员自行设定的内部计价单位，" +
+      "不是货币，与任何货币都没有固定换算关系；**不要把货币金额和积分画等号，也不要按系数或汇率把厂商价格换算成积分。** " +
+      "需要填写或修改积分价格时，参考该服务商已有模型的积分配置，或请管理员确认积分价；" +
+      "提案 summary 和回复里把厂商原价（注明币种）与管理员确认的积分价分开写。\n" +
       "查不到匹配（或 models.dev 暂时不可用）时，改用 web_search/fetch_page 查厂商官方文档或定价页；" +
       "仍然查不到才向用户确认一次。",
     en:
@@ -231,10 +237,14 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "pricing on models.dev. **Call this first whenever you need to fill in or check a model's " +
       "price, context, maximum output, reasoning tiers or modalities** — do not invent them and do " +
       "not hand the user a bare \"what is the price?\" question.\n" +
-      "Prices come back in **USD per 1M tokens** (the raw models.dev values, in " +
-      "costUsdPerMillionTokens). This deployment stores **credits per 1M tokens**, where **1 CNY = " +
-      "100 credits** (CNY price × 100). Convert USD using the vendor's official CNY price or the " +
-      "current exchange rate, and state the original price, rate and converted credits in the " +
+      "Prices come back in the vendor's original currency (**USD per 1M tokens** on models.dev, in " +
+      "costUsdPerMillionTokens) and are reference information only. This deployment stores **credits per " +
+      "1M tokens**: credits are an internal unit configured by the administrator, not currency, and " +
+      "there is no fixed conversion between credits and any currency. **Never equate a currency " +
+      "amount with credits and never convert a vendor price into credits with a factor or exchange " +
+      "rate.** When filling in or changing credit prices, use the existing credit prices configured " +
+      "for that provider's models, or ask the administrator to confirm the credit price; state the " +
+      "vendor's original price (with currency) and the confirmed credit price separately in the " +
       "proposal summary and reply.\n" +
       "If nothing matches (or models.dev is unreachable), fall back to web_search/fetch_page on the " +
       "vendor's official documentation or pricing page; only if that also fails should you ask the " +
@@ -466,16 +476,17 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "体检一个聊天服务商的模型配置，找出**具体哪几个模型、哪个字段**有问题。\n" +
       "用户问「这个服务商的配置有没有问题」「为什么有的模型不收钱」时先调这个，" +
       "拿到清单再用 propose_model_configs_update 一次改完。\n" +
-      "只读，不改任何东西。检查项：价格全为 0 的模型、积分与元混用、缓存读取有价但写入没填、" +
-      "声明了不支持思考等级却仍然有档位、上下文或输出上限缺失。",
+      "只读，不改任何东西。检查项：价格全为 0 的模型、价格数值量级异常（疑似其它单位直接填进积分字段）、" +
+      "缓存读取有价但写入没填、声明了不支持思考等级却仍然有档位、上下文或输出上限缺失。",
     en:
       "Check a chat provider's model configuration and find out **which models and which fields** " +
       "are wrong.\n" +
       "Call this when the user asks \"is this provider's configuration broken\" \"why are some models " +
       "not being charged\", then fix the whole list in one go with propose_model_configs_update.\n" +
-      "Read-only; it changes nothing. What it checks: models priced at 0 throughout, credits and yuan " +
-      "mixed together, a priced cache read with no cache write price, a model that declares thinking " +
-      "levels unsupported while still offering tiers, and a missing context or output limit.",
+      "Read-only; it changes nothing. What it checks: models priced at 0 throughout, price values out " +
+      "of scale (a non-credit unit entered in a credits field), a priced cache read with no cache write " +
+      "price, a model that declares thinking levels unsupported while still offering tiers, and a " +
+      "missing context or output limit.",
   },
   "audit_provider_config.providerId": {
     "zh-CN": "要体检的服务商 id；省略则体检全部",
@@ -486,9 +497,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "**一次性配置一个服务商下多个模型**——上下文、最大输出、思考等级、思考等级支持声明、" +
       "四个价格、显示名、是否启用。\n" +
       "管理员点一次确认，全部生效。\n\n" +
-      "**填价格和参数前先自己查**：调用 lookup_model_pricing 查 models.dev，再按需查厂商官方定价/文档页；" +
-      "价格单位是积分 / 百万 token，1 元 = 100 积分（美元价按厂商人民币价或汇率折算后 × 100），" +
-      "在 summary 里写明来源和换算。不要直接问用户「价格是多少」；确实查不到时再问一次。\n\n" +
+      "**填参数和厂商原价前先自己查**：调用 lookup_model_pricing 查 models.dev，再按需查厂商官方定价/文档页。" +
+      "本系统的价格单位是积分 / 百万 token：积分是管理员自行设定的内部计价单位，不是货币，没有和货币的固定换算规则；" +
+      "**不要把货币金额和积分画等号，也不要按系数或汇率把厂商价格换算成积分**。积分价优先参考该服务商已有配置，" +
+      "或请管理员确认；summary 里把厂商原价（注明币种）和积分价分开写。不要凭空编积分价。\n\n" +
       "**要一次改多个模型就用这个，不要循环调 propose_model_config_update**——" +
       "那会生成 N 条提案、要点 N 次确认，而且中途失败会留下半配置的状态。\n" +
       "只改一个模型时两个都行，这个更省事。\n\n" +
@@ -502,11 +514,14 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "thinking tiers, the thinking-tier support declaration, four prices, display name, and whether " +
       "each model is enabled.\n" +
       "The administrator confirms once and all of it takes effect.\n\n" +
-      "**Look prices and parameters up yourself before filling them in**: call lookup_model_pricing " +
-      "on models.dev, then check the vendor's official pricing/docs page if needed. Prices are " +
-      "credits per 1M tokens with 1 CNY = 100 credits (convert USD via the vendor's CNY price or " +
-      "the exchange rate, then × 100), and the summary must state the source and conversion. Do not " +
-      "ask the user \"what is the price?\" first; ask once only if every lookup fails.\n\n" +
+      "**Look parameters and vendor list prices up yourself before filling them in**: call " +
+      "lookup_model_pricing on models.dev, then check the vendor's official pricing/docs page if " +
+      "needed. This deployment's prices are in credits per 1M tokens: credits are an internal unit " +
+      "configured by the administrator, not currency, with no fixed conversion rule to any currency. " +
+      "**Never equate a currency amount with credits or convert a vendor price into credits with a " +
+      "factor or exchange rate.** Prefer the existing credit prices for that provider, or ask the " +
+      "administrator to confirm the credit price; state the vendor's original price (with currency) " +
+      "and the credit price separately in the summary. Do not invent credit prices.\n\n" +
       "**Use this when you need to change several models at once; do not loop over " +
       "propose_model_config_update** — that produces N proposals, N confirmations, and leaves the " +
       "provider half-configured if one of them fails partway through.\n" +
@@ -1023,9 +1038,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "提出一次【单个模型】的配置变更，需要管理员确认才执行。\n" +
       "改的是网关真实生效的东西：上下文长度、最大输出、思考等级、积分价格、是否启用、显示名、" +
       "上游模型名。\n" +
-      "价格/上下文/档位先用 lookup_model_pricing 查 models.dev，再按需查厂商官方文档；" +
-      "1 元 = 100 积分（每百万 token），美元价按人民币价或汇率折算后 × 100，并在 summary 写明来源与换算；" +
-      "不要直接问用户价格，确实查不到再问。\n" +
+      "上下文/档位/厂商原价先用 lookup_model_pricing 查 models.dev，再按需查厂商官方文档。" +
+      "本系统的积分价格由管理员设定，积分不是货币，与任何货币都没有固定换算关系；" +
+      "不要把货币金额和积分画等号，也不要自行把厂商价格换算成积分；" +
+      "积分价参考该服务商已有配置或请管理员确认，summary 里把厂商原价和积分价分开写。\n" +
       "思考等级是**本部署声明**的，不是自动检测出来的：查厂商官方文档确认这个模型接受哪几档，" +
       "再照原样写进 reasoningLevels；厂商文档里没有就留空数组。\n" +
       "文档里显示的上下文和价格读的就是这些值，所以改这里等于同时改文档。\n" +
@@ -1038,10 +1054,12 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "What it changes is what the gateway actually applies: context length, maximum output, " +
       "thinking tiers, credit prices, whether it is enabled, the display name and the upstream " +
       "model name.\n" +
-      "Look prices, context and tiers up with lookup_model_pricing (models.dev) and the vendor's " +
-      "official docs first; 1 CNY = 100 credits per 1M tokens (convert USD via the vendor's CNY " +
-      "price or the exchange rate, then × 100) and state the source and conversion in the summary. " +
-      "Do not ask the user for the price first; ask only if every lookup fails.\n" +
+      "Look context, tiers and vendor list prices up with lookup_model_pricing (models.dev) and the " +
+      "vendor's official docs first. This deployment's credit prices are set by the administrator; " +
+      "credits are not currency and have no fixed conversion rule to any currency. Never equate a " +
+      "currency amount with credits or convert a vendor price into credits yourself; prefer the " +
+      "existing credit prices for that provider or ask the administrator to confirm the credit price, " +
+      "and state the vendor's original price and the credit price separately in the summary.\n" +
       "The thinking tiers are **declared by this deployment**, not detected automatically: check the " +
       "vendor's official documentation for which tiers the model accepts and write them into " +
       "reasoningLevels exactly as documented; if the documentation does not mention them, leave an " +
@@ -1409,24 +1427,28 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "提出一次「新建聊天服务商」的变更，管理员在界面上确认并补填 API 密钥后才会真正创建。" +
       "这个工具不接收密钥，也不该向用户索取 —— 密钥由管理员在确认时自己填，" +
       "所以你提议的内容里绝不能包含任何密钥。同样需要管理员点确认。" +
-      "**价格和模型参数用 modelConfigs 一起填**：先调用 lookup_model_pricing 查 models.dev，" +
-      "再按需查厂商官方文档/定价页，把上下文、最大输出、四个价格（积分 / 百万 token，1 元 = 100 积分；" +
-      "美元价按厂商人民币价或汇率折算后 × 100）和思考声明填进 modelConfigs，不要自己编，也不要" +
-      "一上来就问用户「价格是多少」。只有证据确写免费时才用 confirmFindings；查不到价格的私有模型" +
-      "才问用户一次，并说明你查过哪里。",
+      "**模型参数和积分价用 modelConfigs 一起填**：先调用 lookup_model_pricing 查 models.dev，" +
+      "再按需查厂商官方文档/定价页，确认上下文、最大输出、思考声明和厂商原价（注明币种）。" +
+      "本系统的积分价格由管理员设定，积分不是货币，与任何货币都没有固定换算关系；" +
+      "**不要把货币金额和积分画等号，也不要自行把厂商价格换算成积分**。" +
+      "积分价参考该服务商已有配置或请管理员确认后再填进 modelConfigs，summary 里把厂商原价和积分价分开写。" +
+      "只有证据确写免费时才用 confirmFindings；查不到价格的私有模型才问用户一次，并说明你查过哪里。",
     en:
       "Propose a \"create a new chat provider\" change; the provider is only really created once an " +
       "administrator confirms it in the interface and fills in the API key. This tool does not " +
       "accept a key and must not ask the user for one — the administrator fills it in at " +
       "confirmation time, so your proposal must never contain a key of any kind. It needs an " +
-      "administrator confirmation like every other proposal. **Fill prices and model parameters in " +
-      "with modelConfigs**: call lookup_model_pricing on models.dev first, then the vendor's " +
-      "official docs/pricing page as needed, and put context, maximum output, the four prices " +
-      "(credits per 1M tokens, 1 CNY = 100 credits; convert USD via the vendor's CNY price or the " +
-      "exchange rate, then × 100) and thinking declarations into modelConfigs. Do not invent them " +
-      "and do not open by asking the user \"what is the price?\". Use confirmFindings only when the " +
-      "evidence plainly says the model is free; ask the user once only for a private model whose " +
-      "price you could not find, saying where you looked.",
+      "administrator confirmation like every other proposal. **Fill model parameters and credit " +
+      "prices in with modelConfigs**: call lookup_model_pricing on models.dev first, then the " +
+      "vendor's official docs/pricing page as needed, to confirm context, maximum output, thinking " +
+      "declarations and the vendor's original price (with currency). This deployment's credit prices " +
+      "are set by the administrator; credits are not currency and have no fixed conversion rule to " +
+      "any currency. **Never equate a currency amount with credits or convert a vendor price into " +
+      "credits yourself.** Prefer the existing credit prices for that provider or ask the " +
+      "administrator to confirm the credit price before putting it into modelConfigs, and state the " +
+      "vendor's original price and the credit price separately in the summary. Use confirmFindings " +
+      "only when the evidence plainly says the model is free; ask the user once only for a private " +
+      "model whose price you could not find, saying where you looked.",
   },
   "propose_provider_create.name": {
     "zh-CN": "服务商的显示名称",
@@ -1492,22 +1514,26 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "值支持：displayName、purpose、contextLength、maxOutputTokens、inputCost、outputCost、" +
       "cachedInputCost、cacheWriteCost、reasoningLevels、reasoningEffortSupported、" +
       "thinkingSwitchSupported、enabled。\n" +
-      "**先用 lookup_model_pricing（models.dev）或厂商官方定价页查真实价格/上下文/思考档位再填**。" +
-      "价格单位是**积分 / 百万 token**：1 元 = 100 积分；models.dev 是美元价时按厂商人民币价或当前汇率" +
-      "折算后 × 100，并在 summary 写明原价、汇率与结果。缓存读价缺失按 inputCost；缓存写入免费显式填 0。" +
+      "**先用 lookup_model_pricing（models.dev）或厂商官方定价页查厂商原价/上下文/思考档位再填**。" +
+      "价格单位是**积分 / 百万 token**：积分是管理员自行设定的内部计价单位，不是货币，与任何货币都没有固定换算关系；" +
+      "**不要把货币金额和积分画等号，也不要自行把厂商价格换算成积分**。积分价参考该服务商已有配置或请管理员确认，" +
+      "summary 里把厂商原价（注明币种）和积分价分开写。缓存读价缺失按 inputCost；缓存写入免费显式填 0。" +
       "确实查不到才向用户确认一次，不要用 0 价蒙混过关。",
     en:
       "Per-model configuration keyed by the client model name (keys must be in modelMapping). " +
       "Fields: displayName, purpose, contextLength, maxOutputTokens, inputCost, outputCost, " +
       "cachedInputCost, cacheWriteCost, reasoningLevels, reasoningEffortSupported, " +
       "thinkingSwitchSupported, enabled.\n" +
-      "**Look up the real price, context and reasoning tiers with lookup_model_pricing " +
+      "**Look up the vendor's original price, context and reasoning tiers with lookup_model_pricing " +
       "(models.dev) or the vendor's official pricing page before filling this in.** Prices are " +
-      "**credits per 1M tokens** with 1 CNY = 100 credits; when models.dev gives USD, convert via " +
-      "the vendor's CNY price or the current exchange rate and × 100, and state the original " +
-      "price, rate and result in the summary. Missing cache-read price falls back to inputCost; " +
-      "explicitly write 0 when cache writes are free. Ask the user once only if the lookup really " +
-      "fails — do not paper over it with zeros.",
+      "**credits per 1M tokens**: credits are an internal unit set by the administrator, not " +
+      "currency, and have no fixed conversion rule to any currency. **Never equate a currency " +
+      "amount with credits or convert a vendor price into credits yourself.** Prefer the existing " +
+      "credit prices for that provider or ask the administrator to confirm the credit price, and " +
+      "state the vendor's original price (with currency) and the credit price separately in the " +
+      "summary. Missing cache-read price falls back to inputCost; explicitly write 0 when cache " +
+      "writes are free. Ask the user once only if the lookup really fails — do not paper over it " +
+      "with zeros.",
   },
   "propose_provider_create.anthropicBaseUrl": {
     "zh-CN": "Anthropic 面的 base URL。留空会根据 baseUrl 推导；上游两套形状不同域时才填。",

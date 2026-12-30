@@ -128,8 +128,10 @@ describe("the pricing lookup is wired into the assistant", () => {
     const def = toolDefinitions(false).find((t) => t.function.name === "lookup_model_pricing");
     expect(def).toBeTruthy();
     expect(def!.function.description).toContain("models.dev");
-    expect(toolDescription("zh-CN", "lookup_model_pricing")).toContain("1 元 = 100 积分");
-    expect(toolDescription("en", "lookup_model_pricing")).toContain("1 CNY = 100 credits");
+    expect(toolDescription("zh-CN", "lookup_model_pricing")).not.toContain("1 元 = 100 积分");
+    expect(toolDescription("en", "lookup_model_pricing")).not.toContain("1 CNY = 100 credits");
+    expect(toolDescription("zh-CN", "lookup_model_pricing")).toContain("不是货币");
+    expect(toolDescription("en", "lookup_model_pricing")).toContain("not currency");
     expect(toolDescription("zh-CN", "lookup_model_pricing.model")).toBeTruthy();
     expect(toolDescription("en", "lookup_model_pricing.provider")).toBeTruthy();
   });
@@ -144,12 +146,14 @@ describe("the pricing lookup is wired into the assistant", () => {
     expect(result.content).toContain("lookup_model_pricing");
   });
 
-  it("the prompt no longer tells the assistant to ask the user for a price", () => {
+  it("the prompt separates vendor currency prices from this deployment's credits", () => {
     expect(ADMIN_SYSTEM_PROMPT).toContain("lookup_model_pricing");
-    expect(ADMIN_SYSTEM_PROMPT).toContain("1 元 = 100 积分");
+    expect(ADMIN_SYSTEM_PROMPT).toContain("不要把货币金额和积分画等号");
+    expect(ADMIN_SYSTEM_PROMPT).not.toContain("1 元 = 100 积分");
     expect(ADMIN_SYSTEM_PROMPT).not.toMatch(/一个模型的实际价格、要不要开某个客户端接口/);
     expect(toolDescription("zh-CN", "ask_user")).not.toContain("这个模型的价格是多少");
     expect(toolDescription("zh-CN", "propose_provider_create")).not.toContain("先问用户定价是多少");
+    expect(toolDescription("zh-CN", "propose_provider_create.modelConfigs")).toContain("不是货币");
   });
 
   it("provider creation accepts per-model prices and parameters", () => {
