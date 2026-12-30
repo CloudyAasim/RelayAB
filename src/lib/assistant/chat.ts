@@ -28,7 +28,7 @@ import { normalizeToolArguments } from "./tool-arguments";
 import { toolDefinitions, executeTool, type ToolContext } from "./tools";
 import { systemPrompt } from "./prompts";
 import type { ResolvedCredential } from "./credentials";
-import type { RawArtifact, UserQuestion } from "./tools";
+import type { RawArtifact, SecureKeyRequest, UserQuestion } from "./tools";
 import { artifactRef, getAssistantArtifact, saveAssistantArtifact, type ArtifactRef } from "../db/assistant-artifacts";
 import { decryptSecret } from "../crypto/secrets";
 import {
@@ -473,7 +473,16 @@ export function redactToolCalls(
 }
 
 export interface ChatEvent {
-  type: "delta" | "reasoning" | "tool" | "done" | "error" | "action" | "artifact" | "question";
+  type:
+    | "delta"
+    | "reasoning"
+    | "tool"
+    | "done"
+    | "error"
+    | "action"
+    | "artifact"
+    | "question"
+    | "secureKey";
   text?: string;
   toolName?: string;
   data?: unknown;
@@ -489,6 +498,8 @@ export interface ChatEvent {
    * saying again meant knowing a key format the interface never showed.
    */
   question?: UserQuestion;
+  /** A secure-key request the assistant put to the user; metadata only. */
+  secureKey?: SecureKeyRequest;
 }
 
 export interface RunChatOptions {
@@ -805,6 +816,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
   let loopingTurn = false;
   /** Set the moment the model asks the user something. Ends the turn. */
   let askedQuestion: UserQuestion | undefined;
+  let askedSecureKey: SecureKeyRequest | undefined;
   const startedAt = turnStartedAt;
   /**
    * The one ceiling on this turn, handed down to every call in it.
@@ -1003,6 +1015,10 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
             emit({ type: "question", question: result.askedUser, toolName: call.function.name });
             askedQuestion = result.askedUser;
           }
+          if (result.askedSecureKey) {
+            emit({ type: "secureKey", secureKey: result.askedSecureKey });
+            askedSecureKey = result.askedSecureKey;
+          }
         } catch (err) {
           // A tool that throws is a fact the model can reason about, not a reason
           // to end the conversation.
@@ -1042,7 +1058,7 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
      * tool row says "已向用户提问" is the thread that knows to wait rather than
      * to propose.
      */
-    if (askedQuestion) break;
+    if (askedQuestion || askedSecureKey) break;
 
     // The one remaining ceiling. Checked here rather than around the call so a
     // model gets to see the result of the round it just finished.
@@ -1055,11 +1071,11 @@ export async function runChat(opts: RunChatOptions): Promise<void> {
     }
   }
 
-  if (askedQuestion) {
+  if (askedQuestion || askedSecureKey) {
     // Not an error. The turn ended the way it was supposed to — it asked and is
     // waiting — and painting that red is how a refusal becomes indistinguishable
-    // from a failure. The `question` event above already carries the thing the
-    // reader has to act on.
+    // from a failure. The `question` / `secureKey` event above already carries
+    // the thing the reader has to act on.
     emit({ type: "done", data: { rounds, usage, pendingActions, awaitingAnswer: true } });
     void finalText;
     return;

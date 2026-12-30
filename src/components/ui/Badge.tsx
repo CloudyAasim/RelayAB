@@ -34,9 +34,7 @@ export type Tone =
   | "warning"
   | "danger"
   | "info"
-  | "purple"
-  | "slate"
-  | "orange";
+  | "slate";
 
 const toneClass: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
@@ -53,10 +51,7 @@ const toneClass: Record<Tone, string> = {
     "bg-destructive/10 text-destructive",
   info:
     "bg-info/10 text-info",
-  purple:
-    "bg-[color:oklch(0.92_0.06_310)] text-[color:oklch(0.45_0.18_310)] dark:bg-[color:oklch(0.32_0.08_310)] dark:text-[color:oklch(0.85_0.14_310)]",
   slate: "bg-secondary text-secondary-foreground",
-  orange: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
 };
 
 export function Badge({
@@ -81,40 +76,6 @@ export function Badge({
       )}
     >
       {children}
-    </span>
-  );
-}
-
-/**
- * Pulse dot — small colored dot that animates a "live" indicator.
- * Used next to text like "已启用" or "运行中" to convey real-time status.
- */
-export function StatusDot({
-  tone = "success",
-  pulse = true,
-  className,
-}: {
-  tone?: "success" | "warning" | "danger" | "info" | "neutral" | "orange";
-  pulse?: boolean;
-  className?: string;
-}) {
-  const colorClass: Record<typeof tone, string> = {
-    success: "bg-success",
-    warning: "bg-warning",
-    danger: "bg-destructive",
-    info: "bg-info",
-    neutral: "bg-muted-foreground",
-    orange: "bg-orange-500",
-  };
-  return (
-    <span className={cn("relative inline-flex items-center", className)}>
-      <span
-        className={cn(
-          "inline-block h-2 w-2 rounded-full",
-          colorClass[tone],
-          pulse && "animate-pulse",
-        )}
-      />
     </span>
   );
 }

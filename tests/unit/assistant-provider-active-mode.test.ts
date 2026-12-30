@@ -19,6 +19,7 @@ import { __resetDbForTest } from "@/lib/db/sqlite";
 import { createProvider, getProviderById } from "@/lib/db/providers";
 import { createUser } from "@/lib/db/users";
 import { executeTool, type ToolResult } from "@/lib/assistant/tools";
+import { createSecureKeyRequest, storeSecureKeySecret } from "@/lib/db/assistant-secure-keys";
 import { renderProviderDiff } from "@/lib/assistant/diff";
 import { protocolPreset } from "@/lib/protocol/text-protocols";
 import type { Provider } from "@/lib/db/types";
@@ -36,10 +37,18 @@ function propose(args: Record<string, unknown>): Promise<ToolResult> {
   );
 }
 
-function proposeCreate(args: Record<string, unknown>): Promise<ToolResult> {
+async function proposeCreate(args: Record<string, unknown>): Promise<ToolResult> {
+  const slot = await createSecureKeyRequest({ userId: adminId, label: "测试密钥" });
+  if (!slot.ok) throw new Error(slot.message);
+  const stored = await storeSecureKeySecret({
+    id: slot.value.id,
+    userId: adminId,
+    secret: "sk-active-mode",
+  });
+  if (!stored.ok) throw new Error(stored.message);
   return executeTool(
     "propose_provider_create",
-    JSON.stringify({ summary: "测试", ...args }),
+    JSON.stringify({ summary: "测试", apiKeyRef: slot.value.id, ...args }),
     { user: { id: adminId, role: "admin" } } as never,
   );
 }

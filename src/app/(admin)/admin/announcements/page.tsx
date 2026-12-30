@@ -97,7 +97,7 @@ export default async function AnnouncementsPage() {
                         <div className="flex items-center gap-2 font-medium text-foreground">
                           {a.title}
                           {a.pinned && (
-                            <Badge tone="purple">{t("announcements.pinnedBadge")}</Badge>
+                            <Badge tone="primary">{t("announcements.pinnedBadge")}</Badge>
                           )}
                         </div>
                         {/* First line of the body: enough to tell two notices

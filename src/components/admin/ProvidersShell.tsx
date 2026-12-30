@@ -55,7 +55,7 @@ export async function ProvidersShell({
               docs panel use: one grey track, the active tab lifted onto a
               card. The old bordered track with a solid accent tab read as a
               button group from another product. */}
-          <div className="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-[3px]">
+          <div className="inline-flex flex-wrap gap-0.5 rounded-lg bg-muted p-1">
             {TABS.map((tab) => {
               const isActive = tab.key === active;
               return (

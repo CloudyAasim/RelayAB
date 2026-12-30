@@ -1,8 +1,12 @@
 /**
  * app/api/assistant/actions/[id]/route.ts
  *
- *   POST /api/assistant/actions/:id   Body: { decision: "approve" | "reject",
- *                                         apiKey?: string }
+ *   POST /api/assistant/actions/:id   Body: { decision: "approve" | "reject" }
+ *
+ * A plaintext key is refused on this endpoint. Keys are entered through the
+ * assistant's secure input (`/api/assistant/secure-keys/[id]`), referenced by
+ * an opaque `apiKeyRef` in the stored action, decrypted only here at apply
+ * time, and destroyed once the provider write succeeds.
  *
  * **The only path in the codebase where an AI-proposed change reaches the
  * database.** The assistant itself can create a pending action but can never
@@ -19,14 +23,13 @@
  *     applying it twice.
  *  3. **A key is never carried through an action.** The stored `args` is
  *     replayed through the same schema the admin UI uses, and `apiKey` is not
- *     among the fields an action can carry. A provider cannot be created
- *     without one, so a create carries everything *except* the key and the
- *     approval supplies it — which means the model has no field to put a
- *     secret in, the transcript never holds one, and the only copy is the
- *     ciphertext inside the provider row.
- *  4. **A create asks for its key before it claims.** Claiming first and then
- *     failing on a missing field would spend the proposal, and the admin would
- *     have to make the model do the whole thing again.
+ *     among the fields an action can carry. An action refers to a securely
+ *     entered key by `apiKeyRef`; the plaintext never reaches the transcript,
+ *     the model, or the pending-change screen, and the only lasting copy is
+ *     the ciphertext inside the provider row.
+ *  4. **A missing or expired key is refused before the claim.** Claiming first
+ *     and then failing would spend the proposal, and the admin would have to
+ *     make the model do the whole thing again.
  */
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
@@ -46,6 +49,10 @@ import { createMediaProvider, updateMediaProvider, MediaProviderValidationError 
 import { createSearchProvider, updateSearchProvider } from "@/lib/db/search-providers";
 import { updateSettings } from "@/lib/db/settings";
 import {
+  destroySecureKey,
+  readSecureKeySecret,
+} from "@/lib/db/assistant-secure-keys";
+import {
   checkProposal,
   describeApplyFailure,
   isProposalKind,
@@ -61,25 +68,21 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const DecisionSchema = z.object({
-  decision: z.enum(["approve", "reject"]),
-  /**
-   * The API key, for a create only.
-   *
-   * It arrives with the approval rather than with the proposal, so the key
-   * never becomes part of what the assistant proposed — never sits in
-   * `assistant_actions`, never passes through a tool result, and never enters
-   * a conversation transcript. The model has no field to put it in, because
-   * there is no field for it.
-   *
-   * Rejected outright on an update, where it would be a silent no-op that
-   * reads as "the key was changed".
-   */
-  apiKey: z.string().max(400).optional(),
-});
-
+const DecisionSchema = z
+  .object({
+    decision: z.enum(["approve", "reject"]),
+    /**
+     * Refused explicitly rather than silently ignored. Keys are entered through
+     * the assistant's secure input box and referenced by `apiKeyRef`; a
+     * plaintext key on this endpoint is always a caller mistake.
+     */
+    apiKey: z.string().max(400).optional(),
+  })
+  .strict();
 
 const CREATE_KINDS = new Set(["provider.create", "media_provider.create", "search_provider.create"]);
+/** Creates whose provider row cannot exist without an upstream API key. */
+const REQUIRED_KEY_KINDS = new Set(["provider.create", "media_provider.create"]);
 
 /**
  * Refresh the pages that render the model catalogue.
@@ -146,28 +149,55 @@ export async function POST(
     return NextResponse.json({ ok: true, data: { status: "rejected" } });
   }
 
-  // A create needs a key, and it has to be asked for *before* the claim.
-  // Claiming first and then failing would spend the proposal: the admin would
-  // have to make the model do the whole thing again over a missing field.
-  if (CREATE_KINDS.has(existing.kind)) {
-    const key = parsed.data.apiKey?.trim();
-    if (!key) {
+  if (parsed.data.apiKey) {
+    return NextResponse.json(
+      { ok: false, error: { code: "unexpected_api_key", message: "这条变更不直接接收密钥原文，请使用安全输入框提交的密钥引用" } },
+      { status: 400 },
+    );
+  }
+
+  /**
+   * The secure key reference, if this action replaces or supplies a key.
+   *
+   * Only the opaque id is in the stored action args; the plaintext is
+   * decrypted here (server-side) and handed straight to the provider layer.
+   * Resolving before the claim keeps a missing/expired key from spending the
+   * proposal.
+   */
+  let secureKeyRef: string | undefined;
+  try {
+    const pre = JSON.parse(existing.args) as { apiKeyRef?: unknown };
+    if (typeof pre.apiKeyRef === "string" && pre.apiKeyRef.trim()) {
+      secureKeyRef = pre.apiKeyRef.trim();
+    }
+  } catch {
+    /* handled after claim by the normal payload parse */
+  }
+  if (REQUIRED_KEY_KINDS.has(existing.kind) && !secureKeyRef) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: "secure_key_required",
+          message: "新建服务商需要先让助手调用 request_secure_key，由管理员在安全输入框输入密钥。",
+        },
+      },
+      { status: 400 },
+    );
+  }
+  let keySecret: string | undefined;
+  if (secureKeyRef) {
+    const keyResult = await readSecureKeySecret({ id: secureKeyRef, userId: me.id });
+    if (!keyResult.ok) {
       return NextResponse.json(
         {
           ok: false,
-          error: {
-            code: "api_key_required",
-            message: "新建服务商需要在上方填入 API 密钥，助手不会替你保管它。",
-          },
+          error: { code: keyResult.code, message: keyResult.message },
         },
-        { status: 400 },
+        { status: keyResult.code === "expired" ? 410 : keyResult.code === "not_found" ? 404 : 400 },
       );
     }
-  } else if (parsed.data.apiKey) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unexpected_api_key", message: "这条变更不涉及密钥" } },
-      { status: 400 },
-    );
+    keySecret = keyResult.value.secret;
   }
 
   // Claim first: this is what makes a double approval a no-op instead of a
@@ -223,8 +253,15 @@ export async function POST(
   try {
     if (claimed.kind === "provider.update") {
       if (!claimed.targetId) throw new Error("变更缺少目标服务商 id");
-      const { textSpecs, modelConfigTarget, modelConfigTargets, modelConfigs, ...rest } =
-        payload as z.infer<typeof ProviderArgsSchema>;
+      const {
+        textSpecs,
+        modelConfigTarget,
+        modelConfigTargets,
+        modelConfigs,
+        apiKeyRef: _apiKeyRef,
+        ...rest
+      } = payload as z.infer<typeof ProviderArgsSchema>;
+      void _apiKeyRef;
 
       // One list, two shapes: a single model and many models carry the same
       // thing and are applied the same way. `undefined` in an entry means the
@@ -280,6 +317,7 @@ export async function POST(
         // keeps one shape.
         return updateProvider(claimed.targetId!, {
           ...rest,
+          ...(keySecret ? { apiKey: keySecret } : {}),
           ...(resolvedModelConfigs !== undefined
             ? { modelConfigs: resolvedModelConfigs }
             : {}),
@@ -287,6 +325,7 @@ export async function POST(
         });
       });
       if (!updated) throw new Error("找不到该服务商，可能已被删除");
+      if (secureKeyRef) await destroySecureKey(secureKeyRef, me.id);
       // Prices, context and thinking levels are all printed by the catalogue,
       // so a change here has to be visible there.
       await revalidateCatalog();
@@ -366,18 +405,14 @@ export async function POST(
     }
 
     if (claimed.kind === "provider.create") {
-      const spec = payload as z.infer<typeof ProviderCreateSchema>;
-      // The key comes from this request, not from the proposal: it is
-      // encrypted on the way into the provider row and exists nowhere else.
-      //
-      // `textSpecs: null` is the update payload's "clear everything" form; a
-      // create has nothing to clear, so it lands as the field being absent and
-      // `createProvider` writes its default empty list.
+      const { apiKeyRef: _apiKeyRef, ...spec } = payload as z.infer<typeof ProviderCreateSchema>;
+      void _apiKeyRef;
       const created = await createProvider({
         ...spec,
         textSpecs: spec.textSpecs ?? undefined,
-        apiKey: parsed.data.apiKey!.trim(),
+        apiKey: keySecret!,
       });
+      if (secureKeyRef) await destroySecureKey(secureKeyRef, me.id);
       await setAssistantActionStatus(
         me.id,
         id,
@@ -390,14 +425,17 @@ export async function POST(
 
     if (claimed.kind === "media_provider.update") {
       if (!claimed.targetId) throw new Error("变更缺少目标媒体服务商 id");
-      const patch = payload as z.infer<typeof MediaArgsSchema>;
+      const { apiKeyRef: _apiKeyRef, ...patch } = payload as z.infer<typeof MediaArgsSchema>;
+      void _apiKeyRef;
       const updated = await updateMediaProvider(claimed.targetId, {
         ...(patch.baseUrl !== undefined ? { baseUrl: patch.baseUrl } : {}),
+        ...(keySecret ? { apiKey: keySecret } : {}),
         ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
         ...(patch.models !== undefined ? { models: patch.models as never } : {}),
         ...(patch.specs !== undefined ? { specs: patch.specs as never } : {}),
       });
       if (!updated) throw new Error("找不到该媒体服务商，可能已被删除");
+      if (secureKeyRef) await destroySecureKey(secureKeyRef, me.id);
       await setAssistantActionStatus(
         me.id,
         id,
@@ -427,16 +465,18 @@ export async function POST(
     }
 
     if (claimed.kind === "media_provider.create") {
-      const spec = payload as z.infer<typeof MediaProviderCreateSchema>;
+      const { apiKeyRef: _apiKeyRef, ...spec } = payload as z.infer<typeof MediaProviderCreateSchema>;
+      void _apiKeyRef;
       const created = await createMediaProvider({
         name: spec.name,
         baseUrl: spec.baseUrl ?? "",
-        apiKey: parsed.data.apiKey!.trim(),
+        apiKey: keySecret!,
         enabled: spec.enabled ?? true,
         priority: spec.priority ?? 1,
         models: spec.models as never,
         specs: spec.specs as never,
       });
+      if (secureKeyRef) await destroySecureKey(secureKeyRef, me.id);
       await setAssistantActionStatus(
         me.id,
         id,
@@ -449,10 +489,12 @@ export async function POST(
 
     if (claimed.kind === "search_provider.update") {
       if (!claimed.targetId) throw new Error("变更缺少目标搜索服务商 id");
-      const patch = payload as z.infer<typeof SearchProviderArgsSchema>;
+      const { apiKeyRef: _apiKeyRef, ...patch } = payload as z.infer<typeof SearchProviderArgsSchema>;
+      void _apiKeyRef;
       const updated = await updateSearchProvider(claimed.targetId, {
         ...(patch.kind !== undefined ? { kind: patch.kind } : {}),
         ...(patch.baseUrl !== undefined ? { baseUrl: patch.baseUrl } : {}),
+        ...(keySecret ? { apiKey: keySecret } : {}),
         ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
         ...(patch.priority !== undefined ? { priority: patch.priority } : {}),
         ...(patch.creditsPerCall !== undefined ? { creditsPerCall: patch.creditsPerCall } : {}),
@@ -461,6 +503,7 @@ export async function POST(
         ...(patch.spec !== undefined ? { spec: patch.spec as never } : {}),
       });
       if (!updated) throw new Error("找不到该搜索服务商，可能已被删除");
+      if (secureKeyRef) await destroySecureKey(secureKeyRef, me.id);
       await setAssistantActionStatus(
         me.id,
         id,
@@ -472,17 +515,19 @@ export async function POST(
     }
 
     if (claimed.kind === "search_provider.create") {
-      const spec = payload as z.infer<typeof SearchProviderCreateSchema>;
+      const { apiKeyRef: _apiKeyRef, ...spec } = payload as z.infer<typeof SearchProviderCreateSchema>;
+      void _apiKeyRef;
       const created = await createSearchProvider({
         name: spec.name,
         kind: spec.kind,
         baseUrl: spec.baseUrl ?? "",
-        apiKey: parsed.data.apiKey!.trim(),
+        apiKey: keySecret ?? "",
         enabled: spec.enabled ?? true,
         priority: spec.priority ?? 1,
         creditsPerCall: spec.creditsPerCall ?? 1,
         ...(spec.spec !== undefined ? { spec: spec.spec as never } : {}),
       });
+      if (secureKeyRef) await destroySecureKey(secureKeyRef, me.id);
       await setAssistantActionStatus(
         me.id,
         id,

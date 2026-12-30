@@ -37,6 +37,7 @@ import { latestRead } from "@/lib/assistant/latest-read";
 import type { AssistantConfig } from "@/lib/assistant/config";
 import { announcePendingChanged, onPendingChanged } from "@/lib/assistant/pending-bus";
 import { MediaArtifacts, ToolResultCard, AssistantBody, QuestionCard } from "./MediaArtifacts";
+import { SecureKeyCard, type SecureKeyRequestView } from "./SecureKeyCard";
 import type { ArtifactRef } from "@/lib/db/assistant-artifacts";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
@@ -125,6 +126,8 @@ interface ChatMessage {
    * clears this and sends the answer as the next user message.
    */
   question?: UserQuestion | null;
+  /** A secure-key input requested by the assistant; metadata only. */
+  secureKey?: SecureKeyRequestView | null;
   /** Files the user attached, once the server has given them a URL. */
   attachments?: Attachment[];
 }
@@ -240,6 +243,7 @@ interface TurnSnapshotPayload {
   content?: string;
   reasoning?: string;
   question?: UserQuestion;
+  secureKey?: SecureKeyRequestView;
   artifacts?: ArtifactRef[];
   error?: string | null;
   done?: boolean;
@@ -310,6 +314,7 @@ type EventPayload =
   | { type: "artifact"; artifacts?: ArtifactRef[] }
   | { type: "action"; text?: string; data?: { actionId?: string } }
   | { type: "question"; question?: UserQuestion }
+  | { type: "secureKey"; secureKey?: SecureKeyRequestView }
   | { type: "error"; text?: string }
   | { type: "done"; data?: { pendingActions?: string[]; usage?: unknown } };
 
@@ -323,6 +328,7 @@ type EventPayload =
  * source and the server's, and fails if they ever disagree.
  */
 const ASK_USER_MARKER = "<!-- ask_user -->";
+const SECURE_KEY_MARKER = "<!-- secure_key_request -->";
 
 /**
  * Put the questions back where they belong after a reload.
@@ -357,6 +363,30 @@ function restoreQuestions(rows: ChatMessage[]): {
       const last = messages[messages.length - 1];
       if (last?.question) answered.add(last.id);
       answeredEverythingAfter = false;
+    }
+    if (row.role === "tool" && row.toolName === "request_secure_key") {
+      const at = row.content?.indexOf(SECURE_KEY_MARKER) ?? -1;
+      if (at === -1) {
+        messages.push(row);
+        continue;
+      }
+      let request: SecureKeyRequestView | null = null;
+      try {
+        request = JSON.parse(row.content.slice(at + SECURE_KEY_MARKER.length).trim()) as SecureKeyRequestView;
+      } catch {
+        request = null;
+      }
+      if (!request?.keyId) {
+        messages.push(row);
+        continue;
+      }
+      const last = messages[messages.length - 1];
+      if (last && last.role === "assistant") {
+        messages[messages.length - 1] = { ...last, secureKey: request };
+      } else {
+        messages.push({ id: row.id, role: "assistant", content: "", secureKey: request });
+      }
+      continue;
     }
     if (row.role === "tool" && row.toolName === "ask_user") {
       const at = row.content?.indexOf(ASK_USER_MARKER) ?? -1;
@@ -820,6 +850,7 @@ export function AssistantChat({
                 content: snap.content ?? "",
                 ...(snap.reasoning ? { reasoning: snap.reasoning } : {}),
                 ...(snap.question ? { question: snap.question } : {}),
+                ...(snap.secureKey ? { secureKey: snap.secureKey } : {}),
               };
               const at = prev.findIndex((m) => m.id === "streaming");
               if (at >= 0) return prev.map((m, i) => (i === at ? next : m));
@@ -847,6 +878,14 @@ export function AssistantChat({
           } else if (evt.type === "error" && evt.text) {
             sawError = true;
             setError(evt.text);
+          } else if (evt.type === "secureKey" && evt.secureKey) {
+            const secureKey = evt.secureKey;
+            setMessages((prev) => {
+              if (prev.some((m) => m.id === "streaming")) {
+                return prev.map((m) => (m.id === "streaming" ? { ...m, secureKey } : m));
+              }
+              return [...prev, { id: "streaming", role: "assistant", content: "", secureKey }];
+            });
           } else if (evt.type === "question" && evt.question) {
             // Lands on the assistant message rather than a banner: it is part of
             // what the assistant said, and it has to stay answerable after a
@@ -1884,6 +1923,18 @@ export function AssistantChat({
                         {copiedId === m.id ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                         {copiedId === m.id ? t("assistant.copied") : t("assistant.copyMessage")}
                       </button>
+                    )}
+                    {m.secureKey && (
+                      <div className="mt-2">
+                        <SecureKeyCard
+                          request={m.secureKey}
+                          onSubmitted={(keyId, label) => {
+                            void send({
+                              text: t("assistant.secureKey.continueMessage", { label, keyId }),
+                            });
+                          }}
+                        />
+                      </div>
                     )}
                     {m.question && (
                       <QuestionCard

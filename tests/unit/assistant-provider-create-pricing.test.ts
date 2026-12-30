@@ -14,6 +14,7 @@ import { __resetDbForTest } from "@/lib/db/sqlite";
 import { createUser } from "@/lib/db/users";
 import type { User } from "@/lib/db/types";
 import { getAssistantAction, listAssistantActions } from "@/lib/db/assistant";
+import { createSecureKeyRequest, storeSecureKeySecret } from "@/lib/db/assistant-secure-keys";
 
 describe("assistant: provider creation carries looked-up prices", () => {
   let admin: User;
@@ -30,10 +31,18 @@ describe("assistant: provider creation carries looked-up prices", () => {
 
   const ctx = () => ({ user: { ...admin, timezone: "shanghai" as const } }) as never;
 
+  async function issueKey(): Promise<string> {
+    const slot = await createSecureKeyRequest({ userId: admin.id, label: "测试密钥" });
+    if (!slot.ok) throw new Error(slot.message);
+    await storeSecureKeySecret({ id: slot.value.id, userId: admin.id, secret: "sk-pricing" });
+    return slot.value.id;
+  }
+
   it("accepts modelConfigs and does not trip the free-model gate when prices are filled", async () => {
     const result = await executeTool(
       "propose_provider_create",
       JSON.stringify({
+        apiKeyRef: await issueKey(),
         name: "MiniMax CN",
         baseUrl: "https://api.minimaxi.com/v1",
         summary: "接入 MiniMax，积分价由管理员确认",
@@ -78,6 +87,7 @@ describe("assistant: provider creation carries looked-up prices", () => {
     const result = await executeTool(
       "propose_provider_create",
       JSON.stringify({
+        apiKeyRef: await issueKey(),
         name: "Free or Unknown",
         summary: "接入",
         modelMapping: { x: "x" },
@@ -93,6 +103,7 @@ describe("assistant: provider creation carries looked-up prices", () => {
     const result = await executeTool(
       "propose_provider_create",
       JSON.stringify({
+        apiKeyRef: await issueKey(),
         name: "Mismatch",
         summary: "接入",
         modelMapping: { a: "upstream-a" },

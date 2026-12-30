@@ -88,7 +88,7 @@ export default async function AnnouncementsPage() {
                       label={t(`announcements.level.${announcement.level}`)}
                     />
                     {announcement.pinned && (
-                      <Badge tone="purple">
+                      <Badge tone="primary">
                         <Pin className="h-3 w-3" aria-hidden="true" />
                         {t("announcements.pinnedBadge")}
                       </Badge>

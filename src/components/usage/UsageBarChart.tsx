@@ -152,7 +152,7 @@ export function UsageBarChart({
             className={cn(
               "relative flex min-h-0 flex-1 items-end border-b border-border",
               plotHeight,
-              compact ? "gap-px sm:gap-0.5" : "gap-[2px] sm:gap-1",
+              compact ? "gap-px sm:gap-0.5" : "gap-0.5 sm:gap-1",
             )}
           >
             {ticks.slice(1, -1).map((tick, index) => (

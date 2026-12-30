@@ -43,6 +43,13 @@ import { DEFAULT_SPEC_TIMEOUT_MS, MAX_REFERENCE_IMAGES } from "@/lib/protocol/li
 import { listUsers, getUserById } from "../db/users";
 import { getAssistantCredential } from "../db/assistant-keys";
 import {
+  createSecureKeyRequest,
+  destroySecureKey,
+  getSecureKey,
+  isSecureKeyExpired,
+  type AssistantSecureKey,
+} from "../db/assistant-secure-keys";
+import {
   getApiKeyByPlaintext,
   listAllApiKeyIdsForUsage,
   listApiKeysByUser,
@@ -276,6 +283,21 @@ export interface ToolResult {
    * message. Asking is how the answer comes back.
    */
   askedUser?: UserQuestion;
+  /**
+   * Set when the assistant asked the user to type an API key into the secure
+   * input box. The turn ends here, exactly like ask_user: the user submits the
+   * key to a separate endpoint, and the model only ever sees its opaque id.
+   */
+  askedSecureKey?: SecureKeyRequest;
+}
+
+/** The metadata of a secure-key request that may reach the client/model. */
+export interface SecureKeyRequest {
+  keyId: string;
+  label: string;
+  providerName?: string;
+  purpose?: string;
+  expiresAt: string;
 }
 
 /** A question put to the person in front of the screen. */
@@ -991,6 +1013,10 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             description: t("propose_provider_update.headers"),
             additionalProperties: { type: "string" },
           },
+          apiKeyRef: {
+            type: "string",
+            description: t("propose_provider_update.apiKeyRef"),
+          },
           confirmFindings: {
             type: "array",
             description: t("propose_provider_update.confirmFindings"),
@@ -1266,6 +1292,10 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             items: { type: "string" },
             description: t("propose_media_provider_update.passthroughPaths"),
           },
+          apiKeyRef: {
+            type: "string",
+            description: t("propose_media_provider_update.apiKeyRef"),
+          },
           enabled: { type: "boolean" },
         },
         required: ["providerId", "summary"],
@@ -1368,6 +1398,10 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
               additionalProperties: true,
             },
           },
+          apiKeyRef: {
+            type: "string",
+            description: t("propose_provider_create.apiKeyRef"),
+          },
           confirmFindings: {
             type: "array",
             description: t("propose_provider_create.confirmFindings"),
@@ -1414,6 +1448,10 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             type: "array",
             items: { type: "string" },
             description: t("propose_media_provider_create.passthroughPaths"),
+          },
+          apiKeyRef: {
+            type: "string",
+            description: t("propose_media_provider_create.apiKeyRef"),
           },
           enabled: { type: "boolean" },
         },
@@ -1498,6 +1536,10 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             description: t("propose_search_provider_create.spec"),
             additionalProperties: true,
           },
+          apiKeyRef: {
+            type: "string",
+            description: t("propose_search_provider_create.apiKeyRef"),
+          },
         },
         required: ["name", "kind", "summary"],
         additionalProperties: false,
@@ -1523,6 +1565,10 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             type: "object",
             description: t("propose_search_provider_update.spec"),
             additionalProperties: true,
+          },
+          apiKeyRef: {
+            type: "string",
+            description: t("propose_search_provider_update.apiKeyRef"),
           },
         },
         required: ["providerId", "summary"],
@@ -1552,6 +1598,23 @@ function adminTools(t: (key: string) => string): AssistantToolDef[] {
             description: t("get_site_usage.limit"),
           },
         },
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "request_secure_key",
+      description: t("request_secure_key"),
+      parameters: {
+        type: "object",
+        properties: {
+          label: { type: "string", description: t("request_secure_key.label") },
+          providerName: { type: "string", description: t("request_secure_key.providerName") },
+          purpose: { type: "string", description: t("request_secure_key.purpose") },
+        },
+        required: ["label"],
         additionalProperties: false,
       },
     },
@@ -1792,6 +1855,9 @@ export async function executeTool(
     case "list_users":
       if (!isAdmin) return fail(ctx, "adminOnly");
       return listUsersTool();
+    case "request_secure_key":
+      if (!isAdmin) return fail(ctx, "adminOnly");
+      return requestSecureKey(args, ctx);
 
     default:
       return fail(ctx, "unknownTool", { tool: name });
@@ -3342,6 +3408,88 @@ async function listMyProposals(args: Record<string, unknown>, ctx: ToolContext):
   });
 }
 
+/**
+ * Ask the user to type an API key into the secure input box.
+ *
+ * The tool result carries metadata only; the secret is entered in a password
+ * field that posts directly to `/api/assistant/secure-keys/[id]`, is encrypted
+ * at rest, and is never returned to the model or placed in an action diff.
+ */
+async function requestSecureKey(
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+): Promise<ToolResult> {
+  const label = z.string().trim().min(1).max(120).safeParse(args.label);
+  if (!label.success) return fail(ctx, "secureKeyLabelRequired");
+  const providerName = typeof args.providerName === "string" ? args.providerName.trim() : "";
+  const purpose = typeof args.purpose === "string" ? args.purpose.trim() : "";
+  const created = await createSecureKeyRequest({
+    userId: ctx.user.id,
+    label: label.data,
+    providerName,
+    purpose,
+  });
+  if (!created.ok) return fail(ctx, "secureKeyCreateFailed", { message: created.message });
+  const key = created.value;
+  const request: SecureKeyRequest = {
+    keyId: key.id,
+    label: key.label,
+    ...(key.providerName ? { providerName: key.providerName } : {}),
+    ...(key.purpose ? { purpose: key.purpose } : {}),
+    expiresAt: key.expiresAt,
+  };
+  const payload = {
+    ...request,
+    status: "awaiting_user_input",
+    note:
+      "已请求用户在下方的安全输入框中输入密钥。密钥不会进入对话、模型上下文或待确认界面；" +
+      "用户提交后系统会加密暂存 1 小时，并在你调用 propose_* 时用 apiKeyRef 引用这个 keyId 统一替换。",
+  };
+  return {
+    ok: true,
+    content: `${JSON.stringify(payload, null, 2)}\n${SECURE_KEY_MARKER}${JSON.stringify(request)}`,
+    askedSecureKey: request,
+  };
+}
+
+/** Marker separating the machine-readable secure-key request from tool prose. */
+export const SECURE_KEY_MARKER = "<!-- secure_key_request -->";
+
+/**
+ * Validate an `apiKeyRef` against the caller's secure-key slots.
+ *
+ * The tool sees only the opaque id; the plaintext is decrypted later by the
+ * apply route. Requiring the slot to be stored and unexpired here means the
+ * assistant cannot propose a change whose key has not been entered yet.
+ */
+async function checkApiKeyRef(
+  args: Record<string, unknown>,
+  ctx: ToolContext,
+  opts: { required: boolean },
+): Promise<{ ok: true; ref?: AssistantSecureKey } | { ok: false; result: ToolResult }> {
+  if ("apiKey" in args || "api_key" in args) {
+    return { ok: false, result: fail(ctx, "apiKeyInArguments") };
+  }
+  const raw = args.apiKeyRef;
+  if (raw === undefined || raw === null || raw === "") {
+    if (!opts.required) return { ok: true };
+    return { ok: false, result: fail(ctx, "secureKeyRequired") };
+  }
+  if (typeof raw !== "string" || !raw.trim()) {
+    return { ok: false, result: fail(ctx, "secureKeyInvalid") };
+  }
+  const key = await getSecureKey(raw.trim(), ctx.user.id);
+  if (!key) return { ok: false, result: fail(ctx, "secureKeyNotFound", { ref: raw.trim() }) };
+  if (isSecureKeyExpired(key)) {
+    await destroySecureKey(key.id, ctx.user.id);
+    return { ok: false, result: fail(ctx, "secureKeyExpired", { ref: raw.trim() }) };
+  }
+  if (key.status !== "stored") {
+    return { ok: false, result: fail(ctx, "secureKeyNotEntered", { ref: raw.trim() }) };
+  }
+  return { ok: true, ref: key };
+}
+
 async function listOtherProvidersTool(): Promise<ToolResult> {
   const [plans, providers] = await Promise.all([listPlans(), listProviders()]);
   const providerNames = new Map(providers.map((p) => [p.id, p.name]));
@@ -4766,7 +4914,11 @@ async function proposeProviderUpdate(
   const provider = await getProviderById(providerId.data);
   if (!provider) return fail(ctx, "providerNotFound", { providerId: providerId.data });
 
+  const keyCheck = await checkApiKeyRef(args, ctx, { required: false });
+  if (!keyCheck.ok) return keyCheck.result;
+
   const patch: Record<string, unknown> = {};
+  if (keyCheck.ref) patch.apiKeyRef = keyCheck.ref.id;
   // Which per-model fields the `modelMapping` branch below actually writes, so
   // the free-model audit can be scoped to them. See the branch for why it is
   // not simply "every field of every model".
@@ -5123,7 +5275,11 @@ async function proposeMediaProviderUpdate(
   const provider = await getMediaProviderById(providerId.data);
   if (!provider) return fail(ctx, "mediaProviderNotFound", { providerId: providerId.data });
 
+  const keyCheck = await checkApiKeyRef(args, ctx, { required: false });
+  if (!keyCheck.ok) return keyCheck.result;
+
   const patch: Record<string, unknown> = {};
+  if (keyCheck.ref) patch.apiKeyRef = keyCheck.ref.id;
   if (typeof args.baseUrl === "string") patch.baseUrl = args.baseUrl.trim();
   if (typeof args.enabled === "boolean") patch.enabled = args.enabled;
   if (typeof args.mode === "string") patch.mode = args.mode;
@@ -5223,7 +5379,10 @@ async function proposeProviderCreate(
   const name = z.string().transform((v) => v.trim()).pipe(z.string().min(1).max(120)).safeParse(args.name);
   if (!name.success) return fail(ctx, "missingName");
 
-  const spec: Record<string, unknown> = { name: name.data };
+  const keyCheck = await checkApiKeyRef(args, ctx, { required: true });
+  if (!keyCheck.ok) return keyCheck.result;
+
+  const spec: Record<string, unknown> = { name: name.data, apiKeyRef: keyCheck.ref!.id };
   if (typeof args.kind === "string") spec.kind = args.kind;
   if (typeof args.baseUrl === "string") spec.baseUrl = args.baseUrl.trim();
   if (typeof args.priority === "number" && Number.isInteger(args.priority)) {
@@ -5468,7 +5627,7 @@ async function proposeProviderCreate(
     actionId: action.id,
     status: "pending",
     message:
-      "新建请求已生成。还需要管理员在界面上补填 API 密钥并确认，才会产生服务商。请把下面这份内容告诉用户，并说明密钥由管理员自己填。",
+      "新建请求已生成。密钥已通过安全输入框提交，还需要管理员在界面上确认后才会产生服务商。请把下面这份内容告诉用户。",
     diff: renderCreateDiff(spec, summary),
   });
 }
@@ -5496,7 +5655,10 @@ async function proposeMediaProviderCreate(
     }
   }
 
-  const spec: Record<string, unknown> = { name: name.data, models };
+  const keyCheck = await checkApiKeyRef(args, ctx, { required: true });
+  if (!keyCheck.ok) return keyCheck.result;
+
+  const spec: Record<string, unknown> = { name: name.data, models, apiKeyRef: keyCheck.ref!.id };
   if (typeof args.baseUrl === "string") spec.baseUrl = args.baseUrl.trim();
   if (typeof args.priority === "number" && Number.isInteger(args.priority)) {
     spec.priority = args.priority;
@@ -5548,7 +5710,7 @@ async function proposeMediaProviderCreate(
     actionId: action.id,
     status: "pending",
     message:
-      "新建请求已生成。还需要管理员在界面上补填 API 密钥并确认，才会产生服务商。请把下面这份内容告诉用户。",
+      "新建请求已生成。密钥已通过安全输入框提交，还需要管理员在界面上确认后才会产生服务商。请把下面这份内容告诉用户。",
     diff,
   });
 }
@@ -5564,6 +5726,7 @@ async function proposeMediaProviderCreate(
 function renderCreateDiff(spec: Record<string, unknown>, summary: string): string {
   const lines = [`新增：${summary}`, ""];
   for (const [key, value] of Object.entries(spec)) {
+    if (key === "apiKeyRef") continue;
     if (key === "modelConfigs" || key === "specs") {
       const count = Array.isArray(value) ? value.length : Object.keys(value as object).length;
       lines.push(`  ${key}：${count} 项`);
@@ -5600,7 +5763,9 @@ function renderCreateDiff(spec: Record<string, unknown>, summary: string): strin
     lines.push(`  ${key}：${JSON.stringify(value)}`);
   }
   lines.push("");
-  lines.push("  apiKey：（不在这份提议里）批准时由管理员在界面上填写");
+  if (spec.apiKeyRef) {
+    lines.push("  apiKey：由助手安全输入框提交的密钥提供（已加密暂存，确认时自动替换并销毁）");
+  }
   return lines.join("\n");
 }
 
@@ -5723,7 +5888,14 @@ async function proposeSearchProviderCreate(
   const kind = z.string().transform((v) => v.trim()).pipe(z.string().min(1).max(60)).safeParse(args.kind);
   if (!kind.success) return fail(ctx, "missingKind");
 
-  const spec: Record<string, unknown> = { name: name.data, kind: kind.data };
+  const keyCheck = await checkApiKeyRef(args, ctx, { required: false });
+  if (!keyCheck.ok) return keyCheck.result;
+
+  const spec: Record<string, unknown> = {
+    name: name.data,
+    kind: kind.data,
+    ...(keyCheck.ref ? { apiKeyRef: keyCheck.ref.id } : {}),
+  };
   if (typeof args.baseUrl === "string") spec.baseUrl = args.baseUrl.trim();
   if (typeof args.priority === "number" && Number.isInteger(args.priority)) {
     spec.priority = args.priority;
@@ -5753,7 +5925,7 @@ async function proposeSearchProviderCreate(
     actionId: action.id,
     status: "pending",
     message:
-      "新建请求已生成。还需要管理员在界面上补填 API 密钥并确认，才会产生搜索服务商。请把下面这份内容告诉用户。",
+      "新建请求已生成。若使用了密钥，它已通过安全输入框提交；还需要管理员在界面上确认后才会产生搜索服务商。请把下面这份内容告诉用户。",
     diff,
   });
 }
@@ -5768,7 +5940,11 @@ async function proposeSearchProviderUpdate(
   const provider = await getSearchProviderById(providerId.data);
   if (!provider) return fail(ctx, "searchProviderNotFound", { providerId: providerId.data });
 
+  const keyCheck = await checkApiKeyRef(args, ctx, { required: false });
+  if (!keyCheck.ok) return keyCheck.result;
+
   const patch: Record<string, unknown> = {};
+  if (keyCheck.ref) patch.apiKeyRef = keyCheck.ref.id;
   if (typeof args.kind === "string") patch.kind = args.kind.trim();
   if (typeof args.baseUrl === "string") patch.baseUrl = args.baseUrl.trim();
   if (typeof args.enabled === "boolean") patch.enabled = args.enabled;
@@ -5814,6 +5990,7 @@ async function proposeSearchProviderUpdate(
 function renderSearchCreateDiff(spec: Record<string, unknown>, summary: string): string {
   const lines = [`新增搜索服务商：${summary}`, ""];
   for (const [key, value] of Object.entries(spec)) {
+    if (key === "apiKeyRef") continue;
     if (key === "spec") {
       lines.push("  spec：");
       lines.push(
@@ -5827,7 +6004,9 @@ function renderSearchCreateDiff(spec: Record<string, unknown>, summary: string):
     lines.push(`  ${key}：${JSON.stringify(value)}`);
   }
   lines.push("");
-  lines.push("  apiKey：（不在这份提议里）批准时由管理员在界面上填写");
+  if (spec.apiKeyRef) {
+    lines.push("  apiKey：由助手安全输入框提交的密钥提供（已加密暂存，确认时自动替换并销毁）");
+  }
   return lines.join("\n");
 }
 

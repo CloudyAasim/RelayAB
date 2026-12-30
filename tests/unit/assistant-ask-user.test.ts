@@ -116,14 +116,19 @@ describe("the turn loop treats a question as the end of the turn", () => {
   it("stops the loop on it", () => {
     // A stream cannot carry an answer back in, so continuing would be the model
     // deciding its own answer.
-    expect(CHAT).toMatch(/if \(askedQuestion\) break;/);
+    expect(CHAT).toMatch(/if \(askedQuestion \|\| askedSecureKey\) break;/);
   });
 
   it("does not report it as an error", () => {
     // A turn that asked and is waiting has not failed. Painting it red is how a
     // refusal became indistinguishable from a fault.
-    const block = CHAT.slice(CHAT.indexOf("if (askedQuestion) {"), CHAT.indexOf("if (!stopReason)"));
-    expect(block, "a question ends the turn somewhere else").toContain("if (askedQuestion) {");
+    const block = CHAT.slice(
+      CHAT.indexOf("if (askedQuestion || askedSecureKey) {"),
+      CHAT.indexOf("if (!stopReason)"),
+    );
+    expect(block, "a question ends the turn somewhere else").toContain(
+      "if (askedQuestion || askedSecureKey) {",
+    );
     expect(block, "the wait is not reported through the error channel").not.toMatch(
       /type: "error"/,
     );
@@ -133,7 +138,7 @@ describe("the turn loop treats a question as the end of the turn", () => {
   it("still persists the tool row before stopping", () => {
     // Stopping first would leave the question nowhere to be restored from.
     const persist = CHAT.indexOf('appendAssistantMessage({\n        threadId: thread.id,\n        role: "tool"');
-    const stop = CHAT.indexOf("if (askedQuestion) break;");
+    const stop = CHAT.indexOf("if (askedQuestion || askedSecureKey) break;");
     expect(persist).toBeGreaterThan(-1);
     expect(stop).toBeGreaterThan(persist);
   });

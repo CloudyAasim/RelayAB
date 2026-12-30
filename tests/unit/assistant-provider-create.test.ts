@@ -39,6 +39,7 @@ import {
 } from "@/lib/db/assistant";
 import { listProviders, getProviderById } from "@/lib/db/providers";
 import { listMediaProviders } from "@/lib/db/media-providers";
+import { createSecureKeyRequest, storeSecureKeySecret, getSecureKey } from "@/lib/db/assistant-secure-keys";
 import { decryptSecret, encryptSecret } from "@/lib/crypto/secrets";
 import { InMemoryCookieStore, getSessionFromStore } from "@/lib/auth/session";
 
@@ -109,10 +110,22 @@ describe("assistant: proposing a provider that does not exist yet", () => {
     confirmFindings: ["all_zero:minimax-m2"],
   };
 
-  it("records a create with no key anywhere in it", async () => {
+  async function issueKey(secret = "sk-real-vendor-key"): Promise<string> {
+    const slot = await createSecureKeyRequest({
+      userId: admin.id,
+      label: "MiniMax 密钥",
+      providerName: SPEC.name,
+    });
+    if (!slot.ok) throw new Error(slot.message);
+    await storeSecureKeySecret({ id: slot.value.id, userId: admin.id, secret });
+    return slot.value.id;
+  }
+
+  it("records a create with only an opaque secure-key reference, never the key", async () => {
+    const keyId = await issueKey();
     const result = await executeTool(
       "propose_provider_create",
-      JSON.stringify(SPEC),
+      JSON.stringify({ ...SPEC, apiKeyRef: keyId }),
       ctx(admin) as never,
     );
     expect(result.ok).toBe(true);
@@ -123,11 +136,12 @@ describe("assistant: proposing a provider that does not exist yet", () => {
     expect(action?.kind).toBe("provider.create");
     // There is no target yet — that is what "create" means.
     expect(action?.targetId).toBeNull();
-    // The three places a key could hide, checked rather than assumed.
-    expect(action?.args).not.toContain("apiKey");
-    expect(action?.diff).not.toMatch(/apiKey["':]\s*sk-/);
-    expect(result.content).not.toMatch(/apiKey["':]\s*sk-/);
-    expect(result.content).toContain("管理员在界面上补填 API 密钥");
+    // Only the slot id is stored; no ciphertext and no plaintext reach the action.
+    expect(action?.args).toContain(keyId);
+    expect(action?.args).not.toContain("sk-real-vendor-key");
+    expect(action?.diff).not.toContain("sk-real-vendor-key");
+    expect(result.content).not.toContain("sk-real-vendor-key");
+    expect(result.content).toContain("密钥已通过安全输入框提交");
   });
 
   it("refuses an unconfirmed free model, and says which way out exists", async () => {
@@ -138,7 +152,7 @@ describe("assistant: proposing a provider that does not exist yet", () => {
     const { confirmFindings: _dropped, ...unconfirmed } = SPEC;
     const result = await executeTool(
       "propose_provider_create",
-      JSON.stringify(unconfirmed),
+      JSON.stringify({ ...unconfirmed, apiKeyRef: await issueKey() }),
       ctx(admin) as never,
     );
 
@@ -150,8 +164,6 @@ describe("assistant: proposing a provider that does not exist yet", () => {
   });
 
   it("refuses a create that carries a key, whatever the model sends", async () => {
-    // `additionalProperties: false` is what stops this, so the model cannot
-    // smuggle a secret into the stored action by inventing a field.
     const result = await executeTool(
       "propose_provider_create",
       JSON.stringify({ ...SPEC, apiKey: "sk-smuggled" }),
@@ -161,33 +173,77 @@ describe("assistant: proposing a provider that does not exist yet", () => {
     expect(await listAssistantActions(admin.id)).toHaveLength(0);
   });
 
-  it("refuses to apply a create until the admin supplies the key", async () => {
-    const proposed = await executeTool(
+  it("refuses a create without a secure key reference", async () => {
+    const result = await executeTool(
       "propose_provider_create",
       JSON.stringify(SPEC),
+      ctx(admin) as never,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain("安全输入框");
+    expect(await listAssistantActions(admin.id)).toHaveLength(0);
+  });
+
+  it("refuses a create whose secure key has not been entered", async () => {
+    const slot = await createSecureKeyRequest({ userId: admin.id, label: "未填写" });
+    if (!slot.ok) throw new Error(slot.message);
+    const result = await executeTool(
+      "propose_provider_create",
+      JSON.stringify({ ...SPEC, apiKeyRef: slot.value.id }),
+      ctx(admin) as never,
+    );
+    expect(result.ok).toBe(false);
+    expect(result.content).toContain("安全输入框");
+    expect(await listAssistantActions(admin.id)).toHaveLength(0);
+  });
+
+  it("refuses to apply a create when its secure key expired, and destroys it", async () => {
+    const keyId = await issueKey();
+    const proposed = await executeTool(
+      "propose_provider_create",
+      JSON.stringify({ ...SPEC, apiKeyRef: keyId }),
+      ctx(admin) as never,
+    );
+    const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
+
+    // Move the key's expiry into the past.
+    const db = await import("@/lib/db/sqlite");
+    db.getDb()
+      .prepare("UPDATE assistant_secure_keys SET expires_at = ? WHERE id = ?")
+      .run(new Date(Date.now() - 1000).toISOString(), keyId);
+
+    const res = await decide(actionId, { decision: "approve" });
+    expect(res.status).toBe(410);
+    expect((await res.json()).error.code).toBe("expired");
+    expect((await getAssistantAction(admin.id, actionId))?.status).toBe("pending");
+    expect(await getSecureKey(keyId, admin.id)).toBeNull();
+    expect(await listProviders()).toHaveLength(0);
+  });
+
+  it("refuses the old request-body key on approval even when a secure key is present", async () => {
+    const keyId = await issueKey();
+    const proposed = await executeTool(
+      "propose_provider_create",
+      JSON.stringify({ ...SPEC, apiKeyRef: keyId }),
+      ctx(admin) as never,
+    );
+    const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
+    const res = await decide(actionId, { decision: "approve", apiKey: "sk-from-body" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("unexpected_api_key");
+    expect((await getAssistantAction(admin.id, actionId))?.status).toBe("pending");
+  });
+
+  it("creates it from the secure key, stores it encrypted and destroys the slot", async () => {
+    const keyId = await issueKey("sk-real-vendor-key");
+    const proposed = await executeTool(
+      "propose_provider_create",
+      JSON.stringify({ ...SPEC, apiKeyRef: keyId }),
       ctx(admin) as never,
     );
     const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
 
     const res = await decide(actionId, { decision: "approve" });
-    expect(res.status).toBe(400);
-    expect((await res.json()).error.code).toBe("api_key_required");
-
-    // And the proposal survives: it is still there, still pending, so the
-    // admin can fill the field in rather than making the model do it again.
-    expect((await getAssistantAction(admin.id, actionId))?.status).toBe("pending");
-    expect(await listProviders()).toHaveLength(0);
-  });
-
-  it("creates it once the key arrives, and stores the key encrypted", async () => {
-    const proposed = await executeTool(
-      "propose_provider_create",
-      JSON.stringify(SPEC),
-      ctx(admin) as never,
-    );
-    const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
-
-    const res = await decide(actionId, { decision: "approve", apiKey: "sk-real-vendor-key" });
     expect(res.status).toBe(200);
     expect((await res.json()).data.status).toBe("applied");
 
@@ -195,26 +251,27 @@ describe("assistant: proposing a provider that does not exist yet", () => {
     expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ name: "MiniMax CN", baseUrl: "https://api.minimaxi.com/v1" });
     expect(created[0].modelMapping).toEqual({ "minimax-m2": "MiniMax-M2" });
-
-    // The only copy of the key, and it is ciphertext.
     expect(created[0].encryptedApiKey).not.toBe("sk-real-vendor-key");
     expect(decryptSecret(created[0].encryptedApiKey)).toBe("sk-real-vendor-key");
+
+    // The temporary secure slot is gone once the provider exists.
+    expect(await getSecureKey(keyId, admin.id)).toBeNull();
   });
 
   it("does not put the key where a tool result or an action could leak it", async () => {
+    const keyId = await issueKey("sk-real-vendor-key");
     const proposed = await executeTool(
       "propose_provider_create",
-      JSON.stringify(SPEC),
+      JSON.stringify({ ...SPEC, apiKeyRef: keyId }),
       ctx(admin) as never,
     );
     const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
-    await decide(actionId, { decision: "approve", apiKey: "sk-real-vendor-key" });
+    await decide(actionId, { decision: "approve" });
 
-    // The action row is the thing an admin list, a diff view or a log could
-    // expose, so the key must not be in it even after the apply succeeded.
     const action = await getAssistantAction(admin.id, actionId);
     expect(JSON.stringify(action)).not.toContain("sk-real-vendor-key");
     expect(action?.result).not.toContain("sk-real-vendor-key");
+    expect(JSON.stringify(proposed.content)).not.toContain("sk-real-vendor-key");
   });
 
   it("will not accept a key on an update, where it would be a silent no-op", async () => {
@@ -238,6 +295,9 @@ describe("assistant: proposing a provider that does not exist yet", () => {
   });
 
   it("creates a media provider the same way", async () => {
+    const mediaKey = await createSecureKeyRequest({ userId: admin.id, label: "媒体密钥" });
+    if (!mediaKey.ok) throw new Error(mediaKey.message);
+    await storeSecureKeySecret({ id: mediaKey.value.id, userId: admin.id, secret: "sk-media-vendor" });
     const proposed = await executeTool(
       "propose_media_provider_create",
       JSON.stringify({
@@ -245,6 +305,7 @@ describe("assistant: proposing a provider that does not exist yet", () => {
         baseUrl: "https://api.minimaxi.com",
         summary: "接图片和语音",
         models: { "image-01": { upstreamId: "image-01", pricePerItem: 2, enabled: true } },
+        apiKeyRef: mediaKey.value.id,
       }),
       ctx(admin) as never,
     );
@@ -252,14 +313,12 @@ describe("assistant: proposing a provider that does not exist yet", () => {
     const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
     expect((await getAssistantAction(admin.id, actionId))?.kind).toBe("media_provider.create");
 
-    const refused = await decide(actionId, { decision: "approve" });
-    expect(refused.status).toBe(400);
-
-    const res = await decide(actionId, { decision: "approve", apiKey: "sk-media-vendor" });
+    const res = await decide(actionId, { decision: "approve" });
     expect(res.status).toBe(200);
     const created = await listMediaProviders();
     expect(created).toHaveLength(1);
     expect(decryptSecret(created[0].encryptedApiKey)).toBe("sk-media-vendor");
+    expect(await getSecureKey(mediaKey.value.id, admin.id)).toBeNull();
   });
 
   it("refuses a media create whose models are empty or malformed", async () => {
@@ -286,7 +345,7 @@ describe("assistant: proposing a provider that does not exist yet", () => {
     for (const bad of [{ ...SPEC, name: "" }, { ...SPEC, name: "   " }, { summary: "s" }]) {
       const result = await executeTool(
         "propose_provider_create",
-        JSON.stringify(bad),
+        JSON.stringify({ ...bad, apiKeyRef: await issueKey() }),
         ctx(admin) as never,
       );
       expect(result.ok, `accepted ${JSON.stringify((bad as { name?: string }).name ?? "(missing)")}`).toBe(false);
@@ -315,7 +374,7 @@ describe("assistant: proposing a provider that does not exist yet", () => {
       args: { name: "X" },
       diff: "d",
     });
-    const res = await decide(action.id, { decision: "approve", apiKey: "sk-x" });
+    const res = await decide(action.id, { decision: "approve" });
     expect(res.status).toBe(403);
     expect((await getAssistantAction(admin.id, action.id))?.status).toBe("pending");
   });
@@ -327,15 +386,16 @@ describe("assistant: proposing a provider that does not exist yet", () => {
   });
 
   it("does not leave a second claim able to apply it again", async () => {
+    const keyId = await issueKey("sk-once");
     const proposed = await executeTool(
       "propose_provider_create",
-      JSON.stringify(SPEC),
+      JSON.stringify({ ...SPEC, apiKeyRef: keyId }),
       ctx(admin) as never,
     );
     const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
-    const first = await decide(actionId, { decision: "approve", apiKey: "sk-once" });
+    const first = await decide(actionId, { decision: "approve" });
     expect(first.status).toBe(200);
-    const second = await decide(actionId, { decision: "approve", apiKey: "sk-twice" });
+    const second = await decide(actionId, { decision: "approve" });
     expect(second.status).toBe(409);
     // One provider, not two — the claim is what stops it.
     expect(await listProviders()).toHaveLength(1);
@@ -359,15 +419,14 @@ describe("assistant: proposing a provider that does not exist yet", () => {
   });
 
   it("keeps the ciphertext out of anything the reader can see", async () => {
-    // A belt-and-braces check: the fixture key must not survive anywhere in
-    // the action list an admin's panel reads.
+    const keyId = await issueKey("sk-very-secret-vendor-key");
     const proposed = await executeTool(
       "propose_provider_create",
-      JSON.stringify(SPEC),
+      JSON.stringify({ ...SPEC, apiKeyRef: keyId }),
       ctx(admin) as never,
     );
     const actionId = (proposed.content.match(/"actionId":\s*"([^"]+)"/) ?? [])[1];
-    await decide(actionId, { decision: "approve", apiKey: "sk-very-secret-vendor-key" });
+    await decide(actionId, { decision: "approve" });
     const listed = await listAssistantActions(admin.id);
     const body = JSON.stringify(listed);
     expect(body).not.toContain("sk-very-secret-vendor-key");

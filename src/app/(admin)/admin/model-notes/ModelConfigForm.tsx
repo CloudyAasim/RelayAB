@@ -225,7 +225,7 @@ export function ModelConfigForm({
                   )}
                 />
                 <code className="font-mono text-xs">{row.clientId}</code>
-                <Badge tone={row.kind === "media" ? "purple" : "neutral"}>{row.kind}</Badge>
+                <Badge tone={row.kind === "media" ? "primary" : "neutral"}>{row.kind}</Badge>
                 <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
                   {rowSummary(t, row)}
                 </span>

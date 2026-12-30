@@ -176,7 +176,7 @@ export function ModelCatalog({
                 label={t(`announcements.level.${announcement.level}`)}
               />
               {announcement.pinned && (
-                <Badge tone="purple">
+                <Badge tone="primary">
                   <Pin className="h-3 w-3" aria-hidden="true" />
                   {t("announcements.pinnedBadge")}
                 </Badge>
@@ -472,7 +472,7 @@ function ModelRows({ model: m, isChat }: { model: CatalogModel; isChat: boolean 
             {m.upstreamId && m.upstreamId !== m.id && (
               <span className="text-xs text-muted-foreground">← {m.upstreamId}</span>
             )}
-            {!isChat && m.capability && <Badge tone="purple">{m.capability}</Badge>}
+            {!isChat && m.capability && <Badge tone="primary">{m.capability}</Badge>}
             {m.faces.map((f) => (
               <Badge key={f} tone="neutral">
                 {f}

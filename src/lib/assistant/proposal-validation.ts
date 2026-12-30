@@ -65,6 +65,7 @@ export interface ProposalCheck {
 export const ProviderArgsSchema = z
   .object({
     baseUrl: z.string().nullable().optional(),
+    apiKeyRef: z.string().min(1).max(200).optional(),
     anthropicBaseUrl: z.string().nullable().optional(),
     /**
      * Fixed headers sent upstream, and which upstream protocol the OpenAI face
@@ -211,6 +212,7 @@ export const DocPagesArgsSchema = z
 export const MediaArgsSchema = z
   .object({
     baseUrl: z.string().optional(),
+    apiKeyRef: z.string().min(1).max(200).optional(),
     enabled: z.boolean().optional(),
     models: z.record(z.string(), z.unknown()).optional(),
     specs: z.array(z.record(z.string(), z.unknown())).optional(),
@@ -234,6 +236,7 @@ export const ProviderCreateSchema = z
     name: z.string().min(1).max(120),
     kind: z.enum(["openai", "anthropic"]).default("openai"),
     baseUrl: z.string().max(500).nullable().optional(),
+    apiKeyRef: z.string().min(1).max(200).optional(),
     protocolMode: z.enum(["preset", "custom", "passthrough"]).optional(),
     upstreamDialects: z
       .array(z.enum(["chat", "responses", "anthropic", "gemini"]))
@@ -266,6 +269,7 @@ export const MediaProviderCreateSchema = z
   .object({
     name: z.string().min(1).max(120),
     baseUrl: z.string().max(500).optional(),
+    apiKeyRef: z.string().min(1).max(200).optional(),
     enabled: z.boolean().optional(),
     priority: z.number().int().optional(),
     models: z.record(z.string(), z.unknown()),
@@ -289,6 +293,7 @@ export const SearchProviderArgsSchema = z
   .object({
     kind: z.string().min(1).max(60).optional(),
     baseUrl: z.string().max(500).optional(),
+    apiKeyRef: z.string().min(1).max(200).optional(),
     enabled: z.boolean().optional(),
     priority: z.number().int().optional(),
     creditsPerCall: z.number().int().min(0).optional(),
@@ -310,6 +315,7 @@ export const SearchProviderCreateSchema = z
     name: z.string().min(1).max(120),
     kind: z.string().min(1).max(60),
     baseUrl: z.string().max(500).optional(),
+    apiKeyRef: z.string().min(1).max(200).optional(),
     enabled: z.boolean().optional(),
     priority: z.number().int().optional(),
     creditsPerCall: z.number().int().min(0).optional(),

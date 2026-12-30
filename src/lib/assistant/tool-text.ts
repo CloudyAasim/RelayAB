@@ -57,6 +57,37 @@ export interface ToolText {
  * two say the same thing.
  */
 export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
+  "request_secure_key": {
+    "zh-CN":
+      "请求管理员在聊天中的安全输入框里输入 API 密钥。**需要新建服务商、或替换已有服务商的密钥时，先调用这个工具**，" +
+      "不要向用户索要密钥文本，也不要把密钥写进对话或工具参数。\n" +
+      "工具会返回一个 keyId（不包含密钥原文）。用户在安全输入框提交后，系统会加密暂存 1 小时，" +
+      "之后调用 propose_*_create / propose_*_update 时把 keyId 作为 apiKeyRef 传入即可，" +
+      "确认时由系统统一替换进服务商记录并立即销毁；助手、对话记录和待确认界面全程接触不到密钥原文。\n" +
+      "调用后本轮结束，等待用户在安全输入框提交。",
+    en:
+      "Ask the administrator to type an API key into the secure input box in the chat. **Call this first " +
+      "whenever you need to create a provider or replace an existing provider's key** — never ask the " +
+      "user for the key text and never put a key in the conversation or tool arguments.\n" +
+      "The tool returns an opaque keyId (never the secret). After the user submits it in the secure " +
+      "input box, the system stores it encrypted for at most one hour; pass that keyId as apiKeyRef " +
+      "to propose_*_create / propose_*_update. At approval the system substitutes it into the provider " +
+      "row and destroys it immediately — the assistant, transcript and pending-change UI never see " +
+      "the plaintext.\n" +
+      "The turn ends after this call; wait for the user to submit the key.",
+  },
+  "request_secure_key.label": {
+    "zh-CN": "密钥的显示名称，例如「MiniMax API Key」或「Tavily 搜索密钥」",
+    en: "A display label for the key, for example \"MiniMax API Key\" or \"Tavily search key\"",
+  },
+  "request_secure_key.providerName": {
+    "zh-CN": "可选：这个密钥属于哪个服务商（仅用于界面提示）",
+    en: "Optional: which provider this key belongs to (for UI context only)",
+  },
+  "request_secure_key.purpose": {
+    "zh-CN": "可选：用途说明，例如「新建文本服务商」「替换密钥」",
+    en: "Optional: what the key is for, e.g. \"create text provider\" or \"replace key\"",
+  },
   "ask_user": {
     "zh-CN":
       "向用户提一个问题，然后这一轮就结束，等他回答。\n\n" +
@@ -803,6 +834,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
     "zh-CN": "要修改的服务商 id",
     en: "The id of the provider to change",
   },
+  "propose_provider_update.apiKeyRef": {
+    "zh-CN": "可选：要替换密钥时，传入 request_secure_key 返回的 keyId；不传则保留现有密钥。不要传密钥原文。",
+    en: "Optional: to replace the key, pass the keyId returned by request_secure_key; omit to keep the existing key. Never pass the plaintext key.",
+  },
   "propose_provider_update.summary": {
     "zh-CN": "一句话说明这次变更的目的",
     en: "One sentence saying what this change is for",
@@ -1350,6 +1385,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "resending it is easily corrupted in transit.\n" +
       "Use specs only when adding or removing a whole capability spec.",
   },
+  "propose_media_provider_update.apiKeyRef": {
+    "zh-CN": "可选：要替换密钥时，传入 request_secure_key 返回的 keyId；不传则保留现有密钥。不要传密钥原文。",
+    en: "Optional: to replace the key, pass the keyId returned by request_secure_key; omit to keep the existing key. Never pass the plaintext key.",
+  },
   "propose_media_provider_update.summary": {
     "zh-CN": "一句话说明这次变更的目的",
     en: "One sentence saying what this change is for",
@@ -1425,8 +1464,9 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_provider_create": {
     "zh-CN":
       "提出一次「新建聊天服务商」的变更，管理员在界面上确认并补填 API 密钥后才会真正创建。" +
-      "这个工具不接收密钥，也不该向用户索取 —— 密钥由管理员在确认时自己填，" +
-      "所以你提议的内容里绝不能包含任何密钥。同样需要管理员点确认。" +
+      "这个工具不接收密钥，也不该向用户索取 —— 密钥必须由管理员在安全输入框中输入：" +
+      "先调用 request_secure_key 让用户提交，再把返回的 keyId 作为 apiKeyRef 传入本工具。" +
+      "你提议的内容里绝不能包含任何密钥原文。同样需要管理员点确认。" +
       "**模型参数和积分价用 modelConfigs 一起填**：先调用 lookup_model_pricing 查 models.dev，" +
       "再按需查厂商官方文档/定价页，确认上下文、最大输出、思考声明和厂商原价（注明币种）。" +
       "本系统的积分价格由管理员设定，积分不是货币，与任何货币都没有固定换算关系；" +
@@ -1435,9 +1475,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "只有证据确写免费时才用 confirmFindings；查不到价格的私有模型才问用户一次，并说明你查过哪里。",
     en:
       "Propose a \"create a new chat provider\" change; the provider is only really created once an " +
-      "administrator confirms it in the interface and fills in the API key. This tool does not " +
-      "accept a key and must not ask the user for one — the administrator fills it in at " +
-      "confirmation time, so your proposal must never contain a key of any kind. It needs an " +
+      "administrator confirms it in the interface. The key is entered by the administrator in the " +
+      "secure input box: call request_secure_key first and pass the returned keyId as apiKeyRef. " +
+      "This tool does not accept a key and must not ask the user for one, so your proposal must " +
+      "never contain a key of any kind. It needs an " +
       "administrator confirmation like every other proposal. **Fill model parameters and credit " +
       "prices in with modelConfigs**: call lookup_model_pricing on models.dev first, then the " +
       "vendor's official docs/pricing page as needed, to confirm context, maximum output, thinking " +
@@ -1465,6 +1506,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_provider_create.baseUrl": {
     "zh-CN": "上游 base URL，例如 https://api.minimaxi.com/v1",
     en: "The upstream base URL, for example https://api.minimaxi.com/v1",
+  },
+  "propose_provider_create.apiKeyRef": {
+    "zh-CN": "安全输入框返回的 keyId（必填）。先调用 request_secure_key 让管理员输入密钥，再把 keyId 填在这里；不要传密钥原文。",
+    en: "The keyId returned by request_secure_key (required). Call request_secure_key first and pass that id here; never pass the plaintext key.",
   },
   "propose_provider_create.protocolMode": {
     "zh-CN":
@@ -1561,6 +1606,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
       "\"code:model-name\", for example all_zero:MiniMax-M2. Only write it when the user has said " +
       "plainly that this model really is free. Do not send the same thing again — saying it a second " +
       "time gets the same refusal.",
+  },
+  "propose_media_provider_create.apiKeyRef": {
+    "zh-CN": "安全输入框返回的 keyId（必填）。先调用 request_secure_key 让管理员输入密钥，再把 keyId 填在这里；不要传密钥原文。",
+    en: "The keyId returned by request_secure_key (required). Call request_secure_key first and pass that id here; never pass the plaintext key.",
   },
   "propose_media_provider_create.mode": {
     "zh-CN":
@@ -1664,7 +1713,7 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_search_provider_create": {
     "zh-CN":
       "提出一次「新建搜索服务商」的变更，管理员在界面上确认并补填 API 密钥后才会真正创建。\n" +
-      "这个工具不接收密钥，也不该向用户索取 —— 密钥由管理员在确认时自己填。\n" +
+      "这个工具不接收密钥，也不该向用户索取 —— 先调用 request_secure_key 让管理员在安全输入框输入，再把 keyId 作为 apiKeyRef 传入。\n" +
       "**优先用内置模板**：kind 填 searxng / tavily / brave，工具会带上对应的默认协议；" +
       "只有在接一个没有模板的厂商时才自己写 spec。",
     en:
@@ -1690,6 +1739,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_search_provider_create.summary": {
     "zh-CN": "一句话说明这次变更的目的",
     en: "One sentence saying what this change is for",
+  },
+  "propose_search_provider_create.apiKeyRef": {
+    "zh-CN": "可选：需要密钥时，传入 request_secure_key 返回的 keyId（先调用 request_secure_key 让管理员在安全输入框输入）；不需要密钥的服务可省略。不要传密钥原文。",
+    en: "Optional: when a key is required, pass the keyId returned by request_secure_key (call it first so the administrator can enter it in the secure box); omit for services that need no key. Never pass the plaintext key.",
   },
   "propose_search_provider_create.baseUrl": {
     "zh-CN":
@@ -1736,6 +1789,10 @@ export const TOOL_DESCRIPTIONS: Record<string, ToolText> = {
   "propose_search_provider_update.summary": {
     "zh-CN": "一句话说明这次变更的目的",
     en: "One sentence saying what this change is for",
+  },
+  "propose_search_provider_update.apiKeyRef": {
+    "zh-CN": "可选：要替换密钥时，传入 request_secure_key 返回的 keyId；不传则保留现有密钥。不要传密钥原文。",
+    en: "Optional: to replace the key, pass the keyId returned by request_secure_key; omit to keep the existing key. Never pass the plaintext key.",
   },
   "propose_search_provider_update.baseUrl": {
     "zh-CN": "服务根地址",
@@ -2053,12 +2110,13 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
   },
   apiKeyInArguments: {
     "zh-CN":
-      "不要在工具参数里放 API 密钥。这个工具不接收它，管理员会在确认界面上自己填。" +
-      "你也不该向用户索取密钥。",
+      "不要在工具参数里放 API 密钥。先调用 request_secure_key 让管理员在安全输入框输入，" +
+      "再把返回的 keyId 作为 apiKeyRef 传入；这个工具不接收密钥原文，你也不该向用户索取密钥文本。",
     en:
-      "Do not put an API key in the tool arguments. This tool does not accept one — the " +
-      "administrator fills it in on the confirmation screen. You should not ask the user for a " +
-      "key either.",
+      "Do not put an API key in the tool arguments. Call request_secure_key first so the " +
+      "administrator can type it into the secure input box, then pass the returned keyId as " +
+      "apiKeyRef. This tool does not accept plaintext keys, and you should not ask the user for " +
+      "the key text either.",
   },
   pagesNotArray: {
     "zh-CN": "pages 必须是数组。",
@@ -2354,6 +2412,38 @@ export const TOOL_REFUSALS: Record<string, ToolText> = {
   modelConfigFieldCacheWritePrice: {
     "zh-CN": "缓存写价格",
     en: "Cache write price",
+  },
+  secureKeyLabelRequired: {
+    "zh-CN": "request_secure_key 需要非空的 label（密钥显示名称）。",
+    en: "request_secure_key needs a non-empty label (a display name for the key).",
+  },
+  secureKeyCreateFailed: {
+    "zh-CN": "无法创建安全密钥请求：{message}",
+    en: "Could not create the secure-key request: {message}",
+  },
+  secureKeyRequired: {
+    "zh-CN":
+      "缺少 apiKeyRef。请先调用 request_secure_key 让管理员在安全输入框中输入密钥，" +
+      "等待用户提交后，再把返回的 keyId 作为 apiKeyRef 传入。",
+    en:
+      "apiKeyRef is required. Call request_secure_key first so the administrator can type the key " +
+      "into the secure input box, then pass the returned keyId as apiKeyRef.",
+  },
+  secureKeyInvalid: {
+    "zh-CN": "apiKeyRef 必须是一个非空字符串（request_secure_key 返回的 keyId）。",
+    en: "apiKeyRef must be a non-empty string (the keyId returned by request_secure_key).",
+  },
+  secureKeyNotFound: {
+    "zh-CN": "找不到安全密钥 {ref}（不存在、已使用或已过期）。请重新调用 request_secure_key。",
+    en: "Secure key {ref} was not found (missing, already used or expired). Call request_secure_key again.",
+  },
+  secureKeyExpired: {
+    "zh-CN": "安全密钥 {ref} 已超过 1 小时有效期并被销毁。请重新调用 request_secure_key。",
+    en: "Secure key {ref} is past its one-hour lifetime and was destroyed. Call request_secure_key again.",
+  },
+  secureKeyNotEntered: {
+    "zh-CN": "安全密钥 {ref} 尚未在安全输入框中提交。请等待用户提交后再继续。",
+    en: "Secure key {ref} has not been submitted in the secure input box yet. Wait for the user to submit it.",
   },
   modelNameRequired: {
     "zh-CN": "lookup_model_pricing 需要非空的 model（模型名或 id）。",

@@ -1068,7 +1068,7 @@ describe("the filter card's geometry lives in one place", () => {
     // 1px border + 3px inset + 24px chip + 3px inset + 1px border = 32px. The
     // inset is 3px rather than `p-0.5`'s 2px for exactly that reason.
     expect(CONTROLS).toContain(
-      "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-[3px] sm:min-h-8",
+      "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 sm:min-h-8",
     );
     expect(CONTROLS).toMatch(
       /inline-flex h-7 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2\.5/,
@@ -1105,7 +1105,7 @@ describe("the filter card's geometry lives in one place", () => {
     expect(RANGE).toContain("filterDateInput");
     expect(RANGE).toContain("filterBoxButton");
     expect(RANGE).toMatch(/<input[^>]*type="date"[^>]*className=\{filterDateInput\}/);
-    expect(RANGE).toContain("p-[3px]");
+    expect(RANGE).toContain("p-1");
   });
 
   it("keeps the entity select and its submit at the 32px control height", () => {

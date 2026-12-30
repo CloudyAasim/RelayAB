@@ -27,9 +27,9 @@ export async function KeyStatusBadge({ apiKey }: { apiKey: KeyStatusInput }) {
   // component exists to stop.
   const tone =
     status === "forceDisabled"
-      ? "orange"
+      ? "warning"
       : status === "expired"
-        ? "warning"
+        ? "neutral"
         : status === "enabled"
           ? "success"
           : "neutral";

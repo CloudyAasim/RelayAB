@@ -93,7 +93,7 @@ export function UsageRangePicker({
       <form
         method="get"
         action={basePath}
-        className="inline-flex min-h-9 w-full max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-muted p-[3px] sm:min-h-8 sm:w-auto"
+        className="inline-flex min-h-9 w-full max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-muted p-1 sm:min-h-8 sm:w-auto"
       >
         {Object.entries(params).map(([key, value]) =>
           value && key !== "from" && key !== "to" && key !== "range" ? (

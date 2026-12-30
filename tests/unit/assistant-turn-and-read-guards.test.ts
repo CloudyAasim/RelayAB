@@ -132,18 +132,14 @@ describe("starting a new conversation retires the reads still in flight", () => 
   });
 });
 
-describe("a network failure does not cost the administrator their key", () => {
-  it("the catch path restores it, like the non-ok path already does", () => {
-    // The handler no longer binds the error: the transport's own English text
-    // ("Failed to fetch") is not shown any more, so there is nothing to read.
-    const idx = PENDING.indexOf("} catch {");
-    expect(idx, "the catch block moved").toBeGreaterThan(-1);
-    const catchBody = PENDING.slice(idx, idx + 800);
-    expect(catchBody, "a request that never arrived clears the key").toMatch(/setKeys\(/);
+describe("the approval handler never carries a key draft", () => {
+  it("has no key state to lose on a network failure", () => {
+    expect(PENDING).not.toMatch(/setKeys\(/);
+    expect(PENDING).not.toMatch(/\bapiKey\b/);
   });
 
-  it("and the branch it is imitating still does", () => {
-    expect(PENDING).toMatch(/setKeys\(\(prev\) => \(\{ \.\.\.prev, \[id\]: apiKey \}\)\)/);
+  it("sends only the decision to the action route", () => {
+    expect(PENDING).toMatch(/body: JSON\.stringify\(\{ decision \}\)/);
   });
 });
 

@@ -702,7 +702,7 @@ export function MediaTester({
           </select>
           {current && (
             <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-              <Badge tone="purple">{CAP_LABEL[current.capability] ?? current.capability}</Badge>
+              <Badge tone="primary">{CAP_LABEL[current.capability] ?? current.capability}</Badge>
               <span>{current.provider}</span>
             </p>
           )}

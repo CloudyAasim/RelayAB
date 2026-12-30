@@ -62,10 +62,11 @@ describe("a refused approval outlives the drawer being closed", () => {
     expect(CHAT).toMatch(/<\/Sheet>\s*<\/PendingErrorProvider>/);
   });
 
-  it("while the key draft deliberately does not", () => {
-    // The opposite decision, on purpose: a secret an administrator abandons by
-    // closing the drawer should not outlive the thing it was for.
-    expect(PENDING).toMatch(/const \[keys, setKeys\] = useState/);
+  it("and the panel no longer holds a key draft at all", () => {
+    // Keys come from the assistant's secure input and live server-side for at
+    // most an hour; the pending-change screen only sends the decision.
+    expect(PENDING).not.toMatch(/const \[keys, setKeys\]/);
+    expect(PENDING).not.toContain('type="password"');
   });
 });
 

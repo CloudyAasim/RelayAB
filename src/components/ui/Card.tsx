@@ -85,7 +85,7 @@ interface StatCardProps extends Omit<HTMLAttributes<HTMLDivElement>, "title"> {
    */
   exact?: string;
   icon?: ReactNode;
-  tone?: "neutral" | "primary" | "success" | "warning" | "danger" | "info" | "orange";
+  tone?: "neutral" | "primary" | "success" | "warning" | "danger" | "info";
 }
 
 const iconToneClass: Record<NonNullable<StatCardProps["tone"]>, string> = {
@@ -95,7 +95,6 @@ const iconToneClass: Record<NonNullable<StatCardProps["tone"]>, string> = {
   warning: "bg-warning/10 text-warning",
   danger: "bg-destructive/10 text-destructive",
   info: "bg-info/10 text-info",
-  orange: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
 };
 
 function StatCard({

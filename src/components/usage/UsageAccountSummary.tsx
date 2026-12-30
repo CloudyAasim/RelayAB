@@ -10,14 +10,14 @@ export interface AccountFigure {
   exact?: string;
   hint?: string;
   icon?: ReactNode;
-  tone?: "primary" | "success" | "neutral" | "orange";
+  tone?: "primary" | "success" | "neutral" | "warning";
 }
 
 const toneClass: Record<NonNullable<AccountFigure["tone"]>, string> = {
   primary: "bg-primary/10 text-primary",
   success: "bg-success/10 text-success",
   neutral: "bg-muted text-muted-foreground",
-  orange: "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400",
+  warning: "bg-warning/15 text-warning-foreground dark:text-warning",
 };
 
 interface Props {

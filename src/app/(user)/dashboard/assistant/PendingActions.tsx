@@ -95,16 +95,6 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
   const [error, setError] = usePendingError();
   const [actions, setActions] = useState<AssistantActionView[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
-  /**
-   * Key drafts, per action.
-   *
-   * Kept here and nowhere else: not in the action, not in localStorage, and
-   * cleared the moment the decision is sent — the same lifetime the key has on
-   * the server. A draft that survived an approval would be a secret sitting in
-   * a tab long after the thing it was for.
-   */
-  const [keys, setKeys] = useState<Record<string, string>>({});
-
   const load = useCallback(async () => {
     const res = await fetch("/api/assistant/actions?status=pending", { cache: "no-store" });
     const json = (await res.json().catch(() => null)) as
@@ -130,20 +120,11 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
   async function decide(id: string, decision: "approve" | "reject") {
     setBusyId(id);
     setError(null);
-    // Read and clear before awaiting, so the field is empty from the moment the
-    // request goes out rather than when it comes back.
-    const apiKey = keys[id]?.trim() || undefined;
-    setKeys((prev) => {
-      if (!(id in prev)) return prev;
-      const next = { ...prev };
-      delete next[id];
-      return next;
-    });
     try {
       const res = await fetch(`/api/assistant/actions/${id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision, ...(apiKey ? { apiKey } : {}) }),
+        body: JSON.stringify({ decision }),
       });
       const json = (await res.json().catch(() => null)) as
         | { ok: boolean; error?: { code?: string; message?: string } }
@@ -152,11 +133,6 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
         setError(
           apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
         );
-        // Put the key back only when it was refused for a reason the admin can
-        // fix — retyping a secret because the server hiccupped helps nobody.
-        if (apiKey && decision === "approve" && res.status !== 400) {
-          setKeys((prev) => ({ ...prev, [id]: apiKey }));
-        }
         await load();
         return;
       }
@@ -166,15 +142,6 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
       announcePendingChanged();
     } catch {
       setError(t("common.networkError"));
-      // Same reason as the branch above, and the branch above says it out
-      // loud: "retyping a secret because the server hiccupped helps nobody".
-      // A request that never reached the server is the definition of a
-      // hiccup, yet this path cleared the field — so the one failure mode the
-      // comment describes was the only one that made the administrator retype
-      // their key.
-      if (apiKey && decision === "approve") {
-        setKeys((prev) => ({ ...prev, [id]: apiKey }));
-      }
     } finally {
       setBusyId(null);
     }
@@ -231,30 +198,16 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
           </pre>
           {a.status === "pending" && isAdmin && (
             <div className="space-y-2">
-              {/* Only a create needs one, and it is not in the diff above —
-                  which is the point. The assistant never handles a key, so
-                  this field is the only place one is ever typed. */}
+              {/* The secret never passes through this panel: it is typed into
+                  the assistant's secure input box, encrypted server-side, and
+                  consumed at apply time. This screen only shows the change. */}
               {CREATE_KINDS.has(a.kind) && (
-                <div className="space-y-1">
-                  <label htmlFor={`key-${a.id}`} className="block text-xs font-medium text-foreground">
-                    {t("actions.apiKeyLabel")}
-                  </label>
-                  <input
-                    id={`key-${a.id}`}
-                    type="password"
-                    autoComplete="off"
-                    placeholder="sk-…"
-                    value={keys[a.id] ?? ""}
-                    onChange={(e) => setKeys((prev) => ({ ...prev, [a.id]: e.target.value }))}
-                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  />
-                  <p className="text-xs text-muted-foreground">{t("actions.apiKeyHint")}</p>
-                </div>
+                <p className="text-xs text-muted-foreground">{t("actions.secureKeyNote")}</p>
               )}
               <div className="flex items-center gap-2">
                 <Button
                   size="sm"
-                  disabled={busyId === a.id || (CREATE_KINDS.has(a.kind) && !keys[a.id]?.trim())}
+                  disabled={busyId === a.id}
                   onClick={() => decide(a.id, "approve")}
                 >
                   {t("actions.approve")}

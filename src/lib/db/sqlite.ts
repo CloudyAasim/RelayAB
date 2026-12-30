@@ -522,6 +522,27 @@ CREATE TABLE IF NOT EXISTS assistant_actions (
 CREATE INDEX IF NOT EXISTS idx_assistant_actions_user ON assistant_actions(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_assistant_actions_status ON assistant_actions(status, created_at DESC);
 
+-- Short-lived API keys entered by an administrator through the assistant's
+-- secure input box. The plaintext never enters the conversation, the model
+-- context, or a pending action's diff: it is encrypted at rest here and
+-- decrypted only at the moment a provider create/update consumes it. Rows
+-- expire one hour after creation and are removed on use or by the daily UTC
+-- 00:00 cleanup sweep.
+CREATE TABLE IF NOT EXISTS assistant_secure_keys (
+  id                TEXT PRIMARY KEY,
+  user_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  label             TEXT NOT NULL,
+  provider_name     TEXT NOT NULL DEFAULT '',
+  purpose           TEXT NOT NULL DEFAULT '',
+  encrypted_secret  TEXT,
+  status            TEXT NOT NULL DEFAULT 'awaiting',
+  created_at        TEXT NOT NULL,
+  expires_at        TEXT NOT NULL,
+  entered_at        TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_assistant_secure_keys_user ON assistant_secure_keys(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_assistant_secure_keys_expires ON assistant_secure_keys(expires_at);
+
 -- Async media jobs: a submitted generation that does not need a client to hold
 -- the connection open. "request" is the normalized MediaRequestInput (uploads are
 -- already data URLs), "result" is the payload the synchronous routes return, and

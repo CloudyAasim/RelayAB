@@ -12,6 +12,7 @@
  */
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { Globe } from "lucide-react";
 import {
   useLocaleWithSetter,
   useT,
@@ -42,14 +43,15 @@ export function LocaleSwitcher() {
 
   return (
     <label className="flex items-center gap-1.5 text-xs">
-      <span className={`text-muted-foreground transition-opacity ${isPending ? "opacity-50" : ""}`}>
-        🌐
-      </span>
+      <Globe
+        className={`h-3.5 w-3.5 text-muted-foreground transition-opacity ${isPending ? "opacity-50" : ""}`}
+        aria-hidden
+      />
       <select
         aria-label={t("footer.language")}
         value={locale}
         onChange={(e) => handleLocaleChange(e.target.value as Locale)}
-        className="rounded border border-input bg-background px-1.5 py-0.5 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-9 cursor-pointer rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
       >
         {SUPPORTED_LOCALES.map((l) => (
           <option key={l} value={l}>

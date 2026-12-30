@@ -24,7 +24,7 @@
  */
 import type { ChatEvent } from "./chat";
 import type { ArtifactRef } from "../db/assistant-artifacts";
-import type { UserQuestion } from "./tools";
+import type { SecureKeyRequest, UserQuestion } from "./tools";
 
 export interface ActiveTurnSnapshot {
   threadId: string;
@@ -34,6 +34,7 @@ export interface ActiveTurnSnapshot {
   tools: Array<{ toolName: string; args: string }>;
   artifacts: ArtifactRef[];
   question?: UserQuestion;
+  secureKey?: SecureKeyRequest;
   error: string | null;
   done: boolean;
   pendingActions: string[];
@@ -94,6 +95,7 @@ function cloneSnapshot(snapshot: ActiveTurnSnapshot): ActiveTurnSnapshot {
           },
         }
       : {}),
+    ...(snapshot.secureKey ? { secureKey: { ...snapshot.secureKey } } : {}),
   };
 }
 
@@ -113,6 +115,9 @@ function applyEvent(snapshot: ActiveTurnSnapshot, event: ChatEvent): void {
       break;
     case "question":
       if (event.question) snapshot.question = event.question;
+      break;
+    case "secureKey":
+      if (event.secureKey) snapshot.secureKey = event.secureKey;
       break;
     case "error":
       snapshot.error = event.text ?? snapshot.error;

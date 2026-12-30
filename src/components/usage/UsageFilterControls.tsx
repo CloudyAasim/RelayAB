@@ -7,15 +7,14 @@ import { cn } from "@/lib/utils";
  *
  * Every number here is chosen so one row of controls lines up on a single
  * 32px baseline. Tailwind's preflight makes `box-sizing: border-box`, so a
- * `min-h-8` box is 32px *including* its border: `1 + 3 + 24 + 3 + 1 = 32`.
- * The 3px inset (rather than `p-0.5`'s 2px) is what lets a 24px chip sit flush
- * with no slack, which is why the pill used to float 2px inside its box while
- * the box itself sat on the 32px line — the two paddings disagreed.
+ * `min-h-8` box is 32px *including* its border: `4 + 24 + 4 = 32`.
+ * The 4px inset is on the 4px grid and fills the 32px line with a 24px chip on
+ * `sm`, so the track and the controls beside it share one baseline.
  */
 export const filterBox =
-  "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-[3px] sm:min-h-8";
+  "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 sm:min-h-8";
 
-/** A chip inside `filterBox`: 24px tall, so the box's 3px inset fills out to 32px. */
+/** A chip inside `filterBox`: 24px tall on `sm`, so the 4px inset fills out 32px. */
 export function filterPill(active: boolean) {
   return cn(
     "inline-flex h-7 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2.5",

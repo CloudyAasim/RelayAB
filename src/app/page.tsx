@@ -6,16 +6,7 @@ import { getSiteBrand } from "@/lib/site";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
-import {
-  ArrowRight,
-  BookOpen,
-  Coins,
-  KeyRound,
-  LayoutDashboard,
-  Server,
-  ShieldCheck,
-  Users,
-} from "lucide-react";
+import { ArrowRight, BookOpen, LayoutDashboard, Server } from "lucide-react";
 import { CopyEndpoint } from "./CopyEndpoint";
 
 // The canonical lives here rather than in the root layout: inherited from
@@ -62,61 +53,62 @@ export default async function WelcomePage() {
 
   const user = await getCurrentUser().catch(() => null);
   const consoleHref = user?.role === "admin" ? "/admin" : "/dashboard";
+  const steps = [
+    {
+      title: t("welcome.how.step1.title"),
+      body: t("welcome.how.step1.body"),
+    },
+    {
+      title: t("welcome.how.step2.title"),
+      body: t("welcome.how.step2.body"),
+    },
+    {
+      title: t("welcome.how.step3.title"),
+      body: t("welcome.how.step3.body"),
+    },
+    {
+      title: t("welcome.how.step4.title"),
+      body: t("welcome.how.step4.body"),
+    },
+  ];
 
   return (
-    <div className="relative flex-1 overflow-hidden bg-background">
-      {/*
-        No decorative wash.
-
-        Breeze is flat: depth comes from one soft shadow on the things that
-        float above the page, not from blurred colour behind them. The accent
-        square and the cards already carry the hierarchy; a glow behind them
-        only made the page busier.
-      */}
-
-      {/* Theme toggle - top right */}
-      <div className="absolute right-4 top-4 z-10">
+    <div className="relative flex-1 bg-background">
+      <div className="absolute right-4 top-4 z-10 sm:right-6 sm:top-6">
         <ThemeToggle />
       </div>
 
-      <div className="relative mx-auto max-w-5xl px-4 pb-12 pt-14 sm:px-6 sm:pb-16 sm:pt-20">
-        {/* ---- Hero ---- */}
-        <div className="flex flex-col items-center text-center">
-          {/* Brand: icon + name */}
-          <div className="mb-4 flex items-center gap-2 sm:mb-5 sm:gap-3">
+      <div className="mx-auto max-w-5xl px-4 pb-16 pt-16 sm:px-6 sm:pb-20 sm:pt-24">
+        <section className="flex flex-col items-center text-center">
+          <div className="mb-6 flex items-center gap-2.5 sm:mb-8 sm:gap-3">
             {brand.appIconUrl ? (
               <img
                 src={brand.appIconUrl}
-                alt={brand.name}
-                className="h-12 w-12 rounded-lg object-contain sm:h-14 sm:w-14"
+                alt=""
+                className="h-10 w-10 rounded-lg object-contain sm:h-12 sm:w-12"
               />
             ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-14 sm:w-14">
-                <Server className="h-6 w-6 sm:h-7 sm:w-7" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-12 sm:w-12">
+                <Server className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden />
               </div>
             )}
-            <span className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl sm:font-semibold sm:tracking-tight">
+            <span className="text-lg font-semibold tracking-tight text-foreground sm:text-xl">
               {brand.name}
             </span>
           </div>
-          {/*
-            The heading is the heading. It used to be `text-muted-foreground`,
-            which made the page's own title quieter than the paragraph under
-            it — the reader had to work out what the page was for.
-          */}
-          <h1 className="mt-2 text-xl font-medium tracking-tight text-foreground sm:text-2xl">
+
+          <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-5xl">
             {t("welcome.title")}
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:mt-3 sm:text-base">
+          <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:mt-5 sm:text-lg">
             {brand.description || t("welcome.subtitle")}
           </p>
 
-          {/* Buttons - stacked on mobile, row on desktop */}
-          <div className="mt-6 flex w-full flex-col items-center gap-2 sm:mt-7 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-3">
+          <div className="mt-8 flex w-full flex-col items-center gap-3 sm:mt-10 sm:w-auto sm:flex-row sm:flex-wrap sm:justify-center">
             {user ? (
               <Link href={consoleHref} className="w-full sm:w-auto">
                 <Button size="lg" className="w-full sm:w-auto">
-                  <LayoutDashboard className="mr-2 h-4 w-4" />
+                  <LayoutDashboard className="mr-2 h-4 w-4" aria-hidden />
                   {t("welcome.enterConsole")}
                 </Button>
               </Link>
@@ -124,132 +116,86 @@ export default async function WelcomePage() {
               <Link href="/login" className="w-full sm:w-auto">
                 <Button size="lg" className="w-full sm:w-auto">
                   {t("welcome.signIn")}
-                  <ArrowRight className="ml-2 h-4 w-4" />
+                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
                 </Button>
               </Link>
             )}
             <Link href="/docs" className="w-full sm:w-auto">
               <Button size="lg" variant="outline" className="w-full sm:w-auto">
-                <BookOpen className="mr-2 h-4 w-4" />
+                <BookOpen className="mr-2 h-4 w-4" aria-hidden />
                 {t("welcome.readDocs")}
               </Button>
             </Link>
           </div>
 
           {user && (
-            <p className="mt-3 text-xs text-muted-foreground">
+            <p className="mt-4 text-xs text-muted-foreground">
               {t("welcome.signedInAs", { name: user.displayName ?? user.username })}
             </p>
           )}
-        </div>
+        </section>
 
-        {/* ---- Endpoint + the protocols that reach it ---- */}
         {openaiBase && (
-          <div className="mx-auto mt-10 max-w-2xl sm:mt-12">
+          <section className="mx-auto mt-12 max-w-2xl sm:mt-16" aria-labelledby="endpoint-heading">
+            <h2 id="endpoint-heading" className="sr-only">
+              {t("welcome.endpointLabel")}
+            </h2>
             <CopyEndpoint
               label={t("welcome.endpointLabel")}
               value={openaiBase}
               hint={t("welcome.endpointHint")}
             />
-            {/*
-              The protocol surfaces this deployment serves. They used to be
-              two badges at the bottom of the page, under an "also compatible
-              with" line — which was both incomplete (media, search and the
-              Gemini surface exist) and the kind of label the layout already
-              replaces.
-            */}
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-              <Badge tone="primary">OpenAI</Badge>
-              <Badge tone="info">Anthropic Messages</Badge>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <Badge tone="neutral">OpenAI</Badge>
+              <Badge tone="neutral">Anthropic Messages</Badge>
               <Badge tone="neutral">Gemini</Badge>
             </div>
-          </div>
+          </section>
         )}
 
-        {/* ---- How it works ---- */}
-        <section className="mt-12 sm:mt-16">
-          <h2 className="text-center text-base font-semibold tracking-tight text-foreground sm:text-lg sm:font-semibold sm:tracking-tight">
+        <section className="mt-16 sm:mt-24" aria-labelledby="how-heading">
+          <h2
+            id="how-heading"
+            className="text-center text-2xl font-semibold tracking-tight text-foreground sm:text-3xl"
+          >
             {t("welcome.how.title")}
           </h2>
-          {/* Single column on mobile, 2 columns on tablet, 4 columns on desktop */}
-          <div className="mt-4 grid gap-3 sm:mt-6 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-            <Step
-              icon={<ShieldCheck className="h-4 w-4" />}
-              title={t("welcome.how.step1.title")}
-              body={t("welcome.how.step1.body")}
-            />
-            <Step
-              icon={<Coins className="h-4 w-4" />}
-              title={t("welcome.how.step2.title")}
-              body={t("welcome.how.step2.body")}
-            />
-            <Step
-              icon={<KeyRound className="h-4 w-4" />}
-              title={t("welcome.how.step3.title")}
-              body={t("welcome.how.step3.body")}
-            />
-            <Step
-              icon={<BookOpen className="h-4 w-4" />}
-              title={t("welcome.how.step4.title")}
-              body={t("welcome.how.step4.body")}
-            />
-          </div>
+          <ol className="mt-8 grid gap-6 sm:mt-10 sm:grid-cols-2 sm:gap-8 lg:grid-cols-4">
+            {steps.map((step, index) => (
+              <li key={step.title} className="border-t border-border pt-4">
+                <span className="text-xs font-medium tabular-nums text-muted-foreground" aria-hidden>
+                  {index + 1}
+                </span>
+                <h3 className="mt-2 text-base font-semibold text-foreground">{step.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+              </li>
+            ))}
+          </ol>
         </section>
 
-        {/* ---- Two audiences ---- */}
-        <section className="mt-10 grid gap-3 sm:mt-14 sm:grid-cols-2 sm:gap-4">
-          <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
-            <div className="flex items-center gap-2">
-              <Users className="h-4 w-4 text-muted-foreground" />
-              <h3 className="text-sm font-semibold text-foreground sm:text-base">
-                {t("welcome.users.title")}
-              </h3>
-            </div>
-            <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground sm:mt-3 sm:space-y-2 sm:text-sm">
+        <section className="mt-16 grid gap-10 border-t border-border pt-10 sm:mt-24 sm:grid-cols-2 sm:gap-16">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              {t("welcome.users.title")}
+            </h2>
+            <ul className="mt-4 space-y-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
               <li>{t("welcome.users.line1")}</li>
               <li>{t("welcome.users.line2")}</li>
               <li>{t("welcome.users.line3")}</li>
             </ul>
           </div>
-          <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-muted-foreground" />
-              <h3 className="text-sm font-semibold text-foreground sm:text-base">
-                {t("welcome.admins.title")}
-              </h3>
-            </div>
-            <ul className="mt-2 space-y-1.5 text-xs text-muted-foreground sm:mt-3 sm:space-y-2 sm:text-sm">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+              {t("welcome.admins.title")}
+            </h2>
+            <ul className="mt-4 space-y-2 text-sm leading-relaxed text-muted-foreground sm:text-base">
               <li>{t("welcome.admins.line1")}</li>
               <li>{t("welcome.admins.line2")}</li>
               <li>{t("welcome.admins.line3")}</li>
             </ul>
           </div>
         </section>
-
-
       </div>
-    </div>
-  );
-}
-
-function Step({
-  icon,
-  title,
-  body,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  body: string;
-}) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
-      <div className="flex items-center gap-2">
-        <span className="text-primary">
-          {icon}
-        </span>
-        <h3 className="text-sm font-semibold text-foreground sm:text-base">{title}</h3>
-      </div>
-      <p className="mt-2 text-xs leading-relaxed text-muted-foreground sm:mt-3 sm:text-sm">{body}</p>
     </div>
   );
 }

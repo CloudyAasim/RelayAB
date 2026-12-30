@@ -237,7 +237,15 @@ export function renderProviderDiff(
     }
   }
 
-  out.push("注意：本次变更不会触碰加密密钥。");
+  if (patch.apiKeyRef !== undefined) {
+    out.push("密钥：将使用安全输入框提交的新密钥（已加密暂存，确认后替换并立即销毁）");
+    out.push("");
+  }
+  out.push(
+    patch.apiKeyRef !== undefined
+      ? "注意：本次变更不会触碰其它加密密钥。"
+      : "注意：本次变更不会触碰加密密钥。",
+  );
   return out.join("\n");
 }
 
@@ -404,7 +412,15 @@ export function renderMediaDiff(
     if (after) out.push("");
   }
 
-  out.push("注意：本次变更不会触碰加密密钥。");
+  if (patch.apiKeyRef !== undefined) {
+    out.push("密钥：将使用安全输入框提交的新密钥（已加密暂存，确认后替换并立即销毁）");
+    out.push("");
+  }
+  out.push(
+    patch.apiKeyRef !== undefined
+      ? "注意：本次变更不会触碰其它加密密钥。"
+      : "注意：本次变更不会触碰加密密钥。",
+  );
   return out.join("\n");
 }
 
@@ -460,7 +476,15 @@ export function renderSearchProviderDiff(
     out.push("");
   }
 
-  out.push("注意：本次变更不会触碰加密密钥。");
+  if (patch.apiKeyRef !== undefined) {
+    out.push("密钥：将使用安全输入框提交的新密钥（已加密暂存，确认后替换并立即销毁）");
+    out.push("");
+  }
+  out.push(
+    patch.apiKeyRef !== undefined
+      ? "注意：本次变更不会触碰其它加密密钥。"
+      : "注意：本次变更不会触碰加密密钥。",
+  );
   return out.join("\n");
 }
 /**

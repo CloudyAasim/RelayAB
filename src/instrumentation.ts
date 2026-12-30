@@ -24,5 +24,10 @@ export async function register(): Promise<void> {
      */
     const { installTransportTimeouts } = await import("@/lib/http/transport");
     installTransportTimeouts();
+
+    // Temporary assistant secure keys live at most one hour. Sweep at startup
+    // (catch-up for downtime) and again every UTC 00:00.
+    const { startSecureKeyCleanup } = await import("@/lib/assistant/secure-key-cleanup");
+    startSecureKeyCleanup();
   }
 }

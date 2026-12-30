@@ -100,10 +100,10 @@ const rangeLabels = {
 };
 
 describe("filter metrics: every control sits on one 32px baseline", () => {
-  it("fills a 3px-inset box with a 24px chip, so the two agree on 32px", () => {
-    // 1px border + 3px padding + 24px chip + 3px padding + 1px border = 32px.
+  it("fills a 4px-inset box with a 24px chip, so the two agree on 32px", () => {
+    // 4px padding + 24px chip + 4px padding = 32px (the track has no border).
     expect(filterBox).toContain("min-h-8");
-    expect(filterBox).toContain("p-[3px]");
+    expect(filterBox).toContain("p-1");
     expect(filterBox).toContain("gap-0.5");
 
     // `p-0.5` left 2px of slack above and below a 24px chip inside a 28px box:
@@ -162,7 +162,7 @@ describe("UsageFilterField: one labelled row per decision", () => {
 describe("UsageScopePicker: two decisions, two boxes", () => {
   it("renders one box when the page has only one ledger", () => {
     const html = markupOf(scopePicker());
-    expect(count(html, "p-[3px]")).toBe(1);
+    expect(count(html, "bg-muted p-1")).toBe(1);
     // Without tier labels the ledger chips must not appear at all.
     expect(html).not.toContain("用量");
     expect(html).not.toContain("套餐");
@@ -172,7 +172,7 @@ describe("UsageScopePicker: two decisions, two boxes", () => {
     const html = markupOf(
       scopePicker({ labels: { ...scopeLabels, usage: "用量", plan: "套餐" } }),
     );
-    expect(count(html, "p-[3px]")).toBe(2);
+    expect(count(html, "bg-muted p-1")).toBe(2);
   });
 
   it("marks exactly one scope as current", () => {
@@ -213,7 +213,7 @@ describe("UsageRangePicker: presets and the custom window are one row", () => {
     const html = markupOf(
       h(UsageRangePicker, { basePath: BASE, params: {}, active: "7d", labels: rangeLabels }),
     );
-    expect(count(html, "p-[3px]")).toBe(2);
+    expect(count(html, "bg-muted p-1")).toBe(2);
   });
 
   it("keeps the date inputs and the submit button at chip height, not at the old 24px-plus-slack size", () => {
@@ -266,7 +266,7 @@ describe("UsageViewTabs: one row, one box", () => {
         options,
       }),
     );
-    expect(count(html, "p-[3px]")).toBe(1);
+    expect(count(html, "bg-muted p-1")).toBe(1);
     expect(count(html, 'aria-current="true"')).toBe(1);
     expect(html).toContain(`${BASE}?range=7d&amp;group=key`);
   });
@@ -297,7 +297,7 @@ describe("the four rows of the filter card", () => {
     const boxClasses = new Set(
       tags(html, "div")
         .map((tag) => classesOf(tag))
-        .filter((cls) => cls.includes("p-[3px]")),
+        .filter((cls) => cls.split(/\s+/).includes("p-1")),
     );
     expect(boxClasses.size).toBe(1);
     expect([...boxClasses][0]).toBe(filterBox);
@@ -312,7 +312,7 @@ describe("the four rows of the filter card", () => {
 
   it("renders no chip without an explicit 24px height", () => {
     const html = markupOf(h(UsageSegmentGroup, { children: h("span", null, "x") }));
-    expect(count(html, "p-[3px]")).toBe(1);
+    expect(count(html, "bg-muted p-1")).toBe(1);
     expect(classesOf(tags(html, "div")[0])).toBe(filterBox);
   });
 });
