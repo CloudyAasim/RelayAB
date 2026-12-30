@@ -204,7 +204,7 @@ export function UserDocsApp({
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
       {pageTitle && (
         <header className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
             {pageTitle}
           </h1>
           {pageDescription && (
@@ -213,13 +213,13 @@ export function UserDocsApp({
         </header>
       )}
 
-      <div className="relative grid gap-4 lg:grid-cols-[minmax(0,1fr)_15.5rem] lg:items-start">
+      <div className="relative grid gap-6 lg:grid-cols-[15.5rem_minmax(0,1fr)] lg:items-start">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center justify-end gap-2">
             <div
               role="group"
               aria-label={t("docs.mode.label")}
-              className="inline-flex rounded-lg bg-muted p-1"
+              className="inline-flex rounded border border-border bg-card p-0.5"
             >
               {(["concise", "full"] as const).map((value) => {
                 const on = mode === value;
@@ -330,14 +330,14 @@ export function UserDocsApp({
         <aside
           aria-label={outlineLabel}
           className={cn(
-            "rounded-lg border border-border bg-card p-3 shadow-paper",
-            "lg:sticky lg:top-4 lg:z-auto lg:block lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto",
+            "rounded-md border border-border bg-card p-3 lg:order-first",
+            "lg:sticky lg:top-20 lg:z-auto lg:block lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto lg:rounded-none lg:border-0 lg:border-r lg:border-border lg:bg-transparent lg:py-1 lg:pl-0 lg:pr-4",
             navOpen
               ? "fixed right-4 top-20 bottom-20 z-50 block w-72 max-w-[calc(100vw-2rem)] overflow-y-auto shadow-float"
               : "hidden lg:block",
           )}
         >
-          <p className="mb-2 text-xs font-medium text-muted-foreground">
+          <p className="mb-2 font-serif text-lg font-medium text-foreground">
             {outlineLabel}
           </p>
 

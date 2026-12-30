@@ -214,12 +214,12 @@ describe("the level's look lives in exactly one place", () => {
 });
 
 describe("the shell puts the strip in the right place", () => {
-  it("sits inside the inset, above the page", () => {
-    const inset = SHELL.indexOf("<SidebarInset>");
+  it("sits in the content column, above the page", () => {
+    const column = SHELL.indexOf("flex min-w-0 flex-1 flex-col");
     const banner = SHELL.indexOf("<AnnouncementBanner");
     const main = SHELL.indexOf("<main", banner);
-    expect(inset).toBeGreaterThan(-1);
-    expect(banner).toBeGreaterThan(inset);
+    expect(column).toBeGreaterThan(-1);
+    expect(banner).toBeGreaterThan(column);
     expect(main).toBeGreaterThan(banner);
   });
 

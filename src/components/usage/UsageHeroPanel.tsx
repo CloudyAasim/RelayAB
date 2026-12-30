@@ -91,19 +91,19 @@ export function UsageHeroPanel({
       className={cn(
         "grid gap-2.5 sm:gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] lg:gap-0 lg:divide-x lg:divide-border",
         embedded
-          ? "rounded-lg bg-muted/25 p-2.5 sm:p-3"
-          : "rounded-lg border border-border bg-card p-2.5 shadow-paper sm:p-4",
-        compact && "gap-2.5 p-2.5 sm:p-3",
+          ? "rounded bg-muted/30 p-3 sm:p-4"
+          : "rounded-md border border-border bg-card p-4 sm:p-5",
+        compact && "gap-2.5 p-3 sm:p-3",
       )}
     >
       {/* ---- the headline figure ---- */}
       <div className={cn("min-w-0", compact ? "lg:pr-4" : "lg:pr-5")}>
-        <p className="text-xs font-medium text-muted-foreground">{contextLabel}</p>
+        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">{contextLabel}</p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span
             className={cn(
-              "font-semibold tracking-tight text-foreground tabular-nums",
-              compact ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl",
+              "font-serif font-medium tracking-tight text-foreground tabular-nums",
+              compact ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
             )}
           >
             {formatUsageMetric(totalMetric, metric, locale)}

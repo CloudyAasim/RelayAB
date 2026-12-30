@@ -355,7 +355,7 @@ describe("assistant credential is discoverable and one click away", () => {
     expect(dashboard).toContain('<TR key="assistant" id="assistant-key"');
     expect(dashboard).toMatch(/<Sparkles className="h-3 w-3" aria-hidden \/>/);
     expect(dashboard).toMatch(/bg-primary\/\[0\.03\]/);
-    expect(dashboard).toMatch(/rounded-full bg-primary\/10 px-2 py-0\.5/);
+    expect(dashboard).toMatch(/rounded-sm bg-primary\/10 px-1\.5 py-0\.5/);
   });
 
   it("testers and the assistant prompt point at the marked AI assistant key", () => {

@@ -4,12 +4,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
-import { Card, CardHeader } from "@/components/ui/Card";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { Lock, User as UserIcon } from "lucide-react";
 
-/** The sign-in form. The page around it is a server component so it can read the site brand. */
 export function LoginForm() {
   const router = useRouter();
   const t = useT();
@@ -36,9 +34,7 @@ export function LoginForm() {
           }
         | null;
       if (!data?.ok) {
-        setError(
-          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("login.failed")),
-        );
+        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("login.failed")));
         return;
       }
       if (data.data?.user?.role === "admin") router.push("/admin");
@@ -52,68 +48,65 @@ export function LoginForm() {
   }
 
   return (
-    <Card>
-      {/* No description: the form below is labelled 用户名 and 密码, and
-          the button says 登录. */}
-      <CardHeader title={t("login.signIn")} />
-      {/*
-        `method="post"` is a security requirement, not decoration: the
-        default for a form is GET, so before hydration (or with JS off)
-        the browser would navigate to `/login?username=…&password=…`,
-        spilling the password into history, proxy logs and the Referer
-        header. The React handler still owns the real submit path.
-      */}
-      <form onSubmit={onSubmit} method="post" className="space-y-4">
-        <div className="space-y-1">
-          <label htmlFor="username" className="block text-sm font-medium text-foreground">
-            {t("login.username")}
-          </label>
-          <div className="relative">
-            <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input
-              id="username"
-              name="username"
-              autoComplete="username"
-              autoFocus
-              disabled={loading}
-              required
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+    <form onSubmit={onSubmit} method="post" className="mt-8 space-y-5">
+      <div className="space-y-1.5">
+        <label htmlFor="username" className="block text-sm font-medium text-foreground">
+          {t("login.username")}
+        </label>
+        <div className="relative">
+          <UserIcon
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            id="username"
+            name="username"
+            autoComplete="username"
+            autoFocus
+            disabled={loading}
+            required
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            className="pl-9"
+          />
         </div>
-        <div className="space-y-1">
-          <label htmlFor="password" className="block text-sm font-medium text-foreground">
-            {t("login.password")}
-          </label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <Input
-              id="password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              disabled={loading}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+      </div>
+      <div className="space-y-1.5">
+        <label htmlFor="password" className="block text-sm font-medium text-foreground">
+          {t("login.password")}
+        </label>
+        <div className="relative">
+          <Lock
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden
+          />
+          <Input
+            id="password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            disabled={loading}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="pl-9"
+          />
         </div>
+      </div>
 
-        {error && (
-          <div role="alert" aria-live="polite" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-            {error}
-          </div>
-        )}
+      {error && (
+        <div
+          role="alert"
+          aria-live="polite"
+          className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          {error}
+        </div>
+      )}
 
-        <Button type="submit" loading={loading} className="w-full rounded-lg bg-primary text-primary-foreground">
-          {loading ? null : t("login.submit")}
-        </Button>
-      </form>
-
-    </Card>
+      <Button type="submit" loading={loading} className="w-full">
+        {loading ? null : t("login.submit")}
+      </Button>
+    </form>
   );
 }

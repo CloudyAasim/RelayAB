@@ -1,7 +1,6 @@
 import { redirect } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth/session";
-import { Card, CardHeader } from "@/components/ui/Card";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
 import {
   Table,
@@ -292,15 +291,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <CreateKeyButton allocation={allocation} />
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        {/*
-          One rhythm for the whole page: every block below is a section of its
-          own, separated by the same 12px, so the page reads as a stack of
-          titled cards rather than as a pile of boxes that happen to touch.
-        */}
-        <div className="space-y-2">
-          {/* The assistant credential is the one setup step a new account
-              cannot find from inside the key table, so it is said in words at
-              the top of the page until it is switched on. */}
+        <div className="space-y-8">
           {!assistantCredentialUsable && (
             <AssistantCredentialPrompt
               initialNeeds
@@ -309,12 +300,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             />
           )}
 
-          {/*
-            Balance, spend and the whitelist come from one panel. The usage page
-            used to repeat the balance and the active-key count in its own
-            summary card, and the dashboard repeated the count again as a stat
-            tile — the same three facts, three times, on one screen.
-          */}
           {fullUser && (
             <AllocationSummary
               quotaType={fullUser.quotaType}
@@ -325,54 +310,39 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             />
           )}
 
-          {/* API Keys list */}
-          <Card padded={false} className="space-y-2 p-2.5 sm:p-3">
-            <CardHeader title={t("dashboard.apiKeys.title")} />
+          <section aria-labelledby="dashboard-keys-heading">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="dashboard-keys-heading" className="font-serif text-2xl font-medium text-foreground">
+                {t("dashboard.apiKeys.title")}
+              </h2>
+              <span className="font-mono text-xs text-muted-foreground">
+                {keys.length + 1}
+              </span>
+            </div>
             {keys.length === 0 && (
-              /*
-                One line, not a 300px empty card. An account with no keys of
-                its own has nothing else to read in this table, but the table
-                still renders: the assistant's row is not one of `keys`, and
-                its ⋮ is the only place its credential can be created.
-              */
-              <p className="mb-2 rounded-md border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
-                <span className="font-medium text-foreground">
-                  {t("dashboard.apiKeys.empty.title")}
-                </span>
+              <p className="mb-3 rounded border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">{t("dashboard.apiKeys.empty.title")}</span>
                 {" · "}
                 {t("dashboard.apiKeys.empty.hint")}
               </p>
             )}
-            <div className="overflow-x-auto -mx-2.5 sm:mx-0">
-              <Table bare className="[&_td]:py-2 [&_th]:py-2">
+            <div className="overflow-x-auto border-y border-border">
+              <Table bare className="[&_td]:py-2.5 [&_th]:py-2.5">
                 <THead>
                   <TR>
                     <TH className="whitespace-nowrap">{t("admin.keys.create.label")}</TH>
-                    <TH className="hidden md:table-cell whitespace-nowrap">{t("dashboard.table.modelScope")}</TH>
-                    <TH className="hidden lg:table-cell whitespace-nowrap">{t("dashboard.table.lastUsed")}</TH>
-                    <TH className="hidden xl:table-cell whitespace-nowrap">{t("admin.keys.create.expiresAt")}</TH>
+                    <TH className="hidden whitespace-nowrap md:table-cell">{t("dashboard.table.modelScope")}</TH>
+                    <TH className="hidden whitespace-nowrap lg:table-cell">{t("dashboard.table.lastUsed")}</TH>
+                    <TH className="hidden whitespace-nowrap xl:table-cell">{t("admin.keys.create.expiresAt")}</TH>
                     <TH className="whitespace-nowrap">{t("dashboard.table.status")}</TH>
                     <TH className="whitespace-nowrap">{t("common.actions")}</TH>
                   </TR>
                 </THead>
                 <TBody>
-                  {/* The assistant's credential is a real key, charged to the
-                      same balance, but `keys` omits it on purpose: it must not
-                      count against `maxActiveKeys` and cannot be used as a
-                      bearer key. Omitting it from the list as well hid the one
-                      credential the assistant spends, so its row is drawn here
-                      explicitly — and always, because before it is created
-                      this row's ⋮ is the only way to create it.
-
-                      First, not last: it is the account-level credential, the
-                      one that outlives every key below it, and it is the row a
-                      new account has before it has any key at all. */}
                   <TR key="assistant" id="assistant-key" className="bg-primary/[0.03]">
                     <TD className="font-medium">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        {/* A distinct mark: this row is the one credential that
-                            turns the assistant on, not just another key. */}
-                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
                           <Sparkles className="h-3 w-3" aria-hidden />
                           {assistantRowLabel}
                         </span>
@@ -383,15 +353,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                         </div>
                       )}
                     </TD>
-                    <TD className="hidden md:table-cell text-muted-foreground">
+                    <TD className="hidden text-muted-foreground md:table-cell">
                       {assistantCredential && assistantCredential.key.allowedModels.length > 0
                         ? assistantCredential.key.allowedModels.join(", ")
                         : t("dashboard.table.inheritsAccount")}
                     </TD>
-                    <TD className="hidden lg:table-cell text-muted-foreground">
+                    <TD className="hidden text-muted-foreground lg:table-cell">
                       {formatDate(assistantCredential?.key.lastUsedAt, timeZone)}
                     </TD>
-                    <TD className="hidden xl:table-cell text-muted-foreground">
+                    <TD className="hidden text-muted-foreground xl:table-cell">
                       {formatDate(assistantCredential?.key.expiresAt, timeZone)}
                     </TD>
                     <TD>
@@ -414,25 +384,21 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   <ExpandableTableRows
                     rows={keys.map((k) => (
                       <TR key={k.id}>
-                      <TD className="font-medium">{k.label}</TD>
-                      <TD className="hidden md:table-cell text-muted-foreground">
-                        {k.allowedModels.length > 0
-                          ? k.allowedModels.join(", ")
-                          : t("dashboard.table.inheritsAccount")}
-                      </TD>
-                      <TD className="hidden lg:table-cell text-muted-foreground">
-                        {formatDate(k.lastUsedAt, timeZone)}
-                      </TD>
-                      <TD className="hidden xl:table-cell text-muted-foreground">
-                        {formatDate(k.expiresAt, timeZone)}
-                      </TD>
-                      <TD>
-                        {/* The status, once. It used to be a bare dot here
-                            and a badge in the actions cell — the same fact
-                            twice in one row, and the two disagreed about a
-                            key that was switched off or forced off. */}
-                        <KeyStatusBadge apiKey={k} />
-                      </TD>
+                        <TD className="font-medium">{k.label}</TD>
+                        <TD className="hidden text-muted-foreground md:table-cell">
+                          {k.allowedModels.length > 0
+                            ? k.allowedModels.join(", ")
+                            : t("dashboard.table.inheritsAccount")}
+                        </TD>
+                        <TD className="hidden text-muted-foreground lg:table-cell">
+                          {formatDate(k.lastUsedAt, timeZone)}
+                        </TD>
+                        <TD className="hidden text-muted-foreground xl:table-cell">
+                          {formatDate(k.expiresAt, timeZone)}
+                        </TD>
+                        <TD>
+                          <KeyStatusBadge apiKey={k} />
+                        </TD>
                         <TD>
                           <UserKeyActions apiKey={k} timeZone={timeZone} />
                         </TD>
@@ -448,111 +414,97 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 </TBody>
               </Table>
             </div>
-          </Card>
+          </section>
 
-          {/* Usage: the trend, where the credits went, and the filters for both. */}
-          <section>
-            <h2 className="text-base font-semibold tracking-tight text-foreground">
-              {t("usage.title")}
-            </h2>
-
-            <div className="mt-2 space-y-2">
-              <Card padded={false} className="p-3 sm:p-4">
-                {/*
-                  Four labelled rows, one decision each — the same shape as the
-                  admin usage screen. On phones they fold behind a one-line
-                  summary so the usage numbers stay above the fold.
-                */}
+          <section aria-labelledby="dashboard-usage-heading">
+            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="dashboard-usage-heading" className="font-serif text-2xl font-medium text-foreground">
+                {t("usage.title")}
+              </h2>
+              <span className="font-mono text-xs text-muted-foreground">{rangeLabel}</span>
+            </div>
+            <div className="space-y-4">
+              <div className="border-y border-border py-3">
                 <UsageFilterToggle
                   label={t("usage.filters.title")}
                   summary={[
                     scopeLabel,
                     rangeLabel,
                     metricLabel,
-                    group === "model"
-                      ? t("usage.breakdown.byModel")
-                      : t("usage.breakdown.byKey"),
+                    group === "model" ? t("usage.breakdown.byModel") : t("usage.breakdown.byKey"),
                   ].join(" · ")}
                 >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-                  <div className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
-                    <UsageScopePicker
-                      basePath={BASE_PATH}
-                      params={{ range: range.key, ...rangeParams, metric, group }}
-                      scope={scope}
-                      keyId={effectiveKeyId}
-                      model={effectiveModel}
-                      keys={keys.map((key) => ({
-                        value: key.id,
-                        label: key.label,
-                      }))}
-                      models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
-                      labels={{
-                        scope: t("usage.scope.label"),
-                        all: t("usage.scope.all"),
-                        key: t("usage.scope.key"),
-                        model: t("usage.scope.model"),
-                        keyPlaceholder: t("usage.scope.keyPlaceholder"),
-                        modelPlaceholder: t("usage.scope.modelPlaceholder"),
-                        apply: t("usage.scope.apply"),
-                      }}
-                    />
-                    <UsageRangePicker
-                      basePath={BASE_PATH}
-                      params={{ ...scopeParams, metric, group }}
-                      active={range.key}
-                      from={fromParam}
-                      to={toParam}
-                      labels={{
-                        label: t("usage.range.label"),
-                        today: t("usage.range.today"),
-                        d7: t("usage.range.7d"),
-                        d30: t("usage.range.30d"),
-                        d90: t("usage.range.90d"),
-                        all: t("usage.range.all"),
-                        custom: t("usage.range.custom"),
-                        from: t("usage.range.from"),
-                        to: t("usage.range.to"),
-                        apply: t("usage.range.apply"),
-                      }}
-                    />
-                    <UsageViewTabs
-                      basePath={BASE_PATH}
-                      params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
-                      param="metric"
-                      active={metric}
-                      label={t("usage.view.metric")}
-                      options={[
-                        { value: "credits", label: labels.credits },
-                        { value: "tokens", label: labels.tokens },
-                        { value: "requests", label: labels.requests },
-                        { value: "images", label: labels.images },
-                      ]}
-                    />
-                    <UsageViewTabs
-                      basePath={BASE_PATH}
-                      params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
-                      param="group"
-                      active={group}
-                      label={t("usage.group.label")}
-                      options={[
-                        { value: "key", label: t("usage.breakdown.byKey") },
-                        { value: "model", label: t("usage.breakdown.byModel") },
-                      ]}
-                    />
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+                    <div className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
+                      <UsageScopePicker
+                        basePath={BASE_PATH}
+                        params={{ range: range.key, ...rangeParams, metric, group }}
+                        scope={scope}
+                        keyId={effectiveKeyId}
+                        model={effectiveModel}
+                        keys={keys.map((key) => ({ value: key.id, label: key.label }))}
+                        models={modelOptionRows.map((row) => ({ value: row.id, label: row.id }))}
+                        labels={{
+                          scope: t("usage.scope.label"),
+                          all: t("usage.scope.all"),
+                          key: t("usage.scope.key"),
+                          model: t("usage.scope.model"),
+                          keyPlaceholder: t("usage.scope.keyPlaceholder"),
+                          modelPlaceholder: t("usage.scope.modelPlaceholder"),
+                          apply: t("usage.scope.apply"),
+                        }}
+                      />
+                      <UsageRangePicker
+                        basePath={BASE_PATH}
+                        params={{ ...scopeParams, metric, group }}
+                        active={range.key}
+                        from={fromParam}
+                        to={toParam}
+                        labels={{
+                          label: t("usage.range.label"),
+                          today: t("usage.range.today"),
+                          d7: t("usage.range.7d"),
+                          d30: t("usage.range.30d"),
+                          d90: t("usage.range.90d"),
+                          all: t("usage.range.all"),
+                          custom: t("usage.range.custom"),
+                          from: t("usage.range.from"),
+                          to: t("usage.range.to"),
+                          apply: t("usage.range.apply"),
+                        }}
+                      />
+                      <UsageViewTabs
+                        basePath={BASE_PATH}
+                        params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
+                        param="metric"
+                        active={metric}
+                        label={t("usage.view.metric")}
+                        options={[
+                          { value: "credits", label: labels.credits },
+                          { value: "tokens", label: labels.tokens },
+                          { value: "requests", label: labels.requests },
+                          { value: "images", label: labels.images },
+                        ]}
+                      />
+                      <UsageViewTabs
+                        basePath={BASE_PATH}
+                        params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
+                        param="group"
+                        active={group}
+                        label={t("usage.group.label")}
+                        options={[
+                          { value: "key", label: t("usage.breakdown.byKey") },
+                          { value: "model", label: t("usage.breakdown.byModel") },
+                        ]}
+                      />
+                    </div>
+                    <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
                   </div>
-                  <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
-                </div>
                 </UsageFilterToggle>
-
-              </Card>
+              </div>
 
               {!hasUsage ? (
-                <Card>
-                  <p className="py-4 text-center text-xs text-muted-foreground">
-                    {t("usage.empty")}
-                  </p>
-                </Card>
+                <p className="py-10 text-center text-sm text-muted-foreground">{t("usage.empty")}</p>
               ) : (
                 <UsageReportView
                   summary={report.summary}
@@ -568,11 +520,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 />
               )}
 
-              {/*
-                Web search is a side channel: most accounts never call it, and a
-                card that reads "0" on every visit still costs a third of the
-                fold. It appears once the chosen period actually has a call.
-              */}
               {report.webSearch.summary.requests > 0 && (
                 <UsageWebSearchCard
                   summary={report.webSearch.summary}
@@ -590,11 +537,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 />
               )}
 
-              {/*
-                No rows, no card. The table's own empty state was a bordered
-                box holding one sentence directly under the chart, which had
-                just said the same sentence.
-              */}
               {rows.length > 0 && (
                 <UsageCollapsiblePanel title={t("usage.breakdown.title")} meta={rangeLabel}>
                   <UsageBreakdownTable
@@ -610,7 +552,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               )}
             </div>
           </section>
-
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

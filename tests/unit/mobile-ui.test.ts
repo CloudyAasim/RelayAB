@@ -60,7 +60,7 @@ describe("mobile usage visuals", () => {
   it("keeps mobile padding tight and drops the secondary totals strip", () => {
     expect(hero).not.toContain("secondary");
     expect(hero).not.toContain("usage.table.requests");
-    expect(hero).toContain("p-2.5 shadow-paper sm:p-4");
+    expect(hero).toContain("rounded-md border border-border bg-card p-4 sm:p-5");
     expect(hero).toContain("gap-2.5 sm:gap-3");
   });
 
@@ -99,7 +99,7 @@ describe("mobile usage visuals", () => {
 
   it("keeps the report padding and gaps compact on phones", () => {
     expect(report).toContain("grid gap-3 sm:gap-4");
-    expect(report).toContain('className={compact ? "p-2.5 sm:p-3" : "p-2.5 sm:p-4"}');
+    expect(report).toContain('compact ? "rounded-md border border-border bg-card p-3" : "rounded-md border border-border bg-card p-4 sm:p-5"');
   });
 
   it("uses two-up account figures and non-wrapping numbers in the breakdown", () => {
@@ -122,15 +122,15 @@ describe("mobile app shell", () => {
   });
 
   it("truncates long site names in the narrow header", () => {
-    const header = read("src", "components", "layouts", "AppHeader.tsx");
+    const header = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
     expect(header).toContain("flex min-w-0 items-center gap-2");
-    expect(header).toContain('<span className="truncate">{siteName}</span>');
+    expect(header).toContain('<span className="truncate font-serif text-lg font-medium tracking-tight text-foreground">');
   });
 
   it("tightens the page rhythm on phones", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
-    expect(layout).toContain("space-y-4 sm:space-y-6");
-    expect(layout).toContain("text-2xl font-semibold tracking-tight text-foreground sm:text-3xl");
+    expect(layout).toContain("space-y-5 sm:space-y-7");
+    expect(layout).toContain("font-serif text-3xl font-medium leading-[1.1] tracking-tight text-foreground sm:text-4xl");
   });
 });
 
@@ -223,12 +223,10 @@ describe("dashboard and usage density controls", () => {
   it("keeps the allowed-models meta internally as it was, but aligns the whole block left", () => {
     // Internal alignment restored to the original markup.
     expect(allocation).toContain('function Meta({ icon, label, value }');
-    expect(allocation).toContain('className="min-w-0"');
-    expect(allocation).toContain('className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground"');
-    expect(allocation).toContain('className="mt-0.5 text-sm font-medium text-foreground break-words"');
-    // The whole balance + allowed-models row starts from the left edge.
-    expect(allocation).toContain('className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1.5"');
-    expect(allocation).not.toContain("flex min-w-0 flex-1 items-center gap-2.5");
+    expect(allocation).toContain('function Meta({ icon, label, value }');
+    expect(allocation).toContain('className="min-w-0 sm:max-w-xs sm:text-right"');
+    expect(allocation).toContain('className="flex items-center gap-1.5 text-xs text-muted-foreground sm:justify-end"');
+    expect(allocation).toContain("border-t border-border pt-5");
   });
 
   it("keeps the page title and action on one row on phones", () => {
@@ -269,7 +267,7 @@ describe("mobile admin headers and assistant credential prompt", () => {
 
   it("keeps the assistant key row labels on one line on phones", () => {
     const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
-    expect(dashboard).toContain("whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5");
+    expect(dashboard).toContain("whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5");
     expect(dashboard).toContain("mt-0.5 whitespace-nowrap text-xs font-normal text-warning");
   });
 });

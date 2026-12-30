@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
 import { getT } from "@/lib/i18n/server";
 import { getSiteBrand } from "@/lib/site";
-import { Server, Home } from "lucide-react";
+import { resolvePublicUrl } from "@/lib/public-url";
+import { Server } from "lucide-react";
 import { LoginForm } from "./LoginForm";
 
 export const dynamic = "force-dynamic";
@@ -14,62 +15,58 @@ export async function generateMetadata() {
 
 export default async function LoginPage() {
   const [{ t }, brand] = await Promise.all([getT(), getSiteBrand()]);
+  let endpoint = "";
+  try {
+    endpoint = `${await resolvePublicUrl()}/v1`;
+  } catch {
+    endpoint = "";
+  }
 
   return (
-    /*
-     * Fixed viewport, internal flex column.
-     *
-     * The trick to keeping this page from scrolling is:
-     *  1. The outer wrapper is `fixed inset-0` — it owns the entire viewport.
-     *  2. The header is `shrink-0` (fixed height).
-     *  3. The main content uses `flex-1 overflow-hidden` and centers with
-     *     `flex items-center justify-center`. The Card is allowed to use
-     *     `overflow-y-auto` only as a safety net, but normally the content
-     *     fits well below the header on every viewport >= 360px.
-     */
     <div className="fixed inset-0 flex flex-col bg-background">
-      {/* Header */}
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4 sm:px-6">
-        <Link
-          href="/"
-          className="flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <Home className="h-4 w-4" />
-          <span className="hidden sm:inline">{t("common.backToHome")}</span>
+      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-5 sm:px-8">
+        <Link href="/" className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
+          <Server className="h-4 w-4" aria-hidden />
+          <span>{brand.name}</span>
         </Link>
         <ThemeToggle />
       </header>
 
-      {/* Main content - centered, locked to remaining space */}
-      <main className="flex flex-1 items-center justify-center overflow-hidden px-4 py-8 sm:px-6">
-        <div className="w-full max-w-sm sm:max-w-md">
-          {/* Brand */}
-          <div className="mb-6 text-center sm:mb-8">
-            {brand.appIconUrl ? (
-              <img
-                src={brand.appIconUrl}
-                alt={brand.name}
-                className="mx-auto mb-3 h-11 w-11 rounded-lg object-contain sm:h-12 sm:w-12"
-              />
-            ) : (
-              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-12 sm:w-12">
-                <Server className="h-5 w-5 sm:h-6 sm:w-6" />
-              </div>
-            )}
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+      <main className="flex flex-1 overflow-hidden">
+        <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-10 overflow-y-auto px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-16 lg:overflow-hidden">
+          <section className="hidden min-w-0 lg:block">
+            <p className="font-mono text-xs uppercase tracking-[0.16em] text-primary">
               {brand.name}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {brand.description || t("login.pageTitle")}
             </p>
-          </div>
+            <h1 className="mt-5 font-serif text-5xl font-medium leading-[0.98] tracking-tight text-foreground">
+              {brand.description || t("login.pageTitle")}
+            </h1>
+            <div className="mt-8 max-w-md space-y-4 border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground">
+              <p>{t("meta.description")}</p>
+              {endpoint && (
+                <p className="break-all font-mono text-xs text-foreground">{endpoint}</p>
+              )}
+            </div>
+          </section>
 
-          <LoginForm />
-
-
-          <p className="mt-6 text-center text-xs text-muted-foreground">
-            {t("login.footnote")}
-          </p>
+          <section className="w-full max-w-sm justify-self-center lg:justify-self-end">
+            <div className="mb-8 lg:hidden">
+              <h1 className="font-serif text-3xl font-medium tracking-tight">
+                {brand.name}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {brand.description || t("login.pageTitle")}
+              </p>
+            </div>
+            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+              {t("login.signIn")}
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">{brand.description || t("login.pageTitle")}</p>
+            <LoginForm />
+            <p className="mt-8 border-t border-border pt-4 text-xs text-muted-foreground">
+              {t("login.footnote")}
+            </p>
+          </section>
         </div>
       </main>
     </div>

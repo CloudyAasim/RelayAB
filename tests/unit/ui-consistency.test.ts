@@ -88,10 +88,10 @@ describe("the shell is shared and the rail keeps its groups", () => {
     expect(read("app", "(admin)", "admin", "docs", "AdminDocsScreen.tsx")).toContain('searchLabel={t("docs.search")}');
   });
 
-  it("collapsed sidebar groups are separated by a rule, not dropped", () => {
-    expect(read("components", "layouts", "sidebar", "Sidebar.tsx")).toContain(
-      "transition-[width] duration-300 ease-sidebar",
-    );
+  it("the icon rail expands and collapses its width", () => {
+    const shell = read("components", "layouts", "AuthenticatedLayout.tsx");
+    expect(shell).toContain("transition-[width]");
+    expect(shell).toContain('railExpanded ? "w-[224px]" : "w-16"');
   });
 
   it("the assistant's call modes are three native options", () => {

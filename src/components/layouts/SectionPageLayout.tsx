@@ -98,7 +98,7 @@ export function SectionPageLayout({
       */}
       <div
         className={cn(
-          "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col space-y-4 sm:space-y-6",
+          "mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col space-y-5 sm:space-y-7",
           className,
         )}
       >
@@ -117,11 +117,11 @@ export function SectionPageLayout({
               )}
             >
               <div className="min-w-0">
-                <h2 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+                <h2 className="font-serif text-3xl font-medium leading-[1.1] tracking-tight text-foreground sm:text-4xl">
                   {title}
                 </h2>
                 {description != null && (
-                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+                  <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
                     {description}
                   </p>
                 )}

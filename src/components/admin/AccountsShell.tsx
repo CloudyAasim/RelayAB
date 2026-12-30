@@ -48,8 +48,8 @@ export async function AccountsShell({
       )}
       <SectionPageLayout.Actions>{actions}</SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        <nav aria-label={t("admin.accounts.tabs.label")} className="mb-6">
-          <div className="inline-flex flex-wrap rounded-md border border-border p-0.5">
+        <nav aria-label={t("admin.accounts.tabs.label")} className="mb-6 border-b border-border">
+          <div className="flex flex-wrap gap-6">
             {TABS.map((tab) => {
               const isActive = tab.key === active;
               return (
@@ -58,10 +58,10 @@ export async function AccountsShell({
                   href={tab.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "rounded px-3 py-1.5 text-sm transition-colors",
+                    "-mb-px inline-flex h-11 items-center border-b-2 text-sm transition-colors",
                     isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                      ? "border-primary font-medium text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
                   )}
                 >
                   {t(tab.labelKey)}

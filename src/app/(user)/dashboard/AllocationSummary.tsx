@@ -5,7 +5,7 @@ import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { formatCredits, formatCreditsExact, formatNumber, formatNumberExact, exactTitle } from "@/lib/utils";
 import type { ModelGroup } from "@/lib/admin/model-groups";
-import { ListChecks, Wallet } from "lucide-react";
+import { ListChecks } from "lucide-react";
 
 interface Props {
   quotaType: "credits" | "tokens";
@@ -60,75 +60,67 @@ export function AllocationSummary({
   const barTone: ProgressTone = exhausted ? "danger" : pct >= 80 ? "warn" : "primary";
 
   return (
-    <div className="rounded-lg border border-border bg-card p-2.5 shadow-paper sm:p-3">
-      <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Wallet className="h-4 w-4" />
-          </span>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-              <span className="text-xs uppercase tracking-wider text-muted-foreground">
-                {t("dashboard.pool.title")}
+    <section className="border-t border-border pt-5" aria-label={t("dashboard.pool.title")}>
+      <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground">
+            <span>{t("dashboard.pool.title")}</span>
+            {exhausted && (
+              <span className="rounded-sm border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 font-sans text-xs font-medium normal-case tracking-normal text-destructive">
+                {t("dashboard.pool.exhausted")}
               </span>
-              <span
-                className="min-w-0 break-words text-base font-semibold tracking-tight text-foreground sm:text-lg"
-                title={neverGranted ? undefined : exactTitle(balance.shown, balance.full)}
-              >
-                {neverGranted ? t("dashboard.pool.none") : `${balance.shown} ${unitLabel}`}
-              </span>
-              {exhausted && (
-                <span className="rounded-md border border-destructive/30 bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive">
-                  {t("dashboard.pool.exhausted")}
-                </span>
-              )}
-            </div>
-            <div
-              className="mt-0.5 break-words text-xs text-muted-foreground"
-              title={
-                neverGranted || !exactTitle(used.shown, used.full)
-                  ? undefined
-                  : t("dashboard.pool.used", { used: `${used.full} ${unitLabel}` })
-              }
-            >
-              {neverGranted
-                ? t("dashboard.pool.noneHint")
-                : t("dashboard.pool.used", { used: `${used.shown} ${unitLabel}` })}
-            </div>
+            )}
+          </div>
+          <div
+            className="mt-2 break-words font-serif text-4xl font-medium tabular-nums leading-none tracking-tight text-foreground sm:text-5xl"
+            title={neverGranted ? undefined : exactTitle(balance.shown, balance.full)}
+          >
+            {neverGranted ? t("dashboard.pool.none") : balance.shown}
+            {!neverGranted && (
+              <span className="ml-2 font-sans text-sm font-normal text-muted-foreground">{unitLabel}</span>
+            )}
+          </div>
+          <div
+            className="mt-2 break-words text-xs text-muted-foreground"
+            title={
+              neverGranted || !exactTitle(used.shown, used.full)
+                ? undefined
+                : t("dashboard.pool.used", { used: `${used.full} ${unitLabel}` })
+            }
+          >
+            {neverGranted
+              ? t("dashboard.pool.noneHint")
+              : t("dashboard.pool.used", { used: `${used.shown} ${unitLabel}` })}
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          <Meta
-            icon={<ListChecks className="h-3.5 w-3.5" />}
-            label={t("dashboard.allocation.modelWhitelist")}
-            value={
-              // The names live behind the count: printed in full they run to three
-              // lines here and push the key list off the fold.
-              <AllowedModelsSummary allowedModels={allowedModels} groups={modelGroups} align="start" />
-            }
-          />
-        </div>
+        <Meta
+          icon={<ListChecks className="h-3.5 w-3.5" aria-hidden />}
+          label={t("dashboard.allocation.modelWhitelist")}
+          value={<AllowedModelsSummary allowedModels={allowedModels} groups={modelGroups} align="start" />}
+        />
       </div>
 
       {!neverGranted && (
-        <div className="mt-2 flex items-center gap-2">
+        <div className="mt-4 flex items-center gap-3">
           <ProgressBar pct={pct} tone={barTone} className="flex-1" />
-          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{Math.round(pct)}%</span>
+          <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
+            {Math.round(pct)}%
+          </span>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
 function Meta({ icon, label, value }: { icon?: React.ReactNode; label: string; value: React.ReactNode }) {
   return (
-    <div className="min-w-0">
-      <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-muted-foreground">
+    <div className="min-w-0 sm:max-w-xs sm:text-right">
+      <div className="flex items-center gap-1.5 text-xs text-muted-foreground sm:justify-end">
         {icon}
         {label}
       </div>
-      <div className="mt-0.5 text-sm font-medium text-foreground break-words">{value}</div>
+      <div className="mt-1 break-words text-sm font-medium text-foreground">{value}</div>
     </div>
   );
 }

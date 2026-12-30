@@ -25,9 +25,9 @@ export function CopyEndpoint({
   const [copied, setCopied] = useState(false);
 
   return (
-    <div className="rounded-lg border border-border bg-card p-4 shadow-sm">
+    <div className="rounded border border-border bg-card p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="font-mono text-xs font-medium text-muted-foreground">
           {label}
         </span>
         <Button

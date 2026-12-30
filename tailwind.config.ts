@@ -120,19 +120,18 @@ const themeColors = {
     ring: themed("sidebar-ring"),
   },
   // Legacy brand-* scale kept for any existing references. It is the same
-  // sea blue as `--primary`, so a leftover reference still belongs to the
-  // theme instead of standing out as the old indigo.
+  // signal orange as `--primary` now.
   brand: {
-    50: "#f0f7fb",
-    100: "#dcecf5",
-    200: "#bcd9ec",
-    300: "#8dbfe0",
-    400: "#569fce",
-    500: "#2f83bb",
-    600: "#1f68a0",
-    700: "#1b5383",
-    800: "#1a476c",
-    900: "#193c5a",
+    50: "#fdf1ec",
+    100: "#f9ded2",
+    200: "#f3bfa8",
+    300: "#eb9877",
+    400: "#e17a52",
+    500: "#d55e31",
+    600: "#b93b12",
+    700: "#9e300c",
+    800: "#82280b",
+    900: "#6a220b",
   },
 } as unknown as Record<string, string>;
 
@@ -166,8 +165,8 @@ const config: Config = {
        * painted in the card's own white, and every card loses its lift.
        */
       boxShadow: {
-        paper: "0 1px 2px 0 rgb(15 40 60 / 0.04), 0 1px 3px -1px rgb(15 40 60 / 0.06)",
-        float: "0 12px 32px -12px rgb(15 40 60 / 0.18)",
+        paper: "0 1px 0 0 rgb(24 23 20 / 0.04), 0 1px 2px 0 rgb(24 23 20 / 0.05)",
+        float: "0 24px 48px -24px rgb(24 23 20 / 0.32), 0 4px 12px -6px rgb(24 23 20 / 0.16)",
       },
       fontFamily: {
         sans: [
@@ -179,7 +178,17 @@ const config: Config = {
           '"Microsoft YaHei"',
           '"Noto Sans CJK SC"',
         ],
-        mono: ["JetBrains Mono", "ui-monospace", "monospace"],
+        serif: [
+          "Newsreader",
+          '"Songti SC"',
+          '"STSong"',
+          '"Noto Serif CJK SC"',
+          '"Source Han Serif SC"',
+          "Georgia",
+          '"Times New Roman"',
+          "serif",
+        ],
+        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       /**
        * Shared curve for the sidebar expand/collapse motion. A decelerating

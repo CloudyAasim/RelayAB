@@ -9,7 +9,6 @@ import {
   type UsageSummary,
 } from "@/lib/usage/report";
 import { cn } from "@/lib/utils";
-import { Card } from "@/components/ui/Card";
 import { UsageBarChart } from "./UsageBarChart";
 import { UsageHeatmap } from "./UsageHeatmap";
 import { UsageHeroPanel } from "./UsageHeroPanel";
@@ -87,7 +86,7 @@ export function UsageReportView({
     >
       <div className="flex min-w-0 flex-col">
         <div className="mb-1.5 flex shrink-0 items-baseline justify-between gap-3">
-          <h3 className="text-sm font-semibold tracking-tight text-foreground">
+          <h3 className="font-serif text-lg font-medium tracking-tight text-foreground">
             {translate(locale, "usage.chart.title")}
           </h3>
           <span className="shrink-0 text-xs text-muted-foreground">{rangeLabel}</span>
@@ -135,9 +134,9 @@ export function UsageReportView({
       {embedded ? (
         <div className={cn("pt-2.5", compact && "pt-2")}>{panel}</div>
       ) : (
-        <Card padded={false} className={compact ? "p-2.5 sm:p-3" : "p-2.5 sm:p-4"}>
+        <div className={compact ? "rounded-md border border-border bg-card p-3" : "rounded-md border border-border bg-card p-4 sm:p-5"}>
           {panel}
-        </Card>
+        </div>
       )}
     </>
   );

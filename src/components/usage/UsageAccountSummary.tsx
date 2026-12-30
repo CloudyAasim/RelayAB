@@ -67,7 +67,7 @@ export function UsageAccountSummary({ figures, progress }: Props) {
                 {figure.label}
               </div>
               <div
-                className="mt-0.5 break-words text-base font-semibold tracking-tight text-foreground sm:text-xl"
+                className="mt-0.5 break-words font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl"
                 title={exactTitle(figure.value, figure.exact)}
               >
                 {figure.value}
