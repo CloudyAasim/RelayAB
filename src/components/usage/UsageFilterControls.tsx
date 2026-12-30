@@ -12,12 +12,12 @@ import { cn } from "@/lib/utils";
  * `sm`, so the track and the controls beside it share one baseline.
  */
 export const filterBox =
-  "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 sm:min-h-8";
+  "inline-flex min-h-11 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 sm:min-h-8";
 
-/** A chip inside `filterBox`: 24px tall on `sm`, so the 4px inset fills out 32px. */
+/** A chip inside `filterBox`: 44px on phones, 24px tall on `sm` so the 4px inset fills out 32px. */
 export function filterPill(active: boolean) {
   return cn(
-    "inline-flex h-7 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2.5",
+    "inline-flex h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2.5",
     active
       ? "bg-card font-medium text-foreground shadow-sm"
       : "text-muted-foreground hover:text-foreground",
@@ -26,18 +26,18 @@ export function filterPill(active: boolean) {
 
 /** Standalone control standing next to a box, at the box's own height. */
 export const filterSelect =
-  "h-9 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs text-foreground sm:h-8 sm:max-w-[16rem]";
+  "h-11 min-w-0 max-w-full rounded-md border border-input bg-background px-2 text-xs text-foreground sm:h-8 sm:max-w-[16rem]";
 
 export const filterButton =
-  "h-9 shrink-0 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 sm:h-8";
+  "h-11 shrink-0 rounded-md bg-secondary px-3 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 sm:h-8";
 
-/** Inside a box: the row is 24px, so the input has to be 24px too. */
+/** Inside a box: 44px on phones, 24px from `sm` up. */
 export const filterDateInput =
-  "h-7 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-xs text-foreground sm:h-6 sm:flex-none";
+  "h-11 min-w-0 flex-1 rounded-md border border-input bg-background px-1.5 text-xs text-foreground sm:h-6 sm:flex-none";
 
 /** Inside a box, next to `filterDateInput`. */
 export const filterBoxButton =
-  "inline-flex h-7 shrink-0 items-center rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 sm:h-6";
+  "inline-flex h-11 shrink-0 items-center rounded-md bg-secondary px-2.5 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80 sm:h-6";
 
 /**
  * One labelled row of the filter card. The label column is fixed on wide
@@ -87,7 +87,7 @@ export function UsageFilterReset({ href, label }: { href: string; label: string 
   return (
     <Link
       href={href}
-      className="inline-flex h-9 shrink-0 items-center rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-8 sm:px-2"
+      className="inline-flex h-11 shrink-0 items-center rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-8 sm:px-2"
     >
       {label}
     </Link>

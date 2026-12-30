@@ -163,7 +163,7 @@ export function UserKeyActions({
               </Button>
 
               {isForceDisabled ? (
-                <div className="flex items-center gap-2 px-3 py-2 text-sm text-orange-600">
+                <div className="flex items-center gap-2 px-3 py-2 text-sm text-warning">
                   <Ban className="h-4 w-4" />
                   {t("admin.keys.status.forceDisabled")}
                 </div>
@@ -258,7 +258,7 @@ export function UserKeyActions({
                 />
                 {t("dashboard.keyActions.enabled")}
                 {isForceDisabled && (
-                  <span className="text-xs text-orange-600">({t("admin.keys.status.forceDisabled")})</span>
+                  <span className="text-xs text-warning">({t("admin.keys.status.forceDisabled")})</span>
                 )}
               </label>
               {error && (

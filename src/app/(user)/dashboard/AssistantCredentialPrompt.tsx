@@ -83,7 +83,7 @@ export function AssistantCredentialPrompt({
               onClick={() => void dismissPrompt("close_prompt")}
               aria-label={t("dashboard.assistantKey.promptClose")}
               title={t("dashboard.assistantKey.promptClose")}
-              className="-mr-1 -mt-1 shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+              className="-mr-2 -mt-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40 sm:h-9 sm:w-9"
             >
               <X className="h-3.5 w-3.5" aria-hidden />
             </button>

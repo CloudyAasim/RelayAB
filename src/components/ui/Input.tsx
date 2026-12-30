@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { forwardRef, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
+import { forwardRef, useId, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { InfoHint } from "./InfoHint";
 
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
@@ -12,7 +12,14 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className, label, labelHint, hint, error, id, ...rest }, ref) => {
-    const inputId = id ?? rest.name;
+    const generatedId = useId();
+    const inputId = id ?? rest.name ?? generatedId;
+    const hintId = `${inputId}-hint`;
+    const errorId = `${inputId}-error`;
+    const describedBy =
+      [error ? errorId : hint ? hintId : null, rest["aria-describedby"]]
+        .filter(Boolean)
+        .join(" ") || undefined;
     return (
       <div className="space-y-1.5">
         {label && (
@@ -35,9 +42,19 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             className,
           )}
           {...rest}
+          aria-invalid={error ? true : rest["aria-invalid"]}
+          aria-describedby={describedBy}
         />
-        {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {hint && !error && (
+          <p id={hintId} className="text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )}
+        {error && (
+          <p id={errorId} role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
       </div>
     );
   },
@@ -54,7 +71,14 @@ interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, label, labelHint, hint, error, id, ...rest }, ref) => {
-    const tid = id ?? rest.name;
+    const generatedId = useId();
+    const tid = id ?? rest.name ?? generatedId;
+    const hintId = `${tid}-hint`;
+    const errorId = `${tid}-error`;
+    const describedBy =
+      [error ? errorId : hint ? hintId : null, rest["aria-describedby"]]
+        .filter(Boolean)
+        .join(" ") || undefined;
     return (
       <div className="space-y-1.5">
         {label && (
@@ -77,9 +101,19 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
             className,
           )}
           {...rest}
+          aria-invalid={error ? true : rest["aria-invalid"]}
+          aria-describedby={describedBy}
         />
-        {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {hint && !error && (
+          <p id={hintId} className="text-xs text-muted-foreground">
+            {hint}
+          </p>
+        )}
+        {error && (
+          <p id={errorId} role="alert" className="text-xs text-destructive">
+            {error}
+          </p>
+        )}
       </div>
     );
   },

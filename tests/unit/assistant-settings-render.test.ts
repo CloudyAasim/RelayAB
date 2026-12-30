@@ -95,11 +95,11 @@ const inputTags = (html: string): string[] => html.match(/<input[^>]*>/g) ?? [];
  * for a reason nobody would guess. The box is the thing being asserted.
  */
 const noticeBoxes = (html: string): string[] =>
-  html.match(/<p class="[^"]*border-amber-500\/40[^"]*">[\s\S]*?<\/p>/g) ?? [];
+  html.match(/<p class="[^"]*border-warning\/40[^"]*">[\s\S]*?<\/p>/g) ?? [];
 
 /** The class list of each amber notice box, in the order they appear. */
 const noticeClasses = (html: string): string[] =>
-  (html.match(/<p class="([^"]*border-amber-500\/40[^"]*)"/g) ?? []).map(
+  (html.match(/<p class="([^"]*border-warning\/40[^"]*)"/g) ?? []).map(
     (tag) => tag.slice(tag.indexOf('"') + 1, tag.lastIndexOf('"')),
   );
 

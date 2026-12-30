@@ -378,7 +378,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                         </span>
                       </div>
                       {!assistantCredentialUsable && !assistantPromptSuppressed && (
-                        <div className="mt-0.5 whitespace-nowrap text-xs font-normal text-amber-700 dark:text-amber-300">
+                        <div className="mt-0.5 whitespace-nowrap text-xs font-normal text-warning">
                           {t("dashboard.assistantKey.rowHint")}
                         </div>
                       )}

@@ -283,7 +283,7 @@ export function SidebarGroup({
           */}
           <span
             className={cn(
-              "truncate text-xs font-medium uppercase tracking-wider text-muted-foreground transition-[opacity,transform] duration-200 ease-sidebar motion-reduce:transition-none",
+              "truncate text-xs font-medium text-muted-foreground transition-[opacity,transform] duration-200 ease-sidebar motion-reduce:transition-none",
               collapsed && "-translate-x-1 opacity-0",
             )}
           >

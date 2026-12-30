@@ -113,6 +113,16 @@ describe("frontend smell guards (T3/T4/T7)", () => {
     expect(hits).toEqual([]);
   });
 
+  it("uses theme tokens rather than raw palette colour classes", () => {
+    const pattern =
+      /\b(?:bg|text|border|ring|from|to|via|divide)-(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/;
+    const hits = sourceFiles
+      .filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"))
+      .filter((f) => pattern.test(readFileSync(f, "utf-8")))
+      .map((f) => f.replace(process.cwd(), ""));
+    expect(hits).toEqual([]);
+  });
+
   it("uses icon components rather than emoji in UI source", () => {
     const pattern = /[\u{1F300}-\u{1FAF6}\u{2728}\u{26A1}\u{2B50}\u{2705}\u{274C}]/u;
     const hits = sourceFiles

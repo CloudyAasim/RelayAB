@@ -181,7 +181,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
               {effectiveStatus !== "force_disabled" && (
                 <Button
                   variant="outline"
-                  className="w-full justify-start text-orange-600 hover:text-orange-700"
+                  className="w-full justify-start text-warning hover:bg-warning/10"
                   onClick={() => {
                     setMenuOpen(false);
                     forceDisable();

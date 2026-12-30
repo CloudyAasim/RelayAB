@@ -64,7 +64,7 @@ export async function ProvidersShell({
                   href={tab.href}
                   aria-current={isActive ? "page" : undefined}
                   className={cn(
-                    "inline-flex h-7 items-center rounded-md px-3 text-sm transition-colors",
+                    "inline-flex h-11 items-center rounded-md px-3 text-sm transition-colors sm:h-7",
                     isActive
                       ? "bg-card font-medium text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",

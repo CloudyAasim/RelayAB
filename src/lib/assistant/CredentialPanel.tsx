@@ -447,7 +447,7 @@ export function CredentialChoice({
         /* One click from the place the reader hit the wall, with the name of
            the key they are looking for in the dashboard: the prompt has to
            point at 「AI 助手专用」, not at an unnamed "credential". */
-        <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-xs text-amber-700 dark:text-amber-300">
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-warning/40 bg-warning/10 p-2 text-xs text-warning-foreground dark:text-warning">
           <span className="min-w-0 flex-1">
             {state.created
               ? t("assistant.credential.chatBannerOff")

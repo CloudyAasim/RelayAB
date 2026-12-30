@@ -21,11 +21,11 @@ describe("mobile usage filters", () => {
   const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
 
   it("stacks each labelled row and enlarges the tap targets on phones", () => {
-    expect(controls).toContain("min-h-9 max-w-full");
+    expect(controls).toContain("min-h-11 max-w-full");
     expect(controls).toContain("sm:min-h-8");
-    expect(controls).toMatch(/inline-flex h-7 .* sm:h-6/);
-    expect(controls).toMatch(/filterSelect =[\s\S]{0,20}"h-9 /);
-    expect(controls).toMatch(/filterButton =[\s\S]{0,20}"h-9 /);
+    expect(controls).toMatch(/inline-flex h-11 .* sm:h-6/);
+    expect(controls).toMatch(/filterSelect =[\s\S]{0,20}"h-11 /);
+    expect(controls).toMatch(/filterButton =[\s\S]{0,20}"h-11 /);
     expect(controls).toContain("flex w-full min-w-0 flex-col items-stretch gap-1 sm:w-auto sm:flex-row");
   });
 
@@ -130,7 +130,7 @@ describe("mobile app shell", () => {
   it("tightens the page rhythm on phones", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
     expect(layout).toContain("space-y-4 sm:space-y-6");
-    expect(layout).toContain("text-lg font-semibold tracking-tight text-foreground sm:text-xl");
+    expect(layout).toContain("text-2xl font-semibold tracking-tight text-foreground sm:text-3xl");
   });
 });
 
@@ -270,6 +270,6 @@ describe("mobile admin headers and assistant credential prompt", () => {
   it("keeps the assistant key row labels on one line on phones", () => {
     const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
     expect(dashboard).toContain("whitespace-nowrap rounded-full bg-primary/10 px-2 py-0.5");
-    expect(dashboard).toContain("mt-0.5 whitespace-nowrap text-xs font-normal text-amber-700");
+    expect(dashboard).toContain("mt-0.5 whitespace-nowrap text-xs font-normal text-warning");
   });
 });

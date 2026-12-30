@@ -67,13 +67,16 @@ No type below 12px. Uppercase tracking is limited to table header labels; it is 
 - **Secondary / outline**: `surface` or `secondary` background with a hairline `border`.
 - **Ghost**: transparent until hover, used for icon-only navigation controls.
 - **Focus**: 2px `ring` ring with offset; never remove focus indication.
-- **Touch**: controls are at least 44px tall on mobile and compact from `sm` upward.
+- **Press**: pointer cursor on every control and a subtle `active:scale-[0.98]` on buttons; disabled for reduced motion.
+- **Touch**: controls are at least 44px tall on mobile and compact from `sm` upward; tiny switches expand their hit area with a transparent pseudo-element instead of growing the drawn control.
 
 ### Inputs
 
 - Background: `background`; border: 1px solid `input`; radius: `md`.
 - Focus: 2px `ring`; errors use `destructive` border and text with a visible message.
 - Labels are always visible; placeholders do not replace labels. Password fields use `type="password"` and `autocomplete` appropriate to the flow.
+- Field errors set `aria-invalid="true"` and `aria-describedby` to the message id; error text carries `role="alert"`. Hints use the same `aria-describedby` wiring with no invalid state.
+- Warning banners and warning text use the `warning` token (`border-warning/40 bg-warning/10 text-warning-foreground dark:text-warning`), never raw amber/orange classes.
 
 ### Cards and Surfaces
 

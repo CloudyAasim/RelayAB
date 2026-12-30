@@ -93,7 +93,7 @@ export function UsageRangePicker({
       <form
         method="get"
         action={basePath}
-        className="inline-flex min-h-9 w-full max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-muted p-1 sm:min-h-8 sm:w-auto"
+        className="inline-flex min-h-11 w-full max-w-full min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg bg-muted p-1 sm:min-h-8 sm:w-auto"
       >
         {Object.entries(params).map(([key, value]) =>
           value && key !== "from" && key !== "to" && key !== "range" ? (
@@ -103,7 +103,7 @@ export function UsageRangePicker({
         <input type="hidden" name="range" value="custom" />
         <span
           className={cn(
-            "inline-flex h-7 items-center whitespace-nowrap rounded-md px-3 text-xs sm:h-6 sm:px-2.5",
+            "inline-flex h-11 items-center whitespace-nowrap rounded-md px-3 text-xs sm:h-6 sm:px-2.5",
             active === "custom" ? "bg-card font-medium text-foreground shadow-sm" : "text-muted-foreground",
           )}
         >

@@ -131,12 +131,12 @@ export function ProviderActions({ providerId, providerName }: Props) {
         </Button>
       </div>
       {test.phase === "ok" && (
-        <span className="ml-2 text-xs font-mono text-emerald-600 whitespace-nowrap">
+        <span className="ml-2 text-xs font-mono text-success whitespace-nowrap">
           ✓ {test.latencyMs}ms
         </span>
       )}
       {test.phase === "fail" && (
-        <span className="ml-2 text-xs font-mono text-red-600 whitespace-nowrap">
+        <span className="ml-2 text-xs font-mono text-destructive whitespace-nowrap">
           ✗ {test.error}
         </span>
       )}

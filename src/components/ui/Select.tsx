@@ -8,7 +8,7 @@
  * into a second visual language. Similar choices should look the same, so the
  * mode pickers and the test page's configuration pickers use this.
  */
-import type { ReactNode, SelectHTMLAttributes } from "react";
+import { useId, type ReactNode, type SelectHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 import { InfoHint } from "./InfoHint";
 
@@ -20,7 +20,10 @@ interface SelectProps extends SelectHTMLAttributes<HTMLSelectElement> {
 }
 
 export function Select({ label, labelHint, hint, id, className, children, ...rest }: SelectProps) {
-  const sid = id ?? rest.name;
+  const generatedId = useId();
+  const sid = id ?? rest.name ?? generatedId;
+  const hintId = `${sid}-hint`;
+  const describedBy = [hint ? hintId : null, rest["aria-describedby"]].filter(Boolean).join(" ") || undefined;
   return (
     <div className="space-y-1.5">
       {label && (
@@ -34,16 +37,21 @@ export function Select({ label, labelHint, hint, id, className, children, ...res
       <select
         id={sid}
         className={cn(
-          "flex h-11 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-colors sm:h-9",
+          "flex h-11 w-full cursor-pointer rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-colors sm:h-9",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
           "disabled:cursor-not-allowed disabled:opacity-50",
           className,
         )}
         {...rest}
+        aria-describedby={describedBy}
       >
         {children}
       </select>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
     </div>
   );
 }

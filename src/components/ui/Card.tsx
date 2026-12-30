@@ -131,7 +131,7 @@ function StatCard({
         to 16, and with it the tile's height.
       */}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs uppercase tracking-wider text-muted-foreground sm:text-xs">
+        <span className="text-xs font-medium text-muted-foreground">
           {label}
         </span>
         {icon && (

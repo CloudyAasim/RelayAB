@@ -63,7 +63,7 @@ export function UsageAccountSummary({ figures, progress }: Props) {
               </span>
             )}
             <div className="min-w-0">
-              <div className="text-xs uppercase tracking-wider text-muted-foreground">
+              <div className="text-xs font-medium text-muted-foreground">
                 {figure.label}
               </div>
               <div

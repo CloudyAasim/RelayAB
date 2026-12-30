@@ -42,7 +42,7 @@ export function FormStatus({
   }
 
   return (
-    <p className={cn("flex items-center gap-2 text-sm text-success", className)}>
+    <p role="status" className={cn("flex items-center gap-2 text-sm text-success", className)}>
       <CheckCircle2 className="h-4 w-4" />
       {savedText}
     </p>

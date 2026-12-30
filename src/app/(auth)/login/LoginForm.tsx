@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
-import { Lock, User as UserIcon, ArrowRight } from "lucide-react";
+import { Lock, User as UserIcon } from "lucide-react";
 
 /** The sign-in form. The page around it is a server component so it can read the site brand. */
 export function LoginForm() {
@@ -69,11 +69,13 @@ export function LoginForm() {
             {t("login.username")}
           </label>
           <div className="relative">
-            <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <UserIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               id="username"
               name="username"
               autoComplete="username"
+              autoFocus
+              disabled={loading}
               required
               value={username}
               onChange={(e) => setUsername(e.target.value)}
@@ -86,12 +88,13 @@ export function LoginForm() {
             {t("login.password")}
           </label>
           <div className="relative">
-            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
             <Input
               id="password"
               name="password"
               type="password"
               autoComplete="current-password"
+              disabled={loading}
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -107,12 +110,7 @@ export function LoginForm() {
         )}
 
         <Button type="submit" loading={loading} className="w-full rounded-lg bg-primary text-primary-foreground">
-          {loading ? null : (
-            <>
-              {t("login.submit")}
-              <ArrowRight className="ml-2 h-4 w-4" />
-            </>
-          )}
+          {loading ? null : t("login.submit")}
         </Button>
       </form>
 

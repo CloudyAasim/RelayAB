@@ -4,9 +4,8 @@ import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { getSiteBrand } from "@/lib/site";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
-import { ArrowRight, BookOpen, LayoutDashboard, Server } from "lucide-react";
+import { BookOpen, LayoutDashboard, Server } from "lucide-react";
 import { CopyEndpoint } from "./CopyEndpoint";
 
 // The canonical lives here rather than in the root layout: inherited from
@@ -116,7 +115,6 @@ export default async function WelcomePage() {
               <Link href="/login" className="w-full sm:w-auto">
                 <Button size="lg" className="w-full sm:w-auto">
                   {t("welcome.signIn")}
-                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
                 </Button>
               </Link>
             )}
@@ -145,11 +143,9 @@ export default async function WelcomePage() {
               value={openaiBase}
               hint={t("welcome.endpointHint")}
             />
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-              <Badge tone="neutral">OpenAI</Badge>
-              <Badge tone="neutral">Anthropic Messages</Badge>
-              <Badge tone="neutral">Gemini</Badge>
-            </div>
+            <p className="mt-4 text-center text-xs font-medium text-muted-foreground">
+              OpenAI <span aria-hidden>·</span> Anthropic Messages <span aria-hidden>·</span> Gemini
+            </p>
           </section>
         )}
 
@@ -160,20 +156,17 @@ export default async function WelcomePage() {
           >
             {t("welcome.how.title")}
           </h2>
-          <ol className="mt-8 grid gap-6 sm:mt-10 sm:grid-cols-2 sm:gap-8 lg:grid-cols-4">
-            {steps.map((step, index) => (
-              <li key={step.title} className="border-t border-border pt-4">
-                <span className="text-xs font-medium tabular-nums text-muted-foreground" aria-hidden>
-                  {index + 1}
-                </span>
-                <h3 className="mt-2 text-base font-semibold text-foreground">{step.title}</h3>
+          <ol className="mt-8 grid gap-8 sm:mt-10 sm:grid-cols-2 lg:grid-cols-4">
+            {steps.map((step) => (
+              <li key={step.title}>
+                <h3 className="text-base font-semibold text-foreground">{step.title}</h3>
                 <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
               </li>
             ))}
           </ol>
         </section>
 
-        <section className="mt-16 grid gap-10 border-t border-border pt-10 sm:mt-24 sm:grid-cols-2 sm:gap-16">
+        <section className="mt-16 grid gap-10 sm:mt-24 sm:grid-cols-2 sm:gap-16">
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
               {t("welcome.users.title")}

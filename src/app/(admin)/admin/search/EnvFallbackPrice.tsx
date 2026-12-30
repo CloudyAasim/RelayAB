@@ -92,7 +92,7 @@ export function EnvFallbackPrice({
         />
 
         {error && <p className="text-sm text-destructive">{error}</p>}
-        {saved && <p className="text-sm text-green-600">{t("common.success")}</p>}
+        {saved && <p className="text-sm text-success">{t("common.success")}</p>}
 
         <Button type="submit" loading={saving}>
           {t("common.save")}

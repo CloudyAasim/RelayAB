@@ -42,7 +42,7 @@ import type { ArtifactRef } from "@/lib/db/assistant-artifacts";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { useCredentialStore } from "@/lib/assistant/credential-store";
 import { useMicrophoneCapture, useVoicePlayback } from "@/lib/voice/use-voice-audio";
-import { Mic, Globe, Pencil, Trash2, Paperclip, X, Copy, Check } from "lucide-react";
+import { Mic, Globe, Pencil, Trash2, Paperclip, X, Copy, Check, Plus, Settings, Square, ArrowUp } from "lucide-react";
 import { useId } from "react";
 
 /**
@@ -1750,9 +1750,7 @@ export function AssistantChat({
           disabled={busy}
           title={t("assistant.newThread")}
         >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-            <path d="M12 5v14M5 12h14" />
-          </svg>
+          <Plus className="mr-1.5 h-4 w-4" aria-hidden />
           <span className="hidden sm:inline">{t("assistant.newThread")}</span>
         </Button>
 
@@ -1802,10 +1800,7 @@ export function AssistantChat({
           onClick={openDrawer(setSettingsOpen)}
           title={t("assistant.settings.title")}
         >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
+          <Settings className="h-4 w-4" aria-hidden />
         </Button>
       </div>
 
@@ -1840,7 +1835,7 @@ export function AssistantChat({
                     setInput(s);
                     inputRef.current?.focus();
                   }}
-                  className="rounded-lg border border-border px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  className="min-h-11 cursor-pointer rounded-lg border border-border px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
                   {s}
                 </button>
@@ -1965,13 +1960,13 @@ export function AssistantChat({
       <div className="shrink-0 bg-background pb-2">
         <div className="mx-auto w-full max-w-4xl">
           {error && (
-            <pre className="mb-2 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-md bg-destructive/10 p-2 text-xs text-destructive">
+            <pre role="alert" className="mb-2 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
               {error}
             </pre>
           )}
 
           {accountCredentialBlocked && (
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-700 dark:text-amber-300">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-foreground dark:text-warning">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{t("dashboard.assistantKey.promptTitle")}</p>
                 <p className="mt-0.5 text-xs">
@@ -2006,7 +2001,7 @@ export function AssistantChat({
           )}
 
           {missingUpstream && (
-            <p className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
+            <p role="alert" className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
               {t("assistant.notConfigured")}{" "}
               <button
                 type="button"
@@ -2065,7 +2060,7 @@ export function AssistantChat({
 
           <div className="flex items-end gap-2 rounded-lg border border-input bg-background p-2 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring">
             <label
-              className="mb-0.5 flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="mb-0.5 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:h-9 sm:w-9"
               title={t("assistant.attach.hint")}
             >
               <Paperclip className="h-4 w-4" aria-hidden />
@@ -2101,7 +2096,7 @@ export function AssistantChat({
                     : t("assistant.webSearch.offHint")
               }
               disabled={!webSearchAvailable || busy}
-              className={`mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors ${
+              className={`mb-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors sm:h-9 sm:w-9 ${
                 webSearch && webSearchAvailable
                   ? "bg-primary/10 text-primary hover:bg-primary/15"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -2115,7 +2110,7 @@ export function AssistantChat({
               disabled={busy || voiceBusy !== null || !canSend}
               aria-label={mic.recording ? t("assistant.voice.stop") : t("assistant.voice.start")}
               title={mic.recording ? t("assistant.voice.stopHint") : t("assistant.voice.startHint")}
-              className={`mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition-colors ${
+              className={`mb-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-md transition-colors sm:h-9 sm:w-9 ${
                 mic.recording
                   ? "bg-destructive/15 text-destructive hover:bg-destructive/20"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -2148,7 +2143,7 @@ export function AssistantChat({
                   ? t("assistant.placeholderHint.withFiles")
                   : t("assistant.placeholderHint")
               }
-              className="max-h-40 min-h-[2.25rem] flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none"
+              className="max-h-40 min-h-11 flex-1 resize-none bg-transparent px-2 py-2 text-sm outline-none sm:min-h-9"
             />
             {busy ? (
               <Button
@@ -2159,9 +2154,7 @@ export function AssistantChat({
                 // dictionary already had the word for it.
                 aria-label={t("assistant.stop")}
               >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden>
-                  <rect x="6" y="6" width="12" height="12" rx="1" />
-                </svg>
+                <Square className="h-4 w-4 fill-current" aria-hidden />
               </Button>
             ) : (
               <Button
@@ -2170,9 +2163,7 @@ export function AssistantChat({
                 disabled={(!input.trim() && uploads.length === 0) || !canSend || mic.recording || voiceBusy !== null}
                 aria-label={t("assistant.send")}
               >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden>
-                  <path d="M12 19V5M5 12l7-7 7 7" />
-                </svg>
+                <ArrowUp className="h-4 w-4" aria-hidden />
               </Button>
             )}
           </div>
@@ -2215,7 +2206,8 @@ export function AssistantChat({
               onClick={newThread}
               disabled={busy}
             >
-              + {t("assistant.newThread")}
+              <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+              {t("assistant.newThread")}
             </Button>
             {historyError && (
               <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs text-destructive">

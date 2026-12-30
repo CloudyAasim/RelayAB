@@ -394,7 +394,7 @@ x-ratelimit-unit: credits`}
 } }`}
             />
             <p className="text-xs text-muted-foreground">{t("docs.search.errorsTypeHint")}</p>
-            <p className="text-xs text-amber-600 dark:text-amber-400">
+            <p className="text-xs text-warning">
               {t("docs.search.errorsQuotaTip")}
             </p>
           </div>
@@ -453,7 +453,7 @@ x-ratelimit-unit: credits`}
           <p className="text-xs text-muted-foreground">
             <MarkdownText text={t("docs.openai.errors.typeHint")} />
           </p>
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-warning">
             <MarkdownText text={t("docs.openai.errors.quotaTip")} />
           </p>
           <p className="text-xs text-muted-foreground">{t("docs.openai.errors.balanceHint")}</p>
@@ -484,7 +484,7 @@ x-ratelimit-unit: credits`}
             label={t("docs.anthropic.header")}
             value="x-api-key: sk-relay-xxxx..."
           />
-          <p className="text-xs text-amber-600 dark:text-amber-400">
+          <p className="text-xs text-warning">
             {t("docs.anthropic.baseUrl.tip")}
           </p>
           <CodeBlock

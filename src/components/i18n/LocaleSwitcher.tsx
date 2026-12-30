@@ -51,7 +51,7 @@ export function LocaleSwitcher() {
         aria-label={t("footer.language")}
         value={locale}
         onChange={(e) => handleLocaleChange(e.target.value as Locale)}
-        className="h-9 cursor-pointer rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
+        className="h-11 cursor-pointer rounded-md border border-input bg-background px-2 text-xs font-medium text-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
       >
         {SUPPORTED_LOCALES.map((l) => (
           <option key={l} value={l}>

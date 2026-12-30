@@ -1068,15 +1068,15 @@ describe("the filter card's geometry lives in one place", () => {
     // 1px border + 3px inset + 24px chip + 3px inset + 1px border = 32px. The
     // inset is 3px rather than `p-0.5`'s 2px for exactly that reason.
     expect(CONTROLS).toContain(
-      "inline-flex min-h-9 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 sm:min-h-8",
+      "inline-flex min-h-11 max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1 sm:min-h-8",
     );
     expect(CONTROLS).toMatch(
-      /inline-flex h-7 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2\.5/,
+      /inline-flex h-11 items-center justify-center whitespace-nowrap rounded-md px-3 text-xs transition-colors sm:h-6 sm:px-2\.5/,
     );
     // Standalone controls sit at the box height, not at chip height; on phones
     // they step up one size so a thumb can hit them.
-    expect(CONTROLS).toMatch(/const filterSelect =\s*"h-9 /);
-    expect(CONTROLS).toMatch(/const filterButton =\s*"h-9 /);
+    expect(CONTROLS).toMatch(/const filterSelect =\s*"h-11 /);
+    expect(CONTROLS).toMatch(/const filterButton =\s*"h-11 /);
   });
 
   it("has every consumer import those constants instead of its own", () => {

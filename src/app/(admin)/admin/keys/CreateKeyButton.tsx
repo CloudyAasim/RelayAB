@@ -110,7 +110,7 @@ export function CreateKeyButton({ users }: { users: UserOpt[] }) {
                   onChange={(e) => setAllowedModels(e.target.value)}
                   labelHint={t("admin.keys.create.allowedModelsHint")}
                 />
-                {error && <p className="text-sm text-red-600">{error}</p>}
+                {error && <p className="text-sm text-destructive">{error}</p>}
                 <div className="flex justify-end gap-2 pt-2">
                   <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }}>
                     {t("common.cancel")}

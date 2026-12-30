@@ -204,7 +204,7 @@ export function UserDocsApp({
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
       {pageTitle && (
         <header className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             {pageTitle}
           </h1>
           {pageDescription && (
@@ -230,7 +230,7 @@ export function UserDocsApp({
                     aria-pressed={on}
                     onClick={() => chooseMode(value)}
                     className={cn(
-                      "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+                      "inline-flex min-h-10 cursor-pointer items-center rounded-md px-3 text-xs font-medium transition-colors sm:min-h-0 sm:px-2.5 sm:py-1",
                       on
                         ? "bg-card text-foreground shadow-sm"
                         : "text-muted-foreground hover:text-foreground",
@@ -322,7 +322,7 @@ export function UserDocsApp({
           onClick={() => setNavOpen((open) => !open)}
           aria-label={outlineLabel}
           aria-expanded={navOpen}
-          className="fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-lg lg:hidden"
+          className="fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-float lg:hidden"
         >
           {navOpen ? <X className="h-5 w-5" /> : <ListTree className="h-5 w-5" />}
         </button>
@@ -330,14 +330,14 @@ export function UserDocsApp({
         <aside
           aria-label={outlineLabel}
           className={cn(
-            "rounded-xl border border-border bg-card p-3 shadow-sm",
+            "rounded-lg border border-border bg-card p-3 shadow-paper",
             "lg:sticky lg:top-4 lg:z-auto lg:block lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto",
             navOpen
-              ? "fixed right-4 top-20 bottom-20 z-50 block w-72 max-w-[calc(100vw-2rem)] overflow-y-auto"
+              ? "fixed right-4 top-20 bottom-20 z-50 block w-72 max-w-[calc(100vw-2rem)] overflow-y-auto shadow-float"
               : "hidden lg:block",
           )}
         >
-          <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+          <p className="mb-2 text-xs font-medium text-muted-foreground">
             {outlineLabel}
           </p>
 
@@ -356,7 +356,7 @@ export function UserDocsApp({
                   aria-selected={on}
                   onClick={() => toGuide(g)}
                   className={cn(
-                    "rounded-md px-2.5 py-1.5 text-left transition-colors",
+                    "min-h-10 cursor-pointer rounded-md px-2.5 py-1.5 text-left transition-colors sm:min-h-0",
                     on
                       ? "bg-card text-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground",
@@ -393,7 +393,7 @@ export function UserDocsApp({
                   aria-selected={on}
                   onClick={() => toIntegration(s.id)}
                   className={cn(
-                    "block w-full truncate rounded-md px-2.5 py-1.5 text-left text-sm transition-colors",
+                    "block min-h-10 w-full cursor-pointer truncate rounded-md px-2.5 py-1.5 text-left text-sm transition-colors sm:min-h-0",
                     on
                       ? "bg-primary/10 font-medium text-primary"
                       : "text-muted-foreground hover:bg-accent hover:text-foreground",

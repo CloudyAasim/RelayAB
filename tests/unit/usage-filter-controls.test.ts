@@ -102,12 +102,11 @@ const rangeLabels = {
 describe("filter metrics: every control sits on one 32px baseline", () => {
   it("fills a 4px-inset box with a 24px chip, so the two agree on 32px", () => {
     // 4px padding + 24px chip + 4px padding = 32px (the track has no border).
-    expect(filterBox).toContain("min-h-8");
+    expect(filterBox).toContain("min-h-11");
+    expect(filterBox).toContain("sm:min-h-8");
     expect(filterBox).toContain("p-1");
     expect(filterBox).toContain("gap-0.5");
 
-    // `p-0.5` left 2px of slack above and below a 24px chip inside a 28px box:
-    // that mismatch is the "uneven inner padding" this rewrite removes.
     expect(filterBox.split(/\s+/)).not.toContain("p-0.5");
     expect(filterPill(true)).toContain("h-6");
     expect(filterPill(false)).toContain("h-6");
