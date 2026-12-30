@@ -38,7 +38,7 @@ import { loadUsageReport, sumAllTime } from "@/lib/usage/load";
 import { resolveRange } from "@/lib/usage/report";
 
 const ROOT = process.cwd();
-const USER_USAGE_ROUTE = join(ROOT, "src/app/api/user/usage/route.ts");
+const USER_USAGE_ROUTE = join(ROOT, "src/app/api/me/usage/route.ts");
 const USER_USAGE_PAGE = join(ROOT, "src/app/(user)/dashboard/page.tsx");
 const USER_USAGE_TOOL = join(ROOT, "src/lib/assistant/tools.ts");
 const ADMIN_USAGE_PAGE = join(ROOT, "src/app/(admin)/admin/usage/page.tsx");

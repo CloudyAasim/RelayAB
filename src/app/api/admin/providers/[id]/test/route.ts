@@ -1,70 +1,39 @@
 /**
  * POST /api/admin/providers/[id]/test
  *
- * Health check — sends a minimal /chat/completions-equivalent to the upstream.
- * Returns { ok, status, latencyMs, error? }.
- *
- * Strategy: try GET /v1/models first (lightest probe). If the upstream
- * doesn't expose /v1/models (e.g. some Azure deployments), fall back to a
- * 1-token chat completion.
+ * Probe the stored provider's key against its own model-list endpoint.
+ * The probe verdict lives in data; auth/not-found failures use the common
+ * failure envelope.
  */
-import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/session";
+import { ApiError, defineRoute, ok } from "@/lib/http/api";
 import { getProviderById } from "@/lib/db/providers";
 import { routesOf, keyCarrierOfRoutes, modelListPathOf } from "@/lib/protocol/surface-routes";
 import { callUpstream } from "@/lib/providers/upstream";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(
-  _request: Request,
-  ctx: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const me = await getCurrentUser();
-  if (!me || me.role !== "admin") {
-    return NextResponse.json(
-      { ok: false, error: { code: "forbidden", message: "Admin required" } },
-      { status: 403 },
-    );
-  }
+export const POST = defineRoute({
+  auth: "admin",
+  handler: async ({ params }) => {
+    const provider = await getProviderById(params.id);
+    if (!provider) throw new ApiError("not_found", "Provider not found", 404);
 
-  const { id } = await ctx.params;
-  const provider = await getProviderById(id);
-  if (!provider) {
-    return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "Provider not found" } },
-      { status: 404 },
-    );
-  }
-
-  // Where the list lives and how the key travels both come from the row's own
-  // routing: a Gemini vendor's list is at `/models` and its key goes in
-  // `x-goog-api-key`, and asking for the OpenAI shape of either is a 401.
-  const routes = routesOf(provider);
-  const listPath = modelListPathOf(routes);
-
-  const probe = await callUpstream({
-    baseUrl: provider.baseUrl ?? "",
-    encryptedApiKey: provider.encryptedApiKey,
-    path: listPath,
-    keyCarrier: keyCarrierOfRoutes(routes),
-    timeoutMs: 6000,
-  });
-
-  if (probe.ok) {
-    return NextResponse.json({
-      ok: true,
-      method: `GET ${listPath}`,
-      status: probe.status,
-      latencyMs: probe.latencyMs,
+    const routes = routesOf(provider);
+    const listPath = modelListPathOf(routes);
+    const probe = await callUpstream({
+      baseUrl: provider.baseUrl ?? "",
+      encryptedApiKey: provider.encryptedApiKey,
+      path: listPath,
+      keyCarrier: keyCarrierOfRoutes(routes),
+      timeoutMs: 6000,
     });
-  }
 
-  return NextResponse.json({
-    ok: false,
-    method: `GET ${listPath}`,
-    status: probe.status,
-    latencyMs: probe.latencyMs,
-    error: probe.error ?? `HTTP ${probe.status}`,
-  });
-}
+    return ok({
+      method: `GET ${listPath}`,
+      reachable: probe.ok,
+      httpStatus: probe.status,
+      latencyMs: probe.latencyMs,
+      ...(probe.ok ? {} : { detail: probe.error ?? `HTTP ${probe.status}` }),
+    });
+  },
+});

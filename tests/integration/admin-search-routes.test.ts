@@ -4,7 +4,7 @@
  * The two admin doors onto web search:
  *
  *   GET/PUT /api/admin/search       — the environment fallback's price
- *   POST    /api/admin/search/test  — one query, billed like a real search
+ *   POST    /api/me/search-test  — one query, billed like a real search
  *
  * The panel is only as honest as these routes. The failure that matters is a
  * setting that saves but changes nothing, so the tests read the settings back
@@ -72,7 +72,7 @@ describe("GET /api/admin/search", () => {
     // A store with no session, not a null store: `getIronSession` needs the
     // cookie jar before it can answer "is anyone signed in".
     currentStore = new InMemoryCookieStore();
-    const { GET } = await import("@/app/api/admin/search/route");
+    const { GET } = await import("@/app/api/admin/search/settings/route");
     const res = await GET();
     expect(res.status).toBe(403);
   });
@@ -81,14 +81,14 @@ describe("GET /api/admin/search", () => {
     const user = await createUser({ username: "someone", password: "pw-123456", role: "user" });
     currentStore = new InMemoryCookieStore();
     await login(currentStore, user.id, "user");
-    const { GET } = await import("@/app/api/admin/search/route");
+    const { GET } = await import("@/app/api/admin/search/settings/route");
     const res = await GET();
     expect(res.status).toBe(403);
   });
 
   it("reports the effective configuration", async () => {
     await asAdmin();
-    const { GET } = await import("@/app/api/admin/search/route");
+    const { GET } = await import("@/app/api/admin/search/settings/route");
     const res = await GET();
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
@@ -115,7 +115,7 @@ describe("GET /api/admin/search", () => {
 describe("PUT /api/admin/search", () => {
   it("saves the environment fallback's price, and reads it back", async () => {
     await asAdmin();
-    const { PUT } = await import("@/app/api/admin/search/route");
+    const { PUT } = await import("@/app/api/admin/search/settings/route");
     const res = await PUT(
       new Request("http://localhost/api/admin/search", {
         method: "PUT",
@@ -137,7 +137,7 @@ describe("PUT /api/admin/search", () => {
     // Accepting the field and ignoring it would be the worst of both — the
     // panel would take it, and nothing would change.
     await asAdmin();
-    const { PUT } = await import("@/app/api/admin/search/route");
+    const { PUT } = await import("@/app/api/admin/search/settings/route");
     const res = await PUT(
       new Request("http://localhost/api/admin/search", {
         method: "PUT",
@@ -150,7 +150,7 @@ describe("PUT /api/admin/search", () => {
 
   it("refuses a negative price", async () => {
     await asAdmin();
-    const { PUT } = await import("@/app/api/admin/search/route");
+    const { PUT } = await import("@/app/api/admin/search/settings/route");
     const res = await PUT(
       new Request("http://localhost/api/admin/search", {
         method: "PUT",
@@ -163,7 +163,7 @@ describe("PUT /api/admin/search", () => {
 
   it("refuses an empty update rather than writing nothing silently", async () => {
     await asAdmin();
-    const { PUT } = await import("@/app/api/admin/search/route");
+    const { PUT } = await import("@/app/api/admin/search/settings/route");
     const res = await PUT(
       new Request("http://localhost/api/admin/search", {
         method: "PUT",
@@ -175,7 +175,7 @@ describe("PUT /api/admin/search", () => {
   });
 });
 
-describe("POST /api/admin/search/test", () => {
+describe("POST /api/me/search-test", () => {
   it("runs a query and bills it like a real search", async () => {
     await asAdmin();
     vi.stubGlobal(
@@ -190,9 +190,9 @@ describe("POST /api/admin/search/test", () => {
       ),
     );
 
-    const { POST } = await import("@/app/api/admin/search/test/route");
+    const { POST } = await import("@/app/api/me/search-test/route");
     const res = await POST(
-      new Request("http://localhost/api/admin/search/test", {
+      new Request("http://localhost/api/me/search-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: "docs" }),
@@ -218,9 +218,9 @@ describe("POST /api/admin/search/test", () => {
   it("says the backend is missing instead of pretending", async () => {
     await asAdmin();
     delete process.env.SEARXNG_URL;
-    const { POST } = await import("@/app/api/admin/search/test/route");
+    const { POST } = await import("@/app/api/me/search-test/route");
     const res = await POST(
-      new Request("http://localhost/api/admin/search/test", {
+      new Request("http://localhost/api/me/search-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: "docs" }),
@@ -242,9 +242,9 @@ describe("POST /api/admin/search/test", () => {
     );
     vi.stubGlobal("fetch", impl);
 
-    const { POST } = await import("@/app/api/admin/search/test/route");
+    const { POST } = await import("@/app/api/me/search-test/route");
     const res = await POST(
-      new Request("http://localhost/api/admin/search/test", {
+      new Request("http://localhost/api/me/search-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: "docs" }),
@@ -267,9 +267,9 @@ describe("POST /api/admin/search/test", () => {
     currentStore = new InMemoryCookieStore();
     await login(currentStore, admin!.id, "admin");
 
-    const { POST } = await import("@/app/api/admin/search/test/route");
+    const { POST } = await import("@/app/api/me/search-test/route");
     const res = await POST(
-      new Request("http://localhost/api/admin/search/test", {
+      new Request("http://localhost/api/me/search-test", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query: "docs" }),

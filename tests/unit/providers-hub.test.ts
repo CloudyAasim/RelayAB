@@ -38,16 +38,18 @@ describe("provider hub", () => {
   });
 
   it("sidebar has one entry that stands for every provider route", () => {
-    const layout = read("components", "layouts", "AuthenticatedLayout.tsx");
+    const layout = read("lib", "navigation.ts");
     expect(layout).toContain('href: "/admin/providers"');
-    expect(layout).toContain(
-      'altHrefs: ["/admin/media-providers", "/admin/search", "/admin/other-providers", "/admin/plans"]',
-    );
+    expect(layout).toContain('"/admin/providers/media"');
+    expect(layout).toContain('"/admin/providers/search"');
+    expect(layout).toContain('"/admin/providers/other"');
+    expect(layout).toContain('"/admin/providers/plans"');
     expect(layout).not.toContain('href: "/admin/media-providers", labelKey');
     expect(layout).not.toContain('href: "/admin/search", labelKey');
     // The active check must consult altHrefs, or the media and search tabs
     // would look like leaving the section.
-    expect(layout).toContain("item.altHrefs?.some");
+    const shell = read("components", "layouts", "AuthenticatedLayout.tsx");
+    expect(shell).toContain("item.altHrefs?.some");
   });
 
   it("tab labels exist in both dictionaries", () => {

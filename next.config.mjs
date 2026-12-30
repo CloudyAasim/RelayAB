@@ -152,12 +152,33 @@ const baseConfig = {
    * (`/v1/chat/completions`, `/v1/models`, `/anthropic/v1/messages`) wired to
    * those handlers without duplicating the route code.
    */
+  async redirects() {
+    return [
+      { source: "/admin/users", destination: "/admin/accounts/users", permanent: true },
+      { source: "/admin/groups", destination: "/admin/accounts/groups", permanent: true },
+      { source: "/admin/keys", destination: "/admin/accounts/keys", permanent: true },
+      { source: "/admin/media-providers", destination: "/admin/providers/media", permanent: true },
+      { source: "/admin/search", destination: "/admin/providers/search", permanent: true },
+      { source: "/admin/other-providers", destination: "/admin/providers/other", permanent: true },
+      { source: "/admin/plans", destination: "/admin/providers/plans", permanent: true },
+      { source: "/dashboard/usage", destination: "/dashboard", permanent: true },
+    ];
+  },
+
   async rewrites() {
     return [
       { source: "/v1/:path*", destination: "/api/v1/:path*" },
       { source: "/anthropic/:path*", destination: "/api/anthropic/:path*" },
       // The Gemini surface: `/v1beta/models/{model}:generateContent`.
       { source: "/v1beta/:path*", destination: "/api/v1beta/:path*" },
+      // Canonical grouped admin routes render the existing screen modules.
+      { source: "/admin/accounts/users", destination: "/admin/users" },
+      { source: "/admin/accounts/groups", destination: "/admin/groups" },
+      { source: "/admin/accounts/keys", destination: "/admin/keys" },
+      { source: "/admin/providers/media", destination: "/admin/media-providers" },
+      { source: "/admin/providers/search", destination: "/admin/search" },
+      { source: "/admin/providers/other", destination: "/admin/other-providers" },
+      { source: "/admin/providers/plans", destination: "/admin/plans" },
     ];
   },
 

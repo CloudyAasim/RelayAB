@@ -32,7 +32,7 @@ interface Props {
 export function CreateKeyButton({
   allocation,
   label,
-  endpoint = "/api/user/keys",
+  endpoint = "/api/me/keys",
   narrowable = true,
 }: Props) {
   const t = useT();

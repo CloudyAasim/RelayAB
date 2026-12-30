@@ -48,7 +48,7 @@ export function UserKeyActions({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/user/keys/${apiKey.id}`, {
+      const res = await fetch(`/api/me/keys/${apiKey.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -83,7 +83,7 @@ export function UserKeyActions({
     const newEnabled = !enabled;
     setLoading(true);
     try {
-      const res = await fetch(`/api/user/keys/${apiKey.id}`, {
+      const res = await fetch(`/api/me/keys/${apiKey.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ enabled: newEnabled }),
@@ -110,7 +110,7 @@ export function UserKeyActions({
     if (!confirm(t("dashboard.keyActions.confirmDelete"))) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/user/keys/${apiKey.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/me/keys/${apiKey.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message));
       else router.refresh();

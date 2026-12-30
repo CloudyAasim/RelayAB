@@ -728,9 +728,9 @@ describe("assistant: one-shot model probe", () => {
 
     currentStore = new InMemoryCookieStore();
     await loginAs(currentStore, user.id, user.username, "user");
-    const { POST } = await import("@/app/api/models/probe/route");
+    const { POST } = await import("@/app/api/probes/upstream/route");
     const res = await POST(
-      new Request("http://localhost/api/models/probe", {
+      new Request("http://localhost/api/probes/upstream", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ baseUrl: "https://probe.example/v1", apiKey: "sk-ephemeral-secret" }),

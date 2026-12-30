@@ -92,7 +92,7 @@ describe("controls and feedback", () => {
   });
 
   it("page titles use the headline scale", () => {
-    const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
+    const layout = read("src", "components", "shared", "PageHeader.tsx");
     expect(layout).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-4xl");
   });
 });

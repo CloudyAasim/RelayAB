@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { authApi } from "@/features/auth/api";
 import { Lock, CheckCircle2, AlertCircle } from "lucide-react";
 
 export function ChangePasswordForm() {
@@ -44,32 +46,17 @@ export function ChangePasswordForm() {
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/auth/change-password", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        // Prefer a localized message keyed off `error.code`; fall back to the
-        // server's English text only for codes we don't know about.
-        setError(
-          apiErrorMessage(
-            t,
-            data?.error?.code,
-            data?.error?.message ?? t("settings.password.errorGeneric"),
-          ),
-        );
-        return;
-      }
+      await authApi.changePassword({ currentPassword, newPassword, confirmPassword });
       setSuccess(true);
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setSubmitting(false);
     }

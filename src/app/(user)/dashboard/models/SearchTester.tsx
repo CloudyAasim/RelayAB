@@ -161,7 +161,7 @@ export function SearchTester({
     const headers = { "Content-Type": "application/json" };
     const started = Date.now();
     try {
-      const res = await fetch("/api/admin/search/test", {
+      const res = await fetch("/api/me/search-test", {
         method: "POST",
         headers,
         body: JSON.stringify(body),
@@ -172,7 +172,7 @@ export function SearchTester({
         | null;
       setCall({
         method: "POST",
-        url: "/api/admin/search/test",
+        url: "/api/me/search-test",
         headers,
         body,
         status: res.status,

@@ -49,7 +49,7 @@ export function EnvFallbackPrice({
         return;
       }
       const parsed = price;
-      const res = await fetch("/api/admin/search", {
+      const res = await fetch("/api/admin/search/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ creditsPerCall: parsed }),

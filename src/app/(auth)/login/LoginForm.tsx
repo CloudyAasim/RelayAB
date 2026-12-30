@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { authApi } from "@/features/auth/api";
 
 export function LoginForm() {
   const router = useRouter();
@@ -20,27 +22,16 @@ export function LoginForm() {
     setError(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | {
-            ok: boolean;
-            data?: { user?: { role?: string } };
-            error?: { code?: string; message?: string };
-          }
-        | null;
-      if (!data?.ok) {
-        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("login.failed")));
-        return;
-      }
-      if (data.data?.user?.role === "admin") router.push("/admin");
+      const data = await authApi.login({ username, password });
+      if (data.user.role === "admin") router.push("/admin");
       else router.push("/dashboard");
       router.refresh();
-    } catch {
-      setError(t("login.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("login.networkError"));
+      }
     } finally {
       setLoading(false);
     }

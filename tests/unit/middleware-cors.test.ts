@@ -36,7 +36,7 @@ describe("isCorsPathname", () => {
 
   it("keeps cookie-authenticated surfaces closed", () => {
     expect(isCorsPathname("/api/admin/users")).toBe(false);
-    expect(isCorsPathname("/api/user/keys")).toBe(false);
+    expect(isCorsPathname("/api/me/keys")).toBe(false);
     expect(isCorsPathname("/api/auth/login")).toBe(false);
     expect(isCorsPathname("/login")).toBe(false);
     expect(isCorsPathname("/")).toBe(false);

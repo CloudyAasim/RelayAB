@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { meApi } from "@/features/me/api";
 import { AlertCircle, CheckCircle2, Save } from "lucide-react";
 
 const MAX_DISPLAY_NAME = 64;
@@ -45,29 +47,15 @@ export function DisplayNameForm({
 
     setSubmitting(true);
     try {
-      const res = await fetch("/api/user/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: trimmed }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        setError(
-          apiErrorMessage(
-            t,
-            data?.error?.code,
-            data?.error?.message ?? t("settings.displayName.errorGeneric"),
-          ),
-        );
-        return;
-      }
+      await meApi.profile({ displayName: trimmed });
       setSuccess(true);
-      // Re-render the server shell so the header picks up the new name.
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setSubmitting(false);
     }

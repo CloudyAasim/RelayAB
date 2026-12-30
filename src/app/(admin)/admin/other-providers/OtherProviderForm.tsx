@@ -193,7 +193,7 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
     setError(null);
     try {
       const res = await fetch(
-        editing ? `/api/admin/plans/${plan!.id}` : "/api/admin/plans",
+        editing ? `/api/admin/other-providers/${plan!.id}` : "/api/admin/other-providers",
         {
           method: editing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },

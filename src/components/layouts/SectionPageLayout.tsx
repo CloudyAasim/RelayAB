@@ -5,6 +5,7 @@
  */
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/shared/PageHeader";
 
 type SlotProps = { children?: ReactNode };
 
@@ -103,36 +104,13 @@ export function SectionPageLayout({
         )}
       >
         {hasHeader && (
-          // No padding of its own: the column's `space-y-6` already sets the
-          // gap to the content below, and a second 16px on top of it made
-          // every page open with a hole in it. The marker keeps the block
-          // assertable — an empty div is easy to bring back by accident.
-          <div data-page-header>
-            {breadcrumb != null && <div className="mb-2">{breadcrumb}</div>}
-            <div
-              className={cn(
-                headerInline
-                  ? "flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2"
-                  : "flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:gap-x-4",
-              )}
-            >
-              <div className="min-w-0">
-                <h2 className="text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-4xl">
-                  {title}
-                </h2>
-                {description != null && (
-                  <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-                    {description}
-                  </p>
-                )}
-              </div>
-              {actions != null && (
-                <div className="flex shrink-0 flex-wrap items-center gap-2">
-                  {actions}
-                </div>
-              )}
-            </div>
-          </div>
+          <PageHeader
+            title={title}
+            description={description}
+            actions={actions}
+            breadcrumb={breadcrumb}
+            inline={headerInline}
+          />
         )}
         <div className={scrollContent ? "min-h-0 flex-1" : "min-h-0 flex-1 overflow-hidden"}>
           {content}

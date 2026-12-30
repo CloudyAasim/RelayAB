@@ -57,16 +57,26 @@ export function ProviderActions({ providerId, providerName }: Props) {
     try {
       const res = await fetch(`/api/admin/providers/${providerId}/test`, { method: "POST" });
       const data = await res.json();
-      if (data.ok) {
-        setTest({ phase: "ok", status: data.status, latencyMs: data.latencyMs });
+      const result = data?.data as
+        | { reachable: boolean; httpStatus: number; latencyMs: number; detail?: string }
+        | undefined;
+      if (data?.ok && result) {
+        if (result.reachable) {
+          setTest({ phase: "ok", status: result.httpStatus, latencyMs: result.latencyMs });
+        } else {
+          setTest({
+            phase: "fail",
+            status: result.httpStatus,
+            latencyMs: result.latencyMs,
+            error: result.detail ?? t("common.failed"),
+          });
+        }
       } else {
         setTest({
           phase: "fail",
-          status: data.status ?? 0,
-          latencyMs: data.latencyMs ?? 0,
-          // An upstream verdict, so the probe's own text is the useful part;
-          // a 403 from us still arrives as a code and gets localized.
-          error: wireErrorMessage(t, data.error, t("common.failed")),
+          status: 0,
+          latencyMs: 0,
+          error: wireErrorMessage(t, data?.error, t("common.failed")),
         });
       }
     } catch {
@@ -213,20 +223,18 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
     try {
       const res = await fetch(`/api/admin/providers/${provider.id}/models`, { method: "POST" });
       const data = await res.json();
-      if (!data.ok) {
+      const result = data?.data as
+        | { reachable: boolean; models: unknown[]; detail?: string }
+        | undefined;
+      if (!data?.ok || !result || !result.reachable) {
         setError(
           t("admin.providers.fetchFailed", {
-            error: wireErrorMessage(t, data.error, t("common.unknown")),
+            error: result?.detail ?? wireErrorMessage(t, data?.error, t("common.unknown")),
           }),
         );
         return;
       }
-      // Asked, not answered for you. The list goes to a picker; nothing reaches
-      // the form until the operator says which of it to add.
-      // Parsed, not cast: this route used to answer bare ids and the cast hid
-      // it, leaving ten nameless checkboxes. `toPickedEntries` reads either
-      // shape, so a stale response still renders model names.
-      setFetchedEntries(toPickedEntries(data.models));
+      setFetchedEntries(toPickedEntries(result.models));
       setPickerOpen(true);
     } catch {
       setError(t("admin.providers.fetchFailed", { error: t("common.networkError") }));

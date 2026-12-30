@@ -115,7 +115,7 @@ export function OtherSearchProbe({
     setBusy(true);
     setResult(null);
     try {
-      const res = await fetch("/api/models/probe-search", {
+      const res = await fetch("/api/probes/search", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -85,7 +85,7 @@ describe("dashboard invariants", () => {
 });
 
 describe("SectionPageLayout invariants", () => {
-  const section = read("components/layouts/SectionPageLayout.tsx");
+  const section = read("components/shared/PageHeader.tsx");
 
   it("title/actions row stacks on mobile", () => {
     expect(section).toMatch(/flex-col[\s\S]+?sm:flex-row/);

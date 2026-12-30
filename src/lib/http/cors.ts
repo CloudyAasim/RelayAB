@@ -17,7 +17,7 @@
  *   the same endpoint succeeds.
  *
  * Scope: only the public OpenAI/Anthropic compatible prefixes are exposed.
- * Cookie-authenticated surfaces (`/api/admin/*`, `/api/user/*`, `/api/auth/*`,
+ * Cookie-authenticated surfaces (`/api/admin/*`, `/api/me/*`, `/api/auth/*`,
  * app pages) deliberately get no CORS headers, so a hostile page cannot read
  * them with the visitor's session.
  *

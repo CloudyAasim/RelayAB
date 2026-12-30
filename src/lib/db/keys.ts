@@ -225,7 +225,7 @@ export async function getApiKeyByPlaintext(plaintext: string): Promise<ApiKey | 
  * A user's own keys, deliberately EXCLUDING the assistant credential.
  *
  * Two things follow from that exclusion, and both are wanted. The user is never
- * shown a key they cannot use, and because the cap in `POST /api/user/keys` is
+ * shown a key they cannot use, and because the cap in `POST /api/me/keys` is
  * computed from this same list, the assistant credential does not consume any of
  * their `maxActiveKeys` budget either.
  *

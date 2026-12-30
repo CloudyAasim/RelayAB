@@ -131,7 +131,7 @@ describe("admin sidebar: personal area and docs groups", () => {
     expect(adminGroup.map((item) => item.href)).toEqual([
       "/admin",
       "/admin/usage",
-      "/admin/users",
+      "/admin/accounts/users",
       "/admin/providers",
       "/admin/model-notes",
       "/admin/announcements",

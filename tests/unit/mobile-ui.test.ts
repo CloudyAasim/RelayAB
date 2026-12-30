@@ -129,8 +129,9 @@ describe("mobile app shell", () => {
 
   it("tightens the page rhythm on phones", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
+    const header = read("src", "components", "shared", "PageHeader.tsx");
     expect(layout).toContain("space-y-5 sm:space-y-7");
-    expect(layout).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-4xl");
+    expect(header).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-4xl");
   });
 });
 
@@ -231,9 +232,10 @@ describe("dashboard and usage density controls", () => {
 
   it("keeps the page title and action on one row on phones", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
+    const header = read("src", "components", "shared", "PageHeader.tsx");
     expect(layout).toContain("headerInline?: boolean");
     expect(layout).toContain("headerInline");
-    expect(layout).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
+    expect(header).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
     expect(dashboard).toContain("<SectionPageLayout headerInline>");
     expect(read("src", "app", "(user)", "dashboard", "plans", "page.tsx")).toContain("<SectionPageLayout headerInline className=\"space-y-4\">");
   });

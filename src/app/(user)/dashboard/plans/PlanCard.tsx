@@ -261,7 +261,7 @@ export function PlanCard({
                 <CreateKeyButton
                   allocation={null}
                   narrowable={false}
-                  endpoint={`/api/user/plans/${id}/keys`}
+                  endpoint={`/api/me/plans/${id}/keys`}
                   label={labels.createKey}
                 />
               </span>

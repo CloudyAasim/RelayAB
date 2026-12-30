@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { meApi } from "@/features/me/api";
 import { TIMEZONE_OPTIONS } from "@/lib/timezone";
 import type { Timezone } from "@/lib/db/types";
 import { AlertCircle, CheckCircle2, Save } from "lucide-react";
@@ -27,29 +29,15 @@ export function TimezoneForm({ initialTimezone }: { initialTimezone: Timezone })
     setSuccess(false);
 
     try {
-      const res = await fetch("/api/user/profile", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ timezone }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        setError(
-          apiErrorMessage(
-            t,
-            data?.error?.code,
-            data?.error?.message ?? t("settings.timezone.errorGeneric"),
-          ),
-        );
-        return;
-      }
+      await meApi.profile({ timezone });
       setSuccess(true);
-      // Re-render the server components so the usage pages pick up the offset.
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setSubmitting(false);
     }

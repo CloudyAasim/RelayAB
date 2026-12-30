@@ -69,7 +69,7 @@ export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
     setBusy(true);
     setResult(null);
     try {
-      const res = await fetch("/api/models/probe-raw", {
+      const res = await fetch("/api/probes/raw", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ method, url: url.trim(), headers: parsedHeaders, body }),

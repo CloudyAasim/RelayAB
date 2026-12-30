@@ -50,11 +50,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("POST /api/models/probe-chat", () => {
+describe("POST /api/probes/chat", () => {
   it("requires a session", async () => {
     currentStore = new InMemoryCookieStore();
-    const { POST } = await import("@/app/api/models/probe-chat/route");
-    const res = await POST(jsonRequest("/api/models/probe-chat", { baseUrl: "https://x/v1", apiKey: "k", model: "m" }));
+    const { POST } = await import("@/app/api/probes/chat/route");
+    const res = await POST(jsonRequest("/api/probes/chat", { baseUrl: "https://x/v1", apiKey: "k", model: "m" }));
     expect(res.status).toBe(401);
   });
 
@@ -73,9 +73,9 @@ describe("POST /api/models/probe-chat", () => {
       });
     });
 
-    const { POST } = await import("@/app/api/models/probe-chat/route");
+    const { POST } = await import("@/app/api/probes/chat/route");
     const res = await POST(
-      jsonRequest("/api/models/probe-chat", {
+      jsonRequest("/api/probes/chat", {
         baseUrl: "https://probe.example/v1/",
         apiKey: "sk-ephemeral",
         model: "m1",
@@ -108,9 +108,9 @@ describe("POST /api/models/probe-chat", () => {
       async () => new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } }),
     );
 
-    const { POST } = await import("@/app/api/models/probe-chat/route");
+    const { POST } = await import("@/app/api/probes/chat/route");
     const res = await POST(
-      jsonRequest("/api/models/probe-chat", {
+      jsonRequest("/api/probes/chat", {
         baseUrl: "https://probe.example/v1",
         apiKey: "k",
         model: "m1",
@@ -124,15 +124,15 @@ describe("POST /api/models/probe-chat", () => {
 
   it("refuses a non-http endpoint", async () => {
     await signIn();
-    const { POST } = await import("@/app/api/models/probe-chat/route");
+    const { POST } = await import("@/app/api/probes/chat/route");
     const res = await POST(
-      jsonRequest("/api/models/probe-chat", { baseUrl: "file:///etc/passwd", apiKey: "k", model: "m" }),
+      jsonRequest("/api/probes/chat", { baseUrl: "file:///etc/passwd", apiKey: "k", model: "m" }),
     );
     expect(res.status).toBe(400);
   });
 });
 
-describe("POST /api/models/probe-media", () => {
+describe("POST /api/probes/media", () => {
   it("uses the image endpoint and returns a data URL for binary answers", async () => {
     await signIn();
     const seen: string[] = [];
@@ -144,9 +144,9 @@ describe("POST /api/models/probe-media", () => {
       });
     });
 
-    const { POST } = await import("@/app/api/models/probe-media/route");
+    const { POST } = await import("@/app/api/probes/media/route");
     const res = await POST(
-      jsonRequest("/api/models/probe-media", {
+      jsonRequest("/api/probes/media", {
         capability: "image.generate",
         baseUrl: "https://vendor.example/v1",
         apiKey: "k",
@@ -173,9 +173,9 @@ describe("POST /api/models/probe-media", () => {
       });
     });
 
-    const { POST } = await import("@/app/api/models/probe-media/route");
+    const { POST } = await import("@/app/api/probes/media/route");
     await POST(
-      jsonRequest("/api/models/probe-media", {
+      jsonRequest("/api/probes/media", {
         capability: "audio.stt",
         baseUrl: "https://vendor.example/v1",
         apiKey: "k",
@@ -190,7 +190,7 @@ describe("POST /api/models/probe-media", () => {
   });
 });
 
-describe("POST /api/models/probe-search", () => {
+describe("POST /api/probes/search", () => {
   it("asks searxng via GET with q and format=json", async () => {
     await signIn();
     const urls: string[] = [];
@@ -202,9 +202,9 @@ describe("POST /api/models/probe-search", () => {
       });
     });
 
-    const { POST } = await import("@/app/api/models/probe-search/route");
+    const { POST } = await import("@/app/api/probes/search/route");
     await POST(
-      jsonRequest("/api/models/probe-search", {
+      jsonRequest("/api/probes/search", {
         kind: "searxng",
         baseUrl: "http://relay-search.web:8080",
         query: "hello",
@@ -227,9 +227,9 @@ describe("POST /api/models/probe-search", () => {
       });
     });
 
-    const { POST } = await import("@/app/api/models/probe-search/route");
+    const { POST } = await import("@/app/api/probes/search/route");
     await POST(
-      jsonRequest("/api/models/probe-search", {
+      jsonRequest("/api/probes/search", {
         kind: "tavily",
         baseUrl: "https://api.tavily.com/search",
         apiKey: "tvly-x",
@@ -249,9 +249,9 @@ describe("probe-search: the backend's own optional parameters", () => {
       urls.push(String(url));
       return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
     });
-    const { POST } = await import("@/app/api/models/probe-search/route");
+    const { POST } = await import("@/app/api/probes/search/route");
     await POST(
-      jsonRequest("/api/models/probe-search", {
+      jsonRequest("/api/probes/search", {
         kind: "searxng",
         baseUrl: "http://relay-search.web:8080",
         query: "q",
@@ -279,9 +279,9 @@ describe("probe-search: the backend's own optional parameters", () => {
         headers: { "content-type": "application/json" },
       });
     });
-    const { POST } = await import("@/app/api/models/probe-search/route");
+    const { POST } = await import("@/app/api/probes/search/route");
     const res = await POST(
-      jsonRequest("/api/models/probe-search", {
+      jsonRequest("/api/probes/search", {
         kind: "searxng",
         baseUrl: "http://relay-search.web:8080",
         query: "q",
@@ -298,9 +298,9 @@ describe("probe-search: the backend's own optional parameters", () => {
       body = JSON.parse(String(init?.body)) as Record<string, unknown>;
       return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
     });
-    const { POST } = await import("@/app/api/models/probe-search/route");
+    const { POST } = await import("@/app/api/probes/search/route");
     await POST(
-      jsonRequest("/api/models/probe-search", {
+      jsonRequest("/api/probes/search", {
         kind: "tavily",
         baseUrl: "https://api.tavily.com/search",
         apiKey: "k",
@@ -330,9 +330,9 @@ describe("probe-search: the backend's own optional parameters", () => {
       urls.push(String(url));
       return new Response("{}", { status: 200, headers: { "content-type": "application/json" } });
     });
-    const { POST } = await import("@/app/api/models/probe-search/route");
+    const { POST } = await import("@/app/api/probes/search/route");
     await POST(
-      jsonRequest("/api/models/probe-search", {
+      jsonRequest("/api/probes/search", {
         kind: "brave",
         baseUrl: "https://api.search.brave.com/res/v1/web/search",
         apiKey: "k",
@@ -354,7 +354,7 @@ describe("probe-search: the backend's own optional parameters", () => {
     expect(url.searchParams.get("offset")).toBe("2");
   });
 });
-describe("POST /api/models/probe-raw", () => {
+describe("POST /api/probes/raw", () => {
   it("sends the method, URL and body exactly as given", async () => {
     await signIn();
     const seen: Array<{ url: string; method: string; body: string }> = [];
@@ -363,9 +363,9 @@ describe("POST /api/models/probe-raw", () => {
       return new Response('{"ok":true}', { status: 200, headers: { "content-type": "application/json" } });
     });
 
-    const { POST } = await import("@/app/api/models/probe-raw/route");
+    const { POST } = await import("@/app/api/probes/raw/route");
     const res = await POST(
-      jsonRequest("/api/models/probe-raw", {
+      jsonRequest("/api/probes/raw", {
         method: "PUT",
         url: "https://vendor.example/v1/anything",
         headers: { "X-Test": "1" },
@@ -380,8 +380,8 @@ describe("POST /api/models/probe-raw", () => {
 
   it("refuses a non-http URL", async () => {
     await signIn();
-    const { POST } = await import("@/app/api/models/probe-raw/route");
-    const res = await POST(jsonRequest("/api/models/probe-raw", { method: "GET", url: "file:///etc/passwd" }));
+    const { POST } = await import("@/app/api/probes/raw/route");
+    const res = await POST(jsonRequest("/api/probes/raw", { method: "GET", url: "file:///etc/passwd" }));
     expect(res.status).toBe(400);
   });
 });

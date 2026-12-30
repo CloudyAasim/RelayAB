@@ -140,7 +140,7 @@ export function CustomModelProbe({
     setBusy(true);
     setResult(null);
     try {
-      const res = await fetch("/api/models/probe", {
+      const res = await fetch("/api/probes/upstream", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ baseUrl: baseUrl.trim(), apiKey: apiKey.trim(), mode: "list" }),
@@ -186,7 +186,7 @@ export function CustomModelProbe({
     setAnswer("");
     const started = Date.now();
     try {
-      const res = await fetch("/api/models/probe-chat", {
+      const res = await fetch("/api/probes/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

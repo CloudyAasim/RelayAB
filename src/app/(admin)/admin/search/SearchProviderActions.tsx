@@ -35,7 +35,7 @@ export function SearchProviderActions({
    */
   async function markDefault(): Promise<void> {
     try {
-      const res = await fetch("/api/admin/search", {
+      const res = await fetch("/api/admin/search/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ defaultServiceId: isDefault ? null : provider.serviceId }),

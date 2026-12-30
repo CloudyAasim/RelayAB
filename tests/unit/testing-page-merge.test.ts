@@ -53,7 +53,7 @@ describe("one testing page", () => {
   });
 
   it("talks to the admin search test route, not a new one", () => {
-    expect(SEARCH_TESTER).toContain("/api/admin/search/test");
+    expect(SEARCH_TESTER).toContain("/api/me/search-test");
   });
 
   it("does not print the billing or result-limit sentences", () => {
@@ -77,7 +77,7 @@ describe("the search settings page is the list, and nothing else", () => {
   });
 
   it("no longer carries a second test box", () => {
-    expect(SEARCH_PAGE).not.toContain("/api/admin/search/test");
+    expect(SEARCH_PAGE).not.toContain("/api/me/search-test");
   });
 
   it("takes its state from the provider rows", () => {

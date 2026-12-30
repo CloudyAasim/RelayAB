@@ -22,10 +22,10 @@ export type ProvidersTab = "models" | "media" | "search" | "others" | "plans";
 
 const TABS: { key: ProvidersTab; href: string; labelKey: string }[] = [
   { key: "models", href: "/admin/providers", labelKey: "admin.providers.tabs.models" },
-  { key: "media", href: "/admin/media-providers", labelKey: "admin.providers.tabs.media" },
-  { key: "search", href: "/admin/search", labelKey: "admin.providers.tabs.search" },
-  { key: "others", href: "/admin/other-providers", labelKey: "admin.providers.tabs.others" },
-  { key: "plans", href: "/admin/plans", labelKey: "admin.providers.tabs.plans" },
+  { key: "media", href: "/admin/providers/media", labelKey: "admin.providers.tabs.media" },
+  { key: "search", href: "/admin/providers/search", labelKey: "admin.providers.tabs.search" },
+  { key: "others", href: "/admin/providers/other", labelKey: "admin.providers.tabs.others" },
+  { key: "plans", href: "/admin/providers/plans", labelKey: "admin.providers.tabs.plans" },
 ];
 
 export async function ProvidersShell({

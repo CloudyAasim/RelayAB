@@ -122,7 +122,7 @@ export function OtherMediaProbe({
     setBusy(true);
     setResult(null);
     try {
-      const res = await fetch("/api/models/probe-media", {
+      const res = await fetch("/api/probes/media", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

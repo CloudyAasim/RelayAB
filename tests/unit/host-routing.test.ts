@@ -113,7 +113,7 @@ describe("surface decision", () => {
     // The console's own routes stay: they are how the panel works.
     expect(pathAllowed("console", "/login")).toBe(true);
     expect(pathAllowed("console", "/dashboard/plans")).toBe(true);
-    expect(pathAllowed("console", "/api/user/keys")).toBe(true);
+    expect(pathAllowed("console", "/api/me/keys")).toBe(true);
     expect(pathAllowed("console", "/_next/static/chunk.js")).toBe(true);
   });
 

@@ -92,7 +92,7 @@ describe("documented single-resource GET endpoints", () => {
     expect(body.data.provider.encryptedApiKey).toBeUndefined();
   });
 
-  it("GET /api/user/keys/[id] only returns the caller's own key", async () => {
+  it("GET /api/me/keys/[id] only returns the caller's own key", async () => {
     const owner = (await createUser({ username: "owner", password: "pw" }))!;
     const other = (await createUser({ username: "other", password: "pw" }))!;
     const mine = await createApiKey({ userId: owner.id, label: "mine" });
@@ -101,24 +101,24 @@ describe("documented single-resource GET endpoints", () => {
     await loginAs(store, owner.id, owner.username, "user");
     currentStore = store;
 
-    const { GET } = await import("@/app/api/user/keys/[id]/route");
-    const ok = await GET(new Request("http://localhost/api/user/keys/x"), {
+    const { GET } = await import("@/app/api/me/keys/[id]/route");
+    const ok = await GET(new Request("http://localhost/api/me/keys/x"), {
       params: Promise.resolve({ id: mine.key.id }),
     });
     expect(ok.status).toBe(200);
-    const denied = await GET(new Request("http://localhost/api/user/keys/x"), {
+    const denied = await GET(new Request("http://localhost/api/me/keys/x"), {
       params: Promise.resolve({ id: theirs.key.id }),
     });
     expect(denied.status).toBe(403);
   });
 
-  it("GET /api/user/profile returns the signed-in account", async () => {
+  it("GET /api/me/profile returns the signed-in account", async () => {
     const me = (await createUser({ username: "profile-me", password: "pw" }))!;
     const store = new InMemoryCookieStore();
     await loginAs(store, me.id, me.username, "user");
     currentStore = store;
 
-    const { GET } = await import("@/app/api/user/profile/route");
+    const { GET } = await import("@/app/api/me/profile/route");
     const res = await GET();
     expect(res.status).toBe(200);
     const body = await res.json();
@@ -167,9 +167,9 @@ describe("key and user editing gaps", () => {
     await loginAs(store, owner.id, owner.username, "user");
     currentStore = store;
 
-    const { PATCH } = await import("@/app/api/user/keys/[id]/route");
+    const { PATCH } = await import("@/app/api/me/keys/[id]/route");
     const narrow = await PATCH(
-      new Request("http://localhost/api/user/keys/x", {
+      new Request("http://localhost/api/me/keys/x", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ allowedModels: ["gpt-4o-mini"] }),
@@ -180,7 +180,7 @@ describe("key and user editing gaps", () => {
     expect((await getApiKeyById(created.key.id))!.allowedModels).toEqual(["gpt-4o-mini"]);
 
     const clear = await PATCH(
-      new Request("http://localhost/api/user/keys/x", {
+      new Request("http://localhost/api/me/keys/x", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ allowedModels: [] }),

@@ -46,7 +46,7 @@ describe("a fetch hands the list to the operator", () => {
       // sites now run the response through `toPickedEntries`, which reads
       // either shape.
       expect(src, `${name} does not collect what the fetch found`).toMatch(
-        /setFetchedEntries\(toPickedEntries\(data\.models\)\)/,
+        /setFetchedEntries\(toPickedEntries\((?:data|result)\.models\)\)/,
       );
       expect(src, `${name} mounts the picker`).toContain("<ModelPickerModal");
       expect(src, `${name} adds only what was chosen`).toMatch(

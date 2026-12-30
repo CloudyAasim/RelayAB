@@ -25,7 +25,7 @@ export function OtherProviderActions({
   async function toggle() {
     setBusy("toggle");
     try {
-      const res = await fetch(`/api/admin/plans/${plan.id}`, {
+      const res = await fetch(`/api/admin/other-providers/${plan.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ enabled: !plan.enabled }),
@@ -47,7 +47,7 @@ export function OtherProviderActions({
     if (!confirm(t("admin.plans.confirmDelete", { name: plan.name }))) return;
     setBusy("delete");
     try {
-      const res = await fetch(`/api/admin/plans/${plan.id}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/other-providers/${plan.id}`, { method: "DELETE" });
       const data = await res.json();
       if (!data.ok) {
         alert(apiErrorMessage(t, data.error?.code, data.error?.message));

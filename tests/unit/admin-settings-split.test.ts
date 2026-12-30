@@ -48,7 +48,7 @@ const SITE = read("src", "app", "(admin)", "admin", "settings", "DocsSiteForm.ts
 const CONFIG = read("src", "app", "(admin)", "admin", "model-notes", "ModelConfigForm.tsx");
 const SETTINGS_PAGE = read("src", "app", "(admin)", "admin", "settings", "page.tsx");
 const NOTES_PAGE = read("src", "app", "(admin)", "admin", "model-notes", "page.tsx");
-const NAV = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
+const NAV = read("src", "lib", "navigation.ts");
 
 /** One gateway-editable row, as the editor would hold it. */
 const row = (over: Partial<ModelConfigRow> = {}): ModelConfigRow => ({

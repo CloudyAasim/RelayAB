@@ -183,8 +183,9 @@ describe("the switch", () => {
 describe("the page header", () => {
   it("has a place for the sentence that says what the page is for", () => {
     const source = read("src", "components", "layouts", "SectionPageLayout.tsx");
+    const header = read("src", "components", "shared", "PageHeader.tsx");
     expect(source).toContain("SectionPageLayout.Description");
-    expect(source).toMatch(/text-muted-foreground/);
+    expect(header).toMatch(/text-muted-foreground/);
   });
 });
 

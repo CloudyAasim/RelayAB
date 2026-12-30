@@ -114,7 +114,7 @@ describe("the configuration choices are named once", () => {
     expect(PROBE).toContain("labels.thinkingMode");
     expect(PROBE).toContain("out.reasoning_effort = effort");
     expect(PROBE).toContain("out.thinking = { type: thinking }");
-    expect(PROBE).toContain("/api/models/probe-chat");
+    expect(PROBE).toContain("/api/probes/chat");
     expect(PROBE).toContain("stream");
     expect(PROBE).toContain("labels.raw");
   });
@@ -135,7 +135,7 @@ describe("the configuration choices are named once", () => {
     expect(CHAT).toContain("labels.assistantRole");
     // Both routes accept the array, not just a single prompt.
     expect(read("app", "api", "assistant", "test-model", "route.ts")).toContain("messages:");
-    expect(read("app", "api", "models", "probe-chat", "route.ts")).toContain("messages:");
+    expect(read("app", "api", "probes", "chat", "route.ts")).toContain("messages:");
   });
 
   it("the media form exposes the vendor options, not only prompt and size", () => {
@@ -143,7 +143,7 @@ describe("the configuration choices are named once", () => {
     for (const field of ["negativePrompt", "seed", "speed", "format", "language"]) {
       expect(OTHER_MEDIA, `${field} is missing`).toContain(`labels.${field}`);
     }
-    expect(read("app", "api", "models", "probe-media", "route.ts")).toContain("negative_prompt");
+    expect(read("app", "api", "probes", "media", "route.ts")).toContain("negative_prompt");
   });
 
   it("the search form exposes each backend's own optional parameters", () => {
@@ -151,7 +151,7 @@ describe("the configuration choices are named once", () => {
     for (const field of ["language", "safesearch", "timeRange", "categories", "pageno", "searchDepth", "topic", "freshness", "extraSnippets", "offset"]) {
       expect(OTHER_SEARCH, `${field} is missing`).toContain(`labels.${field}`);
     }
-    const ROUTE = read("app", "api", "models", "probe-search", "route.ts");
+    const ROUTE = read("app", "api", "probes", "search", "route.ts");
     expect(ROUTE).toContain("time_range");
     expect(ROUTE).toContain("search_depth");
     expect(ROUTE).toContain("search_lang");
@@ -159,10 +159,10 @@ describe("the configuration choices are named once", () => {
   it("the guided media form and the raw escape hatch both exist", () => {
     expect(MEDIA).toContain("OtherMediaProbe");
     expect(PROBE).toContain("RawRequestPanel");
-    expect(read("app", "api", "models", "probe-media", "route.ts")).toContain(
+    expect(read("app", "api", "probes", "media", "route.ts")).toContain(
       '"/images/generations"',
     );
-    expect(read("app", "api", "models", "probe-raw", "route.ts")).toContain("/probe-raw");
-    expect(read("app", "api", "models", "probe-search", "route.ts")).toContain("searxng");
+    expect(read("app", "api", "probes", "raw", "route.ts")).toContain("/api/probes/raw");
+    expect(read("app", "api", "probes", "search", "route.ts")).toContain("searxng");
   });
 });

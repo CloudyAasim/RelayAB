@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isNavItemActive } from "@/lib/nav";
+import { USER_NAV, ADMIN_NAV, type NavItem } from "@/lib/navigation";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { Modal, ModalContent, ModalHeader, ModalTitle, ModalBody } from "@/components/ui/Modal";
 import { ThemeToggle } from "./ThemeToggle";
@@ -39,74 +40,7 @@ function isDocsRoute(pathname: string): boolean {
   return pathname.startsWith("/admin/docs") || pathname.startsWith("/dashboard/docs");
 }
 
-interface NavItem {
-  href: string;
-  labelKey: string;
-  titleKey?: string;
-  icon: LucideIcon;
-  exact?: boolean;
-  altHrefs?: string[];
-}
-
-interface NavSection {
-  labelKey: string;
-  items: NavItem[];
-}
-
-export const USER_NAV: NavSection[] = [
-  {
-    labelKey: "nav.sidebar.personal",
-    items: [
-      { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: LayoutDashboard, exact: true },
-      { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
-      { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
-      { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
-      { href: "/dashboard/announcements", labelKey: "announcements.title", titleKey: "announcements.title", icon: Megaphone },
-      { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
-      { href: "/dashboard/settings", labelKey: "nav.settings", titleKey: "settings.title", icon: Settings },
-    ],
-  },
-];
-
-export const ADMIN_NAV: NavSection[] = [
-  {
-    labelKey: "nav.sidebar.admin",
-    items: [
-      { href: "/admin", labelKey: "nav.overview", titleKey: "admin.overview.title", icon: LayoutDashboard, exact: true },
-      { href: "/admin/usage", labelKey: "nav.usage", titleKey: "usage.title", icon: BarChart3 },
-      {
-        href: "/admin/users",
-        labelKey: "nav.accounts",
-        titleKey: "admin.accounts.hub.title",
-        icon: Users,
-        altHrefs: ["/admin/groups", "/admin/keys"],
-      },
-      {
-        href: "/admin/providers",
-        labelKey: "nav.providers",
-        titleKey: "admin.providers.hub.title",
-        icon: Server,
-        altHrefs: ["/admin/media-providers", "/admin/search", "/admin/other-providers", "/admin/plans"],
-      },
-      { href: "/admin/model-notes", labelKey: "admin.modelNotes.nav", titleKey: "admin.modelNotes.title", icon: FileText },
-      { href: "/admin/announcements", labelKey: "nav.announcements", titleKey: "admin.announcements.title", icon: Megaphone },
-      { href: "/admin/docs", labelKey: "admin.docs.title", titleKey: "admin.docs.title", icon: BookOpen },
-      { href: "/admin/settings", labelKey: "admin.settings.title", icon: Settings },
-    ],
-  },
-  {
-    labelKey: "nav.sidebar.personal",
-    items: [
-      { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: Wallet, exact: true },
-      { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
-      { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
-      { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
-      { href: "/dashboard/announcements", labelKey: "announcements.title", titleKey: "announcements.title", icon: Megaphone },
-      { href: "/dashboard/docs", labelKey: "nav.docs", titleKey: "docs.title", icon: BookOpen },
-      { href: "/dashboard/settings", labelKey: "nav.settings", titleKey: "settings.title", icon: Settings },
-    ],
-  },
-];
+export { USER_NAV, ADMIN_NAV } from "@/lib/navigation";
 
 interface AuthenticatedLayoutProps {
   role: "admin" | "user";

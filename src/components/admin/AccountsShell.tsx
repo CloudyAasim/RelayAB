@@ -21,9 +21,9 @@ import { cn } from "@/lib/utils";
 export type AccountsTab = "users" | "groups" | "keys";
 
 const TABS: { key: AccountsTab; href: string; labelKey: string }[] = [
-  { key: "users", href: "/admin/users", labelKey: "admin.accounts.tabs.users" },
-  { key: "groups", href: "/admin/groups", labelKey: "admin.accounts.tabs.groups" },
-  { key: "keys", href: "/admin/keys", labelKey: "admin.accounts.tabs.keys" },
+  { key: "users", href: "/admin/accounts/users", labelKey: "admin.accounts.tabs.users" },
+  { key: "groups", href: "/admin/accounts/groups", labelKey: "admin.accounts.tabs.groups" },
+  { key: "keys", href: "/admin/accounts/keys", labelKey: "admin.accounts.tabs.keys" },
 ];
 
 export async function AccountsShell({

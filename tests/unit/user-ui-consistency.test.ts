@@ -411,13 +411,13 @@ describe("其它服务商 is kept out of the plans interface", () => {
   const createPlan = read("src", "app", "(admin)", "admin", "plans", "CreatePlanButton.tsx");
   const userPlans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
   const planCard = read("src", "app", "(user)", "dashboard", "plans", "PlanCard.tsx");
-  const layout = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
+  const layout = read("src", "lib", "navigation.ts");
 
   it("adds the 其它 tab at the same level as 文本 / 媒体 / 搜索 and keeps its UI there", () => {
     expect(DICTS["zh-CN"]["admin.providers.tabs.others"]).toBe("其它");
     expect(DICTS.en["admin.providers.tabs.others"]).toBe("Other");
-    expect(shell).toMatch(/key: "others", href: "\/admin\/other-providers"/);
-    expect(layout).toContain('"/admin/other-providers"');
+    expect(shell).toMatch(/key: "others", href: "\/admin\/providers\/other"/);
+    expect(layout).toContain('"/admin/providers/other"');
     expect(other).toContain('active="others"');
     expect(other).toContain("<CreateOtherProviderButton providers={providerOptions} />");
     expect(other).toContain("<OtherProviderActions plan={service} providers={providerOptions} />");

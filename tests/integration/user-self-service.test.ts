@@ -62,7 +62,7 @@ describe("change-password endpoint", () => {
       newPassword: "longenough",
       confirmPassword: "longenough",
     });
-    const { POST } = await import("@/app/api/auth/change-password/route");
+    const { POST } = await import("@/app/api/auth/password/route");
     const res = await POST(req);
     const { status, body } = await asJson(res);
     expect(status).toBe(401);
@@ -80,7 +80,7 @@ describe("change-password endpoint", () => {
       newPassword: "newpw1234",
       confirmPassword: "DIFFERENT",
     });
-    const { POST } = await import("@/app/api/auth/change-password/route");
+    const { POST } = await import("@/app/api/auth/password/route");
     const res = await POST(req);
     const { status, body } = await asJson(res);
     expect(status).toBe(400);
@@ -98,7 +98,7 @@ describe("change-password endpoint", () => {
       newPassword: "newpw1234",
       confirmPassword: "newpw1234",
     });
-    const { POST } = await import("@/app/api/auth/change-password/route");
+    const { POST } = await import("@/app/api/auth/password/route");
     const res = await POST(req);
     const { status, body } = await asJson(res);
     expect(status).toBe(403);
@@ -116,7 +116,7 @@ describe("change-password endpoint", () => {
       newPassword: "newpassword",
       confirmPassword: "newpassword",
     });
-    const { POST } = await import("@/app/api/auth/change-password/route");
+    const { POST } = await import("@/app/api/auth/password/route");
     const res = await POST(req);
     const { status, body } = await asJson(res);
     expect(status).toBe(200);
@@ -149,7 +149,7 @@ describe("user self-service API key endpoints", () => {
     currentStore = store;
 
     const req = jsonRequest("POST", { label: "my-key", expiresAt: null });
-    const { POST } = await import("@/app/api/user/keys/route");
+    const { POST } = await import("@/app/api/me/keys/route");
     const res = await POST(req);
     const { status, body } = await asJson(res);
     expect(status).toBe(200);
@@ -177,13 +177,13 @@ describe("user self-service API key endpoints", () => {
     currentStore = store;
 
     // First key: OK.
-    let res = await (await import("@/app/api/user/keys/route")).POST(
+    let res = await (await import("@/app/api/me/keys/route")).POST(
       jsonRequest("POST", { label: "first" }),
     );
     expect(res.status).toBe(200);
 
     // Second: rejected.
-    res = await (await import("@/app/api/user/keys/route")).POST(
+    res = await (await import("@/app/api/me/keys/route")).POST(
       jsonRequest("POST", { label: "second" }),
     );
     const { status, body } = await asJson(res);
@@ -204,7 +204,7 @@ describe("user self-service API key endpoints", () => {
     currentStore = store;
 
     const req = jsonRequest("PATCH", { label: "hijacked" });
-    const res = await (await import("@/app/api/user/keys/[id]/route")).PATCH(req, {
+    const res = await (await import("@/app/api/me/keys/[id]/route")).PATCH(req, {
       params: Promise.resolve({ id: ownerKey.id }),
     });
     const { status, body } = await asJson(res);
@@ -227,7 +227,7 @@ describe("user self-service API key endpoints", () => {
     currentStore = store;
 
     const req = jsonRequest("PATCH", { label: "new", enabled: false });
-    const res = await (await import("@/app/api/user/keys/[id]/route")).PATCH(req, {
+    const res = await (await import("@/app/api/me/keys/[id]/route")).PATCH(req, {
       params: Promise.resolve({ id: key.id }),
     });
     const { status, body } = await asJson(res);
@@ -248,7 +248,7 @@ describe("user self-service API key endpoints", () => {
     currentStore = store;
 
     const req = jsonRequest("DELETE");
-    const res = await (await import("@/app/api/user/keys/[id]/route")).DELETE(req, {
+    const res = await (await import("@/app/api/me/keys/[id]/route")).DELETE(req, {
       params: Promise.resolve({ id: key.id }),
     });
     const { status } = await asJson(res);
@@ -256,7 +256,7 @@ describe("user self-service API key endpoints", () => {
     expect(await getApiKeyById(key.id)).toBeNull();
   });
 
-  it("GET /api/user/keys lists only the current user's keys", async () => {
+  it("GET /api/me/keys lists only the current user's keys", async () => {
     const alice = await createUser({ username: "alice2", password: "longenoughpw" });
     const bob = await createUser({ username: "bob2", password: "longenoughpw" });
     await createApiKey({ userId: alice.id, label: "a" });
@@ -267,7 +267,7 @@ describe("user self-service API key endpoints", () => {
     await loginAs(store, bob.id, "bob2", "user");
     currentStore = store;
 
-    const res = await (await import("@/app/api/user/keys/route")).GET();
+    const res = await (await import("@/app/api/me/keys/route")).GET();
     const { status, body } = await asJson(res);
     expect(status).toBe(200);
     expect(body.data.keys).toHaveLength(2);
@@ -333,7 +333,7 @@ describe("profile endpoint", () => {
   });
 
   async function patchProfile(body: unknown): Promise<{ status: number; body: any }> {
-    const { PATCH } = await import("@/app/api/user/profile/route");
+    const { PATCH } = await import("@/app/api/me/profile/route");
     return asJson(await PATCH(jsonRequest("PATCH", body)));
   }
 
