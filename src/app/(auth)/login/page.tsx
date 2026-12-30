@@ -24,49 +24,38 @@ export default async function LoginPage() {
 
   return (
     <div className="fixed inset-0 flex flex-col bg-background">
-      <header className="flex h-14 shrink-0 items-center justify-between border-b border-border px-5 sm:px-8">
-        <Link href="/" className="flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground">
-          <Server className="h-4 w-4" aria-hidden />
-          <span>{brand.name}</span>
+      <header className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4 sm:px-6">
+        <Link href="/" className="flex items-center gap-2 text-sm font-medium text-foreground">
+          <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-primary text-primary-foreground">
+            <Server className="h-3.5 w-3.5" aria-hidden />
+          </span>
+          {brand.name}
         </Link>
-        <ThemeToggle />
+        <div className="flex items-center gap-3">
+          {endpoint && (
+            <span className="hidden font-mono text-xs text-muted-foreground sm:inline">{endpoint}</span>
+          )}
+          <ThemeToggle />
+        </div>
       </header>
 
-      <main className="flex flex-1 overflow-hidden">
-        <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-10 overflow-y-auto px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-center lg:gap-16 lg:overflow-hidden">
-          <section className="hidden min-w-0 lg:block">
-            <p className="font-mono text-xs uppercase tracking-[0.16em] text-primary">
-              {brand.name}
-            </p>
-            <h1 className="mt-5 font-serif text-5xl font-medium leading-[0.98] tracking-tight text-foreground">
-              {brand.description || t("login.pageTitle")}
-            </h1>
-            <div className="mt-8 max-w-md space-y-4 border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground">
-              <p>{t("meta.description")}</p>
-              {endpoint && (
-                <p className="break-all font-mono text-xs text-foreground">{endpoint}</p>
-              )}
-            </div>
-          </section>
-
-          <section className="w-full max-w-sm justify-self-center lg:justify-self-end">
-            <div className="mb-8 lg:hidden">
-              <h1 className="font-serif text-3xl font-medium tracking-tight">
-                {brand.name}
-              </h1>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {brand.description || t("login.pageTitle")}
-              </p>
-            </div>
-            <h2 className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+      <main className="flex flex-1 items-start justify-center overflow-y-auto px-4 py-10 sm:items-center sm:py-12">
+        <div className="w-full max-w-sm">
+          <div className="mb-6">
+            <p className="font-mono text-xs uppercase tracking-[0.14em] text-primary">ACCESS</p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-foreground">
               {t("login.signIn")}
-            </h2>
-            <p className="mt-2 text-sm text-muted-foreground">{brand.description || t("login.pageTitle")}</p>
-            <LoginForm />
-            <p className="mt-8 border-t border-border pt-4 text-xs text-muted-foreground">
-              {t("login.footnote")}
+            </h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {brand.description || t("login.pageTitle")}
             </p>
-          </section>
+          </div>
+          <div className="rounded-md border border-border bg-card p-5 sm:p-6">
+            <LoginForm />
+          </div>
+          <p className="mt-5 text-center font-mono text-xs text-muted-foreground">
+            {t("login.footnote")}
+          </p>
         </div>
       </main>
     </div>

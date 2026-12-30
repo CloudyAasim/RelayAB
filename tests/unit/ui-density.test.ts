@@ -17,7 +17,7 @@ describe("ledger primitives", () => {
     const card = read("src", "components", "ui", "Card.tsx");
     expect(card).toContain('padded && "p-4 sm:p-6"');
     expect(card).not.toContain("shadow-paper");
-    expect(card).toContain("font-serif text-2xl");
+    expect(card).toContain("font-mono text-2xl");
   });
 
   it("stat tiles are label + figure, no hint or trend props", () => {
@@ -43,10 +43,10 @@ describe("ledger primitives", () => {
 });
 
 describe("app shell", () => {
-  it("uses top bar + expandable icon rail", () => {
+  it("uses a full-height console sidebar", () => {
     const shell = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain('railExpanded ? "w-[224px]" : "w-16"');
-    expect(shell).toContain("transition-[width]");
+    expect(shell).toContain("sticky top-0 hidden h-screen w-[232px]");
+    expect(shell).toContain("bg-primary font-medium text-primary-foreground");
     expect(shell).not.toContain("SidebarInset");
   });
 
@@ -119,10 +119,10 @@ describe("docs and admin index", () => {
     }
   });
 
-  it("docs uses editorial left outline and serif title", () => {
+  it("docs uses a left chapter outline and a clear title", () => {
     const docs = read("src", "components", "docs", "UserDocsApp.tsx");
     expect(docs).toContain("lg:grid-cols-[15.5rem_minmax(0,1fr)]");
-    expect(docs).toContain("font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl");
+    expect(docs).toContain("text-2xl font-medium tracking-tight text-foreground sm:text-3xl");
   });
 });
 

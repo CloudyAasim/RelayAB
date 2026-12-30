@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
-import { Lock, User as UserIcon } from "lucide-react";
 
 export function LoginForm() {
   const router = useRouter();
@@ -48,57 +47,45 @@ export function LoginForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} method="post" className="mt-8 space-y-5">
+    <form onSubmit={onSubmit} method="post" className="space-y-4">
       <div className="space-y-1.5">
         <label htmlFor="username" className="block text-sm font-medium text-foreground">
           {t("login.username")}
         </label>
-        <div className="relative">
-          <UserIcon
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            id="username"
-            name="username"
-            autoComplete="username"
-            autoFocus
-            disabled={loading}
-            required
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <Input
+          id="username"
+          name="username"
+          autoComplete="username"
+          autoFocus
+          disabled={loading}
+          required
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          className="font-mono"
+        />
       </div>
       <div className="space-y-1.5">
         <label htmlFor="password" className="block text-sm font-medium text-foreground">
           {t("login.password")}
         </label>
-        <div className="relative">
-          <Lock
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            disabled={loading}
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="pl-9"
-          />
-        </div>
+        <Input
+          id="password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          disabled={loading}
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          className="font-mono"
+        />
       </div>
 
       {error && (
         <div
           role="alert"
           aria-live="polite"
-          className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+          className="rounded-sm border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
         >
           {error}
         </div>

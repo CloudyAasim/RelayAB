@@ -86,7 +86,7 @@ export function UsageReportView({
     >
       <div className="flex min-w-0 flex-col">
         <div className="mb-1.5 flex shrink-0 items-baseline justify-between gap-3">
-          <h3 className="font-serif text-lg font-medium tracking-tight text-foreground">
+          <h3 className="text-lg font-medium tracking-tight text-foreground">
             {translate(locale, "usage.chart.title")}
           </h3>
           <span className="shrink-0 text-xs text-muted-foreground">{rangeLabel}</span>

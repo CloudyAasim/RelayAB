@@ -1,5 +1,5 @@
 /**
- * Structural UI invariants for the Signal Ledger shell and public pages.
+ * Structural UI invariants for the Night Relay console shell and public pages.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "fs";
@@ -11,7 +11,7 @@ const read = (relative: string) => readFileSync(join(SRC, relative), "utf-8");
 describe("login page invariants", () => {
   const login = read("app/(auth)/login/page.tsx");
 
-  it("uses fixed inset-0 to lock viewport", () => {
+  it("uses fixed inset-0 to lock the viewport", () => {
     expect(login).toContain("fixed inset-0");
   });
 
@@ -28,31 +28,36 @@ describe("login page invariants", () => {
     expect(login).toMatch(/max-w-(sm|md)/);
   });
 
-  it("uses the editorial split layout on desktop", () => {
-    expect(login).toContain("lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]");
-    expect(login).toContain("hidden min-w-0 lg:block");
+  it("renders a single centered access panel", () => {
+    expect(login).toContain("max-w-sm");
+    expect(login).toContain("rounded-md border border-border bg-card p-5 sm:p-6");
   });
 });
 
 describe("landing page invariants", () => {
   const landing = read("app/page.tsx");
+  const terminal = read("app/ProtocolTerminal.tsx");
 
-  it("uses an editorial endpoint specimen and protocol row", () => {
-    expect(landing).toContain("POST /v1/chat/completions");
-    expect(landing).toContain("OpenAI · Anthropic · Gemini");
-    expect(landing).toContain("quickstart");
+  it("opens with an interactive protocol terminal and real endpoints", () => {
+    expect(landing).toContain("<ProtocolTerminal");
+    expect(terminal).toContain("POST /v1/chat/completions");
+    expect(terminal).toContain("POST /anthropic/v1/messages");
+    expect(terminal).toContain("/v1beta/models/{model}:generateContent");
+    expect(terminal).toContain("x-goog-api-key");
   });
 
-  it("uses a responsive steps grid", () => {
-    expect(landing).toMatch(/grid gap-8 sm:grid-cols-2 sm:gap-x-10 sm:gap-y-8/);
+  it("uses a responsive four-fact strip and four-step flow", () => {
+    expect(landing).toContain("sm:grid-cols-2 lg:grid-cols-4");
+    expect(landing).toContain("sm:grid-cols-2");
+    expect(landing).toContain("grid gap-px overflow-hidden rounded-md border");
   });
 
-  it("stacks buttons on mobile and lays them out on sm+", () => {
+  it("stacks hero buttons on mobile and lays them out on sm+", () => {
     expect(landing).toMatch(/flex flex-col gap-3 sm:flex-row/);
   });
 
-  it("uses serif display typography for the opening", () => {
-    expect(landing).toContain("font-serif text-5xl font-medium leading-[0.98]");
+  it("uses the sans display scale for the opening", () => {
+    expect(landing).toContain("text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl");
   });
 });
 
@@ -72,7 +77,7 @@ describe("dashboard invariants", () => {
     expect(dashboard).toContain("overflow-x-auto");
   });
 
-  it("renders keys and usage as ledger sections instead of card stacks", () => {
+  it("renders keys and usage as console sections instead of card stacks", () => {
     expect(dashboard).toContain("dashboard-keys-heading");
     expect(dashboard).toContain("dashboard-usage-heading");
     expect(dashboard).not.toContain("<Card");
@@ -86,8 +91,8 @@ describe("SectionPageLayout invariants", () => {
     expect(section).toMatch(/flex-col[\s\S]+?sm:flex-row/);
   });
 
-  it("uses the serif headline scale", () => {
-    expect(section).toContain("font-serif text-3xl");
+  it("uses the sans headline scale", () => {
+    expect(section).toContain("text-3xl font-semibold");
   });
 });
 
@@ -112,17 +117,17 @@ describe("docs page invariants", () => {
 describe("app shell invariants", () => {
   const shell = read("components/layouts/AuthenticatedLayout.tsx");
 
-  it("uses the 56px top bar and 64px icon rail", () => {
-    expect(shell).toContain('h-14 shrink-0 items-center');
-    expect(shell).toContain('"w-16"');
+  it("uses the full-height 232px console sidebar and 48px top bar", () => {
+    expect(shell).toContain("sticky top-0 hidden h-screen w-[232px]");
+    expect(shell).toContain("h-12 shrink-0 items-center");
   });
 
   it("mobile drawer uses fixed positioning and an overlay", () => {
     expect(shell).toContain("fixed inset-0 z-50 lg:hidden");
-    expect(shell).toContain("bg-foreground/40");
+    expect(shell).toContain("bg-black/70");
   });
 
   it("main content padding scales with viewport", () => {
-    expect(shell).toMatch(/p-4[\s\S]{0,120}?sm:p-6[\s\S]{0,120}?lg:p-8/);
+    expect(shell).toMatch(/p-4[\s\S]{0,120}?sm:p-6[\s\S]{0,120}?lg:p-7/);
   });
 });

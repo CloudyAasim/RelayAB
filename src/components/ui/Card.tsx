@@ -95,7 +95,7 @@ function StatCard({
         )}
       </div>
       <div
-        className="mt-1.5 min-w-0 break-words font-serif text-2xl font-medium tabular-nums tracking-tight text-foreground sm:text-3xl"
+        className="mt-1.5 min-w-0 break-words font-mono text-2xl font-medium tabular-nums tracking-tight text-foreground sm:text-3xl"
         title={exactTitle(String(value), exact)}
       >
         {value}

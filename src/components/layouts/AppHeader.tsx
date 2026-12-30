@@ -39,21 +39,30 @@ export function UserMenu({
             "rounded border border-border bg-card text-sm font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
             variant === "mini"
               ? "flex h-8 w-10 items-center justify-start pl-2"
-              : "inline-flex h-11 items-center gap-2 px-2.5 sm:h-9",
+              : variant === "panel"
+                ? "flex h-9 w-full items-center gap-2 px-2"
+                : "inline-flex h-9 items-center gap-2 px-2.5",
           )}
         >
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
             {username.slice(0, 1).toUpperCase()}
           </span>
           {variant !== "mini" && (
-            <span className="hidden max-w-[10rem] truncate sm:inline">{username}</span>
+            <span className={variant === "panel" ? "truncate" : "hidden max-w-[10rem] truncate sm:inline"}>
+              {username}
+            </span>
           )}
           {variant !== "mini" && (
             <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent side="bottom" align="end" sideOffset={8} className="w-60 p-0">
+      <PopoverContent
+        side={variant === "panel" ? "top" : "bottom"}
+        align={variant === "panel" ? "start" : "end"}
+        sideOffset={8}
+        className={variant === "panel" ? "w-[calc(var(--sidebar-panel-width)-1.5rem)] p-0" : "w-60 p-0"}
+      >
         <div className="border-b border-border px-4 py-3">
           <p className="truncate text-sm font-medium">{name}</p>
           <p className="truncate text-xs text-muted-foreground">

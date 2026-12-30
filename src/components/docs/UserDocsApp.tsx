@@ -204,7 +204,7 @@ export function UserDocsApp({
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
       {pageTitle && (
         <header className="min-w-0">
-          <h1 className="font-serif text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
+          <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
             {pageTitle}
           </h1>
           {pageDescription && (
@@ -337,7 +337,7 @@ export function UserDocsApp({
               : "hidden lg:block",
           )}
         >
-          <p className="mb-2 font-serif text-lg font-medium text-foreground">
+          <p className="mb-2 text-lg font-medium text-foreground">
             {outlineLabel}
           </p>
 

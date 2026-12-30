@@ -1734,7 +1734,7 @@ export function AssistantChat({
      * phone in landscape is shorter than 384px - and honouring it means the
      * composer falls below the fold on exactly the devices with least room.
      */
-    <div className="flex h-[calc(100vh-3.5rem)] h-[calc(100dvh-3.5rem)] flex-col lg:h-[100vh] lg:h-[100dvh]">
+    <div className="flex h-[calc(100vh-3rem)] h-[calc(100dvh-3rem)] flex-col">
       {/* ---- top bar: a new chat on the left, what is answering on the right ---- */}
       {/* `pt-2` mirrors the composer's `pb-2`: the composer keeps eight pixels
           between the input box and the bottom of the window, and this bar used

@@ -72,7 +72,7 @@ export function AllocationSummary({
             )}
           </div>
           <div
-            className="mt-2 break-words font-serif text-4xl font-medium tabular-nums leading-none tracking-tight text-foreground sm:text-5xl"
+            className="mt-2 break-words font-mono text-4xl font-medium tabular-nums leading-none tracking-tight text-foreground sm:text-5xl"
             title={neverGranted ? undefined : exactTitle(balance.shown, balance.full)}
           >
             {neverGranted ? t("dashboard.pool.none") : balance.shown}

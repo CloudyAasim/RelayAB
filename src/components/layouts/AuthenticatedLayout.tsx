@@ -13,8 +13,6 @@ import {
   Megaphone,
   Menu,
   Package,
-  PanelLeftClose,
-  PanelLeftOpen,
   Search,
   Server,
   Settings,
@@ -29,6 +27,7 @@ import { isNavItemActive } from "@/lib/nav";
 import { TooltipProvider } from "@/components/ui/Tooltip";
 import { Modal, ModalContent, ModalHeader, ModalTitle, ModalBody } from "@/components/ui/Modal";
 import { ThemeToggle } from "./ThemeToggle";
+import { LocaleSwitcher } from "@/components/i18n/LocaleSwitcher";
 import { UserMenu } from "./AppHeader";
 import { useT } from "@/components/i18n/I18nProvider";
 import { AnnouncementBanner } from "@/components/announcements/AnnouncementBanner";
@@ -109,20 +108,6 @@ export const ADMIN_NAV: NavSection[] = [
   },
 ];
 
-const RAIL_PREF_COOKIE = "relayab_sidebar_pref";
-
-function readRailPref(): boolean | null {
-  if (typeof document === "undefined") return null;
-  const match = document.cookie.match(new RegExp(`(?:^|;\\s*)${RAIL_PREF_COOKIE}=([^;]+)`));
-  if (!match) return null;
-  return match[1] === "expanded";
-}
-
-function writeRailPref(expanded: boolean): void {
-  if (typeof document === "undefined") return;
-  document.cookie = `${RAIL_PREF_COOKIE}=${expanded ? "expanded" : "collapsed"}; path=/; max-age=31536000; SameSite=Lax`;
-}
-
 interface AuthenticatedLayoutProps {
   role: "admin" | "user";
   username: string;
@@ -145,15 +130,9 @@ export function AuthenticatedLayout({
   const t = useT();
   const pathname = usePathname();
   const sections = role === "user" ? USER_NAV : ADMIN_NAV;
-  const [railExpanded, setRailExpanded] = useState(true);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    const pref = readRailPref();
-    setRailExpanded(pref ?? (window.innerWidth >= 1280));
-  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -170,14 +149,6 @@ export function AuthenticatedLayout({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
-
-  const toggleRail = useCallback(() => {
-    setRailExpanded((prev) => {
-      const next = !prev;
-      writeRailPref(next);
-      return next;
-    });
   }, []);
 
   const activeItem = useMemo(() => {
@@ -221,15 +192,15 @@ export function AuthenticatedLayout({
     isNavItemActive(pathname, item.href, { exact: item.exact }) ||
     (item.altHrefs?.some((href) => isNavItemActive(pathname, href)) ?? false);
 
-  const renderNav = (expanded: boolean, onNavigate?: () => void) => (
-    <nav aria-label="Sidebar navigation" className="flex flex-1 flex-col overflow-y-auto overscroll-contain scrollbar-none px-2 py-3">
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+
+  const navBody = (
+    <nav aria-label="Sidebar navigation" className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-2.5 py-3">
       {sections.map((section, idx) => (
-        <div key={`${section.labelKey}-${idx}`} className="mb-4 last:mb-0">
-          {expanded && (
-            <p className="mb-1.5 px-3 font-mono text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground/80">
-              {t(section.labelKey)}
-            </p>
-          )}
+        <div key={`${section.labelKey}-${idx}`} className="mb-5 last:mb-0">
+          <p className="mb-2 px-2 text-xs font-medium text-muted-foreground">
+            {t(section.labelKey)}
+          </p>
           <ul className="space-y-1">
             {section.items.map((item) => {
               const Icon = item.icon;
@@ -238,19 +209,17 @@ export function AuthenticatedLayout({
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={onNavigate}
+                    onClick={closeMobile}
                     aria-current={active ? "page" : undefined}
-                    title={!expanded ? t(item.labelKey) : undefined}
                     className={cn(
-                      "flex h-10 items-center rounded border-l-2 text-sm transition-colors",
-                      expanded ? "gap-3 px-3" : "justify-center px-0",
+                      "flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-sm transition-colors",
                       active
-                        ? "border-primary bg-primary/10 font-medium text-primary"
-                        : "border-transparent text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+                        ? "bg-primary font-medium text-primary-foreground"
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                     )}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
-                    {expanded && <span className="truncate">{t(item.labelKey)}</span>}
+                    <span className="truncate">{t(item.labelKey)}</span>
                   </Link>
                 </li>
               );
@@ -261,136 +230,120 @@ export function AuthenticatedLayout({
     </nav>
   );
 
+  const sideFooter = (
+    <div className="space-y-3 border-t border-sidebar-border p-3">
+      <UserMenu username={username} displayName={displayName} role={role} variant="panel" />
+      <div className="flex items-center justify-between gap-2">
+        <ThemeToggle />
+        <LocaleSwitcher />
+      </div>
+    </div>
+  );
+
   return (
     <TooltipProvider delayDuration={300}>
-      <div className="flex min-h-screen w-full flex-col bg-background">
-        <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-3 border-b border-border bg-background px-3 sm:px-4">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            aria-label={t("nav.toggleSidebar")}
-            className="inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
-          >
-            <Menu className="h-5 w-5" aria-hidden />
-          </button>
-
-          <Link href="/" className="flex min-w-0 items-center gap-2">
+      <div className="flex min-h-screen w-full bg-background">
+        <aside className="sticky top-0 hidden h-screen w-[232px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex">
+          <Link href="/" className="flex h-12 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-3.5">
             {appIconUrl ? (
-              <img src={appIconUrl} alt="" className="h-7 w-7 shrink-0 rounded object-contain" />
+              <img src={appIconUrl} alt="" className="h-6 w-6 shrink-0 rounded-sm object-contain" />
             ) : (
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded bg-primary text-primary-foreground">
-                <Server className="h-4 w-4" aria-hidden />
+              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-sm bg-primary text-primary-foreground">
+                <Server className="h-3.5 w-3.5" aria-hidden />
               </span>
             )}
-            <span className="truncate font-serif text-lg font-medium tracking-tight text-foreground">
-              {siteName}
-            </span>
+            <span className="truncate text-sm font-semibold tracking-tight">{siteName}</span>
           </Link>
+          {navBody}
+          {sideFooter}
+        </aside>
 
-          {activeItem && (
-            <>
-              <ChevronRight className="hidden h-3.5 w-3.5 shrink-0 text-border sm:block" aria-hidden />
-              <span className="hidden truncate text-sm text-muted-foreground sm:inline">
-                {t(activeItem.labelKey)}
-              </span>
-            </>
-          )}
-
-          <div className="flex-1" />
-
-          <button
-            type="button"
-            onClick={() => setCommandOpen(true)}
-            className="hidden h-9 items-center gap-2 rounded border border-border bg-card px-3 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
-          >
-            <Search className="h-3.5 w-3.5" aria-hidden />
-            <span>{t("nav.quickJump")}</span>
-            <kbd className="ml-2 rounded-sm border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-              ⌘K
-            </kbd>
-          </button>
-          <button
-            type="button"
-            onClick={() => setCommandOpen(true)}
-            aria-label={t("nav.quickJump")}
-            className="inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
-          >
-            <Search className="h-4 w-4" aria-hidden />
-          </button>
-
-          <ThemeToggle />
-          <UserMenu username={username} displayName={displayName} role={role} />
-        </header>
-
-        <div className="flex min-h-0 flex-1">
-          <aside
-            data-rail={railExpanded ? "expanded" : "collapsed"}
-            className={cn(
-              "sticky top-14 hidden h-[calc(100vh-3.5rem)] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width] duration-200 lg:flex",
-              railExpanded ? "w-[224px]" : "w-16",
-            )}
-          >
-            {renderNav(railExpanded)}
-            <div className="flex items-center justify-between border-t border-sidebar-border px-2 py-2">
-              <button
-                type="button"
-                onClick={toggleRail}
-                aria-label={railExpanded ? t("nav.sidebar.collapse") : t("nav.sidebar.expand")}
-                className={cn(
-                  "flex h-10 items-center gap-2 rounded px-3 text-sm text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
-                  !railExpanded && "w-full justify-center px-0",
-                )}
-              >
-                {railExpanded ? (
-                  <PanelLeftClose className="h-4 w-4" aria-hidden />
-                ) : (
-                  <PanelLeftOpen className="h-4 w-4" aria-hidden />
-                )}
-                {railExpanded && <span>{t("nav.sidebar.collapse")}</span>}
-              </button>
-            </div>
-          </aside>
-
-          <div className="flex min-w-0 flex-1 flex-col">
-            {announcements.length > 0 && !EDGE_TO_EDGE_ROUTES.has(pathname) && (
-              <AnnouncementBanner announcements={announcements} />
-            )}
-            <main
-              className={
-                EDGE_TO_EDGE_ROUTES.has(pathname)
-                  ? "flex-1"
-                  : isDocsRoute(pathname)
-                    ? "flex-1 p-4 sm:p-5 lg:p-6"
-                    : "flex-1 p-4 sm:p-6 lg:p-8"
-              }
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3 sm:px-5">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label={t("nav.toggleSidebar")}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground lg:hidden"
             >
-              {children}
-            </main>
-          </div>
+              <Menu className="h-5 w-5" aria-hidden />
+            </button>
+            <Link href="/" className="flex items-center gap-2 lg:hidden">
+              <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-primary text-primary-foreground">
+                <Server className="h-3.5 w-3.5" aria-hidden />
+              </span>
+              <span className="max-w-[9rem] truncate text-sm font-semibold">{siteName}</span>
+            </Link>
+
+            <div className="hidden min-w-0 items-center gap-1.5 text-sm lg:flex">
+              <span className="text-muted-foreground">{t(sections[0].labelKey)}</span>
+              {activeItem && (
+                <>
+                  <ChevronRight className="h-3.5 w-3.5 text-border" aria-hidden />
+                  <span className="truncate font-medium text-foreground">{t(activeItem.labelKey)}</span>
+                </>
+              )}
+            </div>
+
+            <div className="flex-1" />
+
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              className="hidden h-8 items-center gap-2 rounded-sm border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden />
+              <span>{t("nav.quickJump")}</span>
+              <kbd className="ml-3 rounded-sm border border-border bg-muted px-1 py-0.5 font-mono text-xs text-muted-foreground">⌘K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommandOpen(true)}
+              aria-label={t("nav.quickJump")}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground md:hidden"
+            >
+              <Search className="h-4 w-4" aria-hidden />
+            </button>
+          </header>
+
+          {announcements.length > 0 && !EDGE_TO_EDGE_ROUTES.has(pathname) && (
+            <AnnouncementBanner announcements={announcements} />
+          )}
+          <main
+            className={
+              EDGE_TO_EDGE_ROUTES.has(pathname)
+                ? "flex-1"
+                : isDocsRoute(pathname)
+                  ? "flex-1 p-4 sm:p-5 lg:p-6"
+                  : "flex-1 p-4 sm:p-6 lg:p-7"
+            }
+          >
+            {children}
+          </main>
         </div>
 
-        {/* Mobile navigation drawer */}
         {mobileOpen && (
           <div className="fixed inset-0 z-50 lg:hidden">
             <button
               type="button"
               aria-label={t("common.close")}
-              onClick={() => setMobileOpen(false)}
-              className="absolute inset-0 bg-foreground/40"
+              onClick={closeMobile}
+              className="absolute inset-0 bg-black/70"
             />
-            <aside className="absolute inset-y-0 left-0 flex w-[min(84vw,280px)] flex-col border-r border-border bg-sidebar shadow-float">
-              <div className="flex h-14 items-center justify-between border-b border-sidebar-border px-3">
-                <span className="font-serif text-lg font-medium">{siteName}</span>
+            <aside className="absolute inset-y-0 left-0 flex w-[min(86vw,280px)] flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
+              <div className="flex h-12 shrink-0 items-center justify-between border-b border-sidebar-border px-3.5">
+                <span className="text-sm font-semibold">{siteName}</span>
                 <button
                   type="button"
-                  onClick={() => setMobileOpen(false)}
+                  onClick={closeMobile}
                   aria-label={t("common.close")}
-                  className="inline-flex h-11 w-11 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
-              {renderNav(true, () => setMobileOpen(false))}
+              {navBody}
+              {sideFooter}
             </aside>
           </div>
         )}
@@ -406,7 +359,7 @@ export function AuthenticatedLayout({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t("nav.quickJumpPlaceholder")}
-                className="h-11 w-full rounded border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="h-11 w-full rounded-sm border border-input bg-card px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
               />
               <ul className="max-h-80 space-y-1 overflow-y-auto">
                 {paletteItems.length === 0 ? (
@@ -421,7 +374,7 @@ export function AuthenticatedLayout({
                         <Link
                           href={item.href}
                           onClick={() => setCommandOpen(false)}
-                          className="flex items-center gap-3 rounded px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
+                          className="flex items-center gap-3 rounded-sm px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
                         >
                           <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
                           <span className="min-w-0 flex-1 truncate">{item.label}</span>

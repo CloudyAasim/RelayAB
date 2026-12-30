@@ -312,7 +312,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
           <section aria-labelledby="dashboard-keys-heading">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="dashboard-keys-heading" className="font-serif text-2xl font-medium text-foreground">
+              <h2 id="dashboard-keys-heading" className="text-2xl font-medium text-foreground">
                 {t("dashboard.apiKeys.title")}
               </h2>
               <span className="font-mono text-xs text-muted-foreground">
@@ -418,7 +418,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
           <section aria-labelledby="dashboard-usage-heading">
             <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="dashboard-usage-heading" className="font-serif text-2xl font-medium text-foreground">
+              <h2 id="dashboard-usage-heading" className="text-2xl font-medium text-foreground">
                 {t("usage.title")}
               </h2>
               <span className="font-mono text-xs text-muted-foreground">{rangeLabel}</span>

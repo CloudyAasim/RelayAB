@@ -122,16 +122,16 @@ const themeColors = {
   // Legacy brand-* scale kept for any existing references. It is the same
   // signal orange as `--primary` now.
   brand: {
-    50: "#fdf1ec",
-    100: "#f9ded2",
-    200: "#f3bfa8",
-    300: "#eb9877",
-    400: "#e17a52",
-    500: "#d55e31",
-    600: "#b93b12",
-    700: "#9e300c",
-    800: "#82280b",
-    900: "#6a220b",
+    50: "#f4fbe2",
+    100: "#e7f6c1",
+    200: "#d3ef8a",
+    300: "#c8f26a",
+    400: "#a9d93b",
+    500: "#86b21f",
+    600: "#678c14",
+    700: "#4e6a11",
+    800: "#3f5a00",
+    900: "#344a08",
   },
 } as unknown as Record<string, string>;
 
@@ -165,12 +165,12 @@ const config: Config = {
        * painted in the card's own white, and every card loses its lift.
        */
       boxShadow: {
-        paper: "0 1px 0 0 rgb(24 23 20 / 0.04), 0 1px 2px 0 rgb(24 23 20 / 0.05)",
-        float: "0 24px 48px -24px rgb(24 23 20 / 0.32), 0 4px 12px -6px rgb(24 23 20 / 0.16)",
+        paper: "0 1px 0 0 rgb(0 0 0 / 0.35)",
+        float: "0 28px 56px -24px rgb(0 0 0 / 0.65), 0 6px 16px -8px rgb(0 0 0 / 0.45)",
       },
       fontFamily: {
         sans: [
-          "Inter",
+          "IBM Plex Sans",
           "ui-sans-serif",
           "system-ui",
           '"PingFang SC"',
@@ -179,16 +179,13 @@ const config: Config = {
           '"Noto Sans CJK SC"',
         ],
         serif: [
-          "Newsreader",
-          '"Songti SC"',
-          '"STSong"',
-          '"Noto Serif CJK SC"',
-          '"Source Han Serif SC"',
-          "Georgia",
-          '"Times New Roman"',
-          "serif",
+          "IBM Plex Sans",
+          "ui-sans-serif",
+          "system-ui",
+          '"PingFang SC"',
+          '"Microsoft YaHei"',
         ],
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
       },
       /**
        * Shared curve for the sidebar expand/collapse motion. A decelerating

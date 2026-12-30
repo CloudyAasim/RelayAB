@@ -4,7 +4,7 @@
  * ThemeProvider — `next-themes` wrapper that:
  *   - applies the `dark` class on <html> so Tailwind's `darkMode: "class"`
  *     swaps to the dark CSS variables
- *   - defaults to the user's `prefers-color-scheme: dark` media query
+ *   - defaults to the dark console; users can switch to light or system
  *   - persists the choice in localStorage under `relayab-theme`
  *
  * Mounted only on the client; SSR uses the system pref so the initial
@@ -17,7 +17,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   return (
     <NextThemesProvider
       attribute="class"
-      defaultTheme="system"
+      defaultTheme="dark"
       enableSystem
       disableTransitionOnChange={false}
       storageKey="relayab-theme"

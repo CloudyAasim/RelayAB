@@ -102,7 +102,7 @@ export function UsageHeroPanel({
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span
             className={cn(
-              "font-serif font-medium tracking-tight text-foreground tabular-nums",
+              "font-mono font-medium tracking-tight text-foreground tabular-nums",
               compact ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
             )}
           >

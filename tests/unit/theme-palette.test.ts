@@ -34,7 +34,7 @@ function role(block: string, name: string): string {
   return new RegExp(`--${name}:\\s*([^;]+);`).exec(block)?.[1] ?? "";
 }
 
-describe("the Signal Ledger palette", () => {
+describe("the Night Relay palette", () => {
   it("defines every colour role in both themes", () => {
     const light = lightBlock();
     const dark = darkBlock();
@@ -44,13 +44,13 @@ describe("the Signal Ledger palette", () => {
     }
   });
 
-  it("uses warm paper in light and graphite in dark", () => {
-    expect(role(lightBlock(), "background")).toBe("#f4f1ea");
-    expect(role(lightBlock(), "foreground")).toBe("#181714");
-    expect(role(lightBlock(), "primary")).toBe("#b93b12");
-    expect(role(darkBlock(), "background")).toBe("#121311");
-    expect(role(darkBlock(), "foreground")).toBe("#f3f0e8");
-    expect(role(darkBlock(), "primary")).toBe("#ff7a45");
+  it("uses cool mist in light and near-black graphite in dark with acid lime", () => {
+    expect(role(lightBlock(), "background")).toBe("#eef0ea");
+    expect(role(lightBlock(), "foreground")).toBe("#111417");
+    expect(role(lightBlock(), "primary")).toBe("#3f5a00");
+    expect(role(darkBlock(), "background")).toBe("#07090b");
+    expect(role(darkBlock(), "foreground")).toBe("#e8ece7");
+    expect(role(darkBlock(), "primary")).toBe("#c8f26a");
   });
 
   it("keeps the light surface lighter than the page and the dark card darker", () => {
@@ -63,12 +63,12 @@ describe("the Signal Ledger palette", () => {
     expect(lum(role(darkBlock(), "card"))).toBeGreaterThan(lum(role(darkBlock(), "background")));
   });
 
-  it("uses a restrained radius and self-hosted Newsreader + Inter", () => {
-    expect(CSS).toContain("--radius: 0.375rem;");
-    expect(CSS).toContain('font-family: "Newsreader"');
-    expect(CSS).toContain('font-family: "Inter"');
-    expect(CSS).toContain("/fonts/newsreader-latin.woff2");
-    expect(CSS).toContain("/fonts/inter-latin.woff2");
+  it("uses a sharp radius and self-hosted IBM Plex Sans + JetBrains Mono", () => {
+    expect(CSS).toContain("--radius: 0.25rem;");
+    expect(CSS).toContain('font-family: "IBM Plex Sans"');
+    expect(CSS).toContain('font-family: "JetBrains Mono"');
+    expect(CSS).toContain("/fonts/plex-sans-latin.woff2");
+    expect(CSS).toContain("/fonts/jetbrains-mono-latin.woff2");
   });
 
   it("supports reduced motion", () => {

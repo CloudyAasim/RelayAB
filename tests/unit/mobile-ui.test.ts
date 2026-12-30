@@ -123,14 +123,14 @@ describe("mobile app shell", () => {
 
   it("truncates long site names in the narrow header", () => {
     const header = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
-    expect(header).toContain("flex min-w-0 items-center gap-2");
-    expect(header).toContain('<span className="truncate font-serif text-lg font-medium tracking-tight text-foreground">');
+    expect(header).toContain("max-w-[9rem] truncate text-sm font-semibold");
+    expect(header).toContain("truncate text-sm font-semibold tracking-tight");
   });
 
   it("tightens the page rhythm on phones", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
     expect(layout).toContain("space-y-5 sm:space-y-7");
-    expect(layout).toContain("font-serif text-3xl font-medium leading-[1.1] tracking-tight text-foreground sm:text-4xl");
+    expect(layout).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-4xl");
   });
 });
 
