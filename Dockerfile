@@ -67,6 +67,9 @@ RUN corepack enable
 # The other half of the fix is not in this file: a swap file on the host.
 # A ceiling stops the spike; swap keeps the spike from being fatal.
 ENV NODE_OPTIONS="--max-old-space-size=2560"
+# One static-generation worker on the production host: the 3.8 GiB box has
+# no swap and a single-worker build has the smallest peak.
+ENV NEXT_BUILD_CPUS=1
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
