@@ -89,7 +89,7 @@ beforeEach(() => {
 describe("defaults", () => {
   it("reports null before anything is chosen", async () => {
     const user = await loginAsNewUser();
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/assistant/settings"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       data: { settings: { webSearchDefault: boolean | null; webSearchLimit: number | null } | null };
@@ -112,7 +112,7 @@ describe("saving", () => {
     expect(stored?.webSearchDefault).toBe(false);
     expect(stored?.webSearchLimit).toBe(3);
 
-    const read = (await (await GET()).json()) as {
+    const read = (await (await GET(new Request("http://localhost/api/assistant/settings"))).json()) as {
       data: { settings: { webSearchDefault: boolean; webSearchLimit: number } };
     };
     expect(read.data.settings).toMatchObject({ webSearchDefault: false, webSearchLimit: 3 });

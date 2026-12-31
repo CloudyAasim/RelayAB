@@ -4,14 +4,15 @@ import { useState } from "react";
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
-import { ApiClientError, apiFetch } from "@/lib/client/api";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 
 interface TestResult {
   backend: string;
-  results: Array<{ title: string; url: string; snippet: string }>;
+  results: Array<{ title: string; url: string; snippet?: string }>;
   latencyMs: number;
   /** Whole 积分 this call cost. */
   credits: number;
@@ -45,22 +46,25 @@ export function SearchProviderTestModal({
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [result, setResult] = useState<TestResult | null>(null);
 
   async function run(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setFieldErrors(null);
     setResult(null);
     try {
-      const result = await apiFetch<TestResult>(`/api/admin/search-providers/${providerId}/test`, {
-        method: "POST",
-        body: { query, limit: 5 },
-      });
+      const result = await adminApi.searchProviders.test(providerId, { query, limit: 5 });
       setResult(result);
     } catch (err) {
-      if (err instanceof ApiClientError) setError(apiErrorMessage(t, err.code, err.message));
-      else setError(t("common.networkError"));
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors ?? null);
+        setError(err.fieldErrors?.query?.length ? null : apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusy(false);
     }
@@ -77,6 +81,7 @@ export function SearchProviderTestModal({
           <form onSubmit={run} className="space-y-4">
             <Input
               label={t("admin.searchProviders.testQuery")}
+              error={fieldErrors?.query?.[0]}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t("admin.search.test.placeholder")}

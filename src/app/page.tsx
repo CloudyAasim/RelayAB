@@ -91,7 +91,7 @@ export default async function WelcomePage() {
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-5 sm:px-8">
         <section className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] lg:items-center lg:gap-14">
           <div className="min-w-0">
-            <h1 className="max-w-xl text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl">
+            <h1 className="max-w-xl text-3xl font-semibold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-4xl">
               {t("welcome.title")}
             </h1>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
@@ -145,7 +145,7 @@ export default async function WelcomePage() {
         <section className="py-16 sm:py-20">
           <div className="grid gap-10 lg:grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)]">
             <div>
-              <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">{t("landing.flow.title")}</h2>
+              <h2 className="text-2xl font-semibold tracking-[-0.01em] sm:text-3xl">{t("landing.flow.title")}</h2>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {t("landing.flow.body")}
               </p>
@@ -171,7 +171,7 @@ export default async function WelcomePage() {
         <section className="border-t border-border py-16 sm:py-20">
           <div className="grid gap-8 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
             <div>
-              <h2 className="text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">{t("landing.matrix.title")}</h2>
+              <h2 className="text-2xl font-semibold tracking-[-0.01em] sm:text-3xl">{t("landing.matrix.title")}</h2>
               <p className="mt-3 max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
                 {t("landing.matrix.body")}
               </p>

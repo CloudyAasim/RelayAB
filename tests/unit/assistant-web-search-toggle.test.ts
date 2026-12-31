@@ -33,10 +33,11 @@ import { MAX_SEARCH_RESULTS } from "@/lib/assistant/web-search";
 import { PATCH } from "@/app/api/assistant/threads/[id]/route";
 
 const SRC = join(__dirname, "..", "..", "src");
-const CHAT_UI = readFileSync(
-  join(SRC, "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
-  "utf-8",
-);
+const CHAT_UI = [
+  join(SRC, "features", "assistant", "components", "Composer.tsx"),
+  join(SRC, "features", "assistant", "hooks", "useAssistantSession.ts"),
+  join(SRC, "features", "assistant", "api.ts"),
+].map((file) => readFileSync(file, "utf-8")).join("\n");
 
 const SEARCH_ENV = ["TAVILY_API_KEY", "BRAVE_SEARCH_API_KEY", "SEARXNG_URL"] as const;
 let savedEnv: Array<readonly [string, string | undefined]> = [];

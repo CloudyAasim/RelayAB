@@ -4,63 +4,15 @@
  *   POST /api/probes/search
  *   Body: { kind, baseUrl, apiKey?, query, limit? } plus the kind's own options.
  *
- * Ask one search backend of an arbitrary vendor the way its own documented API
- * is asked. The four shapes are the vendors this deployment already speaks in
- * its search adapter protocol; anything else is one raw request away.
- *
- *   searxng            GET  {base}/search?q=…&format=json
- *                      + language, safesearch, time_range, categories, pageno
- *   tavily             POST {base}  {api_key, query, max_results, search_depth,
- *                                    topic, include_answer, include_raw_content,
- *                                    days, country}
- *   brave              GET  {base}?q=…&count=…  X-Subscription-Token
- *                      + country, search_lang, safesearch, freshness,
- *                        extra_snippets, offset
- *   openai-compatible  POST {base}  {query, limit}  Bearer
- *
- * `baseUrl` is the endpoint unless the shape says otherwise (searxng appends
- * `/search`), which is why the resolved endpoint is returned to the page.
+ * Ask one search backend of an arbitrary vendor the way its documented API is
+ * asked. The key is never stored; it goes only into the outbound request.
  */
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth/session";
+import { SearchProbeInputSchema, type SearchProbeInput, type SearchProbeKind } from "@/lib/api/contracts/probes";
+import { defineRoute, fail, ok, readBody } from "@/lib/http/api";
 
 export const dynamic = "force-dynamic";
 
-const KINDS = ["searxng", "tavily", "brave", "openai-compatible"] as const;
-
-const BodySchema = z.object({
-  kind: z.enum(KINDS),
-  baseUrl: z.string().min(1, "请填写搜索地址").max(500),
-  apiKey: z.string().max(500).optional(),
-  query: z.string().min(1, "请填写关键词").max(500),
-  limit: z.number().int().min(1).max(20).optional(),
-
-  // SearXNG
-  language: z.string().max(20).optional(),
-  safesearch: z.string().max(20).optional(),
-  timeRange: z.string().max(20).optional(),
-  categories: z.string().max(200).optional(),
-  pageno: z.number().int().min(1).max(20).optional(),
-
-  // Tavily
-  searchDepth: z.enum(["basic", "advanced"]).optional(),
-  topic: z.enum(["general", "news", "finance"]).optional(),
-  includeAnswer: z.boolean().optional(),
-  includeRawContent: z.boolean().optional(),
-  days: z.number().int().min(1).max(365).optional(),
-  country: z.string().max(20).optional(),
-
-  // Brave
-  freshness: z.string().max(30).optional(),
-  extraSnippets: z.boolean().optional(),
-  offset: z.number().int().min(0).max(9).optional(),
-});
-
-type Kind = (typeof KINDS)[number];
-type Input = z.infer<typeof BodySchema>;
-
-function endpointFor(kind: Kind, baseUrl: string): string {
+function endpointFor(kind: SearchProbeKind, baseUrl: string): string {
   const base = baseUrl.trim().replace(/\/+$/, "");
   return kind === "searxng" ? `${base}/search` : base;
 }
@@ -74,7 +26,7 @@ function protocolProblem(url: string): string | null {
   }
 }
 
-function build(input: Input): { url: string; init: RequestInit } {
+function build(input: SearchProbeInput): { url: string; init: RequestInit } {
   const { kind, query } = input;
   const key = input.apiKey?.trim() || "";
   const max = input.limit ?? 5;
@@ -140,88 +92,63 @@ function build(input: Input): { url: string; init: RequestInit } {
   };
 }
 
-export async function POST(req: Request): Promise<Response> {
-  const me = await getCurrentUser();
-  if (!me) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
-      { status: 401 },
-    );
-  }
+export const POST = defineRoute({
+  auth: "user",
+  handler: async ({ req }) => {
+    const input = await readBody(req, SearchProbeInputSchema, {
+      badJsonMessage: "Invalid JSON body",
+      badRequestMessage: (error) => error.issues[0]?.message ?? "参数不合法",
+    });
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_json", message: "Invalid JSON body" } },
-      { status: 400 },
-    );
-  }
+    const endpoint = endpointFor(input.kind, input.baseUrl);
+    const problem = protocolProblem(endpoint);
+    if (problem) {
+      return fail("bad_endpoint", problem, 400);
+    }
 
-  const parsed = BodySchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_request", message: parsed.error.issues[0]?.message ?? "参数不合法" } },
-      { status: 400 },
-    );
-  }
-
-  const input = parsed.data;
-  const endpoint = endpointFor(input.kind, input.baseUrl);
-  const problem = protocolProblem(endpoint);
-  if (problem) {
-    return NextResponse.json({ ok: false, error: { code: "bad_endpoint", message: problem } }, { status: 400 });
-  }
-
-  const { url, init } = build(input);
-  const started = Date.now();
-  try {
-    const res = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
-    const latencyMs = Date.now() - started;
-    const text = await res.text().catch(() => "");
-    let json: unknown = null;
+    const { url, init } = build(input);
+    const started = Date.now();
     try {
-      json = JSON.parse(text);
-    } catch {
-      /* text below */
-    }
-    // SearXNG has no count parameter; its page size is the engine's. The tester
-    // asks for N results, so trim the page to N instead of silently ignoring
-    // the field. (The count still cannot exceed what the page returned.)
-    if (
-      input.kind === "searxng" &&
-      input.limit &&
-      json &&
-      typeof json === "object" &&
-      Array.isArray((json as { results?: unknown }).results)
-    ) {
-      json = {
-        ...(json as Record<string, unknown>),
-        results: (json as { results: unknown[] }).results.slice(0, input.limit),
-      };
-    }
-    return NextResponse.json({
-      ok: true,
-      data: {
+      const res = await fetch(url, { ...init, signal: AbortSignal.timeout(60_000) });
+      const latencyMs = Date.now() - started;
+      const text = await res.text().catch(() => "");
+      let json: unknown = null;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        /* text below */
+      }
+      // SearXNG has no count parameter; its page size is the engine's. The
+      // tester asks for N results, so trim the page to N instead of silently
+      // ignoring the field.
+      if (
+        input.kind === "searxng" &&
+        input.limit &&
+        json &&
+        typeof json === "object" &&
+        Array.isArray((json as { results?: unknown }).results)
+      ) {
+        json = {
+          ...(json as Record<string, unknown>),
+          results: (json as { results: unknown[] }).results.slice(0, input.limit),
+        };
+      }
+      return ok({
         endpoint: url,
         ok: res.ok,
         status: res.status,
         latencyMs,
         json,
         text: json ? undefined : text.slice(0, 8000),
-      },
-    });
-  } catch (err) {
-    return NextResponse.json({
-      ok: true,
-      data: {
+      });
+    } catch (err) {
+      return ok({
         endpoint: url,
         ok: false,
         status: 0,
         latencyMs: Date.now() - started,
         error: err instanceof Error ? err.message : String(err),
-      },
-    });
-  }
-}
+      });
+    }
+  },
+});

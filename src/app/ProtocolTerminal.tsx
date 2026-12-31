@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
+import { CopyFeedback } from "@/components/docs/CopyFeedback";
+import { useCopyFeedback } from "@/components/docs/use-copy-feedback";
 import { cn } from "@/lib/utils";
 
 type Protocol = "openai" | "anthropic" | "gemini";
@@ -16,7 +18,13 @@ const TABS: Array<{ id: Protocol; label: string }> = [
 export function ProtocolTerminal({ origin, openaiBase }: { origin: string; openaiBase: string }) {
   const t = useT();
   const [tab, setTab] = useState<Protocol>("openai");
-  const [copied, setCopied] = useState(false);
+  const { status, copy, reset } = useCopyFeedback();
+  const copied = status === "copied";
+  const failed = status === "failed";
+
+  useEffect(() => {
+    reset();
+  }, [tab, reset]);
 
   const base = origin || "https://your-gateway";
   const snippets: Record<Protocol, { path: string; code: string }> = {
@@ -45,20 +53,14 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
   };
   const active = snippets[tab];
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(active.code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard unavailable: the snippet stays selectable.
-    }
-  }
-
   return (
-    <div className="overflow-hidden rounded-md border border-border bg-card">
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2">
-        <div role="tablist" aria-label="Protocol" className="flex items-center gap-1">
+    <div className="max-w-full overflow-hidden rounded-md border border-border bg-card">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2">
+        <div
+          role="tablist"
+          aria-label="Protocol"
+          className="flex min-w-0 max-w-full items-center gap-1 overflow-x-auto rounded-md bg-muted p-1"
+        >
           {TABS.map((item) => {
             const activeTab = item.id === tab;
             return (
@@ -69,10 +71,10 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
                 aria-selected={activeTab}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "h-8 cursor-pointer rounded-sm px-2.5 font-mono text-xs transition-colors",
+                  "h-8 shrink-0 cursor-pointer rounded px-2.5 font-mono text-xs transition-colors",
                   activeTab
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                    ? "bg-card font-medium text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {item.label}
@@ -82,18 +84,22 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
         </div>
         <button
           type="button"
-          onClick={copy}
-          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-sm border border-border px-2.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          onClick={() => void copy(active.code)}
+          aria-busy={status === "copying" || undefined}
+          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border px-2.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
           {copied ? t("docs.copy.copied") : t("common.copy")}
         </button>
       </div>
-      <div className="flex items-center gap-2 border-b border-border px-4 py-3 font-mono text-xs text-muted-foreground">
-        <span className="inline-block h-2 w-2 rounded-full bg-primary" aria-hidden />
-        <span className="truncate text-foreground">{active.path}</span>
+      {failed && (
+        <CopyFeedback message={t("docs.copy.failed")} className="border-b border-border px-4 py-2" />
+      )}
+      <div className="flex min-w-0 items-start gap-2 border-b border-border px-4 py-3 font-mono text-xs text-muted-foreground">
+        <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />
+        <span className="min-w-0 break-all text-foreground">{active.path}</span>
       </div>
-      <pre className="overflow-x-auto px-4 py-5 font-mono text-xs leading-relaxed text-foreground sm:text-[13px]">
+      <pre className="max-w-full overflow-x-auto overscroll-x-contain px-4 py-5 font-mono text-xs leading-relaxed text-foreground sm:text-[13px]">
         <code>{active.code}</code>
       </pre>
     </div>

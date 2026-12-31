@@ -4,10 +4,8 @@
  * The concise user documentation: only the URL, the key and one example per
  * chapter. Everything that explains edge cases stays in the full mode.
  */
-import { useState } from "react";
-import { Check, Copy } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
+import { CopyButton } from "@/components/docs/CopyButton";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { useT } from "@/components/i18n/I18nProvider";
 import type { ProseUserDocId } from "@/lib/docs/sections";
@@ -308,39 +306,20 @@ export function DocsContentConcise({
 
 function Snippet({ label, value }: { label: string; value: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
   return (
     <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between gap-2">
         <div className="min-w-0 truncate text-xs font-medium text-muted-foreground">{label}</div>
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(value);
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            } catch {
-              alert(t("docs.copy.failed"));
-            }
-          }}
-        >
-          {copied ? (
-            <>
-              <Check className="mr-1 h-3 w-3" />
-              {t("docs.copy.copied")}
-            </>
-          ) : (
-            <>
-              <Copy className="mr-1 h-3 w-3" />
-              {t("common.copy")}
-            </>
-          )}
-        </Button>
+        <CopyButton
+          value={value}
+          label={t("common.copy")}
+          copiedLabel={t("docs.copy.copied")}
+          failedLabel={t("docs.copy.failed")}
+          small
+          iconClassName="mr-1 h-3 w-3"
+        />
       </div>
-      <pre className="overflow-x-auto rounded-md border border-border bg-foreground/[0.03] px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground">
+      <pre className="max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-border bg-foreground/[0.03] px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground">
         {value}
       </pre>
     </div>
@@ -349,7 +328,7 @@ function Snippet({ label, value }: { label: string; value: string }) {
 
 function UrlRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-1 px-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+    <div className="flex min-w-0 flex-col gap-1 px-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
       <div className="min-w-0">
         <div className="text-xs text-muted-foreground">{label}</div>
         <div className="select-all break-all font-mono text-xs text-foreground">{value}</div>
@@ -361,34 +340,15 @@ function UrlRow({ label, value }: { label: string; value: string }) {
 
 function CopyLine({ value }: { value: string }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
   return (
-    <Button
-      type="button"
-      size="sm"
-      variant="secondary"
+    <CopyButton
+      value={value}
+      label={t("common.copy")}
+      copiedLabel={t("docs.copy.copied")}
+      failedLabel={t("docs.copy.failed")}
+      small
       className="shrink-0"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch {
-          alert(t("docs.copy.failed"));
-        }
-      }}
-    >
-      {copied ? (
-        <>
-          <Check className="mr-1 h-3 w-3" />
-          {t("docs.copy.copied")}
-        </>
-      ) : (
-        <>
-          <Copy className="mr-1 h-3 w-3" />
-          {t("common.copy")}
-        </>
-      )}
-    </Button>
+      iconClassName="mr-1 h-3 w-3"
+    />
   );
 }

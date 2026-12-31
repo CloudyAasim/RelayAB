@@ -166,7 +166,7 @@ describe("the test panel", () => {
     // `discoverMedia` runs on the caller's signal and has no deadline of its
     // own, so a vendor that stops answering would otherwise hold the models
     // page open for everybody who visits it.
-    expect(TESTER_SRC).toContain('fetch("/api/assistant/voices")');
+    expect(TESTER_SRC).toContain("assistantApi.voices()");
     expect(TESTER_SRC).toContain('capability !== "audio.tts"');
   });
 

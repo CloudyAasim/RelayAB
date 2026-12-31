@@ -21,6 +21,8 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { assistantApi } from "@/features/assistant/api";
 
 export interface AssistantActionView {
   id: string;
@@ -96,11 +98,12 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
   const [actions, setActions] = useState<AssistantActionView[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const load = useCallback(async () => {
-    const res = await fetch("/api/assistant/actions?status=pending", { cache: "no-store" });
-    const json = (await res.json().catch(() => null)) as
-      | { data?: { actions?: AssistantActionView[] } }
-      | null;
-    setActions(json?.data?.actions ?? []);
+    try {
+      const data = await assistantApi.actions.list("pending");
+      setActions(data.actions ?? []);
+    } catch {
+      setActions([]);
+    }
   }, []);
 
   useEffect(() => {
@@ -121,27 +124,18 @@ export function PendingActions({ isAdmin }: { isAdmin: boolean }) {
     setBusyId(id);
     setError(null);
     try {
-      const res = await fetch(`/api/assistant/actions/${id}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ decision }),
-      });
-      const json = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!json?.ok) {
-        setError(
-          apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
-        );
-        await load();
-        return;
-      }
+      await assistantApi.actions.decide(id, decision);
       await load();
       // The badge over this panel keeps its own copy of the count. Announcing
       // after the list settles means the two are never briefly disagreeing.
       announcePendingChanged();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        await load();
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusyId(null);
     }

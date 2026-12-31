@@ -22,7 +22,10 @@ import { USER_SYSTEM_PROMPT, ADMIN_SYSTEM_PROMPT, systemPrompt } from "@/lib/ass
 import { EN_SHARED, EN_USER_TIER, EN_ADMIN_TIER } from "@/lib/assistant/prompts.en";
 import { toolDefinitions } from "@/lib/assistant/tools";
 
-const CHAT = readFileSync(join(process.cwd(), "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"), "utf-8");
+const CHAT = [
+  join(process.cwd(), "src", "features", "assistant", "components", "Composer.tsx"),
+  join(process.cwd(), "src", "features", "assistant", "hooks", "useAssistantSession.ts"),
+].map((file) => readFileSync(file, "utf-8")).join("\n");
 
 /**
  * The description the model actually reads when it is about to call a tool.

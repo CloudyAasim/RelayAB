@@ -17,7 +17,7 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
     <div
       ref={ref}
       className={cn(
-        "rounded-md border border-border bg-card text-card-foreground",
+        "rounded-lg border border-border bg-card text-card-foreground",
         padded && "p-4 sm:p-6",
         className,
       )}
@@ -39,7 +39,7 @@ function CardHeader({
   return (
     <div className="mb-3 flex flex-col gap-2 sm:mb-4 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
-        <h2 className="text-lg font-medium tracking-tight text-foreground sm:text-xl">{title}</h2>
+        <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">{title}</h2>
         {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
@@ -76,7 +76,7 @@ function StatCard({
   return (
     <div
       className={cn(
-        "min-w-0 rounded-md border border-border bg-card p-3 transition-colors sm:p-4",
+        "min-w-0 rounded-lg border border-border bg-card p-3 transition-colors sm:p-4",
         className,
       )}
       {...rest}
@@ -95,7 +95,7 @@ function StatCard({
         )}
       </div>
       <div
-        className="mt-1.5 min-w-0 break-words font-mono text-2xl font-medium tabular-nums tracking-tight text-foreground sm:text-3xl"
+        className="mt-1.5 min-w-0 break-words font-mono text-xl font-medium tabular-nums tracking-tight text-foreground sm:text-2xl"
         title={exactTitle(String(value), exact)}
       >
         {value}

@@ -46,7 +46,11 @@ describe("a fetch hands the list to the operator", () => {
       // sites now run the response through `toPickedEntries`, which reads
       // either shape.
       expect(src, `${name} does not collect what the fetch found`).toMatch(
-        /setFetchedEntries\(toPickedEntries\((?:data|result)\.models\)\)/,
+        /setFetchedEntries\((?:toPickedEntries\((?:data|result)\.models\)|entries)\)/,
+      );
+      // An empty probe answers inline; it must not pop an empty picker.
+      expect(src, `${name} opens the picker on an empty fetch`).toMatch(
+        /length[^\n]*> 0\) setPickerOpen\(true\)/,
       );
       expect(src, `${name} mounts the picker`).toContain("<ModelPickerModal");
       expect(src, `${name} adds only what was chosen`).toMatch(

@@ -23,6 +23,7 @@ import { buttonVariants } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n/I18nProvider";
 import { isToolFailure } from "@/lib/assistant/tool-failure";
+import { assistantApi } from "@/features/assistant/api";
 
 /**
  * Read the references a tool message carries.
@@ -464,13 +465,13 @@ function useArtifactMeta(artifact: ArtifactRef): { bytes: number | null; content
       return;
     }
     let cancelled = false;
-    fetch(`${artifact.url}?meta=1`, { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((json: { data?: { bytes?: number | null; contentType?: string } } | null) => {
-        if (cancelled || !json?.data) return;
+    assistantApi.artifacts
+      .meta(artifact.id)
+      .then((data) => {
+        if (cancelled) return;
         setMeta({
-          bytes: typeof json.data.bytes === "number" ? json.data.bytes : null,
-          contentType: json.data.contentType || artifact.contentType,
+          bytes: typeof data.bytes === "number" ? data.bytes : null,
+          contentType: data.contentType || artifact.contentType,
         });
       })
       .catch(() => {

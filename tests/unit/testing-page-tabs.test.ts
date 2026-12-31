@@ -135,7 +135,7 @@ describe("the configuration choices are named once", () => {
     expect(CHAT).toContain("labels.clear");
     expect(CHAT).toContain("labels.assistantRole");
     // Both routes accept the array, not just a single prompt.
-    expect(read("app", "api", "assistant", "test-model", "route.ts")).toContain("messages:");
+    expect(read("lib", "api", "contracts", "assistant.ts")).toContain("messages:");
     expect(read("app", "api", "probes", "chat", "route.ts")).toContain("messages:");
   });
 

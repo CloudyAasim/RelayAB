@@ -15,7 +15,10 @@ import { join } from "node:path";
 import { splitLinks, toolContentForDisplay } from "@/app/(user)/dashboard/assistant/MediaArtifacts";
 
 const SRC = join(process.cwd(), "src");
-const CHAT = readFileSync(join(SRC, "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"), "utf-8");
+const CHAT = [
+  join(SRC, "features", "assistant", "hooks", "useAssistantSession.ts"),
+  join(SRC, "features", "assistant", "components", "AssistantDrawers.tsx"),
+].map((file) => readFileSync(file, "utf-8")).join("\n");
 const BODY = readFileSync(
   join(SRC, "app", "(user)", "dashboard", "assistant", "MediaArtifacts.tsx"),
   "utf-8",

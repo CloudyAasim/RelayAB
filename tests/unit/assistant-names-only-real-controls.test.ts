@@ -114,7 +114,10 @@ const ASSISTANT_SOURCES = walk(join(ROOT, "src", "lib", "assistant"))
  */
 const RECORDING_CONTROL = /麦克风|语音按钮|录音|按住说话|口述/;
 
-const COMPOSER = "src/app/(user)/dashboard/assistant/AssistantChat.tsx";
+const COMPOSER = [
+  "src/features/assistant/components/Composer.tsx",
+  "src/features/assistant/hooks/useAssistantSession.ts",
+];
 
 describe("the composer defines which controls exist", () => {
   it("the stripper removes comments without eating strings", () => {
@@ -129,7 +132,7 @@ describe("the composer defines which controls exist", () => {
   });
 
   it("offers exactly one way to attach audio: the paperclip", () => {
-    const composer = read(COMPOSER);
+    const composer = COMPOSER.map((file) => read(file)).join("\n");
     expect(composer, "the composer must render the control the assistant names").toMatch(
       /<Paperclip\b/,
     );
@@ -145,7 +148,7 @@ describe("the composer defines which controls exist", () => {
       )
       .map((f) => relative(ROOT, f).replace(/\\/g, "/"));
     expect(capture).toEqual(["src/lib/voice/use-voice-audio.ts"]);
-    const composer = read(COMPOSER);
+    const composer = COMPOSER.map((file) => read(file)).join("\n");
     expect(composer).toContain("useMicrophoneCapture");
     expect(composer).toContain("toggleVoiceInput");
     expect(composer).toContain("assistant.voice.start");
@@ -156,7 +159,7 @@ describe("the assistant only names controls that exist", () => {
   it("the voice prompt names the microphone, and the composer renders it", () => {
     const prompt = read("src/lib/assistant/prompts.ts");
     expect(prompt).toContain("麦克风");
-    const composer = read(COMPOSER);
+    const composer = COMPOSER.map((file) => read(file)).join("\n");
     expect(composer).toContain('t("assistant.voice.start")');
     expect(composer).toContain("<Mic");
   });

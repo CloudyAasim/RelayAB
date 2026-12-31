@@ -1,8 +1,9 @@
 /**
- * Signal Ledger palette contract.
+ * Daylight Switchboard palette contract.
  *
- * The theme is warm paper + ink + one signal orange, with every role defined
- * in both modes and components taking colour only from theme tokens.
+ * The theme is a grey-blue canvas + white work surfaces + ink-blue type + one
+ * restrained cobalt signal (blue-grey at night), with every role defined in
+ * both modes and components taking colour only from theme tokens.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -34,7 +35,7 @@ function role(block: string, name: string): string {
   return new RegExp(`--${name}:\\s*([^;]+);`).exec(block)?.[1] ?? "";
 }
 
-describe("the Night Relay palette", () => {
+describe("the Daylight Switchboard palette", () => {
   it("defines every colour role in both themes", () => {
     const light = lightBlock();
     const dark = darkBlock();
@@ -44,13 +45,14 @@ describe("the Night Relay palette", () => {
     }
   });
 
-  it("uses cool mist in light and near-black graphite in dark with acid lime", () => {
-    expect(role(lightBlock(), "background")).toBe("#eef0ea");
-    expect(role(lightBlock(), "foreground")).toBe("#111417");
-    expect(role(lightBlock(), "primary")).toBe("#3f5a00");
-    expect(role(darkBlock(), "background")).toBe("#07090b");
-    expect(role(darkBlock(), "foreground")).toBe("#e8ece7");
-    expect(role(darkBlock(), "primary")).toBe("#c8f26a");
+  it("uses a grey-blue canvas and ink type in light, blue-grey and cobalt in dark", () => {
+    expect(role(lightBlock(), "background")).toBe("#eceff4");
+    expect(role(lightBlock(), "foreground")).toBe("#1b2733");
+    expect(role(lightBlock(), "primary")).toBe("#2456a6");
+    expect(role(lightBlock(), "card")).toBe("#ffffff");
+    expect(role(darkBlock(), "background")).toBe("#10151c");
+    expect(role(darkBlock(), "foreground")).toBe("#e1e7ef");
+    expect(role(darkBlock(), "primary")).toBe("#7ba7e1");
   });
 
   it("keeps the light surface lighter than the page and the dark card darker", () => {
@@ -63,12 +65,16 @@ describe("the Night Relay palette", () => {
     expect(lum(role(darkBlock(), "card"))).toBeGreaterThan(lum(role(darkBlock(), "background")));
   });
 
-  it("uses a sharp radius and self-hosted IBM Plex Sans + JetBrains Mono", () => {
-    expect(CSS).toContain("--radius: 0.25rem;");
-    expect(CSS).toContain('font-family: "IBM Plex Sans"');
+  it("uses a soft radius and self-hosted Instrument Sans + JetBrains Mono", () => {
+    expect(CSS).toContain("--radius: 0.5rem;");
+    expect(CSS).toContain('font-family: "Instrument Sans"');
     expect(CSS).toContain('font-family: "JetBrains Mono"');
-    expect(CSS).toContain("/fonts/plex-sans-latin.woff2");
+    expect(CSS).toContain("/fonts/instrument-sans-latin.woff2");
     expect(CSS).toContain("/fonts/jetbrains-mono-latin.woff2");
+  });
+
+  it("keeps sans CJK fallbacks on the mono stack so Chinese never drops to serif", () => {
+    expect(CSS).toContain('"Noto Sans CJK SC", monospace');
   });
 
   it("supports reduced motion", () => {

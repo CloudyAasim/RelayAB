@@ -20,6 +20,8 @@
  * claims a capability is unavailable when it is not.
  */
 import { useEffect, useSyncExternalStore } from "react";
+import { ApiClientError } from "@/lib/client/api";
+import { assistantApi } from "@/features/assistant/api";
 
 export interface CredentialState {
   created: boolean;
@@ -111,14 +113,11 @@ function getSnapshot(): Snapshot {
   return snapshot;
 }
 
-function readError(res: Response, body: unknown): CredentialError {
-  const error = (body as { error?: { code?: unknown; message?: unknown } } | null)?.error;
-  const code = typeof error?.code === "string" ? error.code : undefined;
-  const message = typeof error?.message === "string" ? error.message : undefined;
-  // A bare code still says more than a status line, so it is the last resort
-  // before the status itself. `apiErrorMessage` prefers it over the message,
-  // which is the whole point: the code is what gets localized.
-  return { code, message: message ?? code ?? `HTTP ${res.status}` };
+function readError(err: unknown): CredentialError {
+  if (err instanceof ApiClientError) {
+    return { code: err.code, message: err.message };
+  }
+  return { message: err instanceof Error ? err.message : String(err) };
 }
 
 /**
@@ -136,23 +135,18 @@ export async function refreshCredentialState(): Promise<void> {
   publish({ refreshing: true });
   let superseded = false;
   try {
-    const res = await fetch("/api/assistant/credentials", { cache: "no-store" });
-    const json = (await res.json().catch(() => null)) as { data?: CredentialState } | null;
+    const data = await assistantApi.credentials.get();
     if (seq !== refreshSeq || epochAtStart !== mutationEpoch) {
       superseded = true;
       return;
     }
-    if (res.ok && json?.data) publish({ data: json.data, loaded: true, error: null });
-    else publish({ error: readError(res, json) });
+    publish({ data, loaded: true, error: null });
   } catch (err) {
     if (seq !== refreshSeq || epochAtStart !== mutationEpoch) {
       superseded = true;
       return;
     }
-    // A thrown fetch has no code — there was no response to read one from.
-    publish({
-      error: { message: err instanceof Error ? err.message : String(err) },
-    });
+    publish({ error: readError(err) });
   } finally {
     // Only the newest read owns the refreshing flag; an older one finishing
     // late must not clear the spinner of the read that replaced it.
@@ -201,17 +195,8 @@ export async function mutateCredential(action: CredentialAction): Promise<boolea
   // this flag, so clear it here or the store would stay "refreshing" forever.
   if (snapshot.refreshing) publish({ refreshing: false });
   try {
-    const res = await fetch("/api/assistant/credentials", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action }),
-    });
-    const json = (await res.json().catch(() => null)) as { data?: CredentialState } | null;
-    if (!res.ok || !json?.data) {
-      publish({ error: readError(res, json) });
-      return false;
-    }
-    publish({ data: json.data, loaded: true, error: null });
+    const data = await assistantApi.credentials.mutate(action);
+    publish({ data, loaded: true, error: null });
     try {
       localStorage.setItem(REVISION_KEY, String(Date.now()));
     } catch {
@@ -219,7 +204,7 @@ export async function mutateCredential(action: CredentialAction): Promise<boolea
     }
     return true;
   } catch (err) {
-    publish({ error: { message: err instanceof Error ? err.message : String(err) } });
+    publish({ error: readError(err) });
     return false;
   } finally {
     publish({ busy: null });

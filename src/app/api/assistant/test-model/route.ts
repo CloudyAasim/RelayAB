@@ -12,9 +12,8 @@
  * `/v1/chat/completions` calls, so the result really does answer "does this
  * model work" rather than "did a different code path work".
  */
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth/session";
+import { AssistantTestModelInputSchema } from "@/lib/api/contracts/assistant";
+import { defineRoute, fail, ok, readBody } from "@/lib/http/api";
 import { resolveToolCredential } from "@/lib/assistant/credentials";
 import { consumeAssistantTurn } from "@/lib/assistant/rate-limit";
 import { proxyChatCompletion } from "@/lib/proxy/chat";
@@ -25,40 +24,12 @@ import { readTextSpecs, specForSurface } from "@/lib/protocol/text-specs";
 
 export const dynamic = "force-dynamic";
 
-const BodySchema = z.object({
-  model: z.string().min(1).max(200),
-  prompt: z.string().max(2000).optional(),
-  /**
-   * The request parameters to try, verbatim.
-   *
-   * Free-form rather than a fixed list, for the reason the proxy is: a tester
-   * that only offers the parameters this build knows about cannot answer "does
-   * this vendor accept `reasoning_effort`", which is the question a tester
-   * exists to ask. Anything here is put in the body and the vendor decides.
-   */
-  parameters: z.record(z.string(), z.unknown()).optional(),
-  maxTokens: z.number().int().positive().max(100_000).optional(),
-  /** Read the answer as an SSE stream instead of one buffered JSON response. */
-  stream: z.boolean().optional(),
-  /**
-   * The conversation to send, when the page is testing a multi-turn chat.
-   *
-   * `prompt` stays as the single-turn shorthand; `messages` wins when both are
-   * present. Roles are the OpenAI ones, and the array is capped so one test
-   * cannot become an unbounded payload.
-   */
-  messages: z
-    .array(
-      z.object({
-        role: z.enum(["system", "user", "assistant", "tool"]),
-        content: z.string().max(20_000),
-        name: z.string().max(200).optional(),
-        tool_call_id: z.string().max(200).optional(),
-      }),
-    )
-    .max(50)
-    .optional(),
-});
+function jsonWithData(payload: Record<string, unknown>, status: number): Response {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
 
 /**
  * What the provider's protocol did to the parameters, before the call.
@@ -149,49 +120,28 @@ async function explainParameters(
   };
 }
 
-export async function POST(req: Request): Promise<Response> {
-  const me = await getCurrentUser();
-  if (!me) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
-      { status: 401 },
-    );
-  }
+export const POST = defineRoute({
+  auth: "user",
+  handler: async ({ req, user: me }) => {
+    if (!me) return fail("unauthenticated", "Login required", 401);
 
-  // Shares the assistant's budget on purpose: a test is a real call against a
-  // real quota, and leaving it unmetered would be a hole straight past the
-  // limiter that protects the chat endpoint.
-  const rate = consumeAssistantTurn(me.id);
-  if (rate.limited) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "rate_limited",
-          message: `助手请求太频繁了，${rate.retryAfterSeconds} 秒后再试。`,
-        },
-      },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
-    );
-  }
+    // Shares the assistant's budget on purpose: a test is a real call against
+    // a real quota, and leaving it unmetered would be a hole past the limiter.
+    const rate = consumeAssistantTurn(me.id);
+    if (rate.limited) {
+      const limited = fail(
+        "rate_limited",
+        `助手请求太频繁了，${rate.retryAfterSeconds} 秒后再试。`,
+        429,
+      );
+      limited.headers.set("Retry-After", String(rate.retryAfterSeconds));
+      return limited;
+    }
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_json", message: "Invalid JSON body" } },
-      { status: 400 },
-    );
-  }
-  const parsed = BodySchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_request", message: "model 不能为空" } },
-      { status: 400 },
-    );
-  }
-
+    const parsed = await readBody(req, AssistantTestModelInputSchema, {
+      badJsonMessage: "Invalid JSON body",
+      badRequestMessage: "model 不能为空",
+    });
   // Key mode is deliberately not accepted here. The page sends the browser-side
   // request itself in that mode, so answering it here would be a second way to
   // spend a credential with different rules.
@@ -201,30 +151,24 @@ export async function POST(req: Request): Promise<Response> {
     // the union is checked rather than assumed so a future change cannot turn
     // a wrong-credential case into a crash here.
     const reason = credential.kind === "none" ? credential.reason : "no_credential";
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "no_credential",
-          message:
-            reason === "switch_off"
-              ? "助手凭据已创建但没有开启。请在助手设置里打开开关，或改用「自己配置的密钥」。"
-              : "还没有开启助手凭据。请先在助手设置里创建并开启，或改用「自己配置的密钥」。",
-        },
-      },
-      { status: 409 },
+    return fail(
+      "no_credential",
+      reason === "switch_off"
+        ? "助手凭据已创建但没有开启。请在助手设置里打开开关，或改用「自己配置的密钥」。"
+        : "还没有开启助手凭据。请先在助手设置里创建并开启，或改用「自己配置的密钥」。",
+      409,
     );
   }
 
   const started = Date.now();
-  const maxTokens = parsed.data.maxTokens ?? 200;
-  const asked = parsed.data.parameters ?? {};
+  const maxTokens = parsed.maxTokens ?? 200;
+  const asked = parsed.parameters ?? {};
 
   // What the operator's protocol does to the parameters, shown before the call
   // and independent of it: a tester that silently gets a different answer from
   // the one it asked for is the exact failure this panel exists to prevent.
   const explained = await explainParameters(
-    parsed.data.model,
+    parsed.model,
     asked,
     maxTokens,
     credential.account.user,
@@ -235,39 +179,39 @@ export async function POST(req: Request): Promise<Response> {
   // where they do serve it, instead.
   if (explained.unavailable) {
     const { reason, providers } = explained.unavailable;
-    return NextResponse.json(
+    return jsonWithData(
       {
         ok: false,
         error: {
           code: "no_openai_provider",
           message:
             reason === "anthropic_only"
-              ? `模型 ${parsed.data.model} 只被 Anthropic 侧的服务商映射（${providers.join("、")}），本测试走的是 /v1/chat/completions。要测它，请在接口路由里让 Chat 那一行也被服务。`
-              : `没有任何已启用的服务商映射这个模型（${parsed.data.model}）。`,
+              ? `模型 ${parsed.model} 只被 Anthropic 侧的服务商映射（${providers.join("、")}），本测试走的是 /v1/chat/completions。要测它，请在接口路由里让 Chat 那一行也被服务。`
+              : `没有任何已启用的服务商映射这个模型（${parsed.model}）。`,
         },
         data: { reason, providers },
       },
-      { status: 409 },
+      409,
     );
   }
 
-  const wantsStream = parsed.data.stream === true;
+  const wantsStream = parsed.stream === true;
   const messages =
-    parsed.data.messages && parsed.data.messages.length > 0
-      ? parsed.data.messages
+    parsed.messages && parsed.messages.length > 0
+      ? parsed.messages
       : [
           {
             role: "user" as const,
             content:
-              parsed.data.prompt && parsed.data.prompt.trim()
-                ? parsed.data.prompt
+              parsed.prompt && parsed.prompt.trim()
+                ? parsed.prompt
                 : "用一句话介绍你自己。",
           },
         ];
   const result = await proxyChatCompletion({
     req: {
       ...explained.applied,
-      model: parsed.data.model,
+      model: parsed.model,
       messages,
       stream: wantsStream,
     } as never,
@@ -278,13 +222,13 @@ export async function POST(req: Request): Promise<Response> {
   const latencyMs = Date.now() - started;
 
   if (!result.ok) {
-    return NextResponse.json(
+    return jsonWithData(
       {
         ok: false,
         error: { code: result.error?.code ?? "upstream_error", message: result.error?.message ?? "上游调用失败" },
         data: { httpStatus: result.status, latencyMs },
       },
-      { status: result.status >= 400 ? result.status : 502 },
+      result.status >= 400 ? result.status : 502,
     );
   }
 
@@ -349,9 +293,7 @@ export async function POST(req: Request): Promise<Response> {
       total_tokens?: number;
     };
   };
-  return NextResponse.json({
-    ok: true,
-    data: {
+  return ok({
       ...meta,
       latencyMs,
       finishReason: data.choices?.[0]?.finish_reason ?? null,
@@ -366,7 +308,7 @@ export async function POST(req: Request): Promise<Response> {
       parametersAsked: asked,
       parametersSent: explained.applied,
       parameterDecisions: explained.decisions,
-      governedBy: explained.governedBy,
-    },
+    governedBy: explained.governedBy,
   });
-}
+  },
+});

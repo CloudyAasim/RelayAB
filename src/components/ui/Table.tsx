@@ -20,7 +20,7 @@ export function Table({
     <div
       className={cn(
         "overflow-hidden",
-        !bare && "rounded-md border border-border bg-card",
+        !bare && "rounded-lg border border-border bg-card",
         className,
       )}
     >
@@ -45,7 +45,7 @@ export function TR({
   ...rest
 }: HTMLAttributes<HTMLTableRowElement> & { children: ReactNode }) {
   return (
-    <tr className={cn("transition-colors hover:bg-accent/70", className)} {...rest}>
+    <tr className={cn("transition-colors", className)} {...rest}>
       {children}
     </tr>
   );
@@ -59,7 +59,7 @@ export function TH({
   return (
     <th
       className={cn(
-        "whitespace-nowrap px-3 py-2.5 align-middle text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground sm:px-4 sm:py-3",
+        "whitespace-nowrap px-3 py-2.5 align-middle text-xs font-medium text-muted-foreground sm:px-4 sm:py-3",
         className,
       )}
       {...rest}

@@ -19,31 +19,22 @@ const ROOT = process.cwd();
 const ADMIN = join(ROOT, "src", "app", "(admin)", "admin");
 const ADMIN_FEATURES = join(ROOT, "src", "features", "admin");
 
-/** `<dir>/Create<Name>Button.tsx` for every admin sub-page that has one. */
+/** `<dir>/Create<Name>Button.tsx` for every admin page, including nested features. */
 function createButtons(): { name: string; source: string }[] {
   const out: { name: string; source: string }[] = [];
-  for (const dir of readdirSync(ADMIN, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    for (const file of readdirSync(join(ADMIN, dir.name))) {
-      if (/^Create\w*Button\.tsx$/.test(file)) {
-        out.push({
-          name: `${dir.name}/${file}`,
-          source: readFileSync(join(ADMIN, dir.name, file), "utf-8"),
-        });
+  function walk(dir: string, prefix: string): void {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name);
+      const name = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        walk(full, name);
+      } else if (/^Create\w*Button\.tsx$/.test(entry.name)) {
+        out.push({ name, source: readFileSync(full, "utf-8") });
       }
     }
   }
-  for (const dir of readdirSync(ADMIN_FEATURES, { withFileTypes: true })) {
-    if (!dir.isDirectory()) continue;
-    for (const file of readdirSync(join(ADMIN_FEATURES, dir.name))) {
-      if (/^Create\w*Button\.tsx$/.test(file)) {
-        out.push({
-          name: `${dir.name}/${file}`,
-          source: readFileSync(join(ADMIN_FEATURES, dir.name, file), "utf-8"),
-        });
-      }
-    }
-  }
+  walk(ADMIN, "app");
+  walk(ADMIN_FEATURES, "features");
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 

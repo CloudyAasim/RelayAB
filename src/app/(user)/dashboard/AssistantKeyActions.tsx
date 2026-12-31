@@ -67,7 +67,7 @@ export function AssistantKeyActions({
     // the cells to the right edge put that word above the ⋮ while the primary
     // button sat at the far left of the same cell.
     <div className="flex items-center gap-2">
-      {needsCredential && !promptSuppressed && (
+      {needsCredential && (
         <Button
           size="sm"
           className="whitespace-nowrap"
@@ -80,7 +80,7 @@ export function AssistantKeyActions({
               ? t("assistant.credential.enabling")
               : credentialState.created
                 ? t("assistant.credential.enableNow")
-                : t("dashboard.assistantKey.rowAction")}
+                : t("dashboard.assistantKey.rowCreate")}
         </Button>
       )}
       <Button

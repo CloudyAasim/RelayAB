@@ -31,10 +31,10 @@
  *     and then failing would spend the proposal, and the admin would have to
  *     make the model do the whole thing again.
  */
-import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { getCurrentUser, requireAdmin, AuthGuardError, type AuthedUser } from "@/lib/auth/session";
+import { AssistantActionDecisionSchema } from "@/lib/api/contracts/assistant";
+import { defineRoute, fail, ok } from "@/lib/http/api";
 import {
   claimAssistantAction,
   getAssistantAction,
@@ -68,18 +68,6 @@ import {
 
 export const dynamic = "force-dynamic";
 
-const DecisionSchema = z
-  .object({
-    decision: z.enum(["approve", "reject"]),
-    /**
-     * Refused explicitly rather than silently ignored. Keys are entered through
-     * the assistant's secure input box and referenced by `apiKeyRef`; a
-     * plaintext key on this endpoint is always a caller mistake.
-     */
-    apiKey: z.string().max(400).optional(),
-  })
-  .strict();
-
 const CREATE_KINDS = new Set(["provider.create", "media_provider.create", "search_provider.create"]);
 /** Creates whose provider row cannot exist without an upstream API key. */
 const REQUIRED_KEY_KINDS = new Set(["provider.create", "media_provider.create"]);
@@ -102,58 +90,32 @@ async function revalidateCatalog(): Promise<void> {
   await revalidatePath("/dashboard/docs", "layout");
 }
 
-export async function POST(
-  req: Request,
-  context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  // `requireAdmin` throws rather than returning, so the guard has to be caught.
-  // Without this a non-admin gets a 500 from the unhandled error instead of
-  // the 403 they should see.
-  let me: AuthedUser;
-  try {
-    me = await requireAdmin();
-  } catch (err) {
-    if (err instanceof AuthGuardError) return err.response;
-    throw err;
-  }
+export const POST = defineRoute({
+  auth: "admin",
+  handler: async ({ req, params, user: me }) => {
+    if (!me) return fail("unauthenticated", "Login required", 401);
+    const { id } = params;
 
-  const { id } = await context.params;
-
-  const parsed = DecisionSchema.safeParse(await req.json().catch(() => null));
+  const parsed = AssistantActionDecisionSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_request", message: "decision 必须是 approve 或 reject" } },
-      { status: 400 },
-    );
+    return fail("bad_request", "decision 必须是 approve 或 reject", 400);
   }
 
   const existing = await getAssistantAction(me.id, id);
   if (!existing) {
-    return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "变更不存在" } },
-      { status: 404 },
-    );
+    return fail("not_found", "变更不存在", 404);
   }
   if (existing.status !== "pending") {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: { code: "already_resolved", message: `这条变更已经被处理过了（${existing.status}）` },
-      },
-      { status: 409 },
-    );
+    return fail("already_resolved", `这条变更已经被处理过了（${existing.status}）`, 409);
   }
 
   if (parsed.data.decision === "reject") {
     await setAssistantActionStatus(me.id, id, "rejected", "管理员拒绝");
-    return NextResponse.json({ ok: true, data: { status: "rejected" } });
+    return ok({ status: "rejected" });
   }
 
   if (parsed.data.apiKey) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unexpected_api_key", message: "这条变更不直接接收密钥原文，请使用安全输入框提交的密钥引用" } },
-      { status: 400 },
-    );
+    return fail("unexpected_api_key", "这条变更不直接接收密钥原文，请使用安全输入框提交的密钥引用", 400);
   }
 
   /**
@@ -174,28 +136,13 @@ export async function POST(
     /* handled after claim by the normal payload parse */
   }
   if (REQUIRED_KEY_KINDS.has(existing.kind) && !secureKeyRef) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "secure_key_required",
-          message: "新建服务商需要先让助手调用 request_secure_key，由管理员在安全输入框输入密钥。",
-        },
-      },
-      { status: 400 },
-    );
+    return fail("secure_key_required", "新建服务商需要先让助手调用 request_secure_key，由管理员在安全输入框输入密钥。", 400);
   }
   let keySecret: string | undefined;
   if (secureKeyRef) {
     const keyResult = await readSecureKeySecret({ id: secureKeyRef, userId: me.id });
     if (!keyResult.ok) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: { code: keyResult.code, message: keyResult.message },
-        },
-        { status: keyResult.code === "expired" ? 410 : keyResult.code === "not_found" ? 404 : 400 },
-      );
+      return fail(keyResult.code, keyResult.message, keyResult.code === "expired" ? 410 : keyResult.code === "not_found" ? 404 : 400);
     }
     keySecret = keyResult.value.secret;
   }
@@ -205,10 +152,7 @@ export async function POST(
   // requests cannot both reach the provider layer.
   const claimed = await claimAssistantAction(me.id, id);
   if (!claimed) {
-    return NextResponse.json(
-      { ok: false, error: { code: "already_resolved", message: "这条变更刚刚已经被处理了" } },
-      { status: 409 },
-    );
+    return fail("already_resolved", "这条变更刚刚已经被处理了", 409);
   }
 
   let args: unknown;
@@ -216,10 +160,7 @@ export async function POST(
     args = JSON.parse(claimed.args);
   } catch {
     await setAssistantActionStatus(me.id, id, "failed", "变更内容不是合法 JSON", "applied");
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_state", message: "变更内容损坏，无法执行" } },
-      { status: 500 },
-    );
+    return fail("bad_state", "变更内容损坏，无法执行", 500);
   }
 
   /**
@@ -235,18 +176,12 @@ export async function POST(
    */
   if (!isProposalKind(claimed.kind)) {
     await setAssistantActionStatus(me.id, id, "failed", `未知的变更类型：${claimed.kind}`, "applied");
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_state", message: `未知的变更类型：${claimed.kind}` } },
-      { status: 400 },
-    );
+    return fail("bad_state", `未知的变更类型：${claimed.kind}`, 400);
   }
   const checked = checkProposal(claimed.kind, args);
   if (!checked.ok) {
     await setAssistantActionStatus(me.id, id, "failed", checked.message!, "applied");
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_state", message: checked.message } },
-      { status: 422 },
-    );
+    return fail("bad_state", checked.message ?? "变更内容不合法", 422);
   }
   const payload = checked.data as Record<string, unknown>;
 
@@ -340,7 +275,7 @@ export async function POST(
         `已更新服务商 ${updated.name}（${appliedFields.join(", ") || "无字段"}）`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", providerId: updated.id } });
+      return ok({ status: "applied", providerId: updated.id });
     }
 
     if (claimed.kind === "local_plan.update") {
@@ -401,7 +336,7 @@ export async function POST(
         `已更新其它服务商 ${updated.name}（${Object.keys(patch).join(", ") || "无字段"}）`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", planId: updated.id } });
+      return ok({ status: "applied", planId: updated.id });
     }
 
     if (claimed.kind === "provider.create") {
@@ -420,7 +355,7 @@ export async function POST(
         `已新建服务商 ${created.name}（${Object.keys(spec).join(", ")}）`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", providerId: created.id } });
+      return ok({ status: "applied", providerId: created.id });
     }
 
     if (claimed.kind === "media_provider.update") {
@@ -443,7 +378,7 @@ export async function POST(
         `已更新媒体服务商 ${updated.name}（${Object.keys(patch).join(", ") || "无字段"}）`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", providerId: updated.id } });
+      return ok({ status: "applied", providerId: updated.id });
     }
 
     if (claimed.kind === "doc_pages.update") {
@@ -461,7 +396,7 @@ export async function POST(
         `已更新自定义文档，共 ${parsedPages.length} 页`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", pages: parsedPages.length } });
+      return ok({ status: "applied", pages: parsedPages.length });
     }
 
     if (claimed.kind === "media_provider.create") {
@@ -484,7 +419,7 @@ export async function POST(
         `已新建媒体服务商 ${created.name}（${Object.keys(spec.models ?? {}).length} 个模型）`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", providerId: created.id } });
+      return ok({ status: "applied", providerId: created.id });
     }
 
     if (claimed.kind === "search_provider.update") {
@@ -511,7 +446,7 @@ export async function POST(
         `已更新搜索服务商 ${updated.name}（${Object.keys(patch).join(", ") || "无字段"}）`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", providerId: updated.id } });
+      return ok({ status: "applied", providerId: updated.id });
     }
 
     if (claimed.kind === "search_provider.create") {
@@ -535,7 +470,7 @@ export async function POST(
         `已新建搜索服务商 ${created.name}`,
         "applied",
       );
-      return NextResponse.json({ ok: true, data: { status: "applied", providerId: created.id } });
+      return ok({ status: "applied", providerId: created.id });
     }
 
     throw new Error(`未知的变更类型：${claimed.kind}`);
@@ -547,33 +482,20 @@ export async function POST(
     const message = describeApplyFailure(err);
     await setAssistantActionStatus(me.id, id, "failed", message, "applied");
     const status = err instanceof MediaProviderValidationError ? 400 : 422;
-    return NextResponse.json(
-      { ok: false, error: { code: "apply_failed", message } },
-      { status },
-    );
+    return fail("apply_failed", message, status);
   }
-}
+  },
+});
 
-export async function GET(
-  _req: Request,
-  context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  // Reading a diff is open to any signed-in user: a regular user's own pending
-  // action is theirs to see. Only POST below is admin-gated.
-  const me = await getCurrentUser();
-  if (!me) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
-      { status: 401 },
-    );
-  }
-  const { id } = await context.params;
+export const GET = defineRoute({
+  auth: "user",
+  handler: async ({ params, user: me }) => {
+    if (!me) return fail("unauthenticated", "Login required", 401);
+    const { id } = params;
   const action = await getAssistantAction(me.id, id);
   if (!action) {
-    return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "变更不存在" } },
-      { status: 404 },
-    );
+    return fail("not_found", "变更不存在", 404);
   }
-  return NextResponse.json({ ok: true, data: { action } });
-}
+  return ok({ action });
+  },
+});

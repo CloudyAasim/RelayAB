@@ -1,8 +1,7 @@
 "use client";
 
-import { useState } from "react";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { Button } from "@/components/ui/Button";
+import { CopyButton as SharedCopyButton } from "@/components/docs/CopyButton";
 import { useT } from "@/components/i18n/I18nProvider";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import type { ProseUserDocId } from "@/lib/docs/sections";
@@ -13,8 +12,6 @@ import {
   Server,
   Code2,
   Terminal,
-  Copy,
-  Check,
   Sparkles,
   Image as ImageIcon,
   Coins,
@@ -985,12 +982,12 @@ function UrlRow({ label, value }: { label: string; value: string }) {
 
 function CodeBlock({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <div className="mb-1 flex items-center justify-between">
+    <div className="min-w-0">
+      <div className="mb-1 flex items-center justify-between gap-2">
         <div className="text-xs font-medium text-muted-foreground">{label}</div>
         <CopyButton value={value} small />
       </div>
-      <pre className="overflow-x-auto rounded-md border border-border bg-foreground/[0.03] px-2.5 py-2 text-xs font-mono leading-relaxed text-foreground sm:px-3 sm:py-2.5 sm:text-xs">
+      <pre className="max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-border bg-foreground/[0.03] px-2.5 py-2 text-xs font-mono leading-relaxed text-foreground sm:px-3 sm:py-2.5 sm:text-xs">
         {value}
       </pre>
     </div>
@@ -999,32 +996,14 @@ function CodeBlock({ label, value }: { label: string; value: string }) {
 
 function CopyButton({ value, small }: { value: string; small?: boolean }) {
   const t = useT();
-  const [copied, setCopied] = useState(false);
   return (
-    <Button
-      size={small ? "sm" : "default"}
-      variant="secondary"
-      onClick={async () => {
-        try {
-          await navigator.clipboard.writeText(value);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        } catch {
-          alert(t("docs.copy.failed"));
-        }
-      }}
-    >
-      {copied ? (
-        <>
-          <Check className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5" />
-          {t("docs.copy.copied")}
-        </>
-      ) : (
-        <>
-          <Copy className="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5" />
-          {t("common.copy")}
-        </>
-      )}
-    </Button>
+    <SharedCopyButton
+      value={value}
+      label={t("common.copy")}
+      copiedLabel={t("docs.copy.copied")}
+      failedLabel={t("docs.copy.failed")}
+      small={small}
+      iconClassName="mr-1 h-3 w-3 sm:h-3.5 sm:w-3.5"
+    />
   );
 }

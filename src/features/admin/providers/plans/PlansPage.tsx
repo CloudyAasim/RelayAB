@@ -71,7 +71,7 @@ export default async function PlansPage() {
                 <TH>{t("admin.plans.baseUrl")}</TH>
                 <TH>{t("admin.plans.endpoint")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-40">{t("common.actions")}</TH>
+                <TH className="sticky right-0 z-10 border-l border-border bg-card w-40">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -131,7 +131,7 @@ export default async function PlansPage() {
                           : t("dashboard.status.disabled")}
                       </Badge>
                     </TD>
-                    <TD>
+                    <TD className="sticky right-0 z-10 border-l border-border bg-card">
                       <PlanActions plan={p} />
                     </TD>
                   </TR>

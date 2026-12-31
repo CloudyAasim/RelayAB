@@ -13,6 +13,9 @@
  * a URL, never the headline.
  */
 
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
+
 export interface ProbeResultData {
   ok: boolean;
   /** `0` when the request never reached the vendor — see `errorCode`. */
@@ -55,15 +58,19 @@ export interface ProbeRequest {
 }
 
 export async function runProbe(req: ProbeRequest): Promise<ProbeOutcome> {
-  let data: unknown;
   try {
-    const res = await fetch("/api/admin/plans/probe", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(req),
-    });
-    data = await res.json();
+    const data = await adminApi.plans.probe(req);
+    return interpretProbe(data);
   } catch (err) {
+    if (err instanceof ApiClientError) {
+      return {
+        kind: "failure",
+        failure: {
+          messageKey: ERROR_KEYS[err.code] ?? "admin.plans.probe.failed",
+          ...(err.message ? { detail: err.message } : {}),
+        },
+      };
+    }
     // The relay itself did not answer (offline, restarted, HTML error page).
     return {
       kind: "failure",
@@ -73,7 +80,6 @@ export async function runProbe(req: ProbeRequest): Promise<ProbeOutcome> {
       },
     };
   }
-  return interpretProbe(data);
 }
 
 /**
@@ -87,30 +93,35 @@ export async function runProbe(req: ProbeRequest): Promise<ProbeOutcome> {
  * Discriminating on `typeof error === "object"` keeps the second from being
  * swallowed as an error.
  */
+function resultOutcome(raw: Record<string, unknown>): ProbeOutcome {
+  return {
+    kind: "result",
+    result: {
+      ok: raw.ok === true,
+      status: typeof raw.status === "number" ? raw.status : 0,
+      latencyMs: typeof raw.latencyMs === "number" ? raw.latencyMs : 0,
+      ...(typeof raw.path === "string" ? { path: raw.path } : {}),
+      ...(raw.body !== undefined ? { body: raw.body } : {}),
+      ...(raw.errorCode === "network" ? { errorCode: "network" as const } : {}),
+      ...(typeof raw.errorDetail === "string" && raw.errorDetail
+        ? { errorDetail: raw.errorDetail }
+        : {}),
+    },
+  };
+}
+
 export function interpretProbe(data: unknown): ProbeOutcome {
   const wire = (data && typeof data === "object" ? data : {}) as {
     ok?: unknown;
     data?: unknown;
     error?: unknown;
+    status?: unknown;
+    latencyMs?: unknown;
   };
 
   // Canonical envelope from /api/admin/plans/probe: probe verdict is data.
   if (wire.ok === true && wire.data && typeof wire.data === "object") {
-    const result = wire.data as Record<string, unknown>;
-    return {
-      kind: "result",
-      result: {
-        ok: result.ok === true,
-        status: typeof result.status === "number" ? result.status : 0,
-        latencyMs: typeof result.latencyMs === "number" ? result.latencyMs : 0,
-        ...(typeof result.path === "string" ? { path: result.path } : {}),
-        ...(result.body !== undefined ? { body: result.body } : {}),
-        ...(result.errorCode === "network" ? { errorCode: "network" as const } : {}),
-        ...(typeof result.errorDetail === "string" && result.errorDetail
-          ? { errorDetail: result.errorDetail }
-          : {}),
-      },
-    };
+    return resultOutcome(wire.data as Record<string, unknown>);
   }
 
   if (wire.ok === false && wire.error && typeof wire.error === "object") {
@@ -123,6 +134,16 @@ export function interpretProbe(data: unknown): ProbeOutcome {
         detail: typeof coded.message === "string" && coded.message ? coded.message : undefined,
       },
     };
+  }
+
+  // `apiFetch` has already unwrapped the envelope. A vendor failure is still a
+  // successful transport call whose data carries `ok: false`, and it has to be
+  // rendered as a probe result rather than mistaken for a request failure.
+  if (
+    (wire.ok === true || wire.ok === false) &&
+    (typeof wire.status === "number" || typeof wire.latencyMs === "number")
+  ) {
+    return resultOutcome(wire as Record<string, unknown>);
   }
 
   return {

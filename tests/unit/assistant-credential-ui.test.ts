@@ -30,7 +30,7 @@ const CHAT_TESTER = read("app/(user)/dashboard/models/ModelTester.tsx");
 const MEDIA_TESTER = read("app/(user)/dashboard/models/MediaTester.tsx");
 const PANEL = read("lib/assistant/CredentialPanel.tsx");
 /** The assistant chat screen itself, as opposed to the two testers. */
-const CHAT = read("app/(user)/dashboard/assistant/AssistantChat.tsx");
+const CHAT = read("features/assistant/hooks/useAssistantSession.ts");
 const STORE = read("lib/assistant/credential-store.ts");
 
 describe("credential UI: one key field, owned by the panel", () => {
@@ -77,29 +77,25 @@ describe("credential UI: one key field, owned by the panel", () => {
     expect(CHAT, "the assistant drawer still mounts the account switch").not.toContain("<AccountCredentialPanel");
   });
 
-  it("gives the assistant a row that exists before the credential does", () => {
-    // The row is drawn outside `keys` on purpose: that list omits the assistant
-    // credential (it must not count against maxActiveKeys). And it is drawn
-    // unconditionally, because before the credential is created this row's ⋮ is
-    // the only place it can be created - the settings card that used to do it is
-    // gone, so hiding the row would hide the way in.
+  it("gives the assistant an entry before the credential exists and a row after", () => {
+    // Uncreated: one independent lightweight entry above the key list (not a
+    // blank row, not counted). Created: a real row above the user's own rows.
     const dashboard = read("app/(user)/dashboard/page.tsx");
-    expect(dashboard, "the dashboard does not render the assistant row").toContain("<AssistantKeyActions");
-    const mapEnd = dashboard.indexOf("</TBody>");
-    // The opening tag, not the exact attribute list: the row now carries a
-    // `tone` when a credential exists, and what this test is about is where
-    // the row sits, not which props it takes.
-    const rowMatch = /<TR\s+key="assistant"[^>]*>/.exec(dashboard.slice(0, mapEnd));
-    const row = rowMatch ? rowMatch.index : -1;
-    expect(row, "the assistant row is missing").toBeGreaterThan(-1);
-    expect(row, "the assistant row is not drawn above the user's own keys").toBeLessThan(
+    expect(dashboard).toContain("<AssistantKeyActions");
+    const entryAt = dashboard.indexOf("<AssistantCreateEntry");
+    expect(entryAt, "the independent entry is missing").toBeGreaterThan(-1);
+    expect(entryAt, "the entry is not above the key list").toBeLessThan(
       dashboard.indexOf("{keys.map("),
     );
-    expect(row, "the assistant row is below the header it belongs to").toBeGreaterThan(
-      dashboard.indexOf("<TBody>"),
+    const table = dashboard.slice(dashboard.indexOf("hidden overflow-x-auto"));
+    const rowMatch = /<TR\s+key="assistant"[^>]*>/.exec(table);
+    expect(rowMatch, "the created assistant row is missing").toBeTruthy();
+    expect(rowMatch!.index, "the assistant row is not above the user's own rows").toBeLessThan(
+      table.indexOf("{keys.map("),
     );
-    // Nothing gates the row: the empty-state paragraph is the only thing that
-    // may depend on `keys.length`.
+    // The row exists only once the credential does; the empty-state paragraph
+    // is the only thing that may depend on `keys.length`.
+    expect(dashboard).toContain("{assistantCredential && (");
     expect(dashboard).toMatch(/\{keys\.length === 0 && \(/);
     expect(dashboard).not.toMatch(/keys\.length === 0 \? \(/);
   });
@@ -334,7 +330,8 @@ describe("credential UI: one state for every panel", () => {
     // two halves apart is what stops the server's own English from landing in
     // the Chinese UI, and re-joining them here is the regression to catch.
     expect(STORE).toMatch(/error:\s*CredentialError\s*\|\s*null/);
-    expect(STORE).toMatch(/return \{ code, message: message \?\? code \?\?/);
+    expect(STORE).toContain("instanceof ApiClientError");
+    expect(STORE).toMatch(/return \{ code: err\.code, message: err\.message \}/);
     expect(PANEL).toContain("apiErrorMessage(t, error.code, error.message)");
     expect(PANEL).not.toMatch(/\{error\}/);
   });
@@ -376,7 +373,11 @@ describe("credential UI: the testers' spacing", () => {
  * cannot be sent as a bearer token.
  */
 describe("credential UI: one form, and a model on both paths", () => {
-  const CHAT = read("app/(user)/dashboard/assistant/AssistantChat.tsx");
+  const CHAT = [
+    read("features/assistant/hooks/useAssistantSession.ts"),
+    read("features/assistant/components/AssistantDrawers.tsx"),
+    read("features/assistant/components/Composer.tsx"),
+  ].join("\n");
   const CHAT_ROUTE = read("app/api/assistant/chat/route.ts");
   const CLIENT = read("lib/assistant/client.ts");
   const SETTINGS_PANEL_SRC = read("app/(user)/dashboard/assistant/AssistantSettingsPanel.tsx");
@@ -419,8 +420,13 @@ describe("credential UI: one form, and a model on both paths", () => {
     // This is the persistence bug. The request used to name the mode and the
     // model, which is how a choice could apply to one turn and be forgotten by
     // the next; the only thing a turn may still carry is the secret.
-    expect(CHAT, "the request still names the mode").not.toMatch(/credentialMode,/);
-    expect(CHAT, "the request still names the model").not.toMatch(/\{\s*model:\s*accountModel/);
+    const chatCall = CHAT.indexOf("const res = await assistantApi.chat(");
+    const request = CHAT.slice(
+      chatCall,
+      CHAT.indexOf("{ signal: controller.signal }", chatCall),
+    );
+    expect(request, "the request still names the mode").not.toMatch(/credentialMode/);
+    expect(request, "the request still names the model").not.toMatch(/\bmodel:/);
     expect(CHAT).toMatch(/resolveAssistantConfig|config\.mode/);
     expect(CHAT_ROUTE).toContain("resolveAssistantConfig");
     // The route reads the stored row and decides from it.
@@ -462,7 +468,7 @@ describe("credential UI: one form, and a model on both paths", () => {
     expect(CHAT_ROUTE).not.toMatch(/accountModelAuto/);
     // A model is required, and the refusal names the field.
     expect(CHAT_ROUTE).toMatch(/if \(!config\.ready\) \{/);
-    expect(CHAT_ROUTE).toMatch(/code: "not_configured"/);
+    expect(CHAT_ROUTE).toMatch(/fail\("not_configured"/);
     // The rule itself is tested by calling it, not by reading it:
     // `assistant-config.test.ts` pins that an unconfigured row resolves to no
     // model at all, which is the property this whole file is guarding.
@@ -498,7 +504,7 @@ describe("credential UI: one form, and a model on both paths", () => {
       /listClientModelIds\(credential\.account\.apiKey, credential\.account\.user\)/,
     );
     expect(CHAT_ROUTE).toMatch(/allowed\.includes\(config\.model\)/);
-    expect(CHAT_ROUTE).toMatch(/code: "model_not_allowed"/);
+    expect(CHAT_ROUTE).toMatch(/fail\(\s*"model_not_allowed"/);
   });
 
   it("and the composer follows the same one rule the route uses", () => {
@@ -543,7 +549,7 @@ describe("credential UI: one form, and a model on both paths", () => {
     expect(CHAT_ROUTE).toMatch(
       /if \(config\.mode === "account" && credential\.kind === "none"\) \{/,
     );
-    expect(CHAT_ROUTE).toMatch(/code: "no_credential"/);
+    expect(CHAT_ROUTE).toMatch(/fail\(\s*"no_credential"/);
     // …and only there: on the key path the turn spends the caller's own stored
     // upstream key and never touches a relay key, so refusing there would fail a
     // plain message because an unrelated switch was off.

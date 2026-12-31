@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
+import { FormStatus } from "@/components/ui/FormStatus";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
@@ -30,6 +32,9 @@ export function UserKeyActions({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [label, setLabel] = useState(apiKey.label);
   const [enabled, setEnabled] = useState(Boolean(apiKey.enabled));
   const [expiresAt, setExpiresAt] = useState(toLocalInput(apiKey.expiresAt));
@@ -50,7 +55,7 @@ export function UserKeyActions({
 
   /**
    * One sentence for a failure that has no field of its own to sit under
-   * (the menu actions, whose surface is closed by the time they answer).
+   * (the menu actions, whose result is shown in place while the menu stays open).
    *
    * Every internal route answers the shared envelope, and `apiFetch` has
    * already turned `{ ok: false, error }` into an `ApiClientError` — so the
@@ -111,6 +116,7 @@ export function UserKeyActions({
 
   async function toggle() {
     const newEnabled = !enabled;
+    setActionError(null);
     setLoading(true);
     try {
       await meApi.updateKey(apiKey.id, { enabled: newEnabled });
@@ -121,20 +127,29 @@ export function UserKeyActions({
       // would keep saying "enabled" for a key that was just switched off.
       router.refresh();
     } catch (err) {
-      alert(describeFailure(err));
+      // The menu stays open with the reason in place; alert() put the sentence
+      // outside the action that caused it and could not be translated.
+      setActionError(describeFailure(err));
     } finally {
       setLoading(false);
     }
   }
 
+  function openDelete() {
+    setMenuOpen(false);
+    setDeleteError(null);
+    setDeleteOpen(true);
+  }
+
   async function remove() {
-    if (!confirm(t("dashboard.keyActions.confirmDelete"))) return;
+    setDeleteError(null);
     setLoading(true);
     try {
       await meApi.deleteKey(apiKey.id);
+      setDeleteOpen(false);
       router.refresh();
     } catch (err) {
-      alert(describeFailure(err));
+      setDeleteError(describeFailure(err));
     } finally {
       setLoading(false);
     }
@@ -156,23 +171,36 @@ export function UserKeyActions({
       <Button
         size="icon"
         variant="ghost"
-        onClick={() => setMenuOpen(true)}
+        onClick={() => {
+          setActionError(null);
+          setMenuOpen(true);
+        }}
         aria-label={t("common.actionsFor", { name: apiKey.label })}
       >
         <MoreHorizontal className="h-4 w-4" />
       </Button>
 
-      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) (() => setMenuOpen(false))(); }}>
+      <Modal
+        open={menuOpen}
+        onOpenChange={(o) => {
+          if (loading) return;
+          setMenuOpen(o);
+          if (!o) setActionError(null);
+        }}
+      >
         <ModalContent>
           <ModalHeader>
             <ModalTitle>{label}</ModalTitle>
           </ModalHeader>
           <ModalBody>
             <div className="space-y-2">
+              <FormStatus error={actionError} />
               <Button
                 variant="outline"
                 className="w-full justify-start"
                 onClick={() => {
+                  setError(null);
+                  setFieldErrors(null);
                   setMenuOpen(false);
                   setEditOpen(true);
                 }}
@@ -190,10 +218,7 @@ export function UserKeyActions({
                 <Button
                   variant="outline"
                   className="w-full justify-start"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    toggle();
-                  }}
+                  onClick={() => void toggle()}
                   disabled={loading}
                 >
                   <Power className="mr-2 h-4 w-4" />
@@ -203,10 +228,7 @@ export function UserKeyActions({
                 <Button
                   variant="outline"
                   className="w-full justify-start"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    toggle();
-                  }}
+                  onClick={() => void toggle()}
                   disabled={loading}
                 >
                   <Power className="mr-2 h-4 w-4" />
@@ -218,10 +240,7 @@ export function UserKeyActions({
                 <Button
                   variant="ghost"
                   className="w-full justify-start text-destructive hover:bg-destructive/10"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    remove();
-                  }}
+                  onClick={openDelete}
                   disabled={loading}
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
@@ -233,10 +252,30 @@ export function UserKeyActions({
         </ModalContent>
       </Modal>
 
-      <Modal open={editOpen} onOpenChange={(o) => { if (!o) (() => {
-          setEditOpen(false);
-          reset();
-        })(); }}>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={(o) => {
+          if (!loading) setDeleteOpen(o);
+        }}
+        title={t("admin.confirmDelete.title")}
+        description={t("dashboard.keyActions.confirmDelete")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        busy={loading}
+        error={deleteError}
+        onConfirm={remove}
+      />
+
+      <Modal
+        open={editOpen}
+        onOpenChange={(o) => {
+          if (!o && !loading) {
+            setEditOpen(false);
+            reset();
+          }
+        }}
+      >
         <ModalContent>
           <ModalHeader>
             <ModalTitle>{t("dashboard.keyActions.editTitle")}</ModalTitle>

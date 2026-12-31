@@ -7,143 +7,87 @@
  * settlement as `POST /v1/search`: the account that pressed the button pays the
  * price, the call is recorded in the usage tables, and the balance moves.
  *
- * It used to be free, and that was wrong in a way nobody could see: the
- * operator pays the vendor either way, so a free test is a free ride on a paid
- * API, and the only place that showed up was the vendor's invoice. A test that
- * costs what it uses is also a test that tells the truth about what a client
- * would be charged.
- *
- * What it is *not* gated on is the provider being enabled — this is the button
- * an operator presses to find out why search is not working, and a diagnostic
- * that refuses to run while the feature is failing diagnoses nothing. It still
- * returns the backend's own error verbatim, and a failed search is not charged.
+ * It is not gated on the provider being enabled — this is the diagnostic an
+ * operator runs to find out why search is not working. A failed search is not
+ * charged.
  */
-import { NextResponse } from "next/server";
-import { z } from "zod";
-
-import { getCurrentUser } from "@/lib/auth/session";
+import { SearchTestInputSchema } from "@/lib/api/contracts/me";
+import { defineRoute, fail, ok, readBody } from "@/lib/http/api";
 import { getUserById } from "@/lib/db/users";
-import {
-  MAX_QUERY_CHARS,
-  MAX_SEARCH_RESULTS,
-  WebSearchError,
-} from "@/lib/assistant/web-search";
+import { WebSearchError } from "@/lib/assistant/web-search";
 import { attributionKeyFor, runBilledSearch } from "@/lib/search/billing";
 
 export const dynamic = "force-dynamic";
 
-const BodySchema = z
-  .object({
-    query: z.string().trim().min(1).max(MAX_QUERY_CHARS),
-    limit: z.number().int().min(1).max(MAX_SEARCH_RESULTS).optional(),
-    /**
-     * Which of the deployment's search services to test, by its client-visible
-     * name.
-     *
-     * There is no default service, so with several of them the operator says
-     * which to test — the same choice a client makes.
-     */
-    service: z.string().trim().max(64).optional(),
-  })
-  .strict();
-
-export async function POST(req: Request): Promise<Response> {
-  const session = await getCurrentUser();
-  if (!session) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
-      { status: 401 },
-    );
-  }
-  // Any signed-in user may test search with their own account: the call is
-  // billed to the caller, so it is not an admin-only operation.
-  const me = await getUserById(session.id);
-  if (!me) {
-    return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "Account not found" } },
-      { status: 404 },
-    );
-  }
-
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_json", message: "Invalid JSON body" } },
-      { status: 400 },
-    );
-  }
-  const parsed = BodySchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_request", message: parsed.error.issues[0]?.message ?? "invalid body" } },
-      { status: 400 },
-    );
-  }
-
-  const started = Date.now();
-  try {
-    // A credit that cannot be seen in any report is a credit nobody can
-    // audit, and a usage row has to hang off a real key. An account with no
-    // key at all cannot be charged this way, so the call is refused with the
-    // one thing that would fix it.
-    const apiKeyId = await attributionKeyFor(me.id);
-    if (!apiKeyId) {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: {
-            code: "no_key_to_charge",
-            message: "这个账号还没有密钥，无法记账 —— 先在「我的密钥与额度」里创建一把，再来测试。",
-          },
-        },
-        { status: 400 },
-      );
+export const POST = defineRoute({
+  auth: "user",
+  handler: async ({ req, user: session }) => {
+    if (!session) return fail("unauthenticated", "Login required", 401);
+    // Any signed-in user may test search with their own account: the call is
+    // billed to the caller, so it is not an admin-only operation.
+    const me = await getUserById(session.id);
+    if (!me) {
+      return fail("not_found", "Account not found", 404);
     }
 
-    const settled = await runBilledSearch({
-      query: parsed.data.query,
-      limit: parsed.data.limit ?? 5,
-      user: me,
-      apiKeyId,
-      // No key was used — a person pressed a button — so no key is marked used.
-      touchKey: false,
-      ...(parsed.data.service ? { serviceId: parsed.data.service } : {}),
+    const parsed = await readBody(req, SearchTestInputSchema, {
+      badJsonMessage: "Invalid JSON body",
+      badRequestMessage: (error) => error.issues[0]?.message ?? "invalid body",
     });
-    return NextResponse.json({
-      ok: true,
-      data: {
+
+    const started = Date.now();
+    try {
+      // A credit that cannot be seen in any report is a credit nobody can
+      // audit, and a usage row has to hang off a real key. An account with no
+      // key at all cannot be charged this way.
+      const apiKeyId = await attributionKeyFor(me.id);
+      if (!apiKeyId) {
+        return fail(
+          "no_key_to_charge",
+          "这个账号还没有密钥，无法记账 —— 先在「我的密钥与额度」里创建一把，再来测试。",
+          400,
+        );
+      }
+
+      const settled = await runBilledSearch({
+        query: parsed.query,
+        limit: parsed.limit ?? 5,
+        user: me,
+        apiKeyId,
+        // No key was used — a person pressed a button — so no key is marked used.
+        touchKey: false,
+        ...(parsed.service ? { serviceId: parsed.service } : {}),
+      });
+      return ok({
         provider: settled.outcome.provider,
         backend: settled.outcome.backend,
         query: settled.outcome.query,
         results: settled.outcome.results,
         latencyMs: Date.now() - started,
-        // The price this call cost, and the balance it left behind. Saying so
-        // stops the next reader from wondering why the account balance moved.
+        // The price this call cost, and the balance it left behind.
         credits: settled.credits,
         remaining: settled.user
           ? Math.max(0, settled.user.quotaLimit - settled.user.quotaUsed)
           : null,
         billed: true,
-      },
-    });
-  } catch (err) {
-    const message =
-      err instanceof WebSearchError
-        ? err.message
-        : `搜索失败：${err instanceof Error ? err.message : String(err)}`;
-    // A balance that cannot cover the call is a refusal, not a search failure:
-    // 429, and the call never reached the vendor.
-    if (err instanceof WebSearchError && err.code === "quota_exceeded") {
-      return NextResponse.json(
-        { ok: false, error: { code: "quota_exceeded_credits", message } },
-        { status: 429 },
+      });
+    } catch (err) {
+      if (!(err instanceof WebSearchError)) {
+        // Unknown exceptions can contain transport, SQL or credential detail.
+        // Keep the endpoint's search_failed shape without echoing them.
+        console.error("[api] unhandled error");
+        return fail("search_failed", "搜索失败", 502);
+      }
+      // A balance that cannot cover the call is a refusal, not a search
+      // failure: 429, and the call never reached the vendor.
+      if (err.code === "quota_exceeded") {
+        return fail("quota_exceeded_credits", err.message, 429);
+      }
+      return fail(
+        "search_failed",
+        err.message,
+        err.code === "not_configured" ? 503 : 502,
       );
     }
-    return NextResponse.json(
-      { ok: false, error: { code: "search_failed", message } },
-      { status: err instanceof WebSearchError && err.code === "not_configured" ? 503 : 502 },
-    );
-  }
-}
+  },
+});

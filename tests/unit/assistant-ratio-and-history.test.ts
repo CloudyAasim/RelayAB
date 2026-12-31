@@ -16,7 +16,7 @@ import { applyMapping, buildMediaScope } from "@/lib/media/engine";
 import { MINIMAX_IMAGE_SPEC } from "@/lib/media/seeds";
 
 const CHAT = readFileSync(
-  join(process.cwd(), "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
+  join(process.cwd(), "src", "features", "assistant", "hooks", "useAssistantSession.ts"),
   "utf-8",
 );
 
@@ -124,8 +124,8 @@ describe("a new conversation is in the history without a page reload", () => {
     // is not an empty list, it is a lost one — and the drawer said "no history"
     // rather than "could not load", which is what a gateway error page looks
     // like from here.
-    expect(CHAT).toMatch(/setThreads\(json\.data\.threads \?\? \[\]\)/);
-    expect(CHAT).not.toMatch(/setThreads\(json\?\.data\?\.threads \?\? \[\]\)/);
+    expect(CHAT).toMatch(/setThreads\(data\.threads \?\? \[\]\)/);
+    expect(CHAT).not.toMatch(/setThreads\(data\?\.threads \?\? \[\]\)/);
   });
 });
 

@@ -135,7 +135,7 @@ describe("the announcement strip carries one notice, not a feed", () => {
     // The card is inset by the same numbers `main` pads with, and capped at the
     // same `max-w-7xl` as `SectionPageLayout`, so its edges line up with the
     // cards below it instead of running past them on a wide screen.
-    expect(BANNER).toContain("px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8");
+    expect(BANNER).toContain("px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8");
     expect(BANNER).toContain("mx-auto flex w-full max-w-7xl");
     // In the flow, not pinned: a sticky card would be a second bar under the
     // narrow-screen header and would cover the first line of every page. The
@@ -214,13 +214,15 @@ describe("the level's look lives in exactly one place", () => {
 });
 
 describe("the shell puts the strip in the right place", () => {
-  it("sits in the content column, above the page", () => {
+  it("sits in the content column below the work, never taking the first screen", () => {
     const column = SHELL.indexOf("flex min-w-0 flex-1 flex-col");
-    const banner = SHELL.indexOf("<AnnouncementBanner");
-    const main = SHELL.indexOf("<main", banner);
+    const main = SHELL.indexOf("<main", column);
+    const banner = SHELL.indexOf("<AnnouncementBanner", main);
     expect(column).toBeGreaterThan(-1);
-    expect(banner).toBeGreaterThan(column);
-    expect(main).toBeGreaterThan(banner);
+    expect(main).toBeGreaterThan(column);
+    expect(banner).toBeGreaterThan(main);
+    // A compact top-bar indicator keeps the notice discoverable without the strip.
+    expect(SHELL).toContain('href={role === "admin" ? "/admin/announcements" : "/dashboard/announcements"}');
   });
 
   it("is skipped on the assistant, whose height is exact", () => {

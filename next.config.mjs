@@ -171,11 +171,6 @@ const baseConfig = {
       { source: "/anthropic/:path*", destination: "/api/anthropic/:path*" },
       // The Gemini surface: `/v1beta/models/{model}:generateContent`.
       { source: "/v1beta/:path*", destination: "/api/v1beta/:path*" },
-      // Canonical provider routes render the existing screen modules.
-      { source: "/admin/providers/media", destination: "/admin/media-providers" },
-      { source: "/admin/providers/search", destination: "/admin/search" },
-      { source: "/admin/providers/other", destination: "/admin/other-providers" },
-      { source: "/admin/providers/plans", destination: "/admin/plans" },
     ];
   },
 

@@ -16,6 +16,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 
 export interface SettingsSaveMessage {
   ok: boolean;
@@ -36,26 +38,23 @@ export function useSettingsSave() {
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (json?.ok) {
-        setMessage({ ok: true, text: t("common.success") });
-        router.refresh();
-        return true;
+      await adminApi.settings.update(payload);
+      setMessage({ ok: true, text: t("common.success") });
+      router.refresh();
+      return true;
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        const base = apiErrorMessage(t, err.code, err.message);
+        const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+          messages.map((message) => `${field}: ${message}`),
+        );
+        setMessage({
+          ok: false,
+          text: fields.length > 0 ? `${base} (${fields.join("; ")})` : base,
+        });
+      } else {
+        setMessage({ ok: false, text: t("common.networkError") });
       }
-      setMessage({
-        ok: false,
-        text: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
-      });
-      return false;
-    } catch {
-      setMessage({ ok: false, text: t("common.networkError") });
       return false;
     } finally {
       setBusy(false);

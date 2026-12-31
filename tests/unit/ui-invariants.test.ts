@@ -57,7 +57,7 @@ describe("landing page invariants", () => {
   });
 
   it("uses the sans display scale for the opening", () => {
-    expect(landing).toContain("text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-6xl");
+    expect(landing).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-4xl");
   });
 });
 
@@ -92,7 +92,7 @@ describe("SectionPageLayout invariants", () => {
   });
 
   it("uses the sans headline scale", () => {
-    expect(section).toContain("text-3xl font-semibold");
+    expect(section).toContain("text-xl font-semibold");
   });
 });
 

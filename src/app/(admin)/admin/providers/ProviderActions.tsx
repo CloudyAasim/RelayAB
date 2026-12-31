@@ -1,17 +1,21 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
-import { wireErrorMessage } from "@/lib/i18n/api-errors";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { RefreshCw, Pencil, Trash2, Zap } from "lucide-react";
 import { mergeFetchedModels } from "./model-rows";
 import { ModelPickerModal, type PickedEntry } from "./ModelPickerModal";
 import { toPickedEntries } from "./model-entries";
 import { ProviderForm } from "./form/ProviderForm";
 import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
+import { useAdminMutation } from "@/components/admin/useAdminMutation";
 import { formValuesFromProvider, useProviderForm } from "./form/use-provider-form";
 
 interface Props {
@@ -45,42 +49,41 @@ type TestResult =
 
 export function ProviderActions({ providerId, providerName }: Props) {
   const t = useT();
-  const [isPending, startTransition] = useTransition();
+  const router = useRouter();
+  const { busy: running, error, setError, run } = useAdminMutation();
+  const [rowError, setRowError] = useState<string | null>(null);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [test, setTest] = useState<TestResult>({ phase: "idle" });
   const [busy, setBusy] = useState<"" | "test" | "fetch" | "delete" | "save">("");
   const [editOpen, setEditOpen] = useState(false);
   const [provider, setProvider] = useState<Provider | null>(null);
 
+  function describeFailure(err: unknown): string {
+    if (!(err instanceof ApiClientError)) return t("common.networkError");
+    const base = apiErrorMessage(t, err.code, err.message);
+    const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+      messages.map((message) => `${field}: ${message}`),
+    );
+    return fields.length > 0 ? `${base} (${fields.join("; ")})` : base;
+  }
+
   async function runTest() {
     setBusy("test");
     setTest({ phase: "testing" });
     try {
-      const res = await fetch(`/api/admin/providers/${providerId}/test`, { method: "POST" });
-      const data = await res.json();
-      const result = data?.data as
-        | { reachable: boolean; httpStatus: number; latencyMs: number; detail?: string }
-        | undefined;
-      if (data?.ok && result) {
-        if (result.reachable) {
-          setTest({ phase: "ok", status: result.httpStatus, latencyMs: result.latencyMs });
-        } else {
-          setTest({
-            phase: "fail",
-            status: result.httpStatus,
-            latencyMs: result.latencyMs,
-            error: result.detail ?? t("common.failed"),
-          });
-        }
+      const result = await adminApi.providers.test(providerId);
+      if (result.reachable) {
+        setTest({ phase: "ok", status: result.httpStatus, latencyMs: result.latencyMs });
       } else {
         setTest({
           phase: "fail",
-          status: 0,
-          latencyMs: 0,
-          error: wireErrorMessage(t, data?.error, t("common.failed")),
+          status: result.httpStatus,
+          latencyMs: result.latencyMs,
+          error: result.detail ?? t("common.failed"),
         });
       }
-    } catch {
-      setTest({ phase: "fail", status: 0, latencyMs: 0, error: t("common.networkError") });
+    } catch (err) {
+      setTest({ phase: "fail", status: 0, latencyMs: 0, error: describeFailure(err) });
     } finally {
       setBusy("");
     }
@@ -89,40 +92,19 @@ export function ProviderActions({ providerId, providerName }: Props) {
   async function openEdit() {
     setBusy("fetch");
     try {
-      const res = await fetch("/api/admin/providers");
-      const data = await res.json();
-      if (!data.ok) {
-        alert(wireErrorMessage(t, data.error, t("common.failed")));
-        return;
-      }
-      const p = data.data?.providers?.find((x: Provider) => x.id === providerId);
-      if (p) {
-        setProvider(p);
-        setEditOpen(true);
-      }
-    } catch {
-      alert(t("common.networkError"));
+      const data = await adminApi.providers.get(providerId);
+      setProvider(data.provider as Provider);
+      setEditOpen(true);
+    } catch (err) {
+      setRowError(describeFailure(err));
     } finally {
       setBusy("");
     }
   }
 
-  async function remove() {
-    if (!confirm(t("admin.providers.confirmDelete", { name: providerName }))) return;
-    setBusy("delete");
-    try {
-      const res = await fetch(`/api/admin/providers/${providerId}`, { method: "DELETE" });
-      const data = await res.json();
-      if (!data.ok) {
-        alert(t("admin.providers.deleteFailed", { error: wireErrorMessage(t, data.error, t("common.unknown")) }));
-        return;
-      }
-      startTransition(() => window.location.reload());
-    } catch {
-      alert(t("common.networkError"));
-    } finally {
-      setBusy("");
-    }
+  async function confirmRemove() {
+    const ok = await run(() => adminApi.providers.remove(providerId));
+    if (ok) setDeleteOpen(false);
   }
 
   return (
@@ -133,13 +115,14 @@ export function ProviderActions({ providerId, providerName }: Props) {
         <Button size="icon" variant="ghost" onClick={runTest} loading={busy === "test"} title={t("admin.providers.test")}>
           <Zap className="h-4 w-4" />
         </Button>
-        <Button size="icon" variant="ghost" onClick={openEdit} loading={busy === "fetch"} title={t("common.edit")}>
+        <Button size="icon" variant="ghost" onClick={() => { setRowError(null); void openEdit(); }} loading={busy === "fetch"} title={t("common.edit")}>
           <Pencil className="h-4 w-4" />
         </Button>
-        <Button size="icon" variant="ghost" onClick={remove} loading={busy === "delete"} title={t("common.delete")}>
+        <Button size="icon" variant="ghost" onClick={() => { setError(null); setDeleteOpen(true); }} loading={busy === "delete"} title={t("common.delete")}>
           <Trash2 className="h-4 w-4" />
         </Button>
       </div>
+      <FormStatus error={rowError} />
       {test.phase === "ok" && (
         <span className="ml-2 text-xs font-mono text-success whitespace-nowrap">
           ✓ {test.latencyMs}ms
@@ -161,10 +144,23 @@ export function ProviderActions({ providerId, providerName }: Props) {
           provider={provider}
           onSaved={() => {
             setEditOpen(false);
-            startTransition(() => window.location.reload());
+            router.refresh();
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={(o) => { if (!running) setDeleteOpen(o); }}
+        title={t("admin.confirmDelete.title")}
+        description={t("admin.providers.confirmDelete", { name: providerName })}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        busy={running}
+        error={error}
+        onConfirm={confirmRemove}
+      />
     </>
   );
 }
@@ -188,6 +184,15 @@ interface EditModalProps {
 function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps) {
   const t = useT();
   const [loading, setLoading] = useState(false);
+
+  function describeFailure(err: unknown): string {
+    if (!(err instanceof ApiClientError)) return t("common.networkError");
+    const base = apiErrorMessage(t, err.code, err.message);
+    const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+      messages.map((message) => `${field}: ${message}`),
+    );
+    return fields.length > 0 ? `${base} (${fields.join("; ")})` : base;
+  }
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
   /** What the last fetch found, and whether the operator is choosing from it. */
@@ -221,23 +226,22 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
     setSyncing(true);
     setError("");
     try {
-      const res = await fetch(`/api/admin/providers/${provider.id}/models`, { method: "POST" });
-      const data = await res.json();
-      const result = data?.data as
-        | { reachable: boolean; models: unknown[]; detail?: string }
-        | undefined;
-      if (!data?.ok || !result || !result.reachable) {
+      const result = await adminApi.providers.syncModels(provider.id);
+      if (!result.reachable) {
         setError(
           t("admin.providers.fetchFailed", {
-            error: result?.detail ?? wireErrorMessage(t, data?.error, t("common.unknown")),
+            error: result.detail ?? t("common.unknown"),
           }),
         );
         return;
       }
-      setFetchedEntries(toPickedEntries(result.models));
-      setPickerOpen(true);
-    } catch {
-      setError(t("admin.providers.fetchFailed", { error: t("common.networkError") }));
+      const entries = toPickedEntries(result.models);
+      setFetchedEntries(entries);
+      // An empty sync answers inline; it must not pop an empty picker.
+      if (entries.length > 0) setPickerOpen(true);
+      else setError(t("admin.providers.fetchEmpty"));
+    } catch (err) {
+      setError(t("admin.providers.fetchFailed", { error: describeFailure(err) }));
     } finally {
       setSyncing(false);
     }
@@ -255,28 +259,16 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
     setError("");
 
     try {
-      const res = await fetch(`/api/admin/providers/${provider.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          buildPayload({
-            // Blank means "keep the stored key".
-            apiKey: values.apiKey || undefined,
-          }),
-        ),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(
-          t("admin.providers.saveFailed", {
-            error: wireErrorMessage(t, data.error, t("common.unknown")),
-          }),
-        );
-        return;
-      }
+      await adminApi.providers.update(
+        provider.id,
+        buildPayload({
+          // Blank means "keep the stored key".
+          apiKey: values.apiKey || undefined,
+        }),
+      );
       onSaved();
-    } catch {
-      setError(t("admin.providers.saveFailed", { error: t("common.networkError") }));
+    } catch (err) {
+      setError(t("admin.providers.saveFailed", { error: describeFailure(err) }));
     } finally {
       setLoading(false);
     }

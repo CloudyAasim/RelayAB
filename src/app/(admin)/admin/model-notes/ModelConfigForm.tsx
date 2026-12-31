@@ -29,6 +29,8 @@ import { Badge } from "@/components/ui/Badge";
 import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { sanitizeLevelList } from "@/lib/providers/reasoning-levels";
 import { cn } from "@/lib/utils";
@@ -138,22 +140,21 @@ export function ModelConfigForm({
     setBusy(true);
     setMessage(null);
     try {
-      const res = await fetch("/api/admin/model-config", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(modelConfigPayload(list)),
-      });
-      const json = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (json?.ok) setMessage({ text: t("common.success"), ok: true });
-      else
+      await adminApi.modelConfig.update(modelConfigPayload(list));
+      setMessage({ text: t("common.success"), ok: true });
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        const base = apiErrorMessage(t, err.code, err.message);
+        const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+          messages.map((message) => `${field}: ${message}`),
+        );
         setMessage({
-          text: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+          text: fields.length > 0 ? `${base} (${fields.join("; ")})` : base,
           ok: false,
         });
-    } catch {
-      setMessage({ text: t("common.networkError"), ok: false });
+      } else {
+        setMessage({ text: t("common.networkError"), ok: false });
+      }
     } finally {
       setBusy(false);
     }

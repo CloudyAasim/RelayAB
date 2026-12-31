@@ -302,7 +302,11 @@ describe("the retired Realtime WebSocket is gone", () => {
   });
 
   it("wires the assistant composer to the plain HTTP voice routes", () => {
-    const composer = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+    const composer = [
+      read("src", "features", "assistant", "components", "Composer.tsx"),
+      read("src", "features", "assistant", "hooks", "useAssistantSession.ts"),
+      read("src", "features", "assistant", "api.ts"),
+    ].join("\n");
     expect(composer).toContain("/api/assistant/voice/transcribe");
     expect(composer).toContain("/api/assistant/voice/speak");
     expect(composer).toContain("useMicrophoneCapture");

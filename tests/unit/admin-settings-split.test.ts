@@ -145,8 +145,10 @@ describe("each form sends only its own fields", () => {
   it("the model form has its own endpoint, because its data lives elsewhere", () => {
     // A context window is a provider field. Sending it to /api/admin/settings
     // would be a lie about where it lands, and it would land nowhere.
-    expect(CONFIG).toMatch(/"\/api\/admin\/model-config"/);
+    expect(CONFIG).toContain("adminApi.modelConfig.update(");
     expect(CONFIG).not.toMatch(/"\/api\/admin\/settings"/);
+    const CLIENT = read("src", "features", "admin", "api.ts");
+    expect(CLIENT).toContain('"/api/admin/model-config"');
   });
 });
 

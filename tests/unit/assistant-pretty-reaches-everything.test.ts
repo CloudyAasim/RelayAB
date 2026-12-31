@@ -23,7 +23,7 @@ const ARTIFACTS = readFileSync(
   "utf-8",
 );
 const CHAT = readFileSync(
-  join(ROOT, "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
+  join(ROOT, "src", "features", "assistant", "components", "Conversation.tsx"),
   "utf-8",
 );
 

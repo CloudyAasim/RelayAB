@@ -19,7 +19,10 @@ import { join } from "node:path";
 
 const SRC = join(process.cwd(), "src");
 const read = (...p: string[]): string => readFileSync(join(SRC, ...p), "utf-8");
-const CHAT = read("app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+const CHAT = [
+  read("features", "assistant", "components", "AssistantDrawers.tsx"),
+  read("features", "assistant", "hooks", "useAssistantSession.ts"),
+].join("\n");
 
 /** The section this file is about, sliced out of the drawer. */
 function perTurnSection(): string {

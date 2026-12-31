@@ -22,7 +22,7 @@ import { PENDING_CHANGED } from "@/lib/assistant/pending-bus";
 const ROOT = process.cwd();
 const read = (...p: string[]): string => readFileSync(join(ROOT, ...p), "utf8");
 
-const CHAT = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+const CHAT = read("src", "features", "assistant", "hooks", "useAssistantSession.ts");
 const PANEL = read("src", "app", "(user)", "dashboard", "assistant", "PendingActions.tsx");
 const BUS = read("src", "lib", "assistant", "pending-bus.ts");
 

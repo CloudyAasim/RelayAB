@@ -75,7 +75,7 @@ export default async function OtherProvidersPage() {
                 <TH>{t("admin.plans.localModel")}</TH>
                 <TH>{t("admin.plans.pool")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-40">{t("common.actions")}</TH>
+                <TH className="sticky right-0 z-10 border-l border-border bg-card w-40">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -140,7 +140,7 @@ export default async function OtherProvidersPage() {
                         : t("dashboard.status.disabled")}
                     </Badge>
                   </TD>
-                  <TD>
+                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
                     <OtherProviderActions plan={service} providers={providerOptions} />
                   </TD>
                 </TR>

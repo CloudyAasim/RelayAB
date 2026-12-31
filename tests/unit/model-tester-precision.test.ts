@@ -19,6 +19,7 @@ const SEARCH = read("src", "app", "(user)", "dashboard", "models", "SearchTester
 const INSPECTOR = read("src", "app", "(user)", "dashboard", "models", "CallInspector.tsx");
 const TEST_MODEL = read("src", "app", "api", "assistant", "test-model", "route.ts");
 const TEST_MEDIA = read("src", "app", "api", "assistant", "test-media", "route.ts");
+const CONTRACTS = read("src", "lib", "api", "contracts", "assistant.ts");
 const DICT = read("src", "lib", "i18n", "dict.ts");
 
 describe("call inspector", () => {
@@ -88,8 +89,8 @@ describe("text tester precision", () => {
 
 describe("account test route", () => {
   it("accepts a stream flag and forwards it to the proxy", () => {
-    expect(TEST_MODEL).toContain("stream: z.boolean().optional()");
-    expect(TEST_MODEL).toContain("const wantsStream = parsed.data.stream === true");
+    expect(CONTRACTS).toContain("stream: z.boolean().optional()");
+    expect(TEST_MODEL).toContain("const wantsStream = parsed.stream === true");
     expect(TEST_MODEL).toMatch(/stream: wantsStream/);
     expect(TEST_MODEL).toContain("text/event-stream");
     expect(TEST_MODEL).toContain('event: meta');
@@ -107,7 +108,7 @@ describe("media and search testers", () => {
     expect(MEDIA).toContain("...extra");
     expect(MEDIA).toContain("extra }");
     expect(MEDIA).toContain("<CallInspector call={call} />");
-    expect(TEST_MEDIA).toContain("extra: z.record(z.string(), z.unknown()).optional()");
+    expect(CONTRACTS).toContain("extra: z.record(z.string(), z.unknown()).optional()");
     expect(TEST_MEDIA).toContain("...(data.extra ?? {})");
   });
 

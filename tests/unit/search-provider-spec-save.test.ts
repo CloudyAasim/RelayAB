@@ -105,7 +105,7 @@ describe("updating a search provider that predates the protocol", () => {
 });
 
 describe("the search provider form can save the protocol", () => {
-  const FORM = read("src", "app", "(admin)", "admin", "search", "SearchProviderForm.tsx");
+  const FORM = read("src", "features", "admin", "providers", "search", "SearchProviderForm.tsx");
   const DICT = read("src", "lib", "i18n", "dict.ts");
 
   it("prefills a missing spec from the built-in template for that kind", () => {

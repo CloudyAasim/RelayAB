@@ -97,19 +97,17 @@ describe("the prompt surfaces both dismiss actions", () => {
     expect(store).toContain('"close_prompt"');
   });
 
-  it("the dashboard passes the saved state and hides the row hint when suppressed", () => {
+  it("the dashboard keeps the saved dismissal state for the row hint", () => {
     expect(dashboard).toContain("getAssistantPromptPrefs(sessionUser.id)");
-    expect(dashboard).toContain("initialMuted={assistantPromptPrefs.muted}");
-    expect(dashboard).toContain("initialClosed={assistantPromptPrefs.closed}");
     expect(dashboard).toContain("assistantPromptSuppressed");
     expect(dashboard).toContain("!assistantCredentialUsable && !assistantPromptSuppressed");
   });
 
-  it("hides the row's enable button when the prompt is suppressed", () => {
-    expect(actions).toContain("initialSuppressed");
-    expect(actions).toContain("credentialState.promptMuted || credentialState.promptClosed");
-    expect(actions).toContain("needsCredential && !promptSuppressed");
-    expect(dashboard).toContain("initialSuppressed={assistantPromptSuppressed}");
+  it("keeps a single row action even when the hint is suppressed", () => {
+    // Dismissal quietens the hint, never the one create/enable entry in the row.
+    expect(actions).toContain("needsCredential && (");
+    expect(actions).not.toContain("needsCredential && !promptSuppressed");
+    expect(dashboard).not.toContain("<AssistantCredentialPrompt");
   });
 
   it("has labels in both languages", () => {

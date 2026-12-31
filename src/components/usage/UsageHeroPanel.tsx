@@ -98,12 +98,12 @@ export function UsageHeroPanel({
     >
       {/* ---- the headline figure ---- */}
       <div className={cn("min-w-0", compact ? "lg:pr-4" : "lg:pr-5")}>
-        <p className="font-mono text-xs uppercase tracking-[0.1em] text-muted-foreground">{contextLabel}</p>
+        <p className="text-xs font-medium text-muted-foreground">{contextLabel}</p>
         <p className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <span
             className={cn(
               "font-mono font-medium tracking-tight text-foreground tabular-nums",
-              compact ? "text-3xl sm:text-4xl" : "text-4xl sm:text-5xl",
+              compact ? "text-2xl sm:text-3xl" : "text-3xl sm:text-4xl",
             )}
           >
             {formatUsageMetric(totalMetric, metric, locale)}

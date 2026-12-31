@@ -13,7 +13,7 @@
  *
  * Usage (with the app already running):
  *
- *   pnpm ui:shots -- --base http://localhost:3100 --admin-user admin --admin-pass …
+ *   pnpm ui:shots -- --base http://localhost:3100 --admin-user admin --admin-pass <local-password>
  *
  * It logs in through the real login API, seeds a handful of rows (one provider
  * of each kind, one account key) so edit dialogs and non-empty tables can be
@@ -34,10 +34,10 @@ function arg(name, fallback) {
 
 const BASE = (arg("base", "http://localhost:3100")).replace(/\/+$/, "");
 const OUT = path.resolve(arg("out", "artifacts/ui"));
-const ADMIN_USER = arg("admin-user", "admin");
-const ADMIN_PASS = arg("admin-pass", "UiAudit-2026!");
+const ADMIN_USER = arg("admin-user", process.env.RELAY_ADMIN_USERNAME ?? "admin");
+const ADMIN_PASS = arg("admin-pass", process.env.UI_ADMIN_PASS ?? "UiAudit-2026!");
 const USER_USER = arg("user-user", "uiuser");
-const USER_PASS = arg("user-pass", "UiAudit-2026!");
+const USER_PASS = arg("user-pass", process.env.UI_USER_PASS ?? "UiAudit-2026!");
 const ONLY = arg("only", "");
 
 /** Whole pages, and who may open them. */
@@ -45,11 +45,12 @@ const ROUTES = [
   ["public-home", "/", null],
   ["public-login", "/login", null],
   ["public-docs", "/docs", null],
-  ["public-docs-basics", "/docs/basics", null],
+  ["public-docs-basics", "/docs/start", null],
   ["public-license", "/license", null],
   ["admin-overview", "/admin", "admin"],
   ["admin-users", "/admin/accounts/users", "admin"],
   ["admin-keys", "/admin/accounts/keys", "admin"],
+  ["admin-groups", "/admin/accounts/groups", "admin"],
   ["admin-providers", "/admin/providers", "admin"],
   ["admin-media-providers", "/admin/providers/media", "admin"],
   ["admin-search", "/admin/providers/search", "admin"],
@@ -58,8 +59,9 @@ const ROUTES = [
   ["admin-settings", "/admin/settings", "admin"],
   ["admin-usage", "/admin/usage", "admin"],
   ["admin-docs", "/admin/docs", "admin"],
-  ["admin-docs-provider", "/admin/docs/provider", "admin"],
+  ["admin-docs-provider", "/admin/docs/providers", "admin"],
   ["admin-plans", "/admin/providers/plans", "admin"],
+  ["admin-other-providers", "/admin/providers/other", "admin"],
   // Plan usage is a scope of the usage page, not a route of its own; shoot it
   // there so the second ledger stays in the visual sweep.
   ["admin-usage-plan", "/admin/usage?billing=plan", "admin"],
@@ -86,29 +88,39 @@ const SCENES = [
   ["assistant-settings-hint", "/dashboard/assistant", "user", openAssistantHint],
   ["assistant-settings-search-key", "/dashboard/assistant", "user", async (page) => {
     await clickSelector('button[title="助手设置"]')(page);
-    const select = page.locator("select").filter({ has: page.locator('option[value="serviceKey"]') });
+    const dialog = page.getByRole("dialog").last();
+    const searchGroup = dialog.getByRole("button", { name: /网页搜索/ }).first();
+    if ((await searchGroup.getAttribute("aria-expanded")) !== "true") {
+      await searchGroup.click();
+    }
+    const select = dialog.locator("select").filter({ has: page.locator('option[value="serviceKey"]') });
     await select.scrollIntoViewIfNeeded();
-    await select.selectOption("serviceKey");
+    const serviceKeyOption = dialog.locator('option[value="serviceKey"]');
+    // A local deployment may not expose a public URL; the own-service option
+    // still exercises the search-key field without faking server state.
+    const mode = (await serviceKeyOption.isDisabled()) ? "other" : "serviceKey";
+    await select.selectOption(mode);
     await page.waitForTimeout(400);
   }],
   ["assistant-history", "/dashboard/assistant", "user", clickButton(/历史对话/)],
-  ["sidebar-collapsed", "/dashboard", "admin", async (page) => {
-    await page.getByRole("button", { name: "切换侧边栏" }).first().click({ force: true });
-    await page.waitForTimeout(500);
-  }],
+  ["sidebar-panel", "/dashboard", "admin", openSidebarPanel],
   ["dashboard-create-key", "/dashboard", "user", clickButton(/新建接口密钥/)],
   // Every row's ⋮ names its row now ("操作：<label>"), so the scene has to say
   // which row it means — /^操作$/ would match the assistant's row first.
   ["dashboard-key-menu", "/dashboard", "user", clickButton(/^操作：UI 审计密钥$/)],
   ["admin-create-user", "/admin/accounts/users", "admin", clickButton(/新建用户/)],
+  ["admin-create-group", "/admin/accounts/groups", "admin", clickButton(/新建分组/)],
+  ["admin-group-edit", "/admin/accounts/groups", "admin", clickTitle("编辑分组")],
   ["admin-user-menu", "/admin/accounts/users", "admin", clickButton(/^操作：uiuser$/)],
   ["admin-create-provider", "/admin/providers", "admin", clickButton(/添加服务商/)],
   ["admin-create-media", "/admin/providers/media", "admin", clickButton(/添加服务商/)],
   ["admin-create-search", "/admin/providers/search", "admin", clickButton(/添加服务商/)],
+  ["admin-create-other", "/admin/providers/other", "admin", clickButton(/添加服务商/)],
+  ["admin-other-edit", "/admin/providers/other", "admin", clickTitle("编辑")],
   ["admin-create-key", "/admin/accounts/keys", "admin", clickButton(/新建接口密钥/)],
   ["admin-create-announcement", "/admin/announcements", "admin", clickButton(/发布公告/)],
   ["admin-announcement-menu", "/admin/announcements", "admin", clickTitle("编辑")],
-  ["admin-key-menu", "/admin/accounts/keys", "admin", clickButton(/^操作：/)],
+  ["admin-key-menu", "/admin/accounts/keys", "admin", openFirstKeyMenu],
   ["admin-allocation", "/admin/accounts/users", "admin", clickButton(/^配置$/)],
   ["models-media-tab", "/dashboard/models", "user", clickTab("媒体")],
   ["models-search-tab", "/dashboard/models", "admin", clickTab("搜索")],
@@ -130,8 +142,8 @@ const SCENES = [
   ["admin-provider-edit", "/admin/providers", "admin", clickTitle("编辑")],
   ["admin-media-edit", "/admin/providers/media", "admin", clickTitle("编辑")],
   ["admin-search-edit", "/admin/providers/search", "admin", clickTitle("编辑")],
-  ["admin-model-expand", "/admin/model-notes", "admin", clickButton(/^▸/)],
-  ["admin-key-rename", "/admin/accounts/keys", "admin", openMenuThen(/^操作：/, /重命名/)],
+  ["admin-model-expand", "/admin/model-notes", "admin", expandFirstModelRow],
+  ["admin-key-rename", "/admin/accounts/keys", "admin", renameFirstKey],
   ["user-key-edit", "/dashboard", "user", openMenuThen(/^操作：UI 审计密钥$/, /编辑/)],
   // Plans: a create form, a row editor and the quota probe on the admin side;
   // the account's own plan card, its create-key dialog and its row menu.
@@ -174,6 +186,35 @@ function openMenuThen(menuName, itemName) {
     await page.getByRole("button", { name: itemName }).first().click();
   };
 }
+async function openSidebarPanel(page) {
+  // Desktop always renders the sidebar. The mobile header has the real toggle.
+  const toggle = page.locator('button[aria-label="切换侧边栏"]:visible').first();
+  if (await toggle.count()) {
+    await toggle.click();
+    await page.waitForTimeout(500);
+  }
+}
+
+async function openFirstKeyGroup(page) {
+  await page.locator('button[title="展开或收起这个分组"]').first().click();
+  await page.waitForTimeout(250);
+}
+
+async function openFirstKeyMenu(page) {
+  await openFirstKeyGroup(page);
+  await page.getByRole("button", { name: /^操作：/ }).first().click();
+}
+
+async function renameFirstKey(page) {
+  await openFirstKeyGroup(page);
+  await openMenuThen(/^操作：/, /编辑/)(page);
+}
+
+async function expandFirstModelRow(page) {
+  await page.locator("button[aria-expanded]:has(code)").first().click();
+  await page.waitForTimeout(250);
+}
+
 /** A settings hint, opened: the content on demand is part of the review too. */
 async function openAssistantHint(page) {
   await page.locator('button[title="助手设置"]').first().click();
@@ -230,7 +271,7 @@ async function login(context, username, password) {
   });
   if (!response.ok()) {
     throw new Error(
-      `login ${username}: HTTP ${response.status()} ${(await response.text()).slice(0, 200)}`,
+      `login ${username}: HTTP ${response.status()}`,
     );
   }
 }
@@ -293,14 +334,24 @@ async function seed(contexts, problems) {
       enabled: true,
     }, "text provider");
   }
+  const groups = await contexts.admin.request.get(`${BASE}/api/admin/groups`);
+  const groupRows = groups.ok() ? (await groups.json().catch(() => null))?.data?.groups ?? [] : [];
+  if (!groupRows.some((entry) => entry?.name === "UI 审计分组")) {
+    await post(contexts.admin.request, "/api/admin/groups", {
+      name: "UI 审计分组",
+      description: "UI 审计分组",
+      allowedModels: [],
+      allowedSearchProviders: [],
+      allowedPlans: [],
+    }, "group");
+  }
   if (!(await exists(contexts.admin.request, "/api/admin/media-providers", "UI 审计媒体"))) {
     await post(contexts.admin.request, "/api/admin/media-providers", {
       name: "UI 审计媒体",
       baseUrl: "https://api.example.com",
       apiKey: "sk-ui-audit",
-      mode: "advanced",
-      models: { "ui-image": { upstreamId: "ui-image", pricePerItem: 1, enabled: true } },
-      specs: [],
+      mode: "preset",
+      presetId: "openai-image",
     }, "media provider");
   }
   if (!(await exists(contexts.admin.request, "/api/admin/search-providers", "UI 审计搜索"))) {
@@ -333,6 +384,21 @@ async function seed(contexts, problems) {
     const response = await contexts.admin.request.get(`${BASE}/api/admin/plans`);
     return response.ok() ? (await response.json().catch(() => null))?.data?.plans ?? [] : [];
   };
+  const providerResponse = await contexts.admin.request.get(`${BASE}/api/admin/providers`);
+  const providerRows = providerResponse.ok()
+    ? (await providerResponse.json().catch(() => null))?.data?.providers ?? []
+    : [];
+  const auditProvider = providerRows.find((entry) => entry?.name === "UI 审计服务商");
+  const otherName = "UI 审计其它服务";
+  if (auditProvider?.id && !(await listPlans()).some((entry) => entry?.name === otherName)) {
+    await post(contexts.admin.request, "/api/admin/plans", {
+      name: otherName,
+      kind: "local",
+      localModel: "ui-other-model",
+      localType: "general",
+      pool: [{ providerId: auditProvider.id, model: "ui-model", weight: 1 }],
+    }, "other provider");
+  }
   let plan = (await listPlans()).find((entry) => entry?.name === planName);
   if (!plan) {
     await post(contexts.admin.request, "/api/admin/plans", {

@@ -43,6 +43,12 @@ const PROBE = read("src", "app", "api", "admin", "providers", "probe", "route.ts
 const BUTTON = read(
   "src", "app", "(admin)", "admin", "providers", "CreateProviderButton.tsx",
 );
+const PICKER = read(
+  "src", "app", "(admin)", "admin", "providers", "ModelPickerModal.tsx",
+);
+const ENTRIES = read(
+  "src", "app", "(admin)", "admin", "providers", "model-entries.ts",
+);
 const CATALOG_VIEW = read("src", "components", "docs", "ModelCatalog.tsx");
 const EDIT_MODELS = read(
   "src", "app", "api", "admin", "providers", "[id]", "models", "route.ts",
@@ -213,7 +219,10 @@ describe("the probe asks, rather than deciding in advance", () => {
   });
 
   it("the client keeps the entries and shows the notice", () => {
-    expect(BUTTON).toMatch(/models\?: Array<string \| \{ id: string;/);
+    expect(ENTRIES).toMatch(/export interface PickedEntry \{\s*id: string;[\s\S]*?contextLength\?: number;/);
+    expect(BUTTON).toContain("setFetchedEntries(toPickedEntries(result.models))");
+    expect(BUTTON).toContain("entries={fetchedEntries}");
+    expect(PICKER).toContain("entries: PickedEntry[];");
     expect(BUTTON, "an empty fetch says nothing").toMatch(/result\.notice/);
   });
 });

@@ -27,7 +27,7 @@ export function PageHeader({
         )}
       >
         <div className="min-w-0">
-          <h2 className="text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-4xl">
+          <h2 className="text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground sm:text-2xl">
             {title}
           </h2>
           {description != null && (

@@ -267,7 +267,9 @@ describe("user self-service API key endpoints", () => {
     await loginAs(store, bob.id, "bob2", "user");
     currentStore = store;
 
-    const res = await (await import("@/app/api/me/keys/route")).GET();
+    const res = await (await import("@/app/api/me/keys/route")).GET(
+      new Request("http://localhost/api/me/keys"),
+    );
     const { status, body } = await asJson(res);
     expect(status).toBe(200);
     expect(body.data.keys).toHaveLength(2);

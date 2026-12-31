@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { meApi } from "@/features/me/api";
 import { KeyRound, Plus } from "lucide-react";
 
 export interface UserAllocation {
@@ -20,11 +22,11 @@ interface Props {
   allocation: UserAllocation | null;
   label?: ReactNode;
   /**
-   * Where the new key is minted. Plan keys are created through the plan's own
-   * route so the credential is bound to that plan from the start; everything
-   * else — the form, the cap check, the one-time plaintext dialog — is shared.
+   * When present, the key is minted through the plan's own route so the
+   * credential is bound to that plan from the start; everything else — the
+   * form, the cap check, the one-time plaintext dialog — is shared.
    */
-  endpoint?: string;
+  planId?: string;
   /** Plan keys carry their own model binding and do not narrow models. */
   narrowable?: boolean;
 }
@@ -32,17 +34,19 @@ interface Props {
 export function CreateKeyButton({
   allocation,
   label,
-  endpoint = "/api/me/keys",
+  planId,
   narrowable = true,
 }: Props) {
   const t = useT();
   const router = useRouter();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [keyLabel, setKeyLabel] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [allowedModels, setAllowedModels] = useState("");
   const [plainKey, setPlainKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [loading, setLoading] = useState(false);
 
   const atCap =
@@ -56,59 +60,64 @@ export function CreateKeyButton({
     setAllowedModels("");
     setPlainKey(null);
     setError(null);
+    setFieldErrors(null);
+  }
+
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setFieldErrors(null);
     setLoading(true);
     try {
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          label: keyLabel,
-          expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
-          ...(narrowable
-            ? {
-                allowedModels: allowedModels
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              }
-            : {}),
-        }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | {
-            ok: boolean;
-            data?: { plainKey?: string };
-            error?: { code?: string; message?: string };
-          }
-        | null;
-      if (!data?.ok) {
-        setError(
-          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
-        );
-        return;
+      const expires = expiresAt ? new Date(expiresAt).toISOString() : null;
+      const narrowed = allowedModels
+        .split(",")
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const result = planId
+        ? await meApi.createPlanKey(planId, { label: keyLabel, expiresAt: expires })
+        : await meApi.createKey({
+            label: keyLabel,
+            expiresAt: expires,
+            ...(narrowable ? { allowedModels: narrowed } : {}),
+          });
+      setPlainKey(result.plainKey ?? null);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
       }
-      setPlainKey(data.data?.plainKey ?? null);
-    } catch {
-      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
   }
 
   function handleClose() {
+    if (loading) return;
+    const created = plainKey !== null;
     setOpen(false);
-    if (plainKey) router.refresh();
     reset();
+    if (created) router.refresh();
+  }
+
+  function requestClose() {
+    // An overlay click or Escape must never discard a one-time secret or let an
+    // in-flight request finish into an unmounted dialog. The explicit close
+    // controls are the only ways out of those states.
+    if (loading || plainKey) return;
+    handleClose();
   }
 
   return (
     <>
       <Button
+        ref={triggerRef}
         onClick={() => {
           reset();
           setOpen(true);
@@ -123,8 +132,13 @@ export function CreateKeyButton({
           </>
         )}
       </Button>
-      <Modal open={open} onOpenChange={(o) => { if (!o) (handleClose)(); }}>
-        <ModalContent>
+      <Modal open={open} onOpenChange={(o) => { if (!o) requestClose(); }}>
+        <ModalContent
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            triggerRef.current?.focus();
+          }}
+        >
           <ModalHeader>
             <ModalTitle>{
           plainKey ? t("dashboard.createKey.created") : t("dashboard.createKey.button")
@@ -149,6 +163,7 @@ export function CreateKeyButton({
                 <Input
                   label={t("admin.keys.create.label")}
                   required
+                  error={fieldError("label")}
                   value={keyLabel}
                   onChange={(e) => setKeyLabel(e.target.value)}
                   placeholder={t("dashboard.createKey.labelPlaceholder")}
@@ -158,6 +173,7 @@ export function CreateKeyButton({
                     hint: t("dashboard.createKey.expiresAtHint"),
                   })}
                   type="datetime-local"
+                  error={fieldError("expiresAt")}
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
                 />
@@ -165,6 +181,7 @@ export function CreateKeyButton({
                   <Input
                     label={t("admin.keys.create.allowedModels")}
                     labelHint={t("admin.keys.create.allowedModelsHint")}
+                    error={fieldError("allowedModels")}
                     value={allowedModels}
                     onChange={(e) => setAllowedModels(e.target.value)}
                   />
@@ -204,10 +221,8 @@ export function CreateKeyButton({
                   <Button
                     type="button"
                     variant="ghost"
-                    onClick={() => {
-                      setOpen(false);
-                      reset();
-                    }}
+                    onClick={handleClose}
+                    disabled={loading}
                   >
                     {t("common.cancel")}
                   </Button>

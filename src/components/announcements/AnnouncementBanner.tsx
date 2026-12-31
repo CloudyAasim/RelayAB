@@ -104,11 +104,11 @@ export function AnnouncementBanner({
      * A four-level wash across a strip that width is an alarm band; this is a
      * note that was published, and the icon says how loudly.
      */
-    <div className="px-4 pt-4 sm:px-6 sm:pt-6 lg:px-8 lg:pt-8">
+    <div className="px-4 pb-4 sm:px-6 sm:pb-6 lg:px-8 lg:pb-8">
       <div
         // `mx-auto max-w-7xl` is the same cap `SectionPageLayout` puts on the
         // page column, so the card's edges land on the cards below it.
-        className="mx-auto flex w-full max-w-7xl items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-float sm:px-4"
+        className="mx-auto flex w-full max-w-7xl items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-paper sm:px-4"
       >
         <Link
           href={announcementHref(current.id)}

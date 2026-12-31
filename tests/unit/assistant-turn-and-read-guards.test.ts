@@ -37,7 +37,11 @@ const read = (rel: string): string => readFileSync(join(ROOT, rel), "utf8");
 const CHAT = read("src/lib/assistant/chat.ts");
 const CLIENT = read("src/lib/assistant/client.ts");
 const ROUTE = read("src/app/api/assistant/chat/route.ts");
-const PANEL = read("src/app/(user)/dashboard/assistant/AssistantChat.tsx");
+const PANEL = [
+  read("src/features/assistant/hooks/useAssistantSession.ts"),
+  read("src/app/(user)/dashboard/assistant/AssistantChat.tsx"),
+].join("\n");
+const API = read("src/features/assistant/api.ts");
 const PENDING = read("src/app/(user)/dashboard/assistant/PendingActions.tsx");
 
 describe("a summary call cannot outlive the turn", () => {
@@ -82,11 +86,13 @@ describe("a read that failed is not an empty thread", () => {
   it("checks the status before writing the transcript", () => {
     const fn = PANEL.slice(PANEL.indexOf("const loadThread = useCallback"));
     const body = fn.slice(0, fn.indexOf("}, []);"));
-    expect(body, "loadThread rewrites the transcript on a failed read").toMatch(/if \(!res\.ok/);
+    expect(body, "loadThread does not use the shared envelope client").toContain(
+      "assistantApi.threads.get(id)",
+    );
     // The old shape is the whole bug: a missing body and a missing thread
     // produce the same value, so one of them is unreachable.
     expect(body, "loadThread still conflates a failure with an empty thread").not.toMatch(
-      /setMessages\(json\?\.data\?\.messages \?\? \[\]\)/,
+      /setMessages\(data\?\.messages \?\? \[\]\)/,
     );
   });
 
@@ -99,7 +105,13 @@ describe("a read that failed is not an empty thread", () => {
   it("the same for the thread list", () => {
     const fn = PANEL.slice(PANEL.indexOf("const loadThreads = useCallback"));
     const body = fn.slice(0, fn.indexOf("}, []);"));
-    expect(body, "loadThreads reports a failed read as no history").toMatch(/if \(!res\.ok/);
+    expect(body, "loadThreads does not use the shared envelope client").toContain(
+      "assistantApi.threads.list()",
+    );
+    const catchAt = body.indexOf("} catch {");
+    expect(catchAt, "loadThreads does not catch a failed read").toBeGreaterThan(-1);
+    expect(body.slice(catchAt)).toContain("return { activeThreadId: null, ids: [] }");
+    expect(body, "loadThreads clears history on failure").not.toContain("setThreads([])");
   });
 });
 
@@ -139,7 +151,10 @@ describe("the approval handler never carries a key draft", () => {
   });
 
   it("sends only the decision to the action route", () => {
-    expect(PENDING).toMatch(/body: JSON\.stringify\(\{ decision \}\)/);
+    expect(PENDING).toContain("assistantApi.actions.decide(id, decision)");
+    const decide = API.slice(API.indexOf("decide:"), API.indexOf("secureKeys:"));
+    expect(decide).toContain("body: { decision }");
+    expect(decide).not.toMatch(/apiKey/);
   });
 });
 

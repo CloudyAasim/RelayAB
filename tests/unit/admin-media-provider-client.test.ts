@@ -24,9 +24,10 @@ import { adminApi } from "@/features/admin/api";
 const SRC = join(process.cwd(), "src");
 const read = (...parts: string[]): string => readFileSync(join(SRC, ...parts), "utf-8");
 
-const FORM = read("app", "(admin)", "admin", "media-providers", "MediaProviderForm.tsx");
-const ACTIONS = read("app", "(admin)", "admin", "media-providers", "MediaProviderActions.tsx");
+const FORM = read("features", "admin", "providers", "media", "MediaProviderForm.tsx");
+const ACTIONS = read("features", "admin", "providers", "media", "MediaProviderActions.tsx");
 const CLIENT = read("features", "admin", "api.ts");
+const MUTATION = read("components", "admin", "useAdminMutation.ts");
 
 describe("the media provider editor calls the internal API through the feature client", () => {
   it("imports the client instead of fetching", () => {
@@ -83,15 +84,21 @@ describe("the media provider row actions call the same client", () => {
     expect(ACTIONS).not.toContain("data.ok");
   });
 
-  it("resolves the error code and keeps the field sentences", () => {
-    expect(ACTIONS).toContain("ApiClientError");
-    expect(ACTIONS).toContain("apiErrorMessage(t, err.code, err.message)");
-    expect(ACTIONS).toContain("err.fieldErrors");
-    expect(ACTIONS).toContain('t("common.networkError")');
+  it("resolves the error code and keeps the field sentences in place", () => {
+    // The row delegates localization to the shared hook and renders the
+    // sentence beside the controls instead of an alert().
+    expect(ACTIONS).toContain("useAdminMutation");
+    expect(ACTIONS).toContain("<FormStatus error={error}");
+    expect(ACTIONS).not.toMatch(/\balert\(/);
+    expect(MUTATION).toContain("apiErrorMessage(t, err.code, err.message)");
+    expect(MUTATION).toContain("err.fieldErrors");
+    expect(MUTATION).toContain('t("common.networkError")');
   });
 
-  it("still asks the page again after a change", () => {
-    expect(ACTIONS).toContain("startTransition(() => window.location.reload())");
+  it("soft-refreshes after a change, keeping the reader's place", () => {
+    expect(ACTIONS).toContain("useAdminMutation");
+    expect(MUTATION).toContain("router.refresh()");
+    expect(ACTIONS).not.toContain("window.location.reload");
   });
 });
 

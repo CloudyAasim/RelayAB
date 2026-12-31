@@ -119,7 +119,7 @@ describe("documented single-resource GET endpoints", () => {
     currentStore = store;
 
     const { GET } = await import("@/app/api/me/profile/route");
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/me/profile"));
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data.user.username).toBe("profile-me");
@@ -312,7 +312,7 @@ describe("UI exposes the previously unreachable fields", () => {
     const create = read("src/app/(user)/dashboard/CreateKeyButton.tsx");
     const userEdit = read("src/app/(user)/dashboard/UserKeyActions.tsx");
     const adminEdit = read("src/features/admin/keys/KeyActions.tsx");
-    expect(create).toContain("allowedModels: allowedModels");
+    expect(create).toContain("allowedModels: narrowed");
     expect(create).toContain("admin.keys.create.allowedModels");
     expect(userEdit).toContain("allowedModels: allowedModels");
     expect(adminEdit).toContain("allowedModels: editModels");

@@ -175,7 +175,9 @@ describe("plans page: simplified and collapsible", () => {
     expect(card).toMatch(/lg:grid-cols-\[minmax\(0,1\.15fr\)_minmax\(0,1fr\)\]/);
     expect(card).toMatch(/<QuotaPanel quota=\{quota\} labels=\{labels\} \/>[\s\S]{0,400}?endpoints\.map/);
     expect(card).toContain("lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0");
-    expect(card).toContain("select-all truncate font-mono text-xs");
+    expect(card).toMatch(/select-all break-all[^"]*font-mono text-xs/);
+    // Long endpoints wrap inside the card instead of clipping off-screen on mobile.
+    expect(card).not.toContain("select-all truncate font-mono text-xs");
     expect(card).not.toContain("endpoint.example");
     // Tight header/body padding.
     expect(card).toMatch(/px-2\.5 py-1\.5 text-left/);
@@ -204,7 +206,7 @@ describe("usage statistics visuals", () => {
     expect(chart).toContain("flex h-full min-h-0 flex-1 flex-col gap-1.5");
     expect(chart).toContain("relative flex min-h-0 flex-1 items-end border-b border-border");
     expect(reportView).toContain("flex min-w-0 flex-col");
-    expect(chart).toMatch(/bg-gradient-to-t from-primary\/60 to-primary/);
+    expect(chart).toMatch(/rounded-t-\[3px\] bg-primary/);
     expect(chart).toMatch(/border-t border-dashed border-border\/60/);
     expect(chart).toContain("labelIndexes");
     expect(chart).toContain("compact?: boolean");
@@ -269,7 +271,10 @@ describe("assistant credential is discoverable and one click away", () => {
   const actions = read("src", "app", "(user)", "dashboard", "AssistantKeyActions.tsx");
   const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
   const prompt = read("src", "app", "(user)", "dashboard", "AssistantCredentialPrompt.tsx");
-  const chat = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+  const chat = [
+    read("src", "features", "assistant", "components", "Composer.tsx"),
+    read("src", "features", "assistant", "hooks", "useAssistantSession.ts"),
+  ].join("\n");
   const settings = read(
     "src",
     "app",
@@ -288,16 +293,14 @@ describe("assistant credential is discoverable and one click away", () => {
   );
   const panel = read("src", "lib", "assistant", "CredentialPanel.tsx");
 
-  it("puts a dedicated enable callout at the top of the dashboard", () => {
-    expect(dashboard).toContain("AssistantCredentialPrompt");
+  it("keeps the single enable entry in the assistant row, not a duplicate top callout", () => {
+    // The old top callout duplicated the row button; the row is now the one entry.
+    expect(dashboard).not.toContain("<AssistantCredentialPrompt");
     expect(dashboard).toContain("assistantCredentialUsable");
-    expect(dashboard).toMatch(/\{!assistantCredentialUsable && \(/);
-    expect(prompt).toContain("dashboard.assistantKey.promptTitle");
-    expect(prompt).toContain("dashboard.assistantKey.promptDesc");
-    expect(prompt).toMatch(/mutate\(action\)/);
-    expect(prompt).toMatch(/state\.created \? "enable" : "create"/);
-    // The row also says in words what to do under the key's name.
+    expect(actions).toMatch(/credentialState\.created \? "enable" : "create"/);
+    // The row says in words what to do under the key's name, for both states.
     expect(dashboard).toContain("dashboard.assistantKey.rowHint");
+    expect(dashboard).toContain("<AssistantCreateEntry");
   });
 
   it("the dashboard key row shows a labeled, primary create/enable button instead of only ⋮", () => {
@@ -305,7 +308,7 @@ describe("assistant credential is discoverable and one click away", () => {
     expect(actions).toContain("needsCredential");
     expect(actions).toContain("initialNeeds");
     expect(actions).toMatch(/onClick=\{\(\) => void quickEnable\(\)\}/);
-    expect(actions).toMatch(/dashboard\.assistantKey\.rowAction/);
+    expect(actions).toMatch(/dashboard\.assistantKey\.rowCreate/);
     expect(actions).toMatch(/assistant\.credential\.enableNow/);
     // Solid button, not an outlined secondary.
     expect(actions).not.toContain('variant="outline"');
@@ -354,7 +357,8 @@ describe("assistant credential is discoverable and one click away", () => {
   it("marks the assistant row distinctly in the key list", () => {
     expect(dashboard).toContain('<TR key="assistant" id="assistant-key"');
     expect(dashboard).toMatch(/<Sparkles className="h-3 w-3" aria-hidden \/>/);
-    expect(dashboard).toMatch(/bg-primary\/\[0\.03\]/);
+    // A label chip marks the row; the whole row is not tinted.
+    expect(dashboard).not.toMatch(/bg-primary\/\[0\.03\]/);
     expect(dashboard).toMatch(/rounded-sm bg-primary\/10 px-1\.5 py-0\.5/);
   });
 
@@ -380,35 +384,23 @@ describe("assistant credential is discoverable and one click away", () => {
 
 describe("其它服务商 is kept out of the plans interface", () => {
   const shell = read("src", "components", "admin", "ProvidersShell.tsx");
-  const other = read("src", "app", "(admin)", "admin", "other-providers", "page.tsx");
+  const other = read("src", "features", "admin", "providers", "other", "OtherProvidersPage.tsx");
   const otherForm = read(
     "src",
-    "app",
-    "(admin)",
-    "admin",
-    "other-providers",
-    "OtherProviderForm.tsx",
+    "features", "admin", "providers", "other", "OtherProviderForm.tsx",
   );
   const otherCreate = read(
     "src",
-    "app",
-    "(admin)",
-    "admin",
-    "other-providers",
-    "CreateOtherProviderButton.tsx",
+    "features", "admin", "providers", "other", "CreateOtherProviderButton.tsx",
   );
   const otherActions = read(
     "src",
-    "app",
-    "(admin)",
-    "admin",
-    "other-providers",
-    "OtherProviderActions.tsx",
+    "features", "admin", "providers", "other", "OtherProviderActions.tsx",
   );
-  const plans = read("src", "app", "(admin)", "admin", "plans", "page.tsx");
-  const planForm = read("src", "app", "(admin)", "admin", "plans", "PlanForm.tsx");
-  const planActions = read("src", "app", "(admin)", "admin", "plans", "PlanActions.tsx");
-  const createPlan = read("src", "app", "(admin)", "admin", "plans", "CreatePlanButton.tsx");
+  const plans = read("src", "features", "admin", "providers", "plans", "PlansPage.tsx");
+  const planForm = read("src", "features", "admin", "providers", "plans", "PlanForm.tsx");
+  const planActions = read("src", "features", "admin", "providers", "plans", "PlanActions.tsx");
+  const createPlan = read("src", "features", "admin", "providers", "plans", "CreatePlanButton.tsx");
   const userPlans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
   const planCard = read("src", "app", "(user)", "dashboard", "plans", "PlanCard.tsx");
   const layout = read("src", "lib", "navigation.ts");

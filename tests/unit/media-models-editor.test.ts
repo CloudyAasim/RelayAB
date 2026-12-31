@@ -11,7 +11,7 @@ import {
   modelsFromRows,
   rowsFromModels,
   type MediaModelRow,
-} from "@/app/(admin)/admin/media-providers/MediaModelsEditor";
+} from "@/features/admin/providers/media/MediaModelsEditor";
 import { mediaCapabilityForModel, type MediaSpec } from "@/lib/media/spec";
 import { MINIMAX_IMAGE_SPEC } from "@/lib/media/seeds";
 

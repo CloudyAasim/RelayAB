@@ -1,15 +1,15 @@
 /**
- * Button — square-shouldered control on the paper surface.
+ * Button — a quiet control on the white work surface.
  *
- * One signal-orange primary; outline and ghost stay quiet. Press feedback is a
- * small scale that disappears under reduced motion.
+ * One restrained cobalt primary; outline and ghost stay quiet. Press feedback
+ * is a small scale that disappears under reduced motion.
  */
 import { cn } from "@/lib/utils";
 import { type ButtonHTMLAttributes, forwardRef } from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
 const buttonVariants = cva(
-  "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex cursor-pointer items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       variant: {
@@ -22,8 +22,8 @@ const buttonVariants = cva(
       },
       size: {
         default: "h-11 px-4 py-2 sm:h-9",
-        sm: "h-11 rounded px-3 text-xs sm:h-8",
-        lg: "h-12 rounded px-6 sm:h-10",
+        sm: "h-11 rounded-md px-3 text-xs sm:h-8",
+        lg: "h-12 rounded-md px-6 sm:h-10",
         icon: "h-11 w-11 sm:h-9 sm:w-9",
       },
     },

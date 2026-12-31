@@ -20,9 +20,8 @@
  * the user so. That was honest but it left the only capability that most needs
  * testing unable to spend the credential the user had just switched on.
  */
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { getCurrentUser } from "@/lib/auth/session";
+import { AssistantTestMediaInputSchema, type AssistantTestMediaInput } from "@/lib/api/contracts/assistant";
+import { defineRoute, fail, ok } from "@/lib/http/api";
 import { resolveToolCredential, type ResolvedCredential } from "@/lib/assistant/credentials";
 import { consumeAssistantTurn } from "@/lib/assistant/rate-limit";
 import {
@@ -44,27 +43,6 @@ export const dynamic = "force-dynamic";
 /** Matches the public transcriptions route, so one file works on both paths. */
 const MAX_AUDIO_BYTES = MAX_AUDIO_UPLOAD_BYTES;
 
-const BodySchema = z.object({
-  // `audio.stt` is in the enum because the multipart branch has to describe
-  // itself the same way, and a second shape for one capability is a second set
-  // of rules to keep in step. It is refused below unless a file actually came
-  // with it — a JSON transcription has nothing to transcribe.
-  capability: z.enum(["image.generate", "video.generate", "audio.tts", "audio.stt", "audio.translate", "music.generate"]),
-  model: z.string().min(1).max(200),
-  prompt: z.string().max(8000).optional(),
-  size: z.string().max(32).optional(),
-  duration: z.number().positive().max(60).optional(),
-  ratio: z.string().max(32).optional(),
-  voice: z.string().max(200).optional(),
-  // The rate multiplier the vendor applies. Bounded by the widest range among
-  // the shipped TTS specs (OpenAI 0.25–4); MiniMax narrows to 0.5–2 itself.
-  // A string here would be silently dropped by the spec's `$.speed` lookup, so
-  // it is refused up front rather than synthesised at the wrong rate.
-  speed: z.number().min(0.25).max(4).optional(),
-  /** Free-form fields merged into the spec's `extra` slot (negative_prompt, seed, …). */
-  extra: z.record(z.string(), z.unknown()).optional(),
-});
-
 /** The fields a multipart transcription carries, read the way the public route reads them. */
 interface SttUpload {
   model: string;
@@ -75,8 +53,8 @@ interface SttUpload {
   capability: "audio.stt" | "audio.translate";
 }
 
-function badRequest(message: string, code = "bad_request"): NextResponse {
-  return NextResponse.json({ ok: false, error: { code, message } }, { status: 400 });
+function badRequest(message: string, code = "bad_request"): Response {
+  return fail(code, message, 400);
 }
 
 /**
@@ -86,7 +64,7 @@ function badRequest(message: string, code = "bad_request"): NextResponse {
  * place to turn it into a response and cannot forget the empty-file case.
  */
 async function readSttUpload(req: Request): Promise<
-  { ok: true; upload: SttUpload } | { ok: false; response: NextResponse }
+  { ok: true; upload: SttUpload } | { ok: false; response: Response }
 > {
   let form: FormData;
   try {
@@ -125,38 +103,26 @@ async function readSttUpload(req: Request): Promise<
   };
 }
 
-function mediaErrorResponse(outcome: { error: { status: number; code: string; message: string } }): NextResponse {
-  return NextResponse.json(
-    { ok: false, error: { code: outcome.error.code, message: outcome.error.message } },
-    { status: outcome.error.status },
-  );
+function mediaErrorResponse(outcome: { error: { status: number; code: string; message: string } }): Response {
+  return fail(outcome.error.code, outcome.error.message, outcome.error.status);
 }
 
-export async function POST(req: Request): Promise<Response> {
-  const me = await getCurrentUser();
-  if (!me) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
-      { status: 401 },
-    );
-  }
+export const POST = defineRoute({
+  auth: "user",
+  handler: async ({ req, user: me }) => {
+    if (!me) return fail("unauthenticated", "Login required", 401);
 
-  // A media test is a real, charged call, so it shares the chat budget rather
-  // than being a way around it.
-  const rate = consumeAssistantTurn(me.id);
-  if (rate.limited) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "rate_limited",
-          message: `助手请求太频繁了，${rate.retryAfterSeconds} 秒后再试。`,
-        },
-      },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
-    );
-  }
-
+    // A media test is a real, charged call, so it shares the chat budget.
+    const rate = consumeAssistantTurn(me.id);
+    if (rate.limited) {
+      const limited = fail(
+        "rate_limited",
+        `助手请求太频繁了，${rate.retryAfterSeconds} 秒后再试。`,
+        429,
+      );
+      limited.headers.set("Retry-After", String(rate.retryAfterSeconds));
+      return limited;
+    }
   const isMultipart = (req.headers.get("content-type") ?? "").includes("multipart/form-data");
 
   let body: unknown;
@@ -174,7 +140,7 @@ export async function POST(req: Request): Promise<Response> {
     }
   }
 
-  const parsed = BodySchema.safeParse(body);
+  const parsed = AssistantTestMediaInputSchema.safeParse(body);
   if (!parsed.success) {
     return badRequest("参数不合法");
   }
@@ -190,18 +156,12 @@ export async function POST(req: Request): Promise<Response> {
   const credential = await resolveToolCredential({ userId: me.id, mode: "account" });
   if (credential.kind !== "account") {
     const reason = credential.kind === "none" ? credential.reason : "no_credential";
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "no_credential",
-          message:
-            reason === "switch_off"
-              ? "助手凭据已创建但没有开启。请在设置里打开开关，或改用「自己配置的密钥」。"
-              : "还没有开启助手凭据。请先创建并开启，或改用「自己配置的密钥」。",
-        },
-      },
-      { status: 409 },
+    return fail(
+      "no_credential",
+      reason === "switch_off"
+        ? "助手凭据已创建但没有开启。请在设置里打开开关，或改用「自己配置的密钥」。"
+        : "还没有开启助手凭据。请先创建并开启，或改用「自己配置的密钥」。",
+      409,
     );
   }
 
@@ -243,14 +203,13 @@ export async function POST(req: Request): Promise<Response> {
 
     if (!outcome.ok) return mediaErrorResponse(outcome);
     if (stt) {
-      return NextResponse.json({
-        ok: true,
-        data: buildMediaTestPayload(outcome.value.result.items, {
+      return ok(
+        buildMediaTestPayload(outcome.value.result.items, {
           ms,
           text: outcome.value.result.text ?? "",
           ...(outcome.value.result.taskId ? { id: outcome.value.result.taskId } : {}),
         }),
-      });
+      );
     }
     return respondToMedia(jsonCapability, outcome, ms);
   })();
@@ -258,12 +217,13 @@ export async function POST(req: Request): Promise<Response> {
   // Text-to-speech answers with bytes; whitespace in front of an MP3 would be
   // corruption, not a keep-alive. It is also the fastest capability here.
   return jsonCapability === "audio.tts" ? work : respondWithHeartbeat(work);
-}
+  },
+});
 
 /** The three JSON capabilities, which differ only in what they are asked for. */
 async function runJsonMedia(
   capability: "image.generate" | "video.generate" | "audio.tts" | "music.generate",
-  data: z.infer<typeof BodySchema>,
+  data: AssistantTestMediaInput,
   credential: Extract<ResolvedCredential, { kind: "account" }>,
   signal: AbortSignal,
 ): Promise<MediaExecutionOutcome> {  const prompt = data.prompt?.trim() ?? "";
@@ -329,15 +289,10 @@ async function respondToMedia(
      */
     const delivery = audioDelivery(outcome.value.result);
     if (!delivery || delivery.kind !== "bytes") {
-      return NextResponse.json(
-        {
-          ok: false,
-          error: {
-            code: "no_audio",
-            message: "上游没有返回音频（该协议的响应映射里没取到可用的音频）",
-          },
-        },
-        { status: 502 },
+      return fail(
+        "no_audio",
+        "上游没有返回音频（该协议的响应映射里没取到可用的音频）",
+        502,
       );
     }
     const bytes = delivery.bytes;
@@ -353,12 +308,9 @@ async function respondToMedia(
   }
 
   const items = await resultItems(outcome.value.result);
-  return NextResponse.json({
-    ok: true,
+  return ok(
     // The same payload builder the speech path uses, so the page reads one shape
-    // whichever capability asked. It used to answer `{ urls, b64 }` — a count of
-    // the base64 artifacts instead of the artifacts — and the page, which reads
-    // the public OpenAI shape, found neither.
-    data: buildMediaTestPayload(items, { ms }),
-  });
+    // whichever capability asked.
+    buildMediaTestPayload(items, { ms }),
+  );
 }

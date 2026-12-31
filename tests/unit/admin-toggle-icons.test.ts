@@ -25,18 +25,18 @@ function read(...parts: string[]): string {
 
 const SEARCH_ACTIONS = read(
   "src",
-  "app",
-  "(admin)",
+  "features",
   "admin",
+  "providers",
   "search",
   "SearchProviderActions.tsx",
 );
 const MEDIA_ACTIONS = read(
   "src",
-  "app",
-  "(admin)",
+  "features",
   "admin",
-  "media-providers",
+  "providers",
+  "media",
   "MediaProviderActions.tsx",
 );
 

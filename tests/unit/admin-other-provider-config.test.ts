@@ -13,13 +13,9 @@ const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), "utf-8"
 describe("其它服务商 configuration", () => {
   const form = read(
     "src",
-    "app",
-    "(admin)",
-    "admin",
-    "other-providers",
-    "OtherProviderForm.tsx",
+    "features", "admin", "providers", "other", "OtherProviderForm.tsx",
   );
-  const other = read("src", "app", "(admin)", "admin", "other-providers", "page.tsx");
+  const other = read("src", "features", "admin", "providers", "other", "OtherProvidersPage.tsx");
   const createRoute = read("src", "app", "api", "admin", "plans", "route.ts");
   const patchRoute = read("src", "app", "api", "admin", "plans", "[id]", "route.ts");
 
@@ -42,11 +38,7 @@ describe("其它服务商 configuration", () => {
   it("exposes thinking level and other forced parameters per pool model", () => {
     const editor = read(
       "src",
-      "app",
-      "(admin)",
-      "admin",
-      "other-providers",
-      "PoolParametersEditor.tsx",
+      "features", "admin", "providers", "other", "PoolParametersEditor.tsx",
     );
     expect(editor).toContain("admin.plans.parameters.reasoningEffort");
     expect(editor).toContain("admin.plans.parameters.thinkingType");

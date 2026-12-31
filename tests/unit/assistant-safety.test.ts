@@ -997,10 +997,10 @@ describe("assistant: /api/assistant/credentials", () => {
   it("starts out not created, and needs a session", async () => {
     currentStore = new InMemoryCookieStore();
     const { GET } = await import("@/app/api/assistant/credentials/route");
-    expect((await GET()).status).toBe(401);
+    expect((await GET(new Request("http://localhost/api/assistant/credentials"))).status).toBe(401);
 
     await asCaller("u40");
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/assistant/credentials"));
     const body = (await res.json()) as { data: { created: boolean; enabled: boolean } };
     expect(body.data).toMatchObject({ created: false, enabled: false, usable: false });
   });
@@ -1057,7 +1057,7 @@ describe("assistant: /api/assistant/credentials", () => {
     await POST(post("create"));
     const credential = await getAssistantCredential(userId);
 
-    for (const res of [await GET(), await POST(post("enable"))]) {
+    for (const res of [await GET(new Request("http://localhost/api/assistant/credentials")), await POST(post("enable"))]) {
       const body = await res.text();
       // The row's own identity must not travel: the hash is what an attacker
       // would need to match, and the prefix is a fingerprint of the plaintext.

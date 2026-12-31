@@ -42,8 +42,7 @@ export default async function LoginPage() {
       <main className="flex flex-1 items-start justify-center overflow-y-auto px-4 py-10 sm:items-center sm:py-12">
         <div className="w-full max-w-sm">
           <div className="mb-6">
-            <p className="font-mono text-xs uppercase tracking-[0.14em] text-primary">ACCESS</p>
-            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-foreground">
+            <h1 className="text-2xl font-semibold tracking-[-0.01em] text-foreground">
               {t("login.signIn")}
             </h1>
             <p className="mt-2 text-sm text-muted-foreground">

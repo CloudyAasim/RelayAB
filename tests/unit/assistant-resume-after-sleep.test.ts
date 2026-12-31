@@ -27,7 +27,9 @@ import { join } from "node:path";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
-const CHAT = read("src/app/(user)/dashboard/assistant/AssistantChat.tsx");
+const CHAT = read("src/features/assistant/hooks/useAssistantSession.ts");
+const COMPOSER = read("src/features/assistant/components/Composer.tsx");
+const API = read("src/features/assistant/api.ts");
 const ROUTE = read("src/app/api/assistant/chat/route.ts");
 const THREADS = read("src/app/api/assistant/threads/route.ts");
 
@@ -52,7 +54,7 @@ describe("a turn is not cancelled by the connection that started it", () => {
 
   it("a second concurrent turn for the same account is refused rather than interleaved", () => {
     expect(ROUTE).toMatch(/findActiveThreadForUser\(me\.id\)/);
-    expect(ROUTE).toMatch(/code: "turn_in_progress"/);
+    expect(ROUTE).toMatch(/failWithRetryAfter\(\s*"turn_in_progress"/);
   });
 });
 
@@ -91,8 +93,10 @@ describe("leaving and coming back picks the running turn up again", () => {
   });
 
   it("the client resumes through the reattach endpoint with a snapshot first", () => {
-    expect(CHAT).toMatch(/\/api\/assistant\/threads\/\$\{turnThread\}\/stream/);
-    expect(CHAT).toMatch(/\/api\/assistant\/threads\/\$\{id\}\/stream/);
+    expect(CHAT).toMatch(/assistantApi\.threads\.stream\(turnThread/);
+    expect(CHAT).toMatch(/assistantApi\.threads\.stream\(id/);
+    expect(API).toMatch(/\/api\/assistant\/threads\/\$\{encodeURIComponent\(id\)\}\/stream/);
+    expect(API).toContain("rawResponse: true");
     expect(CHAT).toMatch(/evt\.type === "snapshot" && evt\.snapshot/);
     expect(CHAT).toContain("attachToActiveTurn");
   });
@@ -122,8 +126,9 @@ describe("leaving and coming back picks the running turn up again", () => {
     const start = CHAT.indexOf("function stopTurn");
     expect(start).toBeGreaterThan(-1);
     const body = CHAT.slice(start, start + 700);
-    expect(body).toContain("/cancel");
+    expect(body).toContain("assistantApi.threads.cancel(id)");
+    expect(API).toContain("/cancel");
     expect(body).toMatch(/cancelledRef\.current = true/);
-    expect(CHAT).toMatch(/onClick=\{stopTurn\}/);
+    expect(COMPOSER).toMatch(/onClick=\{stopTurn\}/);
   });
 });

@@ -146,8 +146,8 @@ describe("configuration forms use the shorthand-aware input", () => {
 
   it("search price fields", () => {
     for (const rel of [
-      ["src", "app", "(admin)", "admin", "search", "SearchProviderForm.tsx"],
-      ["src", "app", "(admin)", "admin", "search", "EnvFallbackPrice.tsx"],
+      ["src", "features", "admin", "providers", "search", "SearchProviderForm.tsx"],
+      ["src", "features", "admin", "providers", "search", "EnvFallbackPrice.tsx"],
     ]) {
       const source = read(...rel);
       expect(source).toContain("NumericInput");
@@ -157,10 +157,10 @@ describe("configuration forms use the shorthand-aware input", () => {
 
   it("plan weights and all priority fields accept shorthand", () => {
     for (const rel of [
-      ["src", "app", "(admin)", "admin", "plans", "PlanForm.tsx"],
+      ["src", "features", "admin", "providers", "plans", "PlanForm.tsx"],
       ["src", "app", "(admin)", "admin", "providers", "form", "ProviderForm.tsx"],
-      ["src", "app", "(admin)", "admin", "media-providers", "MediaProviderForm.tsx"],
-      ["src", "app", "(admin)", "admin", "search", "SearchProviderForm.tsx"],
+      ["src", "features", "admin", "providers", "media", "MediaProviderForm.tsx"],
+      ["src", "features", "admin", "providers", "search", "SearchProviderForm.tsx"],
     ]) {
       const source = read(...rel);
       expect(source).toContain("NumericInput");
@@ -169,11 +169,7 @@ describe("configuration forms use the shorthand-aware input", () => {
     }
     const otherForm = read(
       "src",
-      "app",
-      "(admin)",
-      "admin",
-      "other-providers",
-      "OtherProviderForm.tsx",
+      "features", "admin", "providers", "other", "OtherProviderForm.tsx",
     );
     expect(otherForm).toMatch(/id=\{`pool-weight-\$\{row\.key\}`\}[\s\S]{0,220}?NumericInput|NumericInput[\s\S]{0,220}?pool-weight/);
   });

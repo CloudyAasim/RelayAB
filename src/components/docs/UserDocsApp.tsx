@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/Input";
 import { DocsParameters } from "@/app/(user)/dashboard/docs/DocsParameters";
 import { useT } from "@/components/i18n/I18nProvider";
 import { DocsModeProvider } from "./DocsModeContext";
+import { CopyFeedback } from "./CopyFeedback";
+import { useCopyFeedback } from "./use-copy-feedback";
 import type { DocSection, GuideId, ProseUserDocId } from "@/lib/docs/sections";
 import { PARAMETERS_SECTION } from "@/lib/docs/custom";
 import type { DocGuide } from "@/lib/docs/custom";
@@ -93,7 +95,9 @@ export function UserDocsApp({
       : (guides[0]?.chapters[0]?.id ?? "start");
   });
   const [pageId, setPageId] = useState<string | null>(initialPage);
-  const [copied, setCopied] = useState(false);
+  const { status: copyStatus, copy, reset: resetCopy } = useCopyFeedback();
+  const copied = copyStatus === "copied";
+  const copyFailed = copyStatus === "failed";
   const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [mode, setMode] = useState<DocsMode>(DOCS_MODE_DEFAULT);
@@ -184,15 +188,12 @@ export function UserDocsApp({
   async function copyPage() {
     const body = bodyRef.current;
     if (!body) return;
-    try {
-      await navigator.clipboard.writeText(body.innerText.trim());
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // eslint-disable-next-line no-alert
-      alert(copyFailedLabel);
-    }
+    await copy(body.innerText.trim());
   }
+
+  useEffect(() => {
+    resetCopy();
+  }, [guide, chapter, pageId, mode, resetCopy]);
 
   const chapterIndex = onParameters ? -1 : chapters.findIndex((s) => s.id === chapter);
   const prevChapter = chapterIndex > 0 ? chapters[chapterIndex - 1] : null;
@@ -201,7 +202,7 @@ export function UserDocsApp({
 
   return (
     <DocsModeProvider value={mode}>
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-3">
+      <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-3">
       {pageTitle && (
         <header className="min-w-0">
           <h1 className="text-2xl font-medium tracking-tight text-foreground sm:text-3xl">
@@ -247,6 +248,7 @@ export function UserDocsApp({
               variant="secondary"
               onClick={copyPage}
               className="shrink-0"
+              aria-busy={copyStatus === "copying" || undefined}
             >
               {copied ? (
                 <>
@@ -260,8 +262,11 @@ export function UserDocsApp({
                 </>
               )}
             </Button>
+            {copyFailed && (
+              <CopyFeedback message={copyFailedLabel} className="w-full text-right" />
+            )}
           </div>
-          <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 space-y-3">
+          <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 min-w-0 space-y-3">
             {onParameters ? (
               <DocsParameters
                 pages={pages}

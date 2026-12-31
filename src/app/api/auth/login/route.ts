@@ -6,8 +6,8 @@
  *
  * Returns the public user profile on success and sets the session cookie.
  */
-import { NextResponse } from "next/server";
-import { z } from "zod";
+import { LoginInputSchema } from "@/lib/api/contracts/auth";
+import { defineRoute, fail, ok, readBody } from "@/lib/http/api";
 import { verifyUserCredentials, touchLastLogin } from "@/lib/db/users";
 import { ensureBootstrapped } from "@/lib/db/bootstrap";
 import { getSession } from "@/lib/auth/session";
@@ -18,90 +18,62 @@ import {
 } from "@/lib/auth/login-throttle";
 import { toPublicUser } from "@/lib/db/types";
 
-const BodySchema = z.object({
-  username: z.string().min(1),
-  password: z.string().min(1),
+export const POST = defineRoute({
+  auth: "public",
+  skipAuthLookup: true,
+  handler: async ({ req }) => {
+    const parsed = await readBody(req, LoginInputSchema, {
+      badJsonMessage: "Invalid JSON body",
+      badRequestMessage: "username and password required",
+    });
+
+    // Refuse further attempts once the caller has burned their failure budget.
+    // Keep this before bootstrap so a blocked client cannot keep hitting the
+    // bootstrap path on every request.
+    const throttle = await checkLoginThrottle(req.headers, parsed.username);
+    if (throttle.limited) {
+      const blocked = fail(
+        "rate_limited",
+        "Too many failed sign-in attempts. Please try again later.",
+        429,
+      );
+      blocked.headers.set("Retry-After", String(throttle.retryAfterSeconds));
+      return blocked;
+    }
+
+    // A fresh deployment has no admin yet — create it from RELAY_AUTH before
+    // the first login attempt so the documented bootstrap flow works.
+    try {
+      await ensureBootstrapped();
+    } catch {
+      // The internal detail can name database URLs or driver messages; never
+      // return it to an unauthenticated caller and do not write it to logs.
+      console.error("[auth/login] bootstrap failed");
+      return fail(
+        "bootstrap_failed",
+        "Server is not ready. Please try again shortly.",
+        503,
+      );
+    }
+
+    const user = await verifyUserCredentials(parsed.username, parsed.password);
+    if (!user) {
+      await recordLoginFailure(req.headers, parsed.username);
+      return fail("invalid_credentials", "Invalid username or password", 401);
+    }
+
+    // Successful sign-in clears the failure budget for this IP and username.
+    await clearLoginFailures(req.headers, parsed.username);
+
+    const session = await getSession();
+    session.userId = user.id;
+    session.username = user.username;
+    session.displayName = user.displayName;
+    session.role = user.role;
+    session.iat = Math.floor(Date.now() / 1000);
+    await session.save();
+    await touchLastLogin(user.id);
+
+    return ok({ user: toPublicUser(user) });
+  },
 });
-
-export async function POST(req: Request): Promise<Response> {
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_json", message: "Invalid JSON body" } },
-      { status: 400 },
-    );
-  }
-
-  const parsed = BodySchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_request", message: "username and password required" } },
-      { status: 400 },
-    );
-  }
-
-  // Refuse further attempts once the caller has burned their failure budget.
-  // Checked before bootstrap so a blocked client cannot keep hitting Redis
-  // and bcrypt on every request.
-  const throttle = await checkLoginThrottle(req.headers, parsed.data.username);
-  if (throttle.limited) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "rate_limited",
-          message: "Too many failed sign-in attempts. Please try again later.",
-        },
-      },
-      { status: 429, headers: { "Retry-After": String(throttle.retryAfterSeconds) } },
-    );
-  }
-
-  // A fresh deployment has no admin yet — create it from RELAY_AUTH before
-  // the first login attempt so the documented bootstrap flow works.
-  try {
-    await ensureBootstrapped();
-  } catch (err) {
-    // Log the detail server-side; never return internal error text (it can
-    // include database URLs / driver messages) to an unauthenticated caller.
-    console.error("[auth/login] bootstrap failed:", err);
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "bootstrap_failed",
-          message: "Server is not ready. Please try again shortly.",
-        },
-      },
-      { status: 503 },
-    );
-  }
-
-  const user = await verifyUserCredentials(parsed.data.username, parsed.data.password);
-  if (!user) {
-    await recordLoginFailure(req.headers, parsed.data.username);
-    return NextResponse.json(
-      { ok: false, error: { code: "invalid_credentials", message: "Invalid username or password" } },
-      { status: 401 },
-    );
-  }
-
-  // Successful sign-in clears the failure budget for this IP and username.
-  await clearLoginFailures(req.headers, parsed.data.username);
-
-  const session = await getSession();
-  session.userId = user.id;
-  session.username = user.username;
-  session.displayName = user.displayName;
-  session.role = user.role;
-  session.iat = Math.floor(Date.now() / 1000);
-  await session.save();
-  await touchLastLogin(user.id);
-
-  return NextResponse.json({
-    ok: true,
-    data: { user: toPublicUser(user) },
-  });
-}

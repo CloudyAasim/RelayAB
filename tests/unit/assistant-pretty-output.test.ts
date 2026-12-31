@@ -12,7 +12,11 @@ import { splitThinking, splitLinks, toolContentForDisplay } from "@/app/(user)/d
 import { parsePretty } from "@/lib/assistant/pretty";
 
 const SRC = join(process.cwd(), "src");
-const CHAT = readFileSync(join(SRC, "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"), "utf-8");
+const CHAT = [
+  join(SRC, "features", "assistant", "hooks", "useAssistantSession.ts"),
+  join(SRC, "features", "assistant", "components", "Conversation.tsx"),
+  join(SRC, "features", "assistant", "components", "AssistantDrawers.tsx"),
+].map((file) => readFileSync(file, "utf-8")).join("\n");
 const SHEET = readFileSync(join(SRC, "components", "ui", "Sheet.tsx"), "utf-8");
 const ARTIFACT_ROUTE = readFileSync(
   join(SRC, "app", "api", "assistant", "artifacts", "[id]", "route.ts"),
@@ -173,7 +177,10 @@ describe("assistant: a picture with a label and a way to keep it", () => {
 
   it("asks the route what a linked file weighs, rather than leaving the row blank", () => {
     const hook = sourceOf(body, "useArtifactMeta");
-    expect(hook).toMatch(/\$\{artifact\.url\}\?meta=1/);
+    expect(hook).toMatch(/assistantApi\.artifacts\s*\.meta\(artifact\.id\)/);
+    expect(
+      readFileSync(join(SRC, "features", "assistant", "api.ts"), "utf-8"),
+    ).toContain("?meta=1");
     // Only when the row is short of something. A stored file is already
     // measured, and asking anyway would be a wasted round trip per artefact.
     expect(hook).toMatch(/if \(artifact\.bytes !== null\)/);
@@ -239,7 +246,8 @@ describe("assistant: the drawer finally has padding", () => {
       }
     };
     walk(join(SRC, "app"));
-    expect([...users]).toEqual(["AssistantChat.tsx"]);
+    walk(join(SRC, "features", "assistant"));
+    expect([...users]).toEqual(["AssistantDrawers.tsx"]);
   });
 });
 

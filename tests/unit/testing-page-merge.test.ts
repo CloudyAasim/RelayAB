@@ -27,7 +27,7 @@ const read = (...parts: string[]) => readFileSync(join(SRC, ...parts), "utf-8");
 const WORKSPACE = read("app", "(user)", "dashboard", "models", "ModelsWorkspace.tsx");
 const PAGE = read("app", "(user)", "dashboard", "models", "page.tsx");
 const SEARCH_TESTER = read("app", "(user)", "dashboard", "models", "SearchTester.tsx");
-const SEARCH_PAGE = read("app", "(admin)", "admin", "search", "page.tsx");
+const SEARCH_PAGE = read("features", "admin", "providers", "search", "SearchProvidersPage.tsx");
 
 describe("one testing page", () => {
   it("is labelled '测试', not '模型测试'", () => {
@@ -87,8 +87,8 @@ describe("the search settings page is the list, and nothing else", () => {
 });
 
 describe("price lives on the provider", () => {
-  const FORM = read("app", "(admin)", "admin", "search", "SearchProviderForm.tsx");
-  const FALLBACK = read("app", "(admin)", "admin", "search", "EnvFallbackPrice.tsx");
+  const FORM = read("features", "admin", "providers", "search", "SearchProviderForm.tsx");
+  const FALLBACK = read("features", "admin", "providers", "search", "EnvFallbackPrice.tsx");
 
   it("is edited on the provider form and shown in the list", () => {
     expect(FORM).toContain("creditsPerCall");

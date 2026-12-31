@@ -1,13 +1,26 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * RelayAB — Daylight Switchboard
+ *
+ * A calm operations surface: a layered grey-blue canvas, white work panels,
+ * ink-blue type and one restrained cobalt signal. The dark theme is the same
+ * room at night — blue-grey, equal contrast, no neon. Every role is defined in
+ * both themes; components consume the semantic Tailwind roles only.
+ *
+ * Interface type is Instrument Sans (self-hosted, OFL alongside in
+ * /fonts/OFL-InstrumentSans.txt); data and code stay on JetBrains Mono. Both
+ * stacks end in sans CJK fallbacks so Chinese never drops to a serif face.
+ */
+
 @font-face {
-  font-family: "IBM Plex Sans";
+  font-family: "Instrument Sans";
   font-style: normal;
-  font-weight: 400 600;
+  font-weight: 400 700;
   font-display: swap;
-  src: url("/fonts/plex-sans-latin.woff2") format("woff2");
+  src: url("/fonts/instrument-sans-latin.woff2") format("woff2");
 }
 
 @font-face {
@@ -18,152 +31,144 @@
   src: url("/fonts/jetbrains-mono-latin.woff2") format("woff2");
 }
 
-/*
- * RelayAB — Night Relay
- *
- * Paper-ledger surfaces with a workbench density: warm paper canvas, ink
- * typography, one signal orange accent, and hairline rules instead of stacked
- * cards. Every role is defined in both themes; components use the semantic
- * Tailwind roles only.
- */
 :root,
 .light {
   color-scheme: light;
 
-  --background: #eef0ea;
-  --foreground: #111417;
+  --background: #eceff4;
+  --foreground: #1b2733;
 
-  --card: #f8f9f5;
-  --card-foreground: #111417;
+  --card: #ffffff;
+  --card-foreground: #1b2733;
 
   --popover: #ffffff;
-  --popover-foreground: #111417;
+  --popover-foreground: #1b2733;
 
-  --primary: #3f5a00;
+  --primary: #2456a6;
   --primary-foreground: #ffffff;
 
-  --secondary: #e3e7df;
-  --secondary-foreground: #111417;
+  --secondary: #e2e8f0;
+  --secondary-foreground: #1b2733;
 
-  --muted: #e6eae3;
-  --muted-foreground: #5e6862;
+  --muted: #e7ebf1;
+  --muted-foreground: #55677a;
 
-  --accent: #e3eacf;
-  --accent-foreground: #111417;
+  --accent: #e3ebf5;
+  --accent-foreground: #1b2733;
 
-  --destructive: #b23a32;
+  --destructive: #b3372e;
   --destructive-foreground: #ffffff;
 
-  --success: #2a6b47;
+  --success: #1e7a46;
   --success-foreground: #ffffff;
 
-  --warning: #8f5200;
+  --warning: #9a5b00;
   --warning-foreground: #ffffff;
 
-  --info: #1e607f;
+  --info: #20647f;
   --info-foreground: #ffffff;
 
-  --neutral: #5e6862;
+  --neutral: #55677a;
   --neutral-foreground: #ffffff;
 
-  --border: #c7cec7;
-  --input: #b4bdb5;
-  --ring: #3f5a00;
+  --border: #d4dbe4;
+  --input: #b6c1ce;
+  --ring: #2456a6;
 
-  --sidebar: #e7ebe3;
-  --sidebar-foreground: #111417;
-  --sidebar-primary: #3f5a00;
+  --sidebar: #e4e9f0;
+  --sidebar-foreground: #1b2733;
+  --sidebar-primary: #2456a6;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #dce3d4;
-  --sidebar-accent-foreground: #111417;
-  --sidebar-border: #c7cec7;
-  --sidebar-ring: #3f5a00;
+  --sidebar-accent: #d8e0ea;
+  --sidebar-accent-foreground: #1b2733;
+  --sidebar-border: #d4dbe4;
+  --sidebar-ring: #2456a6;
 
   --sidebar-panel-width: 232px;
   --topbar-height: 3rem;
 
-  --chart-1: #3f5a00;
-  --chart-2: #1e607f;
-  --chart-3: #2a6b47;
-  --chart-4: #8f5200;
-  --chart-5: #a23a4e;
+  --chart-1: #2456a6;
+  --chart-2: #20647f;
+  --chart-3: #1e7a46;
+  --chart-4: #9a5b00;
+  --chart-5: #a34a5e;
 
-  --bar-from: #6d8f1e;
-  --bar-to: #3f5a00;
-  --bar-warn-from: #c68a2c;
-  --bar-warn-to: #8f5200;
-  --bar-danger-from: #d06a60;
-  --bar-danger-to: #b23a32;
+  --bar-from: #2456a6;
+  --bar-to: #2456a6;
+  --bar-warn-from: #9a5b00;
+  --bar-warn-to: #9a5b00;
+  --bar-danger-from: #b3372e;
+  --bar-danger-to: #b3372e;
 
-  --radius: 0.25rem;
+  --radius: 0.5rem;
 }
 
 .dark {
   color-scheme: dark;
 
-  --background: #07090b;
-  --foreground: #e8ece7;
+  --background: #10151c;
+  --foreground: #e1e7ef;
 
-  --card: #0e1215;
-  --card-foreground: #e8ece7;
+  --card: #171e28;
+  --card-foreground: #e1e7ef;
 
-  --popover: #13181d;
-  --popover-foreground: #e8ece7;
+  --popover: #1c2430;
+  --popover-foreground: #e1e7ef;
 
-  --primary: #c8f26a;
-  --primary-foreground: #0a0d09;
+  --primary: #7ba7e1;
+  --primary-foreground: #0e1420;
 
-  --secondary: #161c20;
-  --secondary-foreground: #e8ece7;
+  --secondary: #1e2733;
+  --secondary-foreground: #e1e7ef;
 
-  --muted: #12181c;
-  --muted-foreground: #99a29b;
+  --muted: #1b2330;
+  --muted-foreground: #97a5b5;
 
-  --accent: #1a2413;
-  --accent-foreground: #e8ece7;
+  --accent: #223043;
+  --accent-foreground: #e1e7ef;
 
-  --destructive: #f07167;
-  --destructive-foreground: #0a0d09;
+  --destructive: #e57368;
+  --destructive-foreground: #0e1420;
 
-  --success: #59d499;
-  --success-foreground: #0a0d09;
+  --success: #5fbf8f;
+  --success-foreground: #0e1420;
 
-  --warning: #f2b65a;
-  --warning-foreground: #0a0d09;
+  --warning: #d9a054;
+  --warning-foreground: #0e1420;
 
-  --info: #64c7e8;
-  --info-foreground: #0a0d09;
+  --info: #6fb6d9;
+  --info-foreground: #0e1420;
 
-  --neutral: #8b958f;
-  --neutral-foreground: #0a0d09;
+  --neutral: #97a5b5;
+  --neutral-foreground: #0e1420;
 
-  --border: #20272b;
-  --input: #2c353b;
-  --ring: #c8f26a;
+  --border: #2a3441;
+  --input: #3a4656;
+  --ring: #7ba7e1;
 
-  --sidebar: #0a0d0f;
-  --sidebar-foreground: #e8ece7;
-  --sidebar-primary: #c8f26a;
-  --sidebar-primary-foreground: #0a0d09;
-  --sidebar-accent: #151c17;
-  --sidebar-accent-foreground: #e8ece7;
-  --sidebar-border: #1c2326;
-  --sidebar-ring: #c8f26a;
+  --sidebar: #131922;
+  --sidebar-foreground: #e1e7ef;
+  --sidebar-primary: #7ba7e1;
+  --sidebar-primary-foreground: #0e1420;
+  --sidebar-accent: #1e2733;
+  --sidebar-accent-foreground: #e1e7ef;
+  --sidebar-border: #242e3b;
+  --sidebar-ring: #7ba7e1;
 
-  --chart-1: #c8f26a;
-  --chart-2: #64c7e8;
-  --chart-3: #59d499;
-  --chart-4: #f2b65a;
-  --chart-5: #f07167;
+  --chart-1: #7ba7e1;
+  --chart-2: #6fb6d9;
+  --chart-3: #5fbf8f;
+  --chart-4: #d9a054;
+  --chart-5: #e57368;
 
-  --bar-from: #d9f994;
-  --bar-to: #a9d93b;
-  --bar-warn-from: #f6c177;
-  --bar-warn-to: #e9a23b;
-  --bar-danger-from: #f5988e;
-  --bar-danger-to: #f07167;
+  --bar-from: #7ba7e1;
+  --bar-to: #7ba7e1;
+  --bar-warn-from: #d9a054;
+  --bar-warn-to: #d9a054;
+  --bar-danger-from: #e57368;
+  --bar-danger-to: #e57368;
 
-  --radius: 0.25rem;
+  --radius: 0.5rem;
 }
 
 * {
@@ -176,10 +181,9 @@ body {
   background-color: var(--background);
   color: var(--foreground);
   font-family:
-    "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    "Instrument Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
     "Segoe UI", "PingFang SC", "Hiragino Sans GB",
     "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  font-feature-settings: "cv11", "ss01", "ss03";
   -webkit-font-smoothing: antialiased;
 }
 
@@ -187,16 +191,20 @@ h1,
 h2,
 h3 {
   font-family:
-    "IBM Plex Sans", ui-sans-serif, system-ui, "PingFang SC",
-    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    "Instrument Sans", ui-sans-serif, system-ui, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
 
+/* The mono stack keeps sans CJK fallbacks: a Chinese glyph inside a `font-mono`
+   figure (the balance's "未分配" state, a model id) must not fall to a serif. */
 code,
 pre,
 kbd {
-  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family:
+    "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas,
+    "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", monospace;
 }
 
 .lucide {
@@ -252,6 +260,64 @@ html {
   border-color: var(--border);
 }
 
+/* ── Switchboard ────────────────────────────────────────────────────────────
+   The task-context layout from the taste kit: name the task, state its scope
+   and status, put the view tools just above the work, then the work itself.
+   Title and scope share the first row on wide screens; everything stacks on a
+   phone. Used by the dashboard and the admin overview. */
+.switchboard {
+  display: grid;
+  align-items: start;
+  gap: 1rem 1.5rem;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
+  grid-template-areas:
+    "title scope"
+    "tools tools"
+    "work work";
+}
+.switchboard > * {
+  margin: 0;
+  min-inline-size: 0;
+}
+.switchboard > .sb-title {
+  grid-area: title;
+  align-self: center;
+}
+.switchboard > .sb-scope {
+  grid-area: scope;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: end;
+  gap: 0.5rem 1.5rem;
+}
+.switchboard > .sb-tools {
+  grid-area: tools;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.5rem;
+}
+.switchboard > .sb-work {
+  grid-area: work;
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+}
+@media (max-width: 810px) {
+  .switchboard {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "title"
+      "scope"
+      "tools"
+      "work";
+  }
+  .switchboard > .sb-scope {
+    justify-content: start;
+  }
+}
+
 /* ── Typography inside `prose` ─────────────────────────────────────────── */
 .prose,
 .prose.prose-invert {
@@ -295,8 +361,8 @@ html {
 .prose h3,
 .prose h4 {
   font-family:
-    "IBM Plex Sans", ui-sans-serif, system-ui, "PingFang SC",
-    "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    "Instrument Sans", ui-sans-serif, system-ui, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   font-weight: 600;
 }
 

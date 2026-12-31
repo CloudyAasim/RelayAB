@@ -90,7 +90,7 @@ describe("ask_user", () => {
 
 describe("the two copies of the marker are one constant", () => {
   /**
-   * `AssistantChat.tsx` declares its own copy rather than importing from
+   * `useAssistantSession.ts` declares its own copy rather than importing from
    * `tools.ts`, because that module is server code and importing it would drag
    * the whole tool catalogue into the browser bundle. The cost of that choice
    * is a string that has to match on both sides, and the cost of not guarding
@@ -98,7 +98,7 @@ describe("the two copies of the marker are one constant", () => {
    * in development.
    */
   it("the client declares exactly what the server writes", () => {
-    const client = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+    const client = read("src", "features", "assistant", "hooks", "useAssistantSession.ts");
     const declared = client.match(/const ASK_USER_MARKER = "([^"]+)"/);
     expect(declared, "the client no longer declares its own marker").not.toBeNull();
     expect(declared![1]).toBe(ASK_USER_MARKER);

@@ -20,6 +20,8 @@ import { FormFooter, FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { ANNOUNCEMENT_LEVELS, type AnnouncementLevel } from "@/lib/announcements/types";
 import { Save } from "lucide-react";
 
@@ -57,11 +59,17 @@ export function AnnouncementForm({ announcement, onSaved }: Props) {
   const [endsAt, setEndsAt] = useState(toLocalInput(announcement?.endsAt ?? null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [saved, setSaved] = useState(false);
+
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
 
   async function save() {
     setBusy(true);
     setError(null);
+    setFieldErrors(null);
     setSaved(false);
     try {
       const payload = {
@@ -74,26 +82,18 @@ export function AnnouncementForm({ announcement, onSaved }: Props) {
         startsAt: startsAt || null,
         endsAt: endsAt || null,
       };
-      const res = await fetch(
-        editing
-          ? `/api/admin/announcements/${announcement!.id}`
-          : "/api/admin/announcements",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = await res.json();
-      if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message));
-        return;
-      }
+      if (editing) await adminApi.announcements.update(announcement!.id, payload);
+      else await adminApi.announcements.create(payload);
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusy(false);
     }
@@ -103,6 +103,7 @@ export function AnnouncementForm({ announcement, onSaved }: Props) {
     <div className="space-y-4">
       <Input
         label={t("admin.announcements.titleLabel")}
+        error={fieldError("title")}
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         required
@@ -112,6 +113,7 @@ export function AnnouncementForm({ announcement, onSaved }: Props) {
       <Textarea
         label={t("admin.announcements.body")}
         labelHint={t("admin.announcements.bodyHint")}
+        error={fieldError("body")}
         value={body}
         onChange={(e) => setBody(e.target.value)}
         rows={6}
@@ -137,12 +139,14 @@ export function AnnouncementForm({ announcement, onSaved }: Props) {
           label={t("admin.announcements.startsAt")}
           labelHint={t("admin.announcements.windowHint")}
           type="datetime-local"
+          error={fieldError("startsAt")}
           value={startsAt}
           onChange={(e) => setStartsAt(e.target.value)}
         />
         <Input
           label={t("admin.announcements.endsAt")}
           type="datetime-local"
+          error={fieldError("endsAt")}
           value={endsAt}
           onChange={(e) => setEndsAt(e.target.value)}
         />

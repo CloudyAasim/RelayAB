@@ -219,7 +219,7 @@ export default async function ProvidersPage() {
                 <TH className="hidden lg:table-cell">{t("admin.providers.create.baseUrl")}</TH>
                 <TH>{t("admin.providers.table.models")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-56">{t("common.actions")}</TH>
+                <TH className="sticky right-0 z-10 border-l border-border bg-card w-56">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -282,7 +282,7 @@ export default async function ProvidersPage() {
                         : t("dashboard.status.disabled")}
                     </Badge>
                   </TD>
-                  <TD>
+                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
                     <ProviderActions providerId={p.id} providerName={p.name} />
                   </TD>
                 </TR>

@@ -293,6 +293,32 @@ export async function listUsers(
   return { users, nextCursor };
 }
 
+/**
+ * The true account total, independent of any page of `listUsers`.
+ *
+ * The overview used to print `users.length` from a username-ordered page of at
+ * most 200, so a deployment with more accounts than one page reported the page
+ * size as its total. A COUNT is the only honest answer to "how many accounts".
+ */
+export async function countUsers(): Promise<number> {
+  const row = getOne<{ n: number }>("SELECT COUNT(*) AS n FROM users", [], (r) => ({
+    n: Number((r as { n: unknown }).n),
+  }));
+  return row?.n ?? 0;
+}
+
+/**
+ * The newest accounts, by creation time — not a re-sort of a username page.
+ *
+ * `listUsers` orders by username for stable pagination; slicing "recent" out of
+ * that page answers "which of the first 200 names are newest", which is not the
+ * question the overview asks. This reads the newest rows directly.
+ */
+export async function listRecentUsers(limit = 5): Promise<User[]> {
+  const n = Math.max(1, Math.min(limit, 50));
+  return getAll("SELECT * FROM users ORDER BY created_at DESC LIMIT ?", [n], rowToUser);
+}
+
 /** Verify a password against the stored hash. Returns the user on match, null otherwise. */
 export async function verifyUserCredentials(
   username: string,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { NumericInput } from "@/components/ui/NumericInput";
@@ -12,6 +13,8 @@ import { ModelAccessField } from "@/components/models/ModelAccessField";
 import { GrantChecklist } from "@/components/admin/GrantChecklist";
 import { useLocale, useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { formatCredits, formatNumber } from "@/lib/utils";
 import type { Locale } from "@/lib/i18n/dict";
 import { CREDIT_SCALE } from "@/lib/quota/credits";
@@ -113,6 +116,7 @@ export function UserConfigButton({
   groups: UserGroup[];
 }) {
   const t = useT();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
 
   return (
@@ -139,7 +143,7 @@ export function UserConfigButton({
           onClose={() => setOpen(false)}
           onSaved={() => {
             setOpen(false);
-            window.location.reload();
+            router.refresh();
           }}
         />
       )}
@@ -200,6 +204,7 @@ function UserConfigModal({
   const [groupValue, setGroupValue] = useState(user.groupId ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
 
   const grouped = groupValue !== "";
   const activeGroup = groups.find((group) => group.id === groupValue) ?? null;
@@ -291,6 +296,10 @@ function UserConfigModal({
     setSelectedPlans(new Set(group.allowedPlans));
   }
 
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const trimmedName = displayName.trim();
@@ -300,43 +309,36 @@ function UserConfigModal({
     }
     setSaving(true);
     setError(null);
+    setFieldErrors(null);
     try {
-      const res = await fetch(`/api/admin/users/${user.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          displayName: trimmedName,
-          role,
-          // Null detaches the account; an id attaches it and makes the group
-          // the source of truth for the three access fields below. Quota and
-          // the key cap are still sent and saved from this form regardless.
-          groupId: groupValue === "" ? null : groupValue,
-          quotaType,
-          // The box holds the number in the unit currently selected above it,
-          // so the conversion has to follow that unit — not the stored one.
-          quotaLimit: quotaType === "credits"
-            ? Math.round(Number(quotaLimit) * CREDIT_SCALE)
-            : Number(quotaLimit),
-          ...(resetUsage ? { quotaUsed: 0 } : {}),
-          // "All" travels as null — an empty array would mean "none".
-          allowedModels: allModels ? null : Array.from(selectedModels),
-          allowedSearchProviders: allSearch ? null : Array.from(selectedSearch),
-          allowedPlans: Array.from(selectedPlans),
-          maxActiveKeys: Number(maxActiveKeys),
-        }),
+      await adminApi.users.update(user.id, {
+        displayName: trimmedName,
+        role,
+        // Null detaches the account; an id attaches it and makes the group
+        // the source of truth for the three access fields below. Quota and
+        // the key cap are still sent and saved from this form regardless.
+        groupId: groupValue === "" ? null : groupValue,
+        quotaType,
+        // The box holds the number in the unit currently selected above it,
+        // so the conversion has to follow that unit — not the stored one.
+        quotaLimit: quotaType === "credits"
+          ? Math.round(Number(quotaLimit) * CREDIT_SCALE)
+          : Number(quotaLimit),
+        ...(resetUsage ? { quotaUsed: 0 } : {}),
+        // "All" travels as null — an empty array would mean "none".
+        allowedModels: allModels ? null : Array.from(selectedModels),
+        allowedSearchProviders: allSearch ? null : Array.from(selectedSearch),
+        allowedPlans: Array.from(selectedPlans),
+        maxActiveKeys: Number(maxActiveKeys),
       });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        setError(
-          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
-        );
-        return;
-      }
       onSaved();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setSaving(false);
     }
@@ -359,6 +361,7 @@ function UserConfigModal({
               <Input
                 label={t("settings.displayName.label")}
                 hint={t("settings.displayName.usernameHint", { username: user.username })}
+                error={fieldError("displayName")}
                 value={displayName}
                 onChange={(e) => {
                   setDisplayName(e.target.value);
@@ -432,6 +435,7 @@ function UserConfigModal({
                 <NumericInput
                   label={t("admin.users.allocation.quotaLimit")}
                   required
+                  error={fieldError("quotaLimit")}
                   value={parseNumberShorthand(quotaLimit) ?? 0}
                   onChange={(value) => setQuotaLimit(String(value ?? 0))}
                 />
@@ -644,6 +648,7 @@ function UserConfigModal({
               integer
               label={t("admin.users.allocation.maxActiveKeysLabel")}
               required
+              error={fieldError("maxActiveKeys")}
               value={parseNumberShorthand(maxActiveKeys) ?? 0}
               onChange={(value) => setMaxActiveKeys(String(value ?? 0))}
               labelHint={t("admin.users.allocation.maxActiveKeysCapHint")}

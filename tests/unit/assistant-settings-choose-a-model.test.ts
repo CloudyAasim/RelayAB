@@ -160,7 +160,7 @@ describe("what the removal got right, and kept", () => {
     // out and was refused mid-conversation instead of by a field that would not
     // let you. Adding four parameter boxes must not reopen this — and neither
     // must making the account path configurable.
-    const chat = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+    const chat = read("src", "features", "assistant", "hooks", "useAssistantSession.ts");
     expect(chat, "the composer has its own rule again").toMatch(/const canSend = config\.ready;/);
     expect(chat).toMatch(/busy \|\| !canSend\) return;/);
     // …and the rule it follows is the one the route enforces, not a second one.
@@ -170,7 +170,7 @@ describe("what the removal got right, and kept", () => {
   it("and the model still saves, and is still named where the answer comes from", () => {
     // The other reports from the same sitting: the chosen model did not persist,
     // a turn went out without one, and nothing said which model was answering.
-    const chat = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+    const chat = read("src", "features", "assistant", "hooks", "useAssistantSession.ts");
     expect(PANEL, "the model is not in the save payload").toMatch(/model: model\.trim\(\),/);
     expect(PANEL, "the account path's model is not saved either").toMatch(
       /accountModel: mode === "account" \? \(accountModel\.trim\(\) \|\| null\) : null,/,

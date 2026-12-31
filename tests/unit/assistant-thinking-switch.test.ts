@@ -75,7 +75,7 @@ describe("the thinking switch reaches the request", () => {
 describe("the switch is stored, saved and sent", () => {
   const SQLITE = read("src", "lib", "db", "sqlite.ts");
   const REPO = read("src", "lib", "db", "assistant.ts");
-  const ROUTE = read("src", "app", "api", "assistant", "settings", "route.ts");
+  const CONTRACTS = read("src", "lib", "api", "contracts", "assistant.ts");
   const CLIENT = read("src", "lib", "assistant", "client.ts");
 
   it("has a column in the assistant settings schema", () => {
@@ -92,7 +92,7 @@ describe("the switch is stored, saved and sent", () => {
     // the route drops it, and the user is told their setting saved. Zod removes
     // unknown keys rather than refusing them, so a missing name here is not a
     // validation error — it is a field that cannot be set at all.
-    const put = ROUTE.slice(ROUTE.indexOf("const PutSchema"), ROUTE.indexOf("const ProbeSchema"));
+    const put = CONTRACTS.slice(CONTRACTS.indexOf("export const AssistantSettingsPutSchema"), CONTRACTS.indexOf("export const AssistantSettingsProbeSchema"));
     expect(put).toMatch(/thinkingType: z\.string\(\)/);
   });
 

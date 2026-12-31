@@ -45,7 +45,7 @@ export function ok<T>(
   init?: ResponseInit,
   extra?: Record<string, unknown>,
 ): NextResponse<ApiSuccess<T> & Record<string, unknown>> {
-  return NextResponse.json({ ok: true, data, ...(extra ?? {}) } as ApiSuccess<T> & Record<string, unknown>, {
+  return NextResponse.json({ ...(extra ?? {}), ok: true, data } as ApiSuccess<T> & Record<string, unknown>, {
     ...init,
     headers: { "Cache-Control": "no-store", ...(init?.headers ?? {}) },
   });
@@ -177,17 +177,27 @@ export function defineRoute(opts: {
    * instead of the newer 401 unauthenticated). New routes should omit this.
    */
   adminAnonymousForbidden?: boolean;
+  /**
+   * Public routes such as login/logout do not need the session lookup. In
+   * particular, login must check its throttle before bootstrap runs.
+   */
+  skipAuthLookup?: boolean;
   handler: (ctx: {
     req: Request;
     user: AuthedUser | null;
     params: Record<string, string>;
   }) => Promise<Response> | Response;
 }) {
+  if (opts.skipAuthLookup && opts.auth !== "public") {
+    throw new Error("skipAuthLookup is only allowed for public routes");
+  }
   return async (req: Request, context?: RouteContext): Promise<Response> => {
     try {
-      const user = await authorize(opts.auth ?? "user", {
-        adminAnonymousForbidden: opts.adminAnonymousForbidden,
-      });
+      const user = opts.skipAuthLookup
+        ? null
+        : await authorize(opts.auth ?? "user", {
+            adminAnonymousForbidden: opts.adminAnonymousForbidden,
+          });
       const params = context?.params ? await context.params : {};
       return await opts.handler({ req, user, params });
     } catch (err) {

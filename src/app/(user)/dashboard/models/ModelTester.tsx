@@ -34,6 +34,7 @@ import type { RawRequestLabels } from "./RawRequestPanel";
 import { CallInspector, type CallRecord } from "./CallInspector";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { assistantApi } from "@/features/assistant/api";
 import type { TFunction } from "@/lib/i18n/types";
 
 interface Labels {
@@ -433,10 +434,7 @@ export function ModelTester({
       if (configMode === "account") {
         const requestBody = { model, messages: history, parameters: built.value, stream };
         const requestHeaders = { "Content-Type": "application/json" };
-        const res = await fetch("/api/assistant/test-model", {
-          method: "POST",
-          headers: requestHeaders,
-          body: JSON.stringify(requestBody),
+        const res = await assistantApi.testModel(requestBody, {
           signal: controller.signal,
         });
 

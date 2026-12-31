@@ -59,7 +59,7 @@ describe("admin overview: fixed-height panels", () => {
     // their reserved row counts make them end together. The pair only pairs
     // from `xl` — at `lg` each pane is too narrow for a timestamp, a model
     // name, a figure and a badge.
-    expect(PAGE.match(/<Card className="mt-6">/g)?.length).toBe(1);
+    expect(PAGE.match(/<Card>/g)?.length).toBe(1);
     expect(PAGE).toContain("xl:grid-cols-2");
     expect(PAGE).toContain("xl:divide-x");
     // The panes are divided by a rule, not stretched to match each other by
@@ -71,26 +71,41 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE).not.toContain("items-start");
   });
 
-  it("gives every reserved row one fixed height", () => {
-    // A filled row is `text-sm` in the cell's own padding: 48px on a phone,
-    // 52px from `sm` up. An empty row holds only `&nbsp;`, so its height must
-    // be pinned at both breakpoints or the card's height follows the data.
-    expect(PAGE).toContain('const ROW = "h-12 sm:h-[52px]";');
-    expect(PAGE.match(/className=\{ROW\}/g)?.length).toBe(2);
-    expect(PAGE.match(/hover:bg-transparent/g)?.length).toBe(2);
+  it("renders real rows, never placeholder blanks", () => {
+    // Five empty &nbsp; rows were filler that read as data; the panes now map
+    // the rows they actually read and show an empty state when there are none.
+    expect(PAGE).not.toContain("const ROW");
+    expect(PAGE).not.toContain("&nbsp;");
+    expect(PAGE).not.toContain("hover:bg-transparent");
+    expect(PAGE).toContain("recentUsers.map");
+    expect(PAGE).toContain("recentUsage.map");
   });
 
-  it("reserves a fixed number of rows in each table", () => {
-    // The panes keep their height because the row count is a constant, not a
-    // property of the data: empty slots render a `&nbsp;` to hold the row.
+  it("reads a bounded recent window and shows an empty state when none", () => {
     expect(PAGE).toMatch(/const RECENT_USERS = \d+;/);
     expect(PAGE).toMatch(/const RECENT_REQUESTS = \d+;/);
-    expect(PAGE).toContain("Array.from({ length: RECENT_USERS }");
-    expect(PAGE).toContain("Array.from({ length: RECENT_REQUESTS }");
-    expect(PAGE.match(/<TD>&nbsp;<\/TD>/g)?.length).toBe(3);
-    expect(PAGE).toContain("<TD className=\"whitespace-nowrap\">&nbsp;</TD>");
-    // A reserved row must not light up under the pointer.
-    expect(PAGE.match(/aria-hidden/g)?.length).toBe(2);
+    expect(PAGE).toContain("listRecentUsers(RECENT_USERS)");
+    expect(PAGE).toContain("listRecentUsage(usageKeyIds, { limit })");
+    expect(PAGE).toContain("<EmptyState");
+    expect(PAGE).not.toContain("Array.from({ length: RECENT_USERS }");
+    expect(PAGE).not.toContain("Array.from({ length: RECENT_REQUESTS }");
+  });
+
+  it("counts active keys by the gateway status, not the stored switch", () => {
+    expect(PAGE).toContain('keyStatus(k) === "enabled"');
+    expect(PAGE).not.toContain("keys.filter((k) => k.enabled)");
+  });
+
+  it("reads the true user total and the newest accounts from dedicated queries", () => {
+    expect(PAGE).toContain("countUsers()");
+    expect(PAGE).toContain("listRecentUsers(RECENT_USERS)");
+    expect(PAGE).not.toContain("listUsers({ limit: 200 })");
+  });
+
+  it("never forges a zero from a failed read", () => {
+    expect(PAGE).toContain("UsageSummary | null");
+    expect(PAGE).toContain('value ?? "—"');
+    expect(PAGE).toContain("admin.overview.totalsUnavailable");
   });
 
   it("carries no note strip under the totals", () => {
@@ -179,5 +194,17 @@ describe("admin overview: fixed-height panels", () => {
     ]) {
       expect(DICT, `"${key}" is no longer used by anything`).not.toContain(`"${key}":`);
     }
+  });
+});
+
+describe("admin overview: switchboard task layout", () => {
+  it("names the task, states its scope, and puts tools above the work", () => {
+    expect(PAGE).toContain('className="switchboard"');
+    expect(PAGE).toContain('className="sb-title"');
+    expect(PAGE).toContain('className="sb-scope text-sm"');
+    expect(PAGE).toContain('className="sb-tools"');
+    expect(PAGE).toContain('className="sb-work"');
+    // One h1 names the task; the scope line carries the inventory status.
+    expect((PAGE.match(/<h1/g) ?? []).length).toBe(1);
   });
 });

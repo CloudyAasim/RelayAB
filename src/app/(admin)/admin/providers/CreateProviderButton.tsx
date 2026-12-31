@@ -18,7 +18,9 @@ import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/compo
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { tOr } from "@/lib/i18n/dict";
-import { apiErrorMessage, wireErrorMessage } from "@/lib/i18n/api-errors";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { PROVIDER_TEMPLATES, templateValues } from "@/lib/providers/templates";
 import { keyCarrierOfRoutes, presetRoutes } from "@/lib/protocol/surface-routes";
 import {
@@ -111,64 +113,32 @@ export function CreateProviderButton({ onCreated }: Props) {
     );
   }
 
+  function describeFailure(err: unknown): string {
+    if (!(err instanceof ApiClientError)) return t("common.networkError");
+    const base = apiErrorMessage(t, err.code, err.message);
+    const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+      messages.map((message) => `${field}: ${message}`),
+    );
+    return fields.length > 0 ? `${base} (${fields.join("; ")})` : base;
+  }
+
   async function fetchModels() {
     if (!values.baseUrl || !values.apiKey) return;
     setFetchingModels(true);
     try {
-      const res = await fetch("/api/admin/providers/probe", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          baseUrl: values.baseUrl,
-          apiKey: values.apiKey,
-          kind: values.kind,
-          /**
-           * How this vendor wants its key — read off the routes on screen, so
-           * it follows the operator's choices rather than the template's: a
-           * row pointed at Google's API has to ask for its model list with
-           * `x-goog-api-key`, and a Bearer-only request is refused.
-           */
-          keyCarrier: keyCarrierOfRoutes(values.routes),
-        }),
+      const result = await adminApi.providers.probe({
+        baseUrl: values.baseUrl,
+        apiKey: values.apiKey,
+        kind: values.kind,
+        /**
+         * How this vendor wants its key — read off the routes on screen, so
+         * it follows the operator's choices rather than the template's: a
+         * row pointed at Google's API has to ask for its model list with
+         * `x-goog-api-key`, and a Bearer-only request is refused.
+         */
+        keyCarrier: keyCarrierOfRoutes(values.routes),
       });
-      const text = await res.text();
-      if (!text) {
-        setFetchResult({
-          count: 0,
-          status: res.status,
-          latencyMs: 0,
-          error: t("common.networkError") + " (empty response)",
-        });
-        return;
-      }
-      let data: {
-        ok?: boolean;
-        data?: {
-          reachable?: boolean;
-          models?: Array<string | { id: string; contextLength?: number; maxOutputTokens?: number }>;
-          status?: number;
-          latencyMs?: number;
-          detail?: string;
-          notice?: string;
-        };
-        error?: { code?: string; message?: string };
-      };
-      try {
-        data = JSON.parse(text);
-      } catch {
-        setFetchResult({
-          count: 0,
-          status: res.status,
-          latencyMs: 0,
-          // The snippet stays: a vendor that answers HTML or a truncated body is
-          // a fact about the upstream, and the first hundred characters are the
-          // only evidence the operator gets.
-          error: `${t("common.invalidResponse")} (${text.slice(0, 100)})`,
-        });
-        return;
-      }
-      const result = data?.data;
-      if (data.ok && result?.reachable) {
+      if (result.reachable) {
         setFetchResult({
           count: result.models?.length ?? 0,
           status: result.status ?? 0,
@@ -176,28 +146,22 @@ export function CreateProviderButton({ onCreated }: Props) {
           ...(result.models?.length === 0 && result.notice ? { error: result.notice } : {}),
         });
         setFetchedEntries(toPickedEntries(result.models));
-        setPickerOpen(true);
-      } else if (data.ok && result) {
+        // An empty probe answers inline; it must not pop an empty picker.
+        if ((result.models?.length ?? 0) > 0) setPickerOpen(true);
+      } else {
         setFetchResult({
           count: 0,
           status: result.status ?? 0,
           latencyMs: result.latencyMs ?? 0,
           error: result.detail ?? result.notice ?? t("common.failed"),
         });
-      } else {
-        setFetchResult({
-          count: 0,
-          status: 0,
-          latencyMs: 0,
-          error: wireErrorMessage(t, data?.error, t("common.failed")),
-        });
       }
-    } catch {
+    } catch (err) {
       setFetchResult({
         count: 0,
         status: 0,
         latencyMs: 0,
-        error: t("common.networkError"),
+        error: describeFailure(err),
       });
     } finally {
       setFetchingModels(false);
@@ -214,40 +178,18 @@ export function CreateProviderButton({ onCreated }: Props) {
     setError(null);
 
     try {
-      const res = await fetch("/api/admin/providers", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          buildPayload({
-            // An unnamed provider falls back to the template it was built from.
-            nameFallback: templateId,
-          }),
-        ),
-      });
-
-      const text = await res.text();
-      if (!text) {
-        setError(t("common.emptyResponse"));
-        return;
-      }
-      let data: { ok?: boolean; error?: { code?: string; message?: string } };
-      try {
-        data = JSON.parse(text);
-      } catch {
-        setError(t("common.invalidResponse"));
-        return;
-      }
-      if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
-        return;
-      }
-
+      await adminApi.providers.create(
+        buildPayload({
+          // An unnamed provider falls back to the template it was built from.
+          nameFallback: templateId,
+        }),
+      );
       reset();
       setOpen(false);
       onCreated?.();
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      setError(describeFailure(err));
     } finally {
       setLoading(false);
     }

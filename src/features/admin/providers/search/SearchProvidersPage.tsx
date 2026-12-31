@@ -188,7 +188,7 @@ export default async function SearchAdminPage() {
                   {t("admin.searchProviders.spec")}
                 </TH>
                 <TH className="whitespace-nowrap">{t("dashboard.table.status")}</TH>
-                <TH className="w-40 whitespace-nowrap">{t("common.actions")}</TH>
+                <TH className="sticky right-0 z-10 border-l border-border bg-card w-40 whitespace-nowrap">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -278,7 +278,7 @@ export default async function SearchAdminPage() {
                       </div>
                     )}
                   </TD>
-                  <TD className="whitespace-nowrap">
+                  <TD className="sticky right-0 z-10 border-l border-border bg-card whitespace-nowrap">
                     <SearchProviderActions
                       provider={p}
                       templates={TEMPLATE_OPTIONS}

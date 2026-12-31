@@ -27,6 +27,8 @@ import { Progress } from "@/components/ui/Progress";
 import { Download } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { assistantApi } from "@/features/assistant/api";
 import { CredentialChoice, type Mode } from "@/lib/assistant/CredentialPanel";
 import { OtherMediaProbe, type OtherMediaLabels } from "./OtherMediaProbe";
 import { EndpointLine } from "@/components/ui/EndpointLine";
@@ -315,26 +317,22 @@ export function MediaTester({
 
     (async () => {
       try {
-        const res = await fetch("/api/assistant/voices");
-        const json = (await res.json().catch(() => null)) as
-          | {
-              ok: boolean;
-              data?: {
-                voices?: VoiceOption[];
-                unavailable?: Array<{ provider: string; reason: string }>;
-              };
-              error?: { code?: string; message?: string };
-            }
-          | null;
+        const data = await assistantApi.voices();
         if (cancelled) return;
-        if (!json?.ok) {
-          setVoicesError(apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")));
-          return;
+        setVoices((data.voices ?? []) as VoiceOption[]);
+        setVoicesUnavailable(
+          (data.unavailable ?? [])
+            .map((entry) => (entry as { provider?: unknown }).provider)
+            .filter((provider): provider is string => typeof provider === "string"),
+        );
+      } catch (err) {
+        if (!cancelled) {
+          setVoicesError(
+            err instanceof ApiClientError
+              ? apiErrorMessage(t, err.code, err.message || t("common.failed"))
+              : t("common.networkError"),
+          );
         }
-        setVoices(json.data?.voices ?? []);
-        setVoicesUnavailable((json.data?.unavailable ?? []).map((u) => u.provider));
-      } catch {
-        if (!cancelled) setVoicesError(t("common.networkError"));
       } finally {
         if (!cancelled) setVoicesLoading(false);
       }
@@ -429,11 +427,7 @@ export function MediaTester({
           form.append("model", model);
           form.append("file", file);
           if (language) form.append("language", language);
-          res = await fetch("/api/assistant/test-media", {
-            method: "POST",
-            body: form,
-            signal: controller.signal,
-          });
+          res = await assistantApi.testMedia(form, { signal: controller.signal });
           record = {
             method: "POST",
             url: "/api/assistant/test-media",
@@ -457,12 +451,7 @@ export function MediaTester({
             ...(capability === "audio.tts" && speedValue !== undefined ? { speed: speedValue } : {}),
             ...(Object.keys(extra).length > 0 ? { extra } : {}),
           };
-          res = await fetch("/api/assistant/test-media", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(body),
-            signal: controller.signal,
-          });
+          res = await assistantApi.testMedia(body, { signal: controller.signal });
           record = {
             method: "POST",
             url: "/api/assistant/test-media",

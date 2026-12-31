@@ -51,7 +51,7 @@ export function DataTable({
     );
   }
   return (
-    <Table className={cn("rounded-md border border-border", className)}>
+    <Table className={cn("rounded-lg border border-border", className)}>
       {children}
     </Table>
   );

@@ -3,6 +3,7 @@
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
+import { FormStatus } from "@/components/ui/FormStatus";
 
 export function ConfirmDialog({
   open,
@@ -13,6 +14,7 @@ export function ConfirmDialog({
   cancelLabel = "Cancel",
   destructive = false,
   busy = false,
+  error = null,
   onConfirm,
 }: {
   open: boolean;
@@ -23,6 +25,8 @@ export function ConfirmDialog({
   cancelLabel?: string;
   destructive?: boolean;
   busy?: boolean;
+  /** In-place failure sentence; the dialog stays open so the reader can retry or cancel. */
+  error?: string | null;
   onConfirm: () => void | Promise<void>;
 }) {
   return (
@@ -32,7 +36,7 @@ export function ConfirmDialog({
           <ModalTitle>{title}</ModalTitle>
           {description && <ModalDescription>{description}</ModalDescription>}
         </ModalHeader>
-        <ModalBody />
+        <ModalBody>{error ? <FormStatus error={error} /> : null}</ModalBody>
         <ModalFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={busy}>
             {cancelLabel}

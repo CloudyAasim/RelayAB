@@ -146,12 +146,15 @@ export function AuthenticatedLayout({
                     onClick={closeMobile}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex h-9 items-center gap-2.5 rounded-sm px-2.5 text-sm transition-colors",
+                      "relative flex h-9 items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
                       active
-                        ? "bg-primary font-medium text-primary-foreground"
-                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                        ? "bg-sidebar-accent font-medium text-sidebar-foreground"
+                        : "text-sidebar-foreground/70 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
                     )}
                   >
+                    {active && (
+                      <span className="absolute left-0 top-1/2 h-4 w-0.5 -translate-y-1/2 rounded-full bg-sidebar-primary" aria-hidden />
+                    )}
                     <Icon className="h-4 w-4 shrink-0" aria-hidden />
                     <span className="truncate">{t(item.labelKey)}</span>
                   </Link>
@@ -221,10 +224,22 @@ export function AuthenticatedLayout({
 
             <div className="flex-1" />
 
+            {announcements.length > 0 && (
+              <Link
+                href={role === "admin" ? "/admin/announcements" : "/dashboard/announcements"}
+                aria-label={t("announcements.title")}
+                title={t("announcements.title")}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <Megaphone className="h-4 w-4" aria-hidden />
+                <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
+              </Link>
+            )}
+
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="hidden h-8 items-center gap-2 rounded-sm border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
+              className="hidden h-8 items-center gap-2 rounded-md border border-border bg-card px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
             >
               <Search className="h-3.5 w-3.5" aria-hidden />
               <span>{t("nav.quickJump")}</span>
@@ -240,9 +255,6 @@ export function AuthenticatedLayout({
             </button>
           </header>
 
-          {announcements.length > 0 && !EDGE_TO_EDGE_ROUTES.has(pathname) && (
-            <AnnouncementBanner announcements={announcements} />
-          )}
           <main
             className={
               EDGE_TO_EDGE_ROUTES.has(pathname)
@@ -254,6 +266,9 @@ export function AuthenticatedLayout({
           >
             {children}
           </main>
+          {announcements.length > 0 && !EDGE_TO_EDGE_ROUTES.has(pathname) && (
+            <AnnouncementBanner announcements={announcements} />
+          )}
         </div>
 
         {mobileOpen && (

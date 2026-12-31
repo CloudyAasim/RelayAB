@@ -33,6 +33,20 @@ export const meApi = {
     apiFetch<{ keys: UserApiKey[] }>("/api/me/keys", { ...opts }),
   createKey: (input: { label: string; expiresAt?: string | null; allowedModels?: string[] }, opts?: MeCallOptions) =>
     apiFetch<{ key: UserApiKey; plainKey: string }>("/api/me/keys", { method: "POST", body: input, ...opts }),
+  listPlanKeys: (planId: string, opts?: MeCallOptions) =>
+    apiFetch<{ keys: UserApiKey[]; planId: string }>(
+      `/api/me/plans/${encodeURIComponent(planId)}/keys`,
+      { ...opts },
+    ),
+  createPlanKey: (
+    planId: string,
+    input: { label?: string; expiresAt?: string | null },
+    opts?: MeCallOptions,
+  ) =>
+    apiFetch<{ key: UserApiKey; plainKey: string; planId: string }>(
+      `/api/me/plans/${encodeURIComponent(planId)}/keys`,
+      { method: "POST", body: input, ...opts },
+    ),
   updateKey: (id: string, input: { label?: string; enabled?: boolean; expiresAt?: string | null; allowedModels?: string[] }, opts?: MeCallOptions) =>
     apiFetch<{ key: UserApiKey }>(`/api/me/keys/${id}`, { method: "PATCH", body: input, ...opts }),
   deleteKey: (id: string, opts?: MeCallOptions) => apiFetch<{ deletedId: string }>(`/api/me/keys/${id}`, { method: "DELETE", ...opts }),

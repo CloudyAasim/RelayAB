@@ -1,13 +1,13 @@
-# RelayAB Design Specification — Night Relay
+﻿# RelayAB Design Specification — Daylight Switchboard
 
-Version: 3.0.0
+Version: 4.0.0
 
 ## Visual Theme & Mood
 
-- **Theme**: Dark-first operations console: near-black graphite surfaces, sharp 2–4px geometry, monospaced data, one acid-lime signal accent; light theme is a cool mist "daylight instrument".
-- **Mood**: Focused, precise, calm, technical.
-- **Inspiration**: developer control rooms and telemetry consoles, inspired by Signal Workbench data density and terminal/command-deck clarity.
-- **Dark Mode**: Primary; light mode is a complete first-class alternative.
+- **Theme**: A calm operations surface. Light mode is a layered grey-blue canvas with white work panels; dark mode is the same room at night — blue-grey, equal contrast, no neon.
+- **Mood**: Clear, layered, restrained. Ink-blue type does the reading; one cobalt signal marks the primary action.
+- **Inspiration**: the switchboard task layout — name the task, state its scope and status, put the view tools just above the work, then the work itself.
+- **Dark Mode**: A complete first-class alternative, not an inversion.
 
 ## Color Palette
 
@@ -17,67 +17,73 @@ All colours live as CSS custom properties in `src/app/globals.css` and are consu
 
 | Token | Light | Dark | Role |
 |---|---|---|---|
-| `background` | `#EEF0EA` | `#07090B` | Cool mist / near-black canvas |
-| `surface` | `#F8F9F5` | `#0E1215` | Panel, table, input surface (`--card`) |
-| `primary-text` | `#111417` | `#E8ECE7` | Main text (`--foreground`) |
-| `muted-text` | `#5E6862` | `#99A29B` | Secondary text and metadata (`--muted-foreground`) |
-| `accent` | `#3F5A00` | `#C8F26A` | Single acid-lime signal: primary action, active nav, key focus (`--primary`) |
+| `background` | `#ECEFF4` | `#10151C` | Grey-blue canvas / blue-grey night canvas |
+| `surface` | `#FFFFFF` | `#171E28` | White work panel / night panel (`--card`) |
+| `primary-text` | `#1B2733` | `#E1E7EF` | Ink-blue main text (`--foreground`) |
+| `muted-text` | `#55677A` | `#97A5B5` | Secondary text and metadata (`--muted-foreground`) |
+| `accent` | `#2456A6` | `#7BA7E1` | One restrained cobalt signal: primary action, active focus (`--primary`) |
 
 ### Extended Tokens (Optional)
 
-- **border**: `#C7CEC7` light / `#20272B` dark
-- **input**: `#B4BDB5` light / `#2C353B` dark
-- **error**: `#B23A32` light / `#F07167` dark (`--destructive`)
-- **success**: `#2A6B47` light / `#59D499` dark
-- **warning**: `#8F5200` light / `#F2B65A` dark
-- **info**: `#1E607F` light / `#64C7E8` dark
+- **border**: `#D4DBE4` light / `#2A3441` dark
+- **input**: `#B6C1CE` light / `#3A4656` dark
+- **error**: `#B3372E` light / `#E57368` dark (`--destructive`)
+- **success**: `#1E7A46` light / `#5FBF8F` dark
+- **warning**: `#9A5B00` light / `#D9A054` dark
+- **info**: `#20647F` light / `#6FB6D9` dark
+- **sidebar**: `#E4E9F0` light / `#131922` dark (a layer between canvas and panel)
 
 ## Typography
 
 ### Font Families (max 2)
 
-- **Interface**: IBM Plex Sans (self-hosted woff2 latin) with system CJK fallback (`PingFang SC`, `Microsoft YaHei`, `Noto Sans CJK SC`). Used for headings, body and controls.
-- **Technical**: JetBrains Mono (self-hosted woff2 latin) for code, endpoints, keys, protocol names, numbers, labels and command chips.
+- **Interface**: Instrument Sans (self-hosted woff2 latin, OFL at `/fonts/OFL-InstrumentSans.txt`) with sans CJK fallback (`PingFang SC`, `Hiragino Sans GB`, `Microsoft YaHei`, `Noto Sans CJK SC`). Headings, body and controls.
+- **Technical**: JetBrains Mono (self-hosted woff2 latin) for code, endpoints, keys and figures. Its stack also ends in the same sans CJK fallbacks so a Chinese glyph inside a `font-mono` figure never drops to a serif face.
 
 ### Typographic Scale
 
-- **display**: 48–60px, weight 600, line-height 1.05, tracking -0.03em — landing hero.
-- **headline**: 24–36px, weight 600, line-height 1.15, tracking -0.02em — page titles and sections.
-- **body**: 15–16px, weight 400, line-height 1.6 — reading content.
+- **display**: 30–36px, weight 600, line-height 1.1, tracking -0.02em — landing hero only.
+- **headline**: 20–24px, weight 600, line-height 1.2, tracking -0.01em — page titles.
+- **section**: 16–18px, weight 600 — block titles inside a page.
+- **body**: 14–16px, weight 400, line-height 1.6 — reading content.
 - **caption**: 12–14px, weight 400–500, line-height 1.4 — labels, table heads, metadata.
 
-No type below 12px.
+No type below 12px. No oversized or heavy display headings inside the app.
 
 ## Component Styling
 
 ### Border Radius
 
-- **sm**: 2px (`rounded-sm`) — tags, chips, small controls.
-- **md**: 4px (`rounded`, `rounded-md`) — buttons, inputs, panels.
-- **lg**: 4px (`rounded-lg`, `--radius`) — modals, sheets.
-- **pill**: 9999px (`rounded-full`) — dots and avatars only.
+- **sm**: 4px (`rounded-sm`) — tags, chips, small controls.
+- **md**: 6px (`rounded-md`) — buttons, inputs, nav items.
+- **lg**: 8px (`rounded-lg`, `--radius`) — panels, cards, modals, sheets.
+- **pill**: 9999px (`rounded-full`) — dots, avatars and bar ends only.
 
 ### Buttons
 
-- **Primary**: acid-lime fill with dark `primary-foreground` text; one primary action per area.
+- **Primary**: cobalt fill with `primary-foreground` text; one primary action per area.
 - **Outline**: transparent fill with `input` hairline border.
-- **Ghost**: hover uses lime-tinted `accent`.
+- **Ghost**: hover uses the blue-tinted `accent`.
 - **Focus**: 2px `ring`; press feedback `active:scale-[0.98]`; pointer cursor.
 - **Touch**: at least 44px tall on mobile, compact from `sm` upward.
 
 ### Inputs
 
-- Background `card`, 1px `input` border, sharp `rounded-sm` radius, mobile 44px / desktop 36px height, mono text for keys and identifiers.
+- Background `card`, 1px `input` border, `rounded-md`, mobile 44px / desktop 36px height; mono text for keys and identifiers.
 - Focus: 2px `ring`. Errors set `aria-invalid="true"`, `aria-describedby`, `role="alert"`.
 - Labels are always visible; warnings use the `warning` token only.
 
 ### Cards and Tables
 
-- Panels: `card` surface with a 1px hairline border; no default shadow. Elevation is reserved for overlays.
-- Tables: dense ledger rows, `muted/40` head strip, hairline row rules, single accent hover tint, tabular numerals.
-- Grid-gap dividers (`gap-px bg-border`) may group peer panels without double borders.
+- Panels: `card` surface, 1px hairline border, `rounded-lg`, one soft `shadow-paper` at most. Elevation above that is reserved for overlays.
+- Tables: flat ledger rows, quiet head strip (no uppercase tracking), hairline row rules, tabular numerals. No whole-row highlight; the row is not tinted on hover or selection.
+- The actions column of a long table is sticky to the right on narrow viewports so the action is always reachable.
 
 ## Layout & Spacing
+
+### Switchboard
+
+Pages that carry a task use the switchboard grid (`.switchboard` in `globals.css`): `title` and `scope` share the first row on wide screens, `tools` sit just above `work`, and everything stacks on a phone. The scope slot states the account/task status (balance + allowed range together); the work slot holds the tables and charts.
 
 ### Spacing Scale (4px grid, 8px base)
 
@@ -91,22 +97,30 @@ No type below 12px.
 | `space-6` | 48px | Between major page sections |
 | `space-8` | 64px | Page-level separation |
 
-No arbitrary bracket spacing values.
+Use the Tailwind spacing scale; no arbitrary bracket spacing values.
 
 ### Grid
 
 - Console shell: full-height 232px left sidebar on `lg+`; content column with 48px top bar; mobile top bar + drawer.
-- Data pages: content up to 1440px, dense tables filling the width; reading pages max 1200px.
-- Landing: 1280px grid; hero pairs a message with an interactive protocol terminal; sections flow as full-width bands separated by hairlines.
+- Data pages: content up to 1440px; reading pages max 1200px.
+- Landing: 1280px grid; hero pairs a message with an interactive protocol terminal.
 
 ## Depth & Shadow System
 
-- **elevation-0**: no shadow — page, tables, panels.
-- **elevation-1**: `shadow-paper` — subtle panel lift when needed.
-- **elevation-2**: `shadow-float` — modals, sheets, popovers, dropdowns, tooltips, toasts.
-- **elevation-3**: scrim overlay `bg-black/70` / `bg-foreground/40` behind floating panels.
+- **elevation-0**: no shadow — page and flat tables.
+- **elevation-1**: `shadow-paper` — a short, slightly blue lift for a work panel.
+- **elevation-2**: `shadow-float` — modals, sheets, popovers, dropdowns, toasts.
+- **elevation-3**: scrim overlay behind floating panels.
 
-No gradients, glows, glass blur, or decorative shadows.
+No gradients, glows, glass blur, or decorative shadows. Chart bars are a solid signal colour.
+
+## Information Architecture (Hard Rules)
+
+- Announcements and assistant reminders never take the first screen: the banner sits below the work and a compact indicator in the top bar keeps it discoverable.
+- Quota and the allowed model range are answered in the same area; a zero or exhausted balance states the situation and a concrete next step beside it.
+- An assistant credential that has not been created is not counted as a key, draws no blank status, and offers exactly one create/enable entry in its row (no duplicate top callout).
+- Key actions are reachable in place; a disabled or expired key shows one real status and one clear action entry.
+- A failed submit keeps the typed draft; usage filters survive navigation.
 
 ## Design Guidelines & Anti-patterns
 
@@ -118,36 +132,32 @@ No gradients, glows, glass blur, or decorative shadows.
 - Maximum 3 levels of visual nesting; use gaps and hairlines over stacked containers.
 - Touch targets at least 44×44px on mobile.
 - Every interactive element has a visible label or `aria-label` and keyboard focus ring.
-- Copy is literal and task-focused.
-- Docs follow Diátaxis modes: tutorial linear, how-to goal steps, reference dry, explanation prose.
+- Copy is literal and task-focused; no invented figures or fake data.
 
 ### Anti-patterns (Forbidden)
 
-- `floating-badge` — badges detached from content or standing for nothing.
-- `generic-card-layout` — identical bordered cards repeated as main page structure.
+- `neon` — acid or glowing accents; the signal is a restrained cobalt.
+- `oversized-heading` — thick or giant display headings inside the app.
+- `whole-row-highlight` — tinting an entire table or nav row; use a left rule or a chip instead.
+- `metric-card-row` — a row of identical boxed stat tiles as the page structure.
 - `dashboard-grid-as-homepage` — welcome pages styled as fake metric widgets.
-- `competing-ctas` — multiple equal-weight primary CTAs in one decision area.
-- `color-only-differentiation` — status conveyed only by colour.
-- `decorative-overload` — illustrations, gradients, glows, endless motion.
-- `triple-nesting` — bordered card inside bordered card.
-- `rainbow-accents` — extra accents beside the single lime signal.
-- `gradient-text`, `transition-all`, arbitrary spacing, emoji-as-icon, decorative side stripes, coloured glows.
+- `fake-data` — placeholder numbers presented as real.
+- `floating-badge`, `generic-card-layout`, `competing-ctas`, `color-only-differentiation`, `decorative-overload`, `triple-nesting`, `rainbow-accents`, `gradient-text`, `transition-all`, arbitrary spacing, emoji-as-icon, decorative side stripes, coloured glows.
 
 ## Responsive Behavior
 
 ### Breakpoints (Mobile-first)
 
-- **base**: `< 640px` — phones; single column, 44px targets, drawer nav.
+- **base**: `< 640px` — phones; single column, 44px targets, drawer nav, sticky table actions.
 - **sm**: `≥ 640px` — tablets; action rows and grids go horizontal.
 - **md**: `≥ 768px` — secondary table columns appear.
-- **lg**: `≥ 1024px` — persistent 232px console sidebar and assistant three-pane.
-- **xl**: `≥ 1280px` — dense tables show remaining columns.
-- **2xl**: `≥ 1536px` — optional low-priority columns.
+- **lg**: `≥ 1024px` — persistent 232px console sidebar.
+- **xl**: `≥ 1280px` — dense tables show remaining columns; overview panes pair.
 
 ### Rules
 
 - Mobile-first CSS; no page-level horizontal scroll.
-- Wide tables and code snippets scroll inside their own wrapper.
+- Wide tables and code snippets scroll inside their own wrapper; the actions column stays reachable.
 - Modals/sheets cap height with `100dvh`; only the body scrolls.
 - Motion is functional only; honour `prefers-reduced-motion: reduce`.
 
@@ -155,7 +165,7 @@ No gradients, glows, glass blur, or decorative shadows.
 
 ### Style Summary
 
-Night Relay: dark-first graphite operations console with sharp 2–4px geometry, IBM Plex Sans + JetBrains Mono, one acid-lime signal accent, full-height sidebar, dense tables, and an interactive protocol terminal on the landing page. The light theme is a cool mist instrument mode.
+Daylight Switchboard: a layered grey-blue canvas with white work panels, ink-blue Instrument Sans type, one restrained cobalt signal, JetBrains Mono for data, soft 4–8px geometry, a full-height sidebar, flat ledger tables with sticky mobile actions, and the switchboard title/scope/tools/work layout. The dark theme is the same room in blue-grey at night.
 
 ### Key Constraints for AI Generation
 
@@ -164,8 +174,9 @@ Night Relay: dark-first graphite operations console with sharp 2–4px geometry,
 - One top heading per page; no decorative eyebrows, badge rows, or slogans.
 - Use the spacing scale; no arbitrary `[px]` spacing or `transition-all`.
 - Mobile touch targets ≥44px; verify light and dark themes.
-- When a token or component rule changes, update this file and design guard tests in the same change.
+- Keep both locales and both themes; navigation has a single source (`src/lib/navigation.ts`).
+- When a token or component rule changes, update this file and the design guard tests in the same change.
 
 ### Tone
 
-Precise, calm, operational. Every pixel helps locate the next action or read the signal.
+Clear, calm, operational. Every surface helps locate the next action or read the signal.

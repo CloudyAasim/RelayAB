@@ -190,7 +190,7 @@ describe("the forms build the keys this file checks", () => {
   // the two call sites, so the shape asserted above and the shape in use are
   // the same one.
   const PROVIDERS = read("src", "app", "(admin)", "admin", "providers", "CreateProviderButton.tsx");
-  const SEARCH = read("src", "app", "(admin)", "admin", "search", "SearchProviderForm.tsx");
+  const SEARCH = read("src", "features", "admin", "providers", "search", "SearchProviderForm.tsx");
 
   it("the provider form asks for both the label and the description", () => {
     expect(PROVIDERS).toMatch(/tOr\(t, `providerTemplates\.\$\{[^}]+\}\.label`/);

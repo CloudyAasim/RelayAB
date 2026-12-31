@@ -11,7 +11,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SRC = join(process.cwd(), "src");
-const CHAT = readFileSync(join(SRC, "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"), "utf-8");
+const CHAT = [
+  join(SRC, "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
+  join(SRC, "features", "assistant", "components", "Conversation.tsx"),
+  join(SRC, "features", "assistant", "components", "Composer.tsx"),
+].map((file) => readFileSync(file, "utf-8")).join("\n");
 const ROOT_LAYOUT = readFileSync(join(SRC, "app", "layout.tsx"), "utf-8");
 const SHELL = readFileSync(join(SRC, "components", "layouts", "AuthenticatedLayout.tsx"), "utf-8");
 

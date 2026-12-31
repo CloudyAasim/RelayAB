@@ -69,7 +69,7 @@ export default async function MediaProvidersPage() {
                 <TH>{t("admin.mediaProviders.baseUrl")}</TH>
                 <TH>{t("admin.providers.table.models")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-32">{t("common.actions")}</TH>
+                <TH className="sticky right-0 z-10 border-l border-border bg-card w-32">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -147,7 +147,7 @@ export default async function MediaProvidersPage() {
                         : t("dashboard.status.disabled")}
                     </Badge>
                   </TD>
-                  <TD>
+                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
                     <MediaProviderActions provider={p} templates={templates} />
                   </TD>
                 </TR>

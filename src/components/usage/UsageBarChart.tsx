@@ -196,7 +196,7 @@ export function UsageBarChart({
                 >
                   <div
                     className={cn(
-                      "w-full rounded-t-[3px] bg-gradient-to-t from-primary/60 to-primary transition-[filter] group-hover:brightness-110 group-focus:brightness-110",
+                      "w-full rounded-t-[3px] bg-primary transition-[filter] group-hover:brightness-110 group-focus:brightness-110",
                       isActive && "brightness-110 ring-2 ring-ring ring-offset-1",
                     )}
                     style={{ height: `${height}%` }}

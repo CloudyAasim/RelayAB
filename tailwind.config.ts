@@ -13,7 +13,7 @@ import typography from "@tailwindcss/typography";
  * Each role is mapped to a CSS variable rather than a hardcoded color,
  * so toggling `html.dark` swaps the whole theme without rebuilding classes.
  *
- * The legacy `brand-*` scale is kept as an alias for the primary blue
+ * The legacy `brand-*` scale is kept as an alias for the primary cobalt
  * (so existing `text-brand-600` references still resolve).
  */
 /**
@@ -120,18 +120,18 @@ const themeColors = {
     ring: themed("sidebar-ring"),
   },
   // Legacy brand-* scale kept for any existing references. It is the same
-  // signal orange as `--primary` now.
+  // restrained cobalt as `--primary` now.
   brand: {
-    50: "#f4fbe2",
-    100: "#e7f6c1",
-    200: "#d3ef8a",
-    300: "#c8f26a",
-    400: "#a9d93b",
-    500: "#86b21f",
-    600: "#678c14",
-    700: "#4e6a11",
-    800: "#3f5a00",
-    900: "#344a08",
+    50: "#eef3fb",
+    100: "#dce7f6",
+    200: "#b9cdec",
+    300: "#8fb0e0",
+    400: "#5f8ccd",
+    500: "#3a6cb8",
+    600: "#2456a6",
+    700: "#1d478a",
+    800: "#173a70",
+    900: "#122e59",
   },
 } as unknown as Record<string, string>;
 
@@ -165,12 +165,12 @@ const config: Config = {
        * painted in the card's own white, and every card loses its lift.
        */
       boxShadow: {
-        paper: "0 1px 0 0 rgb(0 0 0 / 0.35)",
-        float: "0 28px 56px -24px rgb(0 0 0 / 0.65), 0 6px 16px -8px rgb(0 0 0 / 0.45)",
+        paper: "0 1px 2px 0 rgb(15 23 42 / 0.08), 0 1px 3px 0 rgb(15 23 42 / 0.06)",
+        float: "0 24px 48px -20px rgb(15 23 42 / 0.35), 0 8px 20px -12px rgb(15 23 42 / 0.25)",
       },
       fontFamily: {
         sans: [
-          "IBM Plex Sans",
+          "Instrument Sans",
           "ui-sans-serif",
           "system-ui",
           '"PingFang SC"',
@@ -179,13 +179,13 @@ const config: Config = {
           '"Noto Sans CJK SC"',
         ],
         serif: [
-          "IBM Plex Sans",
+          "Instrument Sans",
           "ui-sans-serif",
           "system-ui",
           '"PingFang SC"',
           '"Microsoft YaHei"',
         ],
-        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        mono: ["JetBrains Mono", "ui-monospace", "SFMono-Regular", "Menlo", "Consolas", '"PingFang SC"', '"Microsoft YaHei"', '"Noto Sans CJK SC"', "monospace"],
       },
       /**
        * Shared curve for the sidebar expand/collapse motion. A decelerating

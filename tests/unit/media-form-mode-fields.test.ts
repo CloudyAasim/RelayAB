@@ -16,7 +16,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SOURCE = readFileSync(
-  join(process.cwd(), "src", "app", "(admin)", "admin", "media-providers", "MediaProviderForm.tsx"),
+  join(process.cwd(), "src", "features", "admin", "providers", "media", "MediaProviderForm.tsx"),
   "utf8",
 );
 

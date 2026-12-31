@@ -82,7 +82,7 @@ describe("pricing tables survive Markdown rendering", () => {
 
   it("starts in rendered mode so a reload never flashes raw Markdown", () => {
     const chat = readFileSync(
-      join(process.cwd(), "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
+      join(process.cwd(), "src", "features", "assistant", "hooks", "useAssistantSession.ts"),
       "utf-8",
     );
     expect(chat).toContain("const [pretty, setPretty] = useState(true);");

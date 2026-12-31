@@ -32,6 +32,7 @@ import { DICTS } from "@/lib/i18n/dict";
 
 const ROOT = process.cwd();
 const ASSISTANT = join(ROOT, "src", "app", "(user)", "dashboard", "assistant");
+const ASSISTANT_FEATURES = join(ROOT, "src", "features", "assistant", "components");
 
 /** The ideographs — the prose, as opposed to the punctuation. */
 const IDEOGRAPHS = /[\u3400-\u4dbf\u4e00-\u9fff]/;
@@ -51,11 +52,13 @@ function codeOnly(source: string): string {
     .join("\n");
 }
 
-/** Every component in the assistant's folder. */
+/** Every component in the assistant's app folder and extracted feature folder. */
 function components(): string[] {
-  return readdirSync(ASSISTANT)
-    .filter((name) => name.endsWith(".tsx"))
-    .map((name) => join(ASSISTANT, name));
+  return [ASSISTANT, ASSISTANT_FEATURES].flatMap((dir) =>
+    readdirSync(dir)
+      .filter((name) => name.endsWith(".tsx"))
+      .map((name) => join(dir, name)),
+  );
 }
 
 describe("the assistant's interface speaks through the dictionary", () => {
@@ -84,10 +87,24 @@ describe("the assistant's interface speaks through the dictionary", () => {
       .map((file) => readFileSync(file, "utf-8"))
       .join("\n");
     const used = new Set<string>();
-    for (const match of sources.matchAll(/t\(\s*"([A-Za-z0-9_.]+)"/g)) {
+    // `t(` is the translation call, not the tail of another method such as
+    // `assistantApi.actions.list("pending")`; the boundary keeps that status
+    // value from being mistaken for a dictionary key.
+    for (const match of sources.matchAll(/(?<![\w$])t\(\s*"([A-Za-z0-9_.]+)"/g)) {
       used.add(match[1]);
     }
-    const missing = [...used].filter((key) => !(key in DICTS["zh-CN"]));
-    expect(missing, "these keys are used but not defined").toEqual([]);
+    const missing = [...used].filter((key) =>
+      (["zh-CN", "en"] as const).some((locale) => !(key in DICTS[locale])),
+    );
+    expect(missing, "these keys are used but not defined in both languages").toEqual([]);
+  });
+
+  it("defines every dynamic action status in both languages", () => {
+    for (const status of ["pending", "applied", "rejected", "failed"] as const) {
+      for (const locale of ["zh-CN", "en"] as const) {
+        expect(DICTS[locale][`actions.status.${status}`], `${locale}/actions.status.${status}`)
+          .toBeTruthy();
+      }
+    }
   });
 });

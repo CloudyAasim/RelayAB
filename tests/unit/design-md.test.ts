@@ -38,8 +38,8 @@ describe("DESIGN.md", () => {
     for (const token of ["background", "surface", "primary-text", "muted-text", "accent"]) {
       expect(DESIGN, `${token} is missing`).toContain(`\`${token}\``);
     }
-    expect(DESIGN).toContain("#3F5A00");
-    expect(DESIGN).toContain("#C8F26A");
+    expect(DESIGN).toContain("#2456A6");
+    expect(DESIGN).toContain("#7BA7E1");
     expect(DESIGN).not.toMatch(/accent-2|secondary-accent/);
   });
 

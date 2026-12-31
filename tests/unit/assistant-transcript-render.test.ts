@@ -17,7 +17,7 @@ import { join } from "node:path";
 import { latestRead } from "@/lib/assistant/latest-read";
 
 const CHAT = readFileSync(
-  join(process.cwd(), "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
+  join(process.cwd(), "src", "features", "assistant", "hooks", "useAssistantSession.ts"),
   "utf-8",
 );
 
@@ -79,12 +79,12 @@ describe("the transcript actually uses it", () => {
     // `setMessages(json.data.messages ?? [])` would only assert that nobody has
     // ever restored a question — which is the change that made a question
     // survive a reload.
-    const at = CHAT.indexOf("transcriptReadRef.current.accept(token)");
-    const guard = CHAT.indexOf("if (!res.ok || !json?.data)", at);
+    const get = CHAT.indexOf("assistantApi.threads.get(id)");
+    const at = CHAT.indexOf("transcriptReadRef.current.accept(token)", get);
     const set = CHAT.indexOf("setMessages(", at);
-    expect(guard, "nothing stands between a failed read and the transcript")
-      .toBeGreaterThan(at);
-    expect(guard).toBeLessThan(set);
+    expect(get, "the read does not go through the envelope client").toBeGreaterThan(-1);
+    expect(at, "nothing stands between a failed read and the transcript").toBeGreaterThan(get);
+    expect(at).toBeLessThan(set);
     expect(CHAT, "the empty-thread and failed-read shapes are still merged").not.toContain(
       "setMessages(json?.data?.messages ?? [])",
     );
@@ -102,7 +102,7 @@ describe("the transcript actually uses it", () => {
     // Claiming after the response would make every read look current at the
     // moment it arrives, which is the bug with the same shape.
     const at = CHAT.indexOf("transcriptReadRef.current.begin()");
-    const fetchAt = CHAT.indexOf("fetch(`/api/assistant/threads/${id}`", at);
+    const fetchAt = CHAT.indexOf("assistantApi.threads.get(id)", at);
     expect(at).toBeGreaterThan(-1);
     expect(fetchAt).toBeGreaterThan(at);
   });

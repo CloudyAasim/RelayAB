@@ -30,7 +30,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 const ROUTE = "src/app/api/assistant/chat/route.ts";
 const STREAM = "src/lib/assistant/turn-stream.ts";
-const CLIENT = "src/app/(user)/dashboard/assistant/AssistantChat.tsx";
+const CLIENT = "src/features/assistant/hooks/useAssistantSession.ts";
 
 describe("a silent turn keeps the connection alive", () => {
   it("emits a keep-alive the client will ignore, and clears the interval on close", () => {

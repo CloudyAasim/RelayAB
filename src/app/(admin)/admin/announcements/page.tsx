@@ -85,7 +85,7 @@ export default async function AnnouncementsPage() {
                   <TH>{t("admin.announcements.level")}</TH>
                   <TH>{t("admin.announcements.table.state")}</TH>
                   <TH>{t("admin.announcements.table.window")}</TH>
-                  <TH className="w-32">{t("common.actions")}</TH>
+                  <TH className="sticky right-0 z-10 border-l border-border bg-card w-32">{t("common.actions")}</TH>
                 </TR>
               </THead>
               <TBody>
@@ -128,7 +128,7 @@ export default async function AnnouncementsPage() {
                           t("admin.announcements.noWindow")
                         )}
                       </TD>
-                      <TD>
+                      <TD className="sticky right-0 z-10 border-l border-border bg-card">
                         <AnnouncementActions announcement={a} />
                       </TD>
                     </TR>

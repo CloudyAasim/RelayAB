@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { parseNumberShorthand } from "@/lib/format/number";
 import {
   LOCAL_PLAN_TYPES,
@@ -87,6 +89,7 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
   const [enabled, setEnabled] = useState(plan?.enabled ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [saved, setSaved] = useState(false);
 
   const nextPoolKey = useRef(0);
@@ -126,7 +129,12 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
     });
   }
 
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
   async function save() {
+    setFieldErrors(null);
     setSaved(false);
 
     const wantedModel = localModel.trim();
@@ -192,31 +200,23 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(
-        editing ? `/api/admin/other-providers/${plan!.id}` : "/api/admin/other-providers",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = await res.json();
-      if (!data.ok) {
-        const base = apiErrorMessage(t, data.error?.code, data.error?.message);
-        // `bad_request` maps to a fixed sentence; include the server's
-        // validation detail so a rejected pool row says which one and why.
-        const detail =
-          data.error?.code === "bad_request" && data.error?.message
-            ? String(data.error.message)
-            : "";
-        setError(detail ? `${base} ${detail}` : base);
-        return;
-      }
+      if (editing) await adminApi.otherProviders.update(plan!.id, payload);
+      else await adminApi.otherProviders.create(payload);
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        const base = apiErrorMessage(t, err.code, err.message);
+        // `bad_request` maps to a fixed sentence; include the server's
+        // validation detail so a rejected pool row says which one and why.
+        const detail =
+          err.code === "bad_request" && err.message ? String(err.message) : "";
+        setError(detail ? `${base} ${detail}` : base);
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusy(false);
     }
@@ -226,6 +226,7 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
     <div className="space-y-4">
       <Input
         label={t("admin.plans.otherName")}
+        error={fieldError("name")}
         value={name}
         onChange={(e) => setName(e.target.value)}
         required
@@ -248,6 +249,7 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
       <Input
         label={t("admin.plans.localModel")}
         labelHint={t("admin.plans.localModel.hint")}
+        error={fieldError("localModel")}
         value={localModel}
         onChange={(e) => setLocalModel(e.target.value)}
         placeholder="web-translate"
@@ -369,6 +371,7 @@ export function OtherProviderForm({ plan, providers, onSaved }: Props) {
           allowBlank
           label={t("admin.plans.priority")}
           labelHint={t("admin.plans.priority.hint")}
+          error={fieldError("priority")}
           value={parseNumberShorthand(priority)}
           onChange={(value) => setPriority(value === null ? "" : String(value))}
         />

@@ -28,6 +28,8 @@ import { useNumericDraft } from "@/components/ui/NumericInput";
 import { ChevronDown } from "lucide-react";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { assistantApi } from "@/features/assistant/api";
 import { InfoHint } from "@/components/ui/InfoHint";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { ModelCombobox } from "./ModelCombobox";
@@ -53,26 +55,6 @@ import {
 import { useCredentialStore } from "@/lib/assistant/credential-store";
 
 const CUSTOM_EFFORT = "__custom_effort__";
-
-/** What the refresh endpoint answers, and what the error shape is. */
-type RefreshResponse =
-  | {
-      ok: boolean;
-      data?: {
-        updated: number;
-        seen?: number;
-        outcomes: Array<{
-          name: string;
-          ok: boolean;
-          updated: number;
-          seen?: number;
-          error?: string;
-        }>;
-      };
-      error?: { code?: string; message?: string };
-    }
-  | null;
-
 
 export interface AssistantModelFacts {
   contextLength: number | null;
@@ -676,64 +658,43 @@ export function AssistantSettingsPanel({
     setSearchBusy(true);
     setSearchProbe(null);
     try {
-      const res = await fetch("/api/assistant/search-settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          baseUrl: searchBaseUrl.trim(),
-          ...(searchApiKey.trim() ? { apiKey: searchApiKey.trim() } : {}),
-        }),
+      const data = await assistantApi.searchSettings.probe({
+        baseUrl: searchBaseUrl.trim(),
+        ...(searchApiKey.trim() ? { apiKey: searchApiKey.trim() } : {}),
       });
-      const json = (await res.json().catch(() => null)) as
-        | {
-            ok: boolean;
-            data?: {
-              results?: unknown[];
-              latencyMs?: number;
-              shapeOk?: boolean;
-              itemCount?: number;
-            };
-            error?: { code?: string; message?: string };
-          }
-        | null;
-      if (json?.ok) {
-        /**
-         * Three answers, not one.
-         *
-         * "Reachable" and "reachable, and the answer was a search result" are
-         * different, and "reachable, and the answer was something else" is the
-         * one that would otherwise look like a working service that found
-         * nothing.
-         */
-        const shapeOk = json.data?.shapeOk !== false;
-        const count = json.data?.itemCount ?? json.data?.results?.length ?? 0;
-        setSearchProbe({
-          ok: true,
-          text: shapeOk
-            ? count > 0
-              ? t("assistant.settings.searchService.probeOk", {
-                  n: count,
-                  ms: json.data?.latencyMs ?? 0,
-                })
-              : t("assistant.settings.searchService.probeEmpty", { ms: json.data?.latencyMs ?? 0 })
-            : t("assistant.settings.searchService.probeWrongShape"),
-        });
-      } else {
-        // `search_failed` carries the upstream's own words, and they say why the
-        // service refused — so they are the fallback rather than something a
-        // key here could replace. Only the codes with a fixed sentence are
-        // translated by `apiErrorMessage`.
-        setSearchProbe({
-          ok: false,
-          text: apiErrorMessage(
-            t,
-            json?.error?.code,
-            json?.error?.message ?? t("assistant.settings.searchService.probeFail"),
-          ),
-        });
-      }
-    } catch {
-      setSearchProbe({ ok: false, text: t("common.networkError") });
+      /**
+       * Three answers, not one.
+       *
+       * "Reachable" and "reachable, and the answer was a search result" are
+       * different, and "reachable, and the answer was something else" is the
+       * one that would otherwise look like a working service that found
+       * nothing.
+       */
+      const shapeOk = data.shapeOk !== false;
+      const count = data.itemCount ?? data.results?.length ?? 0;
+      setSearchProbe({
+        ok: true,
+        text: shapeOk
+          ? count > 0
+            ? t("assistant.settings.searchService.probeOk", {
+                n: count,
+                ms: data.latencyMs ?? 0,
+              })
+            : t("assistant.settings.searchService.probeEmpty", { ms: data.latencyMs ?? 0 })
+          : t("assistant.settings.searchService.probeWrongShape"),
+      });
+    } catch (err) {
+      setSearchProbe({
+        ok: false,
+        text:
+          err instanceof ApiClientError
+            ? apiErrorMessage(
+                t,
+                err.code,
+                err.message || t("assistant.settings.searchService.probeFail"),
+              )
+            : t("common.networkError"),
+      });
     } finally {
       setSearchBusy(false);
     }
@@ -753,46 +714,29 @@ export function AssistantSettingsPanel({
     setBusy("probe");
     setMessage(null);
     try {
-      const res = await fetch("/api/assistant/settings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          baseUrl: baseUrl.trim(),
-          apiKey: apiKey.trim(),
-          ...(Object.keys(headers.value).length > 0 ? { extraHeaders: headers.value } : {}),
-        }),
+      const data = await assistantApi.settings.probe({
+        baseUrl: baseUrl.trim(),
+        apiKey: apiKey.trim(),
+        ...(Object.keys(headers.value).length > 0 ? { extraHeaders: headers.value as Record<string, string> } : {}),
       });
-      const json = (await res.json().catch(() => null)) as
-        | { data?: { probe?: { ok: boolean; models: string[]; status: number; error?: string } } }
-        | { error?: { code?: string; message?: string } }
-        | null;
-
-      const probe = (json as { data?: { probe?: { ok: boolean; models: string[]; status: number; error?: string } } })?.data?.probe;
-      if (probe) {
-        setMessage(
-          probe.ok
-            ? { ok: true, text: `${t("assistant.settings.probeOk")} (${probe.models.length})` }
-            : { ok: false, text: `${t("assistant.settings.probeFail")} HTTP ${probe.status}: ${probe.error ?? ""}` },
-        );
-        if (probe.ok && probe.models.length > 0) {
-          setKnownModels(probe.models);
-          if (!model.trim()) setModel(probe.models[0]);
-        }
-      } else {
-        // `probe.error` above is the upstream's answer by design; this branch is
-        // the route refusing the request, which is ours to phrase.
-        const failure = (json as { error?: { code?: string; message?: string } })?.error;
-        setMessage({
-          ok: false,
-          text: apiErrorMessage(
-            t,
-            failure?.code,
-            failure?.message ?? t("assistant.settings.probeFail"),
-          ),
-        });
+      const probe = data.probe;
+      setMessage(
+        probe.ok
+          ? { ok: true, text: `${t("assistant.settings.probeOk")} (${probe.models.length})` }
+          : { ok: false, text: `${t("assistant.settings.probeFail")} HTTP ${probe.status}: ${probe.error ?? ""}` },
+      );
+      if (probe.ok && probe.models.length > 0) {
+        setKnownModels(probe.models);
+        if (!model.trim()) setModel(probe.models[0]);
       }
-    } catch {
-      setMessage({ ok: false, text: t("common.networkError") });
+    } catch (err) {
+      setMessage({
+        ok: false,
+        text:
+          err instanceof ApiClientError
+            ? apiErrorMessage(t, err.code, err.message || t("assistant.settings.probeFail"))
+            : t("common.networkError"),
+      });
     } finally {
       setBusy(null);
     }
@@ -809,15 +753,7 @@ export function AssistantSettingsPanel({
     setRefreshing(true);
     setRefreshNote(null);
     try {
-      const res = await fetch("/api/assistant/refresh-models", { method: "POST" });
-      const json = (await res.json().catch(() => null)) as RefreshResponse;
-      if (!json?.ok) {
-        setRefreshNote(
-          apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
-        );
-        return;
-      }
-      const { updated, seen, outcomes } = json.data ?? { updated: 0, seen: 0, outcomes: [] };
+      const { updated, seen, outcomes } = await assistantApi.refreshModels();
       const failed = outcomes.filter((o) => !o.ok);
       const names = failed
         .map((o) => t("assistant.settings.refreshFailedItem", { name: o.name, error: o.error ?? "—" }))
@@ -833,8 +769,12 @@ export function AssistantSettingsPanel({
       // server has to send them again rather than this form re-reading its own
       // state — which still holds what it was told an hour ago.
       router.refresh();
-    } catch {
-      setRefreshNote(t("common.networkError"));
+    } catch (err) {
+      setRefreshNote(
+        err instanceof ApiClientError
+          ? apiErrorMessage(t, err.code, err.message || t("common.failed"))
+          : t("common.networkError"),
+      );
     } finally {
       setRefreshing(false);
     }
@@ -858,42 +798,31 @@ export function AssistantSettingsPanel({
     setBusy("save");
     setMessage(null);
     try {
-      const res = await fetch("/api/assistant/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload()),
-      });
-      const json = (await res.json().catch(() => null)) as
-        | {
-            ok: boolean;
-            data?: { settings: AssistantSettingsView | null };
-            error?: { code?: string; message?: string };
-          }
-        | null;
-      if (json?.ok) {
-        setMessage({ ok: true, text: t("assistant.settings.saved") });
-        setApiKey("");
-        // The key deletion was a one-off request, not a state: once it is
-        // saved, the box is an empty box again.
-        setClearSearchKey(false);
-        // The server's own answer, not the form's: a value it normalised or a
-        // field it filled in should be what the next render shows.
-        setSeed(json.data?.settings ?? null);
-        // The chat's model label and send button are rendered from the same row
-        // on the server, so a refresh is what makes them move.
-        router.refresh();
-      } else {
-        const code = json?.error?.code ?? "";
+      const data = await assistantApi.settings.update(payload());
+      setMessage({ ok: true, text: t("assistant.settings.saved") });
+      setApiKey("");
+      // The key deletion was a one-off request, not a state: once it is
+      // saved, the box is an empty box again.
+      setClearSearchKey(false);
+      // The server's own answer, not the form's: a value it normalised or a
+      // field it filled in should be what the next render shows.
+      setSeed((data.settings as AssistantSettingsView | null) ?? null);
+      // The chat's model label and send button are rendered from the same row
+      // on the server, so a refresh is what makes them move.
+      router.refresh();
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        const code = err.code ?? "";
         if (code.includes("media")) openGroup("media");
         else if (code.includes("search")) openGroup("search");
         else openGroup("text");
         setMessage({
           ok: false,
-          text: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? t("common.failed")),
+          text: apiErrorMessage(t, err.code, err.message || t("common.failed")),
         });
+      } else {
+        setMessage({ ok: false, text: t("common.networkError") });
       }
-    } catch {
-      setMessage({ ok: false, text: t("common.networkError") });
     } finally {
       setBusy(null);
     }

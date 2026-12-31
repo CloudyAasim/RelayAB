@@ -42,8 +42,9 @@ describe("the admin create-key dialog calls the internal API through the feature
     expect(CREATE).toContain("setPlainKey(data.plainKey ?? null)");
     // reset() is what both the close button and the dialog dismissal run.
     expect(CREATE).toContain("setPlainKey(null); setError(null); setFieldErrors(null);");
-    expect(CREATE).toContain("setOpen(false); reset(); window.location.reload();");
-    expect(CREATE).toContain("onOpenChange={(o) => { if (!o) (() => { setOpen(false); reset(); })(); }}");
+    expect(CREATE).toContain("setOpen(false); reset(); router.refresh();");
+    // An accidental dismissal never drops the one-time key or an in-flight create.
+    expect(CREATE).toContain("if (plainKey || loading) return;");
   });
 
   it("resolves the error code and keeps the field sentences", () => {
@@ -95,7 +96,9 @@ describe("the admin key row actions call the same client", () => {
     expect(ACTIONS).toContain('renameFieldError("expiresAt")');
     expect(ACTIONS).toContain('renameFieldError("allowedModels")');
     expect(ACTIONS).toContain('t("common.networkError")');
-    expect(ACTIONS).toContain("window.location.reload()");
+    // Success soft-refreshes (keeps scroll/expansion); row mutations use the hook.
+    expect(ACTIONS).toContain("router.refresh()");
+    expect(ACTIONS).toContain("useAdminMutation");
   });
 });
 

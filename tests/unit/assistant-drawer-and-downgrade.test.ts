@@ -32,7 +32,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (rel: string): string => readFileSync(join(__dirname, "..", "..", rel), "utf8");
-const CHAT = read("src/app/(user)/dashboard/assistant/AssistantChat.tsx");
+const CHAT = [
+  read("src/features/assistant/hooks/useAssistantSession.ts"),
+  read("src/features/assistant/components/AssistantDrawers.tsx"),
+].join("\n");
 const PENDING = read("src/app/(user)/dashboard/assistant/PendingActions.tsx");
 const WEBFETCH = read("src/lib/assistant/web-fetch.ts");
 

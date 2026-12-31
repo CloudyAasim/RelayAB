@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { DrawerForm } from "@/components/shared/DrawerForm";
 import { useT } from "@/components/i18n/I18nProvider";
@@ -19,6 +20,7 @@ export function CreateGroupButton({
   plans,
 }: CreateGroupButtonProps) {
   const t = useT();
+  const router = useRouter();
   const [open, setOpen] = useState(false);
 
   return (
@@ -32,7 +34,7 @@ export function CreateGroupButton({
           onClose={() => setOpen(false)}
           onSaved={() => {
             setOpen(false);
-            window.location.reload();
+            router.refresh();
           }}
         />
       </DrawerForm>

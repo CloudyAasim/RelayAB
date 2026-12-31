@@ -1,13 +1,17 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
+import { FormStatus } from "@/components/ui/FormStatus";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { ApiClientError } from "@/lib/client/api";
 import { adminApi } from "@/features/admin/api";
+import { useAdminMutation } from "@/components/admin/useAdminMutation";
 import type { ApiKey } from "@/lib/db/types";
 import { assistantKeyLabel } from "@/lib/assistant-key-label";
 import { MoreHorizontal, Power, Trash2, Ban, Pencil } from "lucide-react";
@@ -22,117 +26,58 @@ function toLocalInput(iso: string | null): string {
 
 export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
   const t = useT();
-  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const { busy, error, setError, run } = useAdminMutation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   // Edit state: label, expiry and per-key model narrowing.
   const [renameModal, setRenameModal] = useState(false);
   const [renameValue, setRenameValue] = useState(apiKey.label);
   const [editExpiresAt, setEditExpiresAt] = useState(toLocalInput(apiKey.expiresAt));
   const [editModels, setEditModels] = useState(apiKey.allowedModels.join(", "));
   const [renameError, setRenameError] = useState<string | null>(null);
-  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
   const [renameFieldErrors, setRenameFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [renameLoading, setRenameLoading] = useState(false);
-  /**
-   * What this key is called, in the reader's language.
-   *
-   * The assistant's own credential carries a stored marker, and it is translated
-   * on the way to the screen — so the rename form opens with the *translated*
-   * name, and saving it unchanged has to put the stored marker back rather
-   * than write the translation into the row.
-   */
+
   const displayLabel = assistantKeyLabel(apiKey.label, t);
 
-  /**
-   * One sentence for a failure that has no field of its own to sit under (the
-   * row actions have no form to hang one on).
-   *
-   * Every internal route answers the shared envelope and `apiFetch` has
-   * already turned `{ ok: false, error }` into an `ApiClientError`, so the
-   * code is localized here and any field sentences ride along instead of being
-   * dropped.
-   */
-  function describeFailure(err: unknown): string {
-    if (!(err instanceof ApiClientError)) return t("common.networkError");
-    const base = apiErrorMessage(t, err.code, err.message);
-    const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
-      messages.map((message) => `${field}: ${message}`),
-    );
-    return fields.length > 0 ? `${base} (${fields.join("; ")})` : base;
-  }
-
-  /** The first sentence the server wrote about one field, if it wrote any. */
   function renameFieldError(field: string): string | undefined {
     return renameFieldErrors?.[field]?.[0];
   }
 
-  /** Field sentences with no input of their own in the rename dialog. */
   const otherRenameFieldErrors = Object.entries(renameFieldErrors ?? {}).filter(
     ([field]) => !["label", "expiresAt", "allowedModels"].includes(field),
   );
 
+  function openMenu() {
+    setError(null);
+    setMenuOpen(true);
+  }
+
+  /** Row mutations stay in the menu: on failure the sentence renders in place. */
   async function toggle(enabled: boolean) {
-    setLoading(true);
-    try {
-      await adminApi.keys.toggle(apiKey.id, { enabled });
-      window.location.reload();
-    } catch (err) {
-      alert(describeFailure(err));
-    } finally {
-      setLoading(false);
-    }
+    const ok = await run(() => adminApi.keys.toggle(apiKey.id, { enabled }));
+    if (ok) setMenuOpen(false);
   }
 
   async function forceDisable() {
-    setLoading(true);
-    try {
-      // The admin override rides the same endpoint as the key's own switch:
-      // the key goes off *and* the flag that keeps it off is set.
-      await adminApi.keys.toggle(apiKey.id, { enabled: false, forceDisabled: true });
-      window.location.reload();
-    } catch (err) {
-      alert(describeFailure(err));
-    } finally {
-      setLoading(false);
-    }
+    const ok = await run(() => adminApi.keys.toggle(apiKey.id, { enabled: false, forceDisabled: true }));
+    if (ok) setMenuOpen(false);
   }
 
-  /**
-   * Lift an admin force-disable.
-   *
-   * This previously reused `toggle(false)`, which only sends `{enabled:false}`
-   * — the `forceDisabled` flag was never cleared, so the action looked like a
-   * no-op. The key stays disabled afterwards; the admin can enable it with the
-   * regular button once the flag is gone.
-   */
   async function clearForceDisable() {
-    setLoading(true);
-    try {
-      // Only the flag: the key stays off, and the regular button can switch it
-      // on again once the override is gone.
-      await adminApi.keys.toggle(apiKey.id, { forceDisabled: false });
-      window.location.reload();
-    } catch (err) {
-      alert(describeFailure(err));
-    } finally {
-      setLoading(false);
+    const ok = await run(() => adminApi.keys.toggle(apiKey.id, { forceDisabled: false }));
+    if (ok) setMenuOpen(false);
+  }
+
+  async function confirmRemove() {
+    const ok = await run(() => adminApi.keys.remove(apiKey.id));
+    if (ok) {
+      setDeleteOpen(false);
+      setMenuOpen(false);
     }
   }
 
-  async function remove() {
-    if (!confirm(t("admin.keys.action.confirmDelete"))) return;
-    setLoading(true);
-    try {
-      await adminApi.keys.remove(apiKey.id);
-      window.location.reload();
-    } catch (err) {
-      alert(describeFailure(err));
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  // Determine effective status
   const effectiveStatus = apiKey.forceDisabled === true
     ? "force_disabled"
     : apiKey.enabled
@@ -144,65 +89,43 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
       <Button
         size="icon"
         variant="ghost"
-        onClick={() => setMenuOpen(true)}
+        onClick={openMenu}
         aria-label={t("common.actionsFor", { name: displayLabel })}
-        disabled={loading}
+        disabled={busy}
       >
         <MoreHorizontal className="h-4 w-4" />
       </Button>
 
-      {/* Action Menu Modal */}
-      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) (() => setMenuOpen(false))(); }}>
+      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) setMenuOpen(false); }}>
         <ModalContent>
           <ModalHeader>
             <ModalTitle>{displayLabel}</ModalTitle>
           </ModalHeader>
           <ModalBody>
             <div className="space-y-2">
+              <FormStatus error={error} />
               {effectiveStatus === "force_disabled" ? (
                 <p className="text-sm text-muted-foreground py-2">
                   {t("admin.keys.status.forceDisabled")}
                 </p>
               ) : effectiveStatus === "enabled" ? (
-                <Button
-                  variant="outline"
-                  className="w-full justify-start"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    toggle(false);
-                  }}
-                  disabled={loading}
-                >
+                <Button variant="outline" className="w-full justify-start" onClick={() => void toggle(false)} disabled={busy}>
                   <Power className="mr-2 h-4 w-4" />
                   {t("admin.keys.action.disable")}
                 </Button>
               ) : (
-                <Button
-                  variant="outline"
-                  className="w-full justify-start"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    toggle(true);
-                  }}
-                  disabled={loading}
-                >
+                <Button variant="outline" className="w-full justify-start" onClick={() => void toggle(true)} disabled={busy}>
                   <Power className="mr-2 h-4 w-4" />
                   {t("admin.keys.action.enable")}
                 </Button>
               )}
 
-              {/* Force-disable is an admin override over the key's own state, so it
-                  must be available even when the key is already disabled —
-                  otherwise the admin has to enable it first just to lock it. */}
               {effectiveStatus !== "force_disabled" && (
                 <Button
                   variant="outline"
                   className="w-full justify-start text-warning hover:bg-warning/10"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    forceDisable();
-                  }}
-                  disabled={loading}
+                  onClick={() => void forceDisable()}
+                  disabled={busy}
                 >
                   <Ban className="mr-2 h-4 w-4" />
                   {t("admin.keys.action.forceDisable")}
@@ -210,15 +133,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
               )}
 
               {effectiveStatus === "force_disabled" && (
-                <Button
-                  variant="outline"
-                  className="w-full justify-start"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    clearForceDisable();
-                  }}
-                  disabled={loading}
-                >
+                <Button variant="outline" className="w-full justify-start" onClick={() => void clearForceDisable()} disabled={busy}>
                   <Power className="mr-2 h-4 w-4" />
                   {t("admin.keys.action.removeForceDisable")}
                 </Button>
@@ -236,7 +151,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                   setMenuOpen(false);
                   setRenameModal(true);
                 }}
-                disabled={loading}
+                disabled={busy}
               >
                 <Pencil className="mr-2 h-4 w-4" />
                 {t("common.edit")}
@@ -247,10 +162,10 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                   variant="ghost"
                   className="w-full justify-start text-destructive hover:bg-destructive/10"
                   onClick={() => {
-                    setMenuOpen(false);
-                    remove();
+                    setError(null);
+                    setDeleteOpen(true);
                   }}
-                  disabled={loading}
+                  disabled={busy}
                 >
                   <Trash2 className="mr-2 h-4 w-4" />
                   {t("common.delete")}
@@ -261,7 +176,20 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
         </ModalContent>
       </Modal>
 
-      <Modal open={renameModal} onOpenChange={(o) => { if (!o) (() => setRenameModal(false))(); }}>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={(o) => { if (!busy) setDeleteOpen(o); }}
+        title={t("admin.confirmDelete.title")}
+        description={t("admin.keys.action.confirmDelete")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        busy={busy}
+        error={error}
+        onConfirm={confirmRemove}
+      />
+
+      <Modal open={renameModal} onOpenChange={(o) => { if (!o) setRenameModal(false); }}>
         <ModalContent>
           <ModalHeader>
             <ModalTitle>{t("dashboard.keyActions.editTitle")}</ModalTitle>
@@ -324,22 +252,10 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                     setRenameError(null);
                     setRenameFieldErrors(null);
                     try {
-                      /**
-                       * The stored value, not the translation.
-                       *
-                       * The form was opened with the translated name, so saving it
-                       * unchanged would write the translation into the row — and the
-                       * marker would be gone, in every language. Unchanged means
-                       * unchanged: the stored marker goes back.
-                       */
                       const label = trimmed === displayLabel ? apiKey.label : trimmed;
-                      // A plan key's model narrowing belongs to the plan, so this
-                      // form never sends one for it.
                       await adminApi.keys.update(apiKey.id, {
                         label,
-                        expiresAt: editExpiresAt
-                          ? new Date(editExpiresAt).toISOString()
-                          : null,
+                        expiresAt: editExpiresAt ? new Date(editExpiresAt).toISOString() : null,
                         ...(apiKey.planId
                           ? {}
                           : {
@@ -350,7 +266,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                             }),
                       });
                       setRenameModal(false);
-                      window.location.reload();
+                      router.refresh();
                     } catch (err) {
                       if (err instanceof ApiClientError) {
                         setRenameError(apiErrorMessage(t, err.code, err.message));

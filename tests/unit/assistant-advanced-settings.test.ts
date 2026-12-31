@@ -22,12 +22,17 @@ const SQLITE = read("src", "lib", "db", "sqlite.ts");
 const SCHEMA = read("src", "lib", "assistant", "schema.ts");
 const DB = read("src", "lib", "db", "assistant.ts");
 const ROUTE = read("src", "app", "api", "assistant", "settings", "route.ts");
+const CONTRACTS = read("src", "lib", "api", "contracts", "assistant.ts");
 const CONFIG = read("src", "lib", "assistant", "config.ts");
 const CLIENT = read("src", "lib", "assistant", "client.ts");
 const CHAT = read("src", "lib", "assistant", "chat.ts");
 const CHAT_ROUTE = read("src", "app", "api", "assistant", "chat", "route.ts");
 const PANEL = read("src", "app", "(user)", "dashboard", "assistant", "AssistantSettingsPanel.tsx");
-const UI = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+const UI = [
+  read("src", "features", "assistant", "hooks", "useAssistantSession.ts"),
+  read("src", "features", "assistant", "components", "Conversation.tsx"),
+  read("src", "features", "assistant", "components", "AssistantDrawers.tsx"),
+].join("\n");
 const DICT = read("src", "lib", "i18n", "dict.ts");
 
 beforeEach(() => {
@@ -102,8 +107,8 @@ describe("advanced request settings persist", () => {
 
 describe("advanced settings reach the upstream request", () => {
   it("the route validates headers and size", () => {
-    expect(ROUTE).toContain("systemPrompt: z.string().max(8000).nullable().optional()");
-    expect(ROUTE).toContain("extraParams: z.record(z.string(), z.unknown()).nullable().optional()");
+    expect(CONTRACTS).toContain("systemPrompt: z.string().max(8000).nullable().optional()");
+    expect(CONTRACTS).toContain("extraParams: z.record(z.string(), z.unknown()).nullable().optional()");
     expect(ROUTE).toContain("bad_headers");
     expect(ROUTE).toContain("bad_params");
     expect(ROUTE).toContain("16_000");

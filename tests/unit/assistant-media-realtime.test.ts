@@ -214,7 +214,7 @@ describe("assistant media provider config", () => {
       }),
     );
     expect(again.status).toBe(200);
-    const fetched = (await (await GET()).json()) as { data: { settings: { mediaProviders: unknown[] } } };
+    const fetched = (await (await GET(new Request("http://localhost/api/assistant/settings"))).json()) as { data: { settings: { mediaProviders: unknown[] } } };
     expect(fetched.data.settings.mediaProviders).toHaveLength(2);
   });
 

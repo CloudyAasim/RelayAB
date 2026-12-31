@@ -7,6 +7,8 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { tOr } from "@/lib/i18n/dict";
 import { specForLegacyRow } from "@/lib/search/templates";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { Input, Textarea } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { NumericInput } from "@/components/ui/NumericInput";
@@ -94,6 +96,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
   const [specText, setSpecText] = useState(() => initialSpecText(provider));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [saved, setSaved] = useState(false);
 
   const hasSpec = specText.trim().length > 0;
@@ -157,7 +160,12 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
     if (templateBase || !baseUrl.trim()) setBaseUrl(templateBase);
   }
 
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
   async function save(): Promise<void> {
+    setFieldErrors(null);
     setBusy(true);
     setError(null);
     setSaved(false);
@@ -213,28 +221,18 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
       // A blank key in edit mode means "keep the stored one".
       if (apiKey.trim() || !editing) payload.apiKey = apiKey.trim();
 
-      const res = await fetch(
-        editing
-          ? `/api/admin/search-providers/${provider!.id}`
-          : "/api/admin/search-providers",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
-        return;
-      }
+      if (editing) await adminApi.searchProviders.update(provider!.id, payload);
+      else await adminApi.searchProviders.create(payload);
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusy(false);
     }
@@ -248,6 +246,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
       <div className="grid grid-cols-2 gap-4">
         <Input
           label={t("admin.searchProviders.name")}
+          error={fieldError("name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -280,6 +279,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
       <Input
         label={t("admin.searchProviders.serviceId")}
         labelHint={t("admin.searchProviders.serviceIdHint")}
+        error={fieldError("serviceId")}
         value={serviceId}
         onChange={(e) => setServiceId(e.target.value)}
         placeholder="searxng"
@@ -287,6 +287,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
 
       <Input
         label={t("admin.searchProviders.baseUrl")}
+        error={fieldError("baseUrl")}
         value={baseUrl}
         onChange={(e) => setBaseUrl(e.target.value)}
         placeholder={kind === "searxng" ? "http://relay-search.web:8080" : "https://api.example.com"}
@@ -300,6 +301,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
             ? `${t("admin.searchProviders.apiKey")} (${t("admin.providers.edit.leaveBlank")})`
             : t("admin.searchProviders.apiKey")
         }
+        error={fieldError("apiKey")}
         value={apiKey}
         onChange={(e) => setApiKey(e.target.value)}
         placeholder={editing ? "••••••" : ""}
@@ -309,6 +311,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
         <NumericInput
           allowBlank
           label={t("admin.searchProviders.priority")}
+          error={fieldError("priority")}
           value={parseNumberShorthand(priority)}
           onChange={(value) => setPriority(value === null ? "" : String(value))}
         />
@@ -316,6 +319,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
           allowBlank
           integer
           label={t("admin.searchProviders.creditsPerCall")}
+          error={fieldError("creditsPerCall")}
           value={creditsPerCall}
           onChange={setCreditsPerCall}
         />
@@ -374,6 +378,7 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
           onChange={(e) => setSpecText(e.target.value)}
           rows={12}
           spellCheck={false}
+          error={fieldError("spec")}
           aria-label={t("admin.searchProviders.spec")}
           className="bg-background font-mono text-xs leading-relaxed"
         />

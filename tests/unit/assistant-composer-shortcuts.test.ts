@@ -21,7 +21,8 @@ import { join } from "node:path";
 import { DICTS, SUPPORTED_LOCALES } from "@/lib/i18n/dict";
 
 const ROOT = process.cwd();
-const COMPOSER = join(ROOT, "src/app/(user)/dashboard/assistant/AssistantChat.tsx");
+const COMPOSER = join(ROOT, "src/features/assistant/components/Composer.tsx");
+const SESSION = join(ROOT, "src/features/assistant/hooks/useAssistantSession.ts");
 
 /**
  * The one string in the composer that tells the user what Enter does.
@@ -135,7 +136,7 @@ describe("the composer sends on the key it says it sends on", () => {
   });
 
   it("the box can show the line Enter just inserted", () => {
-    const src = readFileSync(COMPOSER, "utf8");
+    const src = readFileSync(COMPOSER, "utf8") + "\n" + readFileSync(SESSION, "utf8");
     // Shift+Enter inserts a newline, so the box can be made longer than one
     // line. A textarea pinned to `rows={1}` with no resize would keep the new
     // line off screen and the caret on a line nobody can see. The cap is CSS

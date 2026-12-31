@@ -21,14 +21,11 @@ const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8")
 
 /** The label key each page-level add button renders. */
 const ADD_BUTTONS = [
-  ["text", "admin.providers.create", "CreateProviderButton.tsx", "providers"],
-  ["media", "admin.mediaProviders.new", "CreateMediaProviderButton.tsx", "media-providers"],
-  ["search", "admin.searchProviders.new", "CreateSearchProviderButton.tsx", "search"],
-  ["plans", "admin.plans.new", "CreatePlanButton.tsx", "plans"],
+  ["text", "admin.providers.create", ["src", "app", "(admin)", "admin", "providers", "CreateProviderButton.tsx"]],
+  ["media", "admin.mediaProviders.new", ["src", "features", "admin", "providers", "media", "CreateMediaProviderButton.tsx"]],
+  ["search", "admin.searchProviders.new", ["src", "features", "admin", "providers", "search", "CreateSearchProviderButton.tsx"]],
+  ["plans", "admin.plans.new", ["src", "features", "admin", "providers", "plans", "CreatePlanButton.tsx"]],
 ] as const;
-
-const file = (dir: string, name: string) =>
-  read("src", "app", "(admin)", "admin", dir, name);
 
 describe("the four add-service-provider buttons read the same", () => {
   it("all four labels say 添加服务商 in Chinese", () => {
@@ -44,8 +41,8 @@ describe("the four add-service-provider buttons read the same", () => {
   });
 
   it("each page-level button uses its own key and carries no Plus glyph", () => {
-    for (const [name, key, fileName, dir] of ADD_BUTTONS) {
-      const source = file(dir, fileName);
+    for (const [name, key, path] of ADD_BUTTONS) {
+      const source = read(...path);
       expect(source, `${name} button does not use ${key}`).toContain(`t("${key}")`);
       expect(source, `${name} button still draws a "+"`).not.toMatch(/\bPlus\b/);
     }
@@ -75,7 +72,7 @@ describe("the four add-service-provider buttons read the same", () => {
   it("the plans dialog title still names the thing it creates", () => {
     // The button and the dialog title are separate keys now; sharing one key is
     // what forced the button to say 「添加套餐」 in the first place.
-    const source = file("plans", "CreatePlanButton.tsx");
+    const source = read("src", "features", "admin", "providers", "plans", "CreatePlanButton.tsx");
     expect(source).toContain('t("admin.plans.new.title")');
     expect(DICTS["zh-CN"]?.["admin.plans.new.title"]).toBe("添加套餐");
     expect(DICTS.en?.["admin.plans.new.title"]).toBe("Add plan");

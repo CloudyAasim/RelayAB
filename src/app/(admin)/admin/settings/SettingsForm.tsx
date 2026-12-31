@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 
@@ -24,45 +26,31 @@ export function SettingsForm({
   const [url, setUrl] = useState(currentUrl);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [success, setSuccess] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setFieldErrors(null);
     setSuccess(false);
 
     try {
-      const res = await fetch("/api/admin/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        // Sending only this field keeps the two URL forms independent — saving
-        // one must not rewrite the other from whatever this form is holding.
-        // An empty string is explicit: clear the stored override so the
-        // environment (or the default) can take over again.
-        body: JSON.stringify({ [field]: url.trim() }),
-      });
-
-      const text = await res.text();
-      let data: { ok?: boolean; error?: { code?: string; message?: string } };
-      try {
-        data = JSON.parse(text);
-      } catch {
-        setError(t("common.invalidResponse"));
-        setLoading(false);
-        return;
-      }
-
-      if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
-        setLoading(false);
-        return;
-      }
-
+      // Sending only this field keeps the two URL forms independent — saving
+      // one must not rewrite the other from whatever this form is holding.
+      // An empty string is explicit: clear the stored override so the
+      // environment (or the default) can take over again.
+      await adminApi.settings.update({ [field]: url.trim() });
       setSuccess(true);
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors ?? null);
+        setError(err.fieldErrors?.[field]?.length ? null : apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setLoading(false);
     }
@@ -72,6 +60,7 @@ export function SettingsForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <Input
         type="url"
+        error={fieldErrors?.[field]?.[0]}
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         placeholder={placeholder}

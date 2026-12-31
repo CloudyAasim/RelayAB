@@ -5,7 +5,8 @@ import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { ProgressBar, type ProgressTone } from "@/components/ui/ProgressBar";
 import { formatCredits, formatCreditsExact, formatNumber, formatNumberExact, exactTitle } from "@/lib/utils";
 import type { ModelGroup } from "@/lib/admin/model-groups";
-import { ListChecks } from "lucide-react";
+import { ArrowRight, ListChecks } from "lucide-react";
+import Link from "next/link";
 
 interface Props {
   quotaType: "credits" | "tokens";
@@ -15,6 +16,8 @@ interface Props {
   allowedModels: string[] | null;
   /** The catalogue's kinds, so the whitelist can be shown grouped by kind. */
   modelGroups: ModelGroup[];
+  /** Whether the account has any authorised plan; decides the zero-balance next step. */
+  hasPlans?: boolean;
 }
 
 /**
@@ -31,6 +34,7 @@ export function AllocationSummary({
   quotaUsed,
   allowedModels,
   modelGroups,
+  hasPlans = true,
 }: Props) {
   const t = useT();
   const locale = useLocale();
@@ -60,7 +64,7 @@ export function AllocationSummary({
   const barTone: ProgressTone = exhausted ? "danger" : pct >= 80 ? "warn" : "primary";
 
   return (
-    <section className="border-t border-border pt-5" aria-label={t("dashboard.pool.title")}>
+    <section className="rounded-lg border border-border bg-card p-4 sm:p-5" aria-label={t("dashboard.pool.title")}>
       <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground">
@@ -72,7 +76,7 @@ export function AllocationSummary({
             )}
           </div>
           <div
-            className="mt-2 break-words font-mono text-4xl font-medium tabular-nums leading-none tracking-tight text-foreground sm:text-5xl"
+            className="mt-2 break-words text-2xl font-semibold tabular-nums leading-none tracking-tight text-foreground sm:text-3xl"
             title={neverGranted ? undefined : exactTitle(balance.shown, balance.full)}
           >
             {neverGranted ? t("dashboard.pool.none") : balance.shown}
@@ -92,6 +96,20 @@ export function AllocationSummary({
               ? t("dashboard.pool.noneHint")
               : t("dashboard.pool.used", { used: `${used.shown} ${unitLabel}` })}
           </div>
+          {(neverGranted || exhausted) &&
+            (hasPlans ? (
+              <Link
+                href="/dashboard/plans"
+                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
+              >
+                {t("dashboard.pool.viewPlans")}
+                <ArrowRight className="h-3 w-3" aria-hidden />
+              </Link>
+            ) : (
+              // No authorised plan: sending the reader to an empty plans page
+              // answers nothing. Say who can grant the balance instead.
+              <p className="mt-2 text-xs text-muted-foreground">{t("dashboard.pool.contactAdmin")}</p>
+            ))}
         </div>
 
         <Meta

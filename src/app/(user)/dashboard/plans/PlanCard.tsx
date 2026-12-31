@@ -27,6 +27,8 @@ import type { ApiKey } from "@/lib/db/types";
 import { cn } from "@/lib/utils";
 import { UserKeyActions } from "../UserKeyActions";
 import { CreateKeyButton } from "../CreateKeyButton";
+import { CopyFeedback } from "@/components/docs/CopyFeedback";
+import { useCopyFeedback } from "@/components/docs/use-copy-feedback";
 
 export interface QuotaWindow {
   model: string;
@@ -261,7 +263,7 @@ export function PlanCard({
                 <CreateKeyButton
                   allocation={null}
                   narrowable={false}
-                  endpoint={`/api/me/plans/${id}/keys`}
+                  planId={id}
                   label={labels.createKey}
                 />
               </span>
@@ -429,40 +431,38 @@ function EndpointBox({
   endpoint: { label: string; url: string };
   labels: PlanCardLabels;
 }) {
-  const [copied, setCopied] = useState(false);
+  const { status, copy } = useCopyFeedback();
+  const copied = status === "copied";
+  const failed = status === "failed";
 
   return (
-    <div className="flex min-w-0 items-center gap-2 rounded-md bg-muted/40 px-2 py-1">
-      {/* No `uppercase`: the label names a path, and `/anthropic` rendered as
-          `/ANTHROPIC` is a different string from the one the user must call. */}
-      <span className="shrink-0 text-xs text-muted-foreground">{endpoint.label}</span>
-      <code
-        className="min-w-0 flex-1 select-all truncate font-mono text-xs text-foreground"
-        title={endpoint.url}
-      >
-        {endpoint.url}
-      </code>
-      <button
-        type="button"
-        aria-label={copied ? labels.copied : labels.copy}
-        title={copied ? labels.copied : labels.copy}
-        onClick={async () => {
-          try {
-            await navigator.clipboard.writeText(endpoint.url);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-          } catch {
-            alert(labels.copyFailed);
-          }
-        }}
-        className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-      >
-        {copied ? (
-          <Check className="h-3.5 w-3.5 text-success" />
-        ) : (
-          <Copy className="h-3.5 w-3.5" />
-        )}
-      </button>
+    <div className="min-w-0 space-y-1">
+      <div className="flex min-w-0 items-start gap-2 rounded-md bg-muted/40 px-2 py-1">
+        {/* No `uppercase`: the label names a path, and `/anthropic` rendered as
+            `/ANTHROPIC` is a different string from the one the user must call. */}
+        <span className="shrink-0 pt-0.5 text-xs text-muted-foreground">{endpoint.label}</span>
+        <code
+          className="min-w-0 flex-1 select-all break-all pt-0.5 font-mono text-xs leading-5 text-foreground"
+          title={endpoint.url}
+        >
+          {endpoint.url}
+        </code>
+        <button
+          type="button"
+          aria-label={copied ? labels.copied : labels.copy}
+          title={copied ? labels.copied : labels.copy}
+          aria-busy={status === "copying" || undefined}
+          onClick={() => void copy(endpoint.url)}
+          className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {copied ? (
+            <Check className="h-3.5 w-3.5 text-success" aria-hidden />
+          ) : (
+            <Copy className="h-3.5 w-3.5" aria-hidden />
+          )}
+        </button>
+      </div>
+      {failed && <CopyFeedback message={labels.copyFailed} className="px-2" />}
     </div>
   );
 }

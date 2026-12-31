@@ -31,8 +31,8 @@ describe("the provider list row", () => {
   it("offers test, edit and delete — and nothing that writes", () => {
     const row = listActions();
     expect(row, "test connection went away").toContain("onClick={runTest}");
-    expect(row, "edit went away").toContain("onClick={openEdit}");
-    expect(row, "delete went away").toContain("onClick={remove}");
+    expect(row, "edit went away").toContain("openEdit");
+    expect(row, "delete went away").toContain("setDeleteOpen(true)");
     // The one that PATCHed the mapping from outside the form.
     expect(row, "the list still fetches models").not.toContain("fetchModels");
   });

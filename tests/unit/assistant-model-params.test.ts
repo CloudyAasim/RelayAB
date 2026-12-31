@@ -23,7 +23,7 @@ const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf-8");
 const SQLITE = read("src", "lib", "db", "sqlite.ts");
 const SCHEMA = read("src", "lib", "assistant", "schema.ts");
 const DB = read("src", "lib", "db", "assistant.ts");
-const API = read("src", "app", "api", "assistant", "settings", "route.ts");
+const API = read("src", "lib", "api", "contracts", "assistant.ts");
 const CLIENT = read("src", "lib", "assistant", "client.ts");
 const CHAT = read("src", "lib", "assistant", "chat.ts");
 const PANEL = read(

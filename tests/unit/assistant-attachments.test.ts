@@ -321,7 +321,7 @@ describe("assistant: sending attachments keeps the file bytes", () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const src = readFileSync(
-      join(process.cwd(), "src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
+      join(process.cwd(), "src", "features", "assistant", "hooks", "useAssistantSession.ts"),
       "utf-8",
     );
     const pickAt = src.indexOf("const picked = override");

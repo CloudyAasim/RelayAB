@@ -19,7 +19,7 @@
  *   error  — the turn failed; no `done` follows
  *   done   — the turn is complete
  */
-import { getCurrentUser } from "@/lib/auth/session";
+import { defineRoute, fail } from "@/lib/http/api";
 import { getAssistantSettings } from "@/lib/db/assistant";
 import {
   createAssistantThread,
@@ -140,7 +140,18 @@ interface UploadedFile {
 }
 
 function badRequest(code: string, message: string, status = 400): Response {
-  return Response.json({ ok: false, error: { code, message } }, { status });
+  return fail(code, message, status);
+}
+
+function failWithRetryAfter(
+  code: string,
+  message: string,
+  status: number,
+  retryAfter: string,
+): Response {
+  const response = fail(code, message, status);
+  response.headers.set("Retry-After", retryAfter);
+  return response;
 }
 
 /**
@@ -274,23 +285,10 @@ function firstUploadTitle(files: UploadedFile[], locale: Locale): string {
     : first.name.slice(0, 60);
 }
 
-export async function POST(req: Request): Promise<Response> {
-  const me = await getCurrentUser();
-  if (!me) {
-    return Response.json(
-      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
-      { status: 401 },
-    );
-  }
-
-  /**
-   * The reader's language, resolved first.
-   *
-   * Every message this route refuses with is shown on screen, so it has to be
-   * in the language the reader chose — not in the language the deployment
-   * happens to be configured for. The cookie is the same one the interface
-   * reads, so the two cannot disagree.
-   */
+export const POST = defineRoute({
+  auth: "user",
+  handler: async ({ req, user: me }) => {
+    if (!me) return fail("unauthenticated", "Login required", 401);
   const locale = await getServerLocale();
 
   /**
@@ -303,16 +301,7 @@ export async function POST(req: Request): Promise<Response> {
    * the turn registers, for two requests that pass this check together.
    */
   if (findActiveThreadForUser(me.id)) {
-    return Response.json(
-      {
-        ok: false,
-        error: {
-          code: "turn_in_progress",
-          message: translate(locale, "assistant.error.turnInProgress"),
-        },
-      },
-      { status: 409, headers: { "Retry-After": "1" } },
-    );
+    return failWithRetryAfter("turn_in_progress", translate(locale, "assistant.error.turnInProgress"), 409, "1");
   }
 
   // Before anything is parsed, created or dialled. A turn costs this server an
@@ -320,18 +309,7 @@ export async function POST(req: Request): Promise<Response> {
   // for upstream, and that was unbounded until now.
   const rate = consumeAssistantTurn(me.id);
   if (rate.limited) {
-    return Response.json(
-      {
-        ok: false,
-        error: {
-          code: "rate_limited",
-          message: translate(locale, "assistant.error.rateLimited", {
-            seconds: rate.retryAfterSeconds,
-          }),
-        },
-      },
-      { status: 429, headers: { "Retry-After": String(rate.retryAfterSeconds) } },
-    );
+    return failWithRetryAfter("rate_limited", translate(locale, "assistant.error.rateLimited", { seconds: rate.retryAfterSeconds }), 429, String(rate.retryAfterSeconds));
   }
 
   let body: {
@@ -345,10 +323,7 @@ export async function POST(req: Request): Promise<Response> {
   try {
     body = (await req.json()) as typeof body;
   } catch {
-    return Response.json(
-      { ok: false, error: { code: "bad_json", message: "Invalid JSON body" } },
-      { status: 400 },
-    );
+    return fail("bad_json", "Invalid JSON body", 400);
   }
 
   // Read before anything is created, so an unusable file leaves no thread and
@@ -362,13 +337,7 @@ export async function POST(req: Request): Promise<Response> {
   // mistake, and starting a thread for it would leave a question mark in the
   // user's history.
   if (!message && uploads.files.length === 0) {
-    return Response.json(
-      {
-        ok: false,
-        error: { code: "bad_request", message: translate(locale, "assistant.error.emptyMessage") },
-      },
-      { status: 400 },
-    );
+    return fail("bad_request", translate(locale, "assistant.error.emptyMessage"), 400);
   }
   const relayKey = typeof body.relayKey === "string" && body.relayKey.trim()
     ? body.relayKey.trim()
@@ -426,10 +395,7 @@ export async function POST(req: Request): Promise<Response> {
             ? "assistant.error.noAccountModel"
             : "assistant.error.noModel",
     );
-    return Response.json(
-      { ok: false, error: { code: "not_configured", message } },
-      { status: 409 },
-    );
+    return fail("not_configured", message, 409);
   }
 
   const credential = await resolveToolCredential({
@@ -457,20 +423,15 @@ export async function POST(req: Request): Promise<Response> {
    * fail because an unrelated switch was off.
    */
   if (config.mode === "account" && credential.kind === "none") {
-    return Response.json(
-      {
-        ok: false,
-        error: {
-          code: "no_credential",
-          message: translate(
-            locale,
-            credential.reason === "switch_off"
-              ? "assistant.error.credentialOff"
-              : "assistant.error.credentialMissing",
-          ),
-        },
-      },
-      { status: 409 },
+    return fail(
+      "no_credential",
+      translate(
+        locale,
+        credential.reason === "switch_off"
+          ? "assistant.error.credentialOff"
+          : "assistant.error.credentialMissing",
+      ),
+      409,
     );
   }
 
@@ -492,23 +453,12 @@ export async function POST(req: Request): Promise<Response> {
   if (onAccount) {
     const allowed = await listClientModelIds(credential.account.apiKey, credential.account.user);
     if (!allowed.includes(config.model)) {
-      return Response.json(
-        {
-          ok: false,
-          error: {
-            code: "model_not_allowed",
-            // Two reasons lead to the same refusal, so the message has to
-            // cover both: the model may be gone from the deployment, or the
-            // account may not be allowed to use it. Only the first is "your
-            // setting is stale" — telling somebody that a model which is
-            // right there on the provider list "is no longer available" is
-            // telling them the wrong thing about somebody else's allocation.
-            message: allowed.length
-              ? translate(locale, "assistant.error.modelNotAllowed", { model: config.model })
-              : translate(locale, "assistant.error.noModels"),
-          },
-        },
-        { status: 400 },
+      return fail(
+        "model_not_allowed",
+        allowed.length
+          ? translate(locale, "assistant.error.modelNotAllowed", { model: config.model })
+          : translate(locale, "assistant.error.noModels"),
+        400,
       );
     }
   }
@@ -524,13 +474,7 @@ export async function POST(req: Request): Promise<Response> {
         requestedWebSearch,
       );
   if (!thread) {
-    return Response.json(
-      {
-        ok: false,
-        error: { code: "not_found", message: translate(locale, "assistant.error.threadNotFound") },
-      },
-      { status: 404 },
-    );
+    return fail("not_found", translate(locale, "assistant.error.threadNotFound"), 404);
   }
 
   // Keep the conversation's stored choice in step with what this turn used.
@@ -618,16 +562,7 @@ export async function POST(req: Request): Promise<Response> {
    */
   const active = beginActiveTurn({ userId: me.id, threadId: thread.id });
   if (!active) {
-    return Response.json(
-      {
-        ok: false,
-        error: {
-          code: "turn_in_progress",
-          message: translate(locale, "assistant.error.turnInProgress"),
-        },
-      },
-      { status: 409, headers: { "Retry-After": "1" } },
-    );
+    return failWithRetryAfter("turn_in_progress", translate(locale, "assistant.error.turnInProgress"), 409, "1");
   }
 
   // A first message creates the thread, and the client has no other way to
@@ -700,4 +635,5 @@ export async function POST(req: Request): Promise<Response> {
   });
 
   return response;
-}
+  },
+});

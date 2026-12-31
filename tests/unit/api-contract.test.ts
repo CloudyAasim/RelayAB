@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { z } from "zod";
-import { ApiError, errorResponse, fail, ok, readBody, zodFieldErrors } from "@/lib/http/api";
+import { ApiError, defineRoute, errorResponse, fail, ok, readBody, zodFieldErrors } from "@/lib/http/api";
 import { ApiClientError, apiFetch, type ApiResponseSnapshot } from "@/lib/client/api";
 import {
   AdminSettingsUpdateSchema,
@@ -45,6 +45,36 @@ describe("internal API envelope", () => {
       data: { provider: { id: "p" } },
       warnings: ["check this"],
     });
+  });
+
+  it("does not let extra fields override the success envelope", async () => {
+    const res = ok({ value: 1 }, undefined, {
+      ok: false,
+      data: { tampered: true },
+      warnings: ["still here"],
+    });
+    expect(await res.json()).toEqual({
+      ok: true,
+      data: { value: 1 },
+      warnings: ["still here"],
+    });
+  });
+
+  it("limits skipAuthLookup to public routes", () => {
+    expect(() =>
+      defineRoute({
+        auth: "user",
+        skipAuthLookup: true,
+        handler: async () => ok({}),
+      }),
+    ).toThrow(/public/);
+    expect(() =>
+      defineRoute({
+        auth: "public",
+        skipAuthLookup: true,
+        handler: async () => ok({}),
+      }),
+    ).not.toThrow();
   });
 
   it("wraps failures with code, message and optional field errors", async () => {

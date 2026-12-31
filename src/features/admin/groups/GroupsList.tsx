@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { FormStatus } from "@/components/ui/FormStatus";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
@@ -48,6 +50,8 @@ export function GroupsList({
   plans,
 }: GroupsListProps) {
   const t = useT();
+  const router = useRouter();
+  const [rowError, setRowError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<GroupRow | null>(null);
   const [deleting, setDeleting] = useState<GroupRow | null>(null);
@@ -62,9 +66,9 @@ export function GroupsList({
   async function toggleDefault(group: GroupRow) {
     try {
       await adminApi.groups.setDefault(group.id === defaultGroupId ? null : group.id);
-      startTransition(() => window.location.reload());
+      startTransition(() => router.refresh());
     } catch (err) {
-      alert(err instanceof ApiClientError
+      setRowError(err instanceof ApiClientError
         ? apiErrorMessage(t, err.code, err.message)
         : t("common.networkError"));
     }
@@ -78,7 +82,7 @@ export function GroupsList({
     try {
       await adminApi.groups.remove(group.id);
       setDeleting(null);
-      window.location.reload();
+      router.refresh();
     } catch (err) {
       setDeleteError(err instanceof ApiClientError
         ? apiErrorMessage(t, err.code, err.message)
@@ -90,6 +94,7 @@ export function GroupsList({
 
   return (
     <div className="space-y-4">
+      <FormStatus error={rowError} />
       <Card data-groups-table padded={false} className="overflow-hidden">
         {groups.length === 0 ? (
           <div className="p-4 sm:p-6">
@@ -110,14 +115,14 @@ export function GroupsList({
                   {t("admin.groups.column.searchServices")}
                 </TH>
                 <TH className="hidden xl:table-cell">{t("admin.groups.column.plans")}</TH>
-                <TH className="w-32">{t("common.actions")}</TH>
+                <TH className="sticky right-0 z-10 w-32 border-l border-border bg-card">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {groups.map((group) => (
                 <TR
                   key={group.id}
-                  className={group.id === defaultGroupId ? "bg-primary/[0.04]" : undefined}
+                  className={undefined}
                 >
                   <TD>
                     <div className="flex items-center gap-2">
@@ -153,7 +158,7 @@ export function GroupsList({
                       ? t("admin.users.allocation.noPlansConfigured")
                       : t("admin.groups.countSelected", { count: group.allowedPlans.length })}
                   </TD>
-                  <TD>
+                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
                     <div className="flex items-center gap-1">
                       <Button
                         size="icon"
@@ -229,7 +234,7 @@ export function GroupsList({
             onClose={() => setEditing(null)}
             onSaved={() => {
               setEditing(null);
-              window.location.reload();
+              router.refresh();
             }}
           />
         )}

@@ -1,27 +1,33 @@
-"use client";
+﻿"use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
+import { FormStatus } from "@/components/ui/FormStatus";
+import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useT } from "@/components/i18n/I18nProvider";
+import { useAdminMutation } from "@/components/admin/useAdminMutation";
+import { adminApi } from "@/features/admin/api";
 import type { PublicUser } from "@/lib/db/types";
-import { MoreHorizontal, KeyRound, Trash2 } from "lucide-react";
+import { Check, Copy, MoreHorizontal, KeyRound, Trash2 } from "lucide-react";
 import { resetPasswordAction } from "./actions";
 
 /**
  * UserActions — the row's destructive/one-off actions: reset password, delete.
- *
- * Everything an account is configured *with* — display name, quota pool,
- * model access, key cap — lives in UserConfigButton's modal, so there is one
- * place to look rather than two menus whose split nobody could predict.
+ * Delete asks through a danger confirm and soft-refreshes; the one-time reset
+ * password stays until explicitly acknowledged.
  */
 export function UserActions({ user: serverUser }: { user: PublicUser }) {
   const t = useT();
+  const router = useRouter();
+  const { busy: running, error, setError, run } = useAdminMutation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [passwordModal, setPasswordModal] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [isResetting, startResetTransition] = useTransition();
-  const [pending, setPending] = useState<"delete" | null>(null);
 
   async function runReset() {
     setResetError(null);
@@ -35,12 +41,17 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         if (msg.includes("NEXT_REDIRECT") || msg.includes("NEXT_NOT_FOUND")) return;
-        // `msg` here is a server action's own invariant text ("userId required")
-        // — English, written for whoever maintains the action, not for the
-        // admin reading this modal.
         setResetError(t("admin.users.action.failed"));
       }
     });
+  }
+
+  async function confirmRemove() {
+    const ok = await run(() => adminApi.users.remove(serverUser.id));
+    if (ok) {
+      setDeleteOpen(false);
+      setMenuOpen(false);
+    }
   }
 
   return (
@@ -48,66 +59,70 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
       <Button
         size="icon"
         variant="ghost"
-        onClick={() => setMenuOpen(true)}
+        onClick={() => { setError(null); setResetError(null); setMenuOpen(true); }}
         aria-label={t("common.actionsFor", { name: serverUser.username })}
+        disabled={running}
       >
         <MoreHorizontal className="h-4 w-4" />
       </Button>
 
-      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) (() => setMenuOpen(false))(); }}>
+      <Modal open={menuOpen} onOpenChange={(o) => { if (!o) setMenuOpen(false); }}>
         <ModalContent>
           <ModalHeader>
             <ModalTitle>{serverUser.username}</ModalTitle>
           </ModalHeader>
           <ModalBody>
             <div className="space-y-2">
+              <FormStatus error={error} />
               <Button
                 variant="outline"
                 className="w-full justify-start"
                 onClick={runReset}
-                disabled={isResetting || pending !== null}
+                disabled={isResetting || running}
               >
                 <KeyRound className="mr-2 h-4 w-4" />
                 {t("admin.users.action.resetPassword")}
               </Button>
 
               <div className="border-t border-border pt-2">
-                <form
-                  method="POST"
-                  action={`/api/admin/users/${serverUser.id}/delete-form`}
-                  onSubmit={(e) => {
-                    if (!confirm(t("admin.users.action.confirmDelete"))) {
-                      e.preventDefault();
-                      return;
-                    }
-                    setPending("delete");
-                  }}
+                <Button
+                  variant="ghost"
+                  className="w-full justify-start text-destructive hover:bg-destructive/10"
+                  onClick={() => { setError(null); setDeleteOpen(true); }}
+                  disabled={running}
                 >
-                  <input type="hidden" name="userId" value={serverUser.id} />
-                  <Button
-                    type="submit"
-                    variant="ghost"
-                    className="w-full justify-start text-destructive hover:bg-destructive/10"
-                    loading={pending === "delete"}
-                    disabled={pending !== null}
-                  >
-                    <Trash2 className="mr-2 h-4 w-4" />
-                    {t("common.delete")}
-                  </Button>
-                </form>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  {t("common.delete")}
+                </Button>
               </div>
 
-              {resetError && (
-                <div className="mt-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                  {resetError}
-                </div>
-              )}
+              {resetError && <FormStatus error={resetError} />}
             </div>
           </ModalBody>
         </ModalContent>
       </Modal>
 
-      <Modal open={passwordModal !== null} onOpenChange={(o) => { if (!o) (() => setPasswordModal(null))(); }}>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={(o) => { if (!running) setDeleteOpen(o); }}
+        title={t("admin.confirmDelete.title")}
+        description={t("admin.users.action.confirmDelete")}
+        confirmLabel={t("common.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        busy={running}
+        error={error}
+        onConfirm={confirmRemove}
+      />
+
+      <Modal
+        open={passwordModal !== null}
+        onOpenChange={(o) => {
+          // The reset password is shown once; an accidental overlay/Escape close
+          // must not drop it. Only the explicit close clears it.
+          if (!o) return;
+        }}
+      >
         <ModalContent>
           <ModalHeader>
             <ModalTitle>{t("admin.users.action.passwordReset")}</ModalTitle>
@@ -116,15 +131,31 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">{serverUser.username}</p>
               {passwordModal && (
-                <div className="rounded-md border border-warning/30 bg-warning/10 p-3 font-mono text-sm break-all select-all">
+                <div className="relative rounded-md border border-warning/30 bg-warning/10 p-3 pr-12 font-mono text-sm break-all select-all">
                   {passwordModal}
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(passwordModal);
+                        setCopied(true);
+                        setTimeout(() => setCopied(false), 1500);
+                      } catch {
+                        /* clipboard unavailable: the password stays selectable */
+                      }
+                    }}
+                    aria-label={t("common.copy")}
+                    className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                  </button>
                 </div>
               )}
               <p className="text-xs text-muted-foreground">
                 {t("admin.users.action.passwordResetHint")}
               </p>
               <div className="flex justify-end pt-2">
-                <Button onClick={() => setPasswordModal(null)}>{t("common.close")}</Button>
+                <Button onClick={() => { setPasswordModal(null); router.refresh(); }}>{t("common.close")}</Button>
               </div>
             </div>
           </ModalBody>

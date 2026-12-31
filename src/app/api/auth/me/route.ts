@@ -3,29 +3,21 @@
  *
  * GET /api/auth/me — returns the currently authenticated user, or 401.
  */
-import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth/session";
+import { defineRoute, fail, ok } from "@/lib/http/api";
 import { getUserById } from "@/lib/db/users";
 import { toPublicUser } from "@/lib/db/types";
 
+export const GET = defineRoute({
+  auth: "user",
+  handler: async ({ user: sessionUser }) => {
+    if (!sessionUser) return fail("unauthenticated", "Login required", 401);
+    // Re-fetch from the database to pick up any updates since the session was
+    // created. The shared auth layer has already rejected a deleted account.
+    const user = await getUserById(sessionUser.id);
+    if (!user) {
+      return fail("user_not_found", "User no longer exists", 404);
+    }
 
-export async function GET(): Promise<Response> {
-  const sessionUser = await getCurrentUser();
-  if (!sessionUser) {
-    return NextResponse.json(
-      { ok: false, error: { code: "unauthenticated", message: "Login required" } },
-      { status: 401 },
-    );
-  }
-
-  // Re-fetch from DB to pick up any updates since session was created.
-  const user = await getUserById(sessionUser.id);
-  if (!user) {
-    return NextResponse.json(
-      { ok: false, error: { code: "user_not_found", message: "User no longer exists" } },
-      { status: 404 },
-    );
-  }
-
-  return NextResponse.json({ ok: true, data: { user: toPublicUser(user) } });
-}
+    return ok({ user: toPublicUser(user) });
+  },
+});

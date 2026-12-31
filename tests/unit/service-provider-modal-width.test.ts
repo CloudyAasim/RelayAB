@@ -29,9 +29,9 @@ function modalTag(source: string): string {
 
 const ADD_DIALOGS = [
   ["text", "src", "app", "(admin)", "admin", "providers", "CreateProviderButton.tsx"],
-  ["media", "src", "app", "(admin)", "admin", "media-providers", "CreateMediaProviderButton.tsx"],
-  ["plans", "src", "app", "(admin)", "admin", "plans", "CreatePlanButton.tsx"],
-  ["search", "src", "app", "(admin)", "admin", "search", "CreateSearchProviderButton.tsx"],
+  ["media", "src", "features", "admin", "providers", "media", "CreateMediaProviderButton.tsx"],
+  ["plans", "src", "features", "admin", "providers", "plans", "CreatePlanButton.tsx"],
+  ["search", "src", "features", "admin", "providers", "search", "CreateSearchProviderButton.tsx"],
 ] as const;
 
 describe("the four add-service-provider dialogs share one width", () => {

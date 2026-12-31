@@ -14,6 +14,8 @@ import { formatNumber, formatDate, cn } from "@/lib/utils";
 import { timezoneToIana, timezoneOffsetMinutes } from "@/lib/timezone";
 import { getT } from "@/lib/i18n/server";
 import { listProviders } from "@/lib/db/providers";
+import { listPlans } from "@/lib/db/plans";
+import { isLocalPlan } from "@/lib/plans/types";
 import { listMediaProviders } from "@/lib/db/media-providers";
 import { groupModelsByKind, type ModelGroup } from "@/lib/admin/model-groups";
 import { listApiKeyIdsForUsage } from "@/lib/db/keys";
@@ -46,7 +48,7 @@ import {
 } from "./CreateKeyButton";
 import { UserKeyActions } from "./UserKeyActions";
 import { AssistantKeyActions } from "./AssistantKeyActions";
-import { AssistantCredentialPrompt } from "./AssistantCredentialPrompt";
+import { AssistantCreateEntry } from "./AssistantCreateEntry";
 import { AllocationSummary } from "./AllocationSummary";
 import { Sparkles } from "lucide-react";
 import { cachedGetUserById, cachedListApiKeysByUser } from "@/lib/db/data-cache";
@@ -99,7 +101,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const scope: Scope =
     requestedScope === "key" || requestedScope === "model" ? requestedScope : "all";
 
-  const [{ t, locale }, fullUser, keyPage, usageKeyIds, assistantCredential, assistantPromptPrefs] =
+  const [{ t, locale }, fullUser, keyPage, usageKeyIds, assistantCredential, assistantPromptPrefs, grantedPlans] =
     await Promise.all([
       getT(),
       cachedGetUserById(sessionUser.id),
@@ -107,7 +109,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       listApiKeyIdsForUsage(sessionUser.id),
       getAssistantCredential(sessionUser.id),
       getAssistantPromptPrefs(sessionUser.id),
+      listPlans({ enabledOnly: true }),
     ]);
+  // The plans page's own filter: an enabled, non-local plan the account may
+  // reach. A grant of only disabled or local services is not a usable plan, so
+  // the zero-balance next step must not point at an empty plans page.
+  const hasPlans = grantedPlans.some(
+    (p) => !isLocalPlan(p) && (fullUser?.allowedPlans ?? []).includes(p.id),
+  );
   const keys = keyPage.keys;
   const assistantKeyId = assistantCredential?.apiKeyId;
   const assistantCredentialUsable = Boolean(
@@ -269,6 +278,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     metric,
   );
 
+  const scopeText = (models: string[]) =>
+    models.length > 0 ? models.join(", ") : t("dashboard.table.inheritsAccount");
+
   const metricLabel = t(`usage.table.${metric}`);
   /** Whether the selected window has anything to chart or break down at all. */
   const hasUsage = report.summary.requests > 0;
@@ -292,14 +304,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <div className="space-y-8">
-          {!assistantCredentialUsable && (
-            <AssistantCredentialPrompt
-              initialNeeds
-              initialMuted={assistantPromptPrefs.muted}
-              initialClosed={assistantPromptPrefs.closed}
-            />
-          )}
-
           {fullUser && (
             <AllocationSummary
               quotaType={fullUser.quotaType}
@@ -307,6 +311,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               quotaUsed={fullUser.quotaUsed}
               allowedModels={fullUser.allowedModels}
               modelGroups={modelGroups}
+              hasPlans={hasPlans}
             />
           )}
 
@@ -316,9 +321,14 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 {t("dashboard.apiKeys.title")}
               </h2>
               <span className="font-mono text-xs text-muted-foreground">
-                {keys.length + 1}
+                {keys.length + (assistantCredential ? 1 : 0)}
               </span>
             </div>
+
+            {/* An uncreated credential is not a key: one quiet independent entry,
+                not a blank row in the list, and not counted above. */}
+            {!assistantCredential && <AssistantCreateEntry />}
+
             {keys.length === 0 && (
               <p className="mb-3 rounded border border-dashed border-border px-3 py-2.5 text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{t("dashboard.apiKeys.empty.title")}</span>
@@ -326,7 +336,51 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 {t("dashboard.apiKeys.empty.hint")}
               </p>
             )}
-            <div className="overflow-x-auto border-y border-border">
+
+            {/* Phone: a vertical list. Status sits inline beside the name and the
+                action is at the row's edge — nothing scrolls sideways and no
+                sticky column covers the status. */}
+            <ul className="divide-y divide-border rounded-lg border border-border bg-card md:hidden">
+              {assistantCredential && (
+                <li className="flex items-start justify-between gap-3 px-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <span className="inline-flex items-center gap-1 rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
+                      <Sparkles className="h-3 w-3" aria-hidden />
+                      {assistantRowLabel}
+                    </span>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <KeyStatusBadge apiKey={assistantCredential.key} />
+                      <span className="break-words text-xs text-muted-foreground">
+                        {scopeText(assistantCredential.key.allowedModels)}
+                      </span>
+                    </div>
+                    {!assistantCredentialUsable && !assistantPromptSuppressed && (
+                      <p className="mt-1 break-words text-xs text-muted-foreground">
+                        {t("dashboard.assistantKey.rowHint")}
+                      </p>
+                    )}
+                  </div>
+                  <AssistantKeyActions initialNeeds={!assistantCredentialUsable} />
+                </li>
+              )}
+              {keys.map((k) => (
+                <li key={k.id} className="flex items-start justify-between gap-3 px-3 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="break-words font-medium text-foreground">{k.label}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <KeyStatusBadge apiKey={k} />
+                      <span className="break-words text-xs text-muted-foreground">
+                        {scopeText(k.allowedModels)}
+                      </span>
+                    </div>
+                  </div>
+                  <UserKeyActions apiKey={k} timeZone={timeZone} />
+                </li>
+              ))}
+            </ul>
+
+            {/* Desktop: the ledger table. */}
+            <div className="hidden overflow-x-auto border-y border-border md:block">
               <Table bare className="[&_td]:py-2.5 [&_th]:py-2.5">
                 <THead>
                   <TR>
@@ -339,56 +393,43 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   </TR>
                 </THead>
                 <TBody>
-                  <TR key="assistant" id="assistant-key" className="bg-primary/[0.03]">
-                    <TD className="font-medium">
-                      <div className="flex flex-wrap items-center gap-1.5">
+                  {assistantCredential && (
+                    <TR key="assistant" id="assistant-key">
+                      <TD className="font-medium">
                         <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">
                           <Sparkles className="h-3 w-3" aria-hidden />
                           {assistantRowLabel}
                         </span>
-                      </div>
-                      {!assistantCredentialUsable && !assistantPromptSuppressed && (
-                        <div className="mt-0.5 whitespace-nowrap text-xs font-normal text-warning">
-                          {t("dashboard.assistantKey.rowHint")}
-                        </div>
-                      )}
-                    </TD>
-                    <TD className="hidden text-muted-foreground md:table-cell">
-                      {assistantCredential && assistantCredential.key.allowedModels.length > 0
-                        ? assistantCredential.key.allowedModels.join(", ")
-                        : t("dashboard.table.inheritsAccount")}
-                    </TD>
-                    <TD className="hidden text-muted-foreground lg:table-cell">
-                      {formatDate(assistantCredential?.key.lastUsedAt, timeZone)}
-                    </TD>
-                    <TD className="hidden text-muted-foreground xl:table-cell">
-                      {formatDate(assistantCredential?.key.expiresAt, timeZone)}
-                    </TD>
-                    <TD>
-                      {assistantCredential ? (
+                        {!assistantCredentialUsable && !assistantPromptSuppressed && (
+                          <div className="mt-0.5 text-xs font-normal text-muted-foreground">
+                            {t("dashboard.assistantKey.rowHint")}
+                          </div>
+                        )}
+                      </TD>
+                      <TD className="hidden text-muted-foreground md:table-cell">
+                        {scopeText(assistantCredential.key.allowedModels)}
+                      </TD>
+                      <TD className="hidden text-muted-foreground lg:table-cell">
+                        {formatDate(assistantCredential.key.lastUsedAt, timeZone)}
+                      </TD>
+                      <TD className="hidden text-muted-foreground xl:table-cell">
+                        {formatDate(assistantCredential.key.expiresAt, timeZone)}
+                      </TD>
+                      <TD>
                         <KeyStatusBadge apiKey={assistantCredential.key} />
-                      ) : (
-                        <span className="text-xs text-muted-foreground">
-                          {t("assistant.credential.status.none")}
-                        </span>
-                      )}
-                    </TD>
-                    <TD>
-                      <AssistantKeyActions
-                        initialNeeds={!assistantCredentialUsable}
-                        initialSuppressed={assistantPromptSuppressed}
-                      />
-                    </TD>
-                  </TR>
+                      </TD>
+                      <TD>
+                        <AssistantKeyActions initialNeeds={!assistantCredentialUsable} />
+                      </TD>
+                    </TR>
+                  )}
 
                   <ExpandableTableRows
                     rows={keys.map((k) => (
                       <TR key={k.id}>
                         <TD className="font-medium">{k.label}</TD>
                         <TD className="hidden text-muted-foreground md:table-cell">
-                          {k.allowedModels.length > 0
-                            ? k.allowedModels.join(", ")
-                            : t("dashboard.table.inheritsAccount")}
+                          {scopeText(k.allowedModels)}
                         </TD>
                         <TD className="hidden text-muted-foreground lg:table-cell">
                           {formatDate(k.lastUsedAt, timeZone)}

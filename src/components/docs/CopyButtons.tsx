@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Check, Copy } from "lucide-react";
+import { CopyButton } from "./CopyButton";
 
 /**
  * One-click copy, with the format as an explicit choice.
@@ -20,41 +18,18 @@ export function CopyButtons({
   copiedLabel: string;
   failLabel: string;
 }) {
-  const [copied, setCopied] = useState<string | null>(null);
-
-  async function run(key: string, value: string) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setCopied(key);
-      setTimeout(() => setCopied(null), 1500);
-    } catch {
-      // eslint-disable-next-line no-alert
-      alert(failLabel);
-    }
-  }
-
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-start gap-2">
       {options.map((option) => (
-        <Button
+        <CopyButton
           key={option.key}
-          type="button"
-          size="sm"
-          variant="secondary"
-          onClick={() => run(option.key, option.value)}
-        >
-          {copied === option.key ? (
-            <>
-              <Check className="mr-1 h-3.5 w-3.5" />
-              {copiedLabel}
-            </>
-          ) : (
-            <>
-              <Copy className="mr-1 h-3.5 w-3.5" />
-              {option.label}
-            </>
-          )}
-        </Button>
+          value={option.value}
+          label={option.label}
+          copiedLabel={copiedLabel}
+          failedLabel={failLabel}
+          small
+          align="start"
+        />
       ))}
     </div>
   );

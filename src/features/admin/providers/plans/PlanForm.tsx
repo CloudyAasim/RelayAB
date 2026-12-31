@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/Button";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { parseNumberShorthand } from "@/lib/format/number";
 import {
   PLAN_KINDS,
@@ -101,6 +103,7 @@ export function PlanForm({ plan, onSaved }: Props) {
   const [enabled, setEnabled] = useState(plan?.enabled ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [saved, setSaved] = useState(false);
   const [probes, setProbes] = useState<Record<string, RowProbe>>({});
 
@@ -150,7 +153,12 @@ export function PlanForm({ plan, onSaved }: Props) {
     setProbe(row.key, { busy: false, result: outcome.result });
   }
 
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
   async function save() {
+    setFieldErrors(null);
     setSaved(false);
 
     // A row the operator added and never filled in is not an address; one with
@@ -188,29 +196,21 @@ export function PlanForm({ plan, onSaved }: Props) {
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(
-        editing ? `/api/admin/plans/${plan!.id}` : "/api/admin/plans",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = await res.json();
-      if (!data.ok) {
-        const base = apiErrorMessage(t, data.error?.code, data.error?.message);
-        const detail =
-          data.error?.code === "bad_request" && data.error?.message
-            ? String(data.error.message)
-            : "";
-        setError(detail ? `${base} ${detail}` : base);
-        return;
-      }
+      if (editing) await adminApi.plans.update(plan!.id, payload);
+      else await adminApi.plans.create(payload);
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        const base = apiErrorMessage(t, err.code, err.message);
+        const detail =
+          err.code === "bad_request" && err.message ? String(err.message) : "";
+        setError(detail ? `${base} ${detail}` : base);
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusy(false);
     }
@@ -221,6 +221,7 @@ export function PlanForm({ plan, onSaved }: Props) {
       <div className="grid grid-cols-2 gap-4">
         <Input
           label={t("admin.plans.name")}
+          error={fieldError("name")}
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
@@ -347,6 +348,7 @@ export function PlanForm({ plan, onSaved }: Props) {
             : t("admin.plans.apiKey")
         }
         type="password"
+        error={fieldError("apiKey")}
         value={apiKey}
         onChange={(e) => setApiKey(e.target.value)}
         placeholder={editing ? "••••••" : ""}
@@ -357,6 +359,7 @@ export function PlanForm({ plan, onSaved }: Props) {
           allowBlank
           label={t("admin.plans.priority")}
           labelHint={t("admin.plans.priority.hint")}
+          error={fieldError("priority")}
           value={parseNumberShorthand(priority)}
           onChange={(value) => setPriority(value === null ? "" : String(value))}
         />

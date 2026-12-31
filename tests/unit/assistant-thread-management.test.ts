@@ -36,10 +36,11 @@ import {
 import { PATCH, DELETE } from "@/app/api/assistant/threads/[id]/route";
 
 const SRC = join(__dirname, "..", "..", "src");
-const CHAT_UI = readFileSync(
-  join(SRC, "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx"),
-  "utf-8",
-);
+const CHAT_UI = [
+  join(SRC, "features", "assistant", "hooks", "useAssistantSession.ts"),
+  join(SRC, "features", "assistant", "components", "AssistantDrawers.tsx"),
+].map((file) => readFileSync(file, "utf-8")).join("\n");
+const API = readFileSync(join(SRC, "features", "assistant", "api.ts"), "utf-8");
 
 async function makeUser(username: string): Promise<User> {
   // Usernames have a 3-character minimum.
@@ -211,11 +212,11 @@ describe("assistant history: delete", () => {
 
 describe("assistant history: the drawer reaches those endpoints", () => {
   it("renames through PATCH and deletes through DELETE", () => {
-    expect(CHAT_UI).toMatch(/method:\s*"PATCH"/);
-    expect(CHAT_UI).toMatch(/method:\s*"DELETE"/);
+    const threads = API.slice(API.indexOf("threads: {"), API.indexOf("attachments: {"));
+    expect(threads).toMatch(/update:[\s\S]{0,220}?method: "PATCH"/);
+    expect(threads).toMatch(/remove:[\s\S]{0,220}?method: "DELETE"/);
     // Both are scoped to the thread route, not some other resource.
-    expect(CHAT_UI).toContain("`/api/assistant/threads/${id}`");
-    expect(CHAT_UI).toContain("`/api/assistant/threads/${target.id}`");
+    expect(threads).toContain("`/api/assistant/threads/${encodeURIComponent(id)}`");
   });
 
   it("offers both actions on every conversation, with accessible names", () => {
@@ -236,5 +237,17 @@ describe("assistant history: the drawer reaches those endpoints", () => {
   it("clears the open conversation when it is the one deleted", () => {
     // Otherwise the next message goes out on a dead id and comes back 404.
     expect(CHAT_UI).toMatch(/if \(threadId === target\.id\) \{\s*setThreadId\(null\);/);
+  });
+
+  it("confirms deletion in the shared dialog and keeps failures in place", () => {
+    expect(CHAT_UI).not.toMatch(/\bconfirm\(/);
+    expect(CHAT_UI).toContain("<ConfirmDialog");
+    expect(CHAT_UI).toContain("onClick={() => requestRemoveThread(th)}");
+    expect(CHAT_UI).toContain("onConfirm={removeThread}");
+    expect(CHAT_UI).toContain("error={historyError}");
+    expect(CHAT_UI).toContain("busy={deletingId !== null}");
+    expect(CHAT_UI).toContain('t("assistant.confirmDeleteThread"');
+    expect(CHAT_UI).toContain("{historyError && (");
+    expect(CHAT_UI).toMatch(/catch \(err\) \{[\s\S]{0,220}?setHistoryError\(/);
   });
 });

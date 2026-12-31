@@ -29,8 +29,8 @@ describe("one status line, one footer", () => {
     for (const [name, source] of [
       ["providers create", PROVIDER_FORM],
       ["providers edit", PROVIDER_EDIT],
-      ["media providers", read("app", "(admin)", "admin", "media-providers", "MediaProviderForm.tsx")],
-      ["search providers", read("app", "(admin)", "admin", "search", "SearchProviderForm.tsx")],
+      ["media providers", read("features", "admin", "providers", "media", "MediaProviderForm.tsx")],
+      ["search providers", read("features", "admin", "providers", "search", "SearchProviderForm.tsx")],
     ] as const) {
       expect(source, `${name} does not use FormStatus`).toContain("<FormStatus");
       expect(source, `${name} does not use FormFooter`).toContain("<FormFooter");
@@ -42,8 +42,8 @@ describe("one status line, one footer", () => {
 
   it("the media and search editors use the shared Textarea for JSON", () => {
     for (const source of [
-      read("app", "(admin)", "admin", "media-providers", "MediaProviderForm.tsx"),
-      read("app", "(admin)", "admin", "search", "SearchProviderForm.tsx"),
+      read("features", "admin", "providers", "media", "MediaProviderForm.tsx"),
+      read("features", "admin", "providers", "search", "SearchProviderForm.tsx"),
     ]) {
       expect(source).toContain("<Textarea");
       expect(source).not.toContain('className="w-full rounded-md border border-input bg-background px-3 py-2 font-mono text-sm"');
@@ -91,7 +91,7 @@ describe("the shell is shared and the rail keeps its groups", () => {
   it("uses a full-height console sidebar", () => {
     const shell = read("components", "layouts", "AuthenticatedLayout.tsx");
     expect(shell).toContain("sticky top-0 hidden h-screen w-[232px]");
-    expect(shell).toContain("bg-primary font-medium text-primary-foreground");
+    expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
   });
 
   it("the assistant's call modes are three native options", () => {

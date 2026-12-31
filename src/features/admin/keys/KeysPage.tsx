@@ -187,7 +187,7 @@ export default async function KeysPage() {
                           {t("admin.keys.create.expiresAt")}
                         </TH>
                         <TH>{t("dashboard.table.status")}</TH>
-                        <TH className="w-20">{t("common.actions")}</TH>
+                        <TH className="sticky right-0 z-10 border-l border-border bg-card w-20">{t("common.actions")}</TH>
                       </TR>
                     </THead>
                     <TBody>
@@ -215,7 +215,7 @@ export default async function KeysPage() {
                                 there — and so an expired key says so here. */}
                             <KeyStatusBadge apiKey={k} />
                           </TD>
-                          <TD>
+                          <TD className="sticky right-0 z-10 border-l border-border bg-card">
                             <KeyActions apiKey={k} />
                           </TD>
                         </TR>
@@ -259,7 +259,7 @@ export default async function KeysPage() {
                       <TH>{t("admin.keys.table.owner")}</TH>
                       <TH>{t("admin.keys.create.label")}</TH>
                       <TH>{t("dashboard.table.status")}</TH>
-                      <TH className="w-20">{t("common.actions")}</TH>
+                      <TH className="sticky right-0 z-10 border-l border-border bg-card w-20">{t("common.actions")}</TH>
                     </TR>
                   </THead>
                   <TBody>
@@ -279,7 +279,7 @@ export default async function KeysPage() {
                         <TD>
                           <KeyStatusBadge apiKey={k} />
                         </TD>
-                        <TD>
+                        <TD className="sticky right-0 z-10 border-l border-border bg-card">
                           <KeyActions apiKey={k} />
                         </TD>
                       </TR>

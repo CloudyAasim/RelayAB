@@ -131,7 +131,7 @@ describe("mobile app shell", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
     const header = read("src", "components", "shared", "PageHeader.tsx");
     expect(layout).toContain("space-y-5 sm:space-y-7");
-    expect(header).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] text-foreground sm:text-4xl");
+    expect(header).toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground sm:text-2xl");
   });
 });
 
@@ -227,7 +227,7 @@ describe("dashboard and usage density controls", () => {
     expect(allocation).toContain('function Meta({ icon, label, value }');
     expect(allocation).toContain('className="min-w-0 sm:max-w-xs sm:text-right"');
     expect(allocation).toContain('className="flex items-center gap-1.5 text-xs text-muted-foreground sm:justify-end"');
-    expect(allocation).toContain("border-t border-border pt-5");
+    expect(allocation).toContain("rounded-lg border border-border bg-card p-4 sm:p-5");
   });
 
   it("keeps the page title and action on one row on phones", () => {
@@ -270,6 +270,6 @@ describe("mobile admin headers and assistant credential prompt", () => {
   it("keeps the assistant key row labels on one line on phones", () => {
     const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
     expect(dashboard).toContain("whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5");
-    expect(dashboard).toContain("mt-0.5 whitespace-nowrap text-xs font-normal text-warning");
+    expect(dashboard).toContain("mt-1 break-words text-xs text-muted-foreground");
   });
 });

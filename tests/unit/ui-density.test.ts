@@ -17,7 +17,7 @@ describe("ledger primitives", () => {
     const card = read("src", "components", "ui", "Card.tsx");
     expect(card).toContain('padded && "p-4 sm:p-6"');
     expect(card).not.toContain("shadow-paper");
-    expect(card).toContain("font-mono text-2xl");
+    expect(card).toContain("font-mono text-xl");
   });
 
   it("stat tiles are label + figure, no hint or trend props", () => {
@@ -30,7 +30,8 @@ describe("ledger primitives", () => {
   it("tables are flat ledger rows with tabular numerals", () => {
     const table = read("src", "components", "ui", "Table.tsx");
     expect(table).toContain("tabular-nums");
-    expect(table).toContain("hover:bg-accent/70");
+    // No whole-row highlight: the row is not tinted on hover.
+    expect(table).not.toContain("hover:bg-accent/70");
     expect(table).toContain("border-b border-border bg-muted/40");
     expect(table).not.toContain("shadow-paper");
   });
@@ -46,7 +47,7 @@ describe("app shell", () => {
   it("uses a full-height console sidebar", () => {
     const shell = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
     expect(shell).toContain("sticky top-0 hidden h-screen w-[232px]");
-    expect(shell).toContain("bg-primary font-medium text-primary-foreground");
+    expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
     expect(shell).not.toContain("SidebarInset");
   });
 
@@ -139,8 +140,23 @@ describe("assistant three-pane workbench", () => {
     expect(context).toContain("hidden w-64 shrink-0 flex-col border-l border-border bg-sidebar/60 p-3 lg:flex");
   });
 
+  it("wires the context-pane buttons to the delayed drawer openers", () => {
+    const session = read("src", "features", "assistant", "hooks", "useAssistantSession.ts");
+    expect(chat).toContain("onOpenPending={openDrawer(setPendingOpen)}");
+    expect(chat).toContain("onOpenSettings={openDrawer(setSettingsOpen)}");
+    expect(chat).not.toContain("onOpenPending={() => openDrawer(");
+    expect(chat).not.toContain("onOpenSettings={() => openDrawer(");
+    // The delayed opener is what keeps the click from re-targeting the sheet.
+    expect(session).toMatch(/setTimeout\(\(\) => setter\(true\), 0\)/);
+  });
+
   it("uses the shared Lucide icon set", () => {
-    expect(chat).toContain("Plus, Settings, Square, ArrowUp");
-    expect(chat).not.toContain('viewBox="0 0 24 24"');
+    const composer = read("src", "features", "assistant", "components", "Composer.tsx");
+    const icons = `${chat}\n${composer}`;
+    for (const icon of ["Plus", "Settings", "Square", "ArrowUp"]) {
+      expect(icons).toMatch(new RegExp(`\\b${icon}\\b`));
+    }
+    expect((icons.match(/from "lucide-react"/g) ?? []).length).toBe(2);
+    expect(icons).not.toContain('viewBox="0 0 24 24"');
   });
 });

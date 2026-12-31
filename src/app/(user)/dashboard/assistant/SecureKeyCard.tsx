@@ -12,14 +12,12 @@ import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { assistantApi } from "@/features/assistant/api";
+import type { SecureKeyRequestView } from "@/features/assistant/types";
+export type { SecureKeyRequestView } from "@/features/assistant/types";
 
-export interface SecureKeyRequestView {
-  keyId: string;
-  label: string;
-  providerName?: string;
-  purpose?: string;
-  expiresAt: string;
-}
+
 
 interface KeyMeta {
   id: string;
@@ -51,16 +49,20 @@ export function SecureKeyCard({
     let alive = true;
     (async () => {
       try {
-        const res = await fetch(`/api/assistant/secure-keys/${encodeURIComponent(request.keyId)}`, {
-          cache: "no-store",
-        });
-        const json = (await res.json().catch(() => null)) as
-          | { ok?: boolean; data?: { key?: KeyMeta }; error?: { code?: string; message?: string } }
-          | null;
+        const data = await assistantApi.secureKeys.get(request.keyId);
         if (!alive) return;
-        if (res.ok && json?.data?.key) setMeta(json.data.key);
-        else if (res.status === 404) setMeta({ ...request, id: request.keyId, status: "awaiting", enteredAt: null, expired: true } as KeyMeta);
-      } catch {
+        setMeta(data.key as KeyMeta);
+      } catch (err) {
+        if (!alive) return;
+        if (err instanceof ApiClientError && err.status === 404) {
+          setMeta({
+            ...request,
+            id: request.keyId,
+            status: "awaiting",
+            enteredAt: null,
+            expired: true,
+          } as KeyMeta);
+        }
         /* the input still works; the POST reports real failures */
       } finally {
         if (alive) setLoading(false);
@@ -77,39 +79,35 @@ export function SecureKeyCard({
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`/api/assistant/secure-keys/${encodeURIComponent(request.keyId)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ secret: value }),
-      });
-      const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; data?: { key?: KeyMeta }; error?: { code?: string; message?: string } }
-        | null;
-      if (!res.ok || !json?.ok || !json.data?.key) {
-        if (res.status === 404 || res.status === 410 || json?.error?.code === "expired") {
-          setSecret("");
-          setMeta((prev) => ({
-            ...(prev ?? {
-              id: request.keyId,
-              label: request.label,
-              status: "awaiting",
-              expiresAt: request.expiresAt,
-              enteredAt: null,
-              expired: false,
-            }),
-            expired: true,
-          }));
-          return;
-        }
-        setError(apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`));
-        return;
-      }
+      const data = await assistantApi.secureKeys.submit(request.keyId, value);
       setSecret("");
-      setMeta(json.data.key);
+      setMeta(data.key as KeyMeta);
       setJustSubmitted(true);
       onSubmitted?.(request.keyId, request.label);
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (
+        err instanceof ApiClientError &&
+        (err.status === 404 || err.status === 410 || err.code === "expired")
+      ) {
+        setSecret("");
+        setMeta((prev) => ({
+          ...(prev ?? {
+            id: request.keyId,
+            label: request.label,
+            status: "awaiting",
+            expiresAt: request.expiresAt,
+            enteredAt: null,
+            expired: false,
+          }),
+          expired: true,
+        }));
+        return;
+      }
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusy(false);
     }

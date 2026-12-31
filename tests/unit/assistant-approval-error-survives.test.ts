@@ -25,11 +25,13 @@
  * branches. These assertions are about structure rather than behaviour because
  * the error lives in component state that a server-side render cannot seed.
  */
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { toolDefinitions } from "@/lib/assistant/tools";
+import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { assistantApi } from "@/features/assistant/api";
 
 const ROOT = process.cwd();
 const PANEL = readFileSync(
@@ -41,6 +43,7 @@ const ROUTE = readFileSync(
   "utf-8",
 );
 const TOOLS = readFileSync(join(ROOT, "src", "lib", "assistant", "tools.ts"), "utf-8");
+const API = readFileSync(join(ROOT, "src", "features", "assistant", "api.ts"), "utf-8");
 
 describe("a failed approval stays on screen", () => {
   it("the banner is built before the empty-state return, not after it", () => {
@@ -61,13 +64,15 @@ describe("a failed approval stays on screen", () => {
 
   it("and it carries the server's wording rather than a status code", () => {
     // `HTTP 422` tells an administrator nothing they can act on. The body of a
-    // media-provider failure is the list of fields validation rejected.
-    // The server's wording is still what the fallback carries — `apiErrorMessage`
-    // only replaces it when the code maps to a fixed sentence, and every code this
-    // route emits (`apply_failed`, `bad_state`, `already_resolved`,
-    // `api_key_required`) is deliberately absent from that table.
-    expect(PANEL).toContain("json?.error?.message ?? `HTTP ${res.status}`");
-    expect(PANEL).toMatch(/setError\(\s*apiErrorMessage\(t, json\?\.error\?\.code,/);
+    // media-provider failure is the list of fields validation rejected, and
+    // `apply_failed`/`bad_state` deliberately fall back to that message rather
+    // than a generic status-code sentence.
+    expect(PANEL).toContain("apiErrorMessage(t, err.code, err.message)");
+    expect(PANEL).toContain("setError(apiErrorMessage(t, err.code, err.message))");
+    expect(API).toContain("body: { decision }");
+    const passthrough = ((key: string) => key) as Parameters<typeof apiErrorMessage>[0];
+    expect(apiErrorMessage(passthrough, "apply_failed", "name: required")).toBe("name: required");
+    expect(apiErrorMessage(passthrough, "bad_state", "already claimed")).toBe("already claimed");
   });
 
   it("the reload that empties the queue no longer clears the message", () => {
@@ -105,7 +110,51 @@ describe("the panel only ever reads pending actions", () => {
     // Not a fix — a record of what this component does not do. The guard above
     // is about the message appearing at the moment it is needed; a failed action
     // leaving the queue is correct, and nothing here contradicts that.
-    expect(PANEL).toContain("/api/assistant/actions?status=pending");
+    expect(PANEL).toContain('assistantApi.actions.list("pending")');
+    const list = API.slice(API.indexOf("list:"), API.indexOf("decide:"));
+    expect(list).toContain("query: { status }");
+  });
+});
+
+describe("the action client sends the pending-only read and decision-only write", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("lists only pending actions", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return new Response(JSON.stringify({ ok: true, data: { actions: [] } }), { status: 200 });
+      }),
+    );
+
+    await expect(assistantApi.actions.list("pending")).resolves.toEqual({ actions: [] });
+    expect(calls[0].url).toBe("/api/assistant/actions?status=pending");
+    expect(calls[0].init.method).toBe("GET");
+  });
+
+  it("sends only the decision when approving or rejecting", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit) => {
+        calls.push({ url, init });
+        return new Response(JSON.stringify({ ok: true, data: { status: "applied" } }), { status: 200 });
+      }),
+    );
+
+    await assistantApi.actions.decide("a1", "approve");
+    await assistantApi.actions.decide("a1", "reject");
+    expect(calls.map((call) => call.url)).toEqual([
+      "/api/assistant/actions/a1",
+      "/api/assistant/actions/a1",
+    ]);
+    expect(calls.map((call) => JSON.parse(String(call.init.body)))).toEqual([
+      { decision: "approve" },
+      { decision: "reject" },
+    ]);
+    expect(JSON.stringify(calls)).not.toMatch(/apiKey/i);
   });
 });
 
