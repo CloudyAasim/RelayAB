@@ -483,6 +483,42 @@ describe("admin user contracts", () => {
     expect(UserUpdateSchema.safeParse({ role: "owner" }).success).toBe(false);
   });
 
+  it("matches database display-name and password boundaries", () => {
+    const blankCreate = UserCreateSchema.parse({ username: "copyqa", displayName: "" });
+    expect(blankCreate.displayName).toBeUndefined();
+    const spacesCreate = UserCreateSchema.parse({ username: "copyqa", displayName: "   " });
+    expect(spacesCreate.displayName).toBeUndefined();
+    expect(UserCreateSchema.parse({ username: "copyqa", displayName: "  Ada  " }).displayName).toBe("Ada");
+
+    const longName = UserCreateSchema.safeParse({ username: "copyqa", displayName: "x".repeat(65) });
+    expect(longName.success).toBe(false);
+    expect(zodFieldErrors(longName.error!)).toEqual({
+      displayName: ["Display name must be 64 characters or fewer"],
+    });
+    const emptyPassword = UserCreateSchema.safeParse({ username: "copyqa", password: "" });
+    expect(emptyPassword.success).toBe(false);
+    expect(zodFieldErrors(emptyPassword.error!)).toEqual({
+      password: ["Password is required"],
+    });
+    const longPassword = UserCreateSchema.safeParse({ username: "copyqa", password: "x".repeat(1025) });
+    expect(longPassword.success).toBe(false);
+    expect(zodFieldErrors(longPassword.error!)).toEqual({
+      password: ["Password must be 1024 characters or fewer"],
+    });
+
+    const blankUpdate = UserUpdateSchema.safeParse({ displayName: "   " });
+    expect(blankUpdate.success).toBe(false);
+    expect(zodFieldErrors(blankUpdate.error!)).toEqual({
+      displayName: ["Display name is required"],
+    });
+    const longUpdate = UserUpdateSchema.safeParse({ displayName: "x".repeat(65) });
+    expect(longUpdate.success).toBe(false);
+    expect(zodFieldErrors(longUpdate.error!)).toEqual({
+      displayName: ["Display name must be 64 characters or fewer"],
+    });
+    expect(UserUpdateSchema.parse({ displayName: "  Ada  " }).displayName).toBe("Ada");
+  });
+
   it("defines a password-free user DTO, delete-form token and reset response", () => {
     const user = {
       id: "user-1",

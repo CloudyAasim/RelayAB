@@ -19,6 +19,7 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui/Table";
+import { DataTable } from "@/components/shared/DataTable";
 import { formatDate } from "@/lib/utils";
 import { timezoneToIana } from "@/lib/timezone";
 import { getT } from "@/lib/i18n/server";
@@ -117,7 +118,7 @@ export default async function UsersPage() {
             />
           </div>
         ) : (
-          <Table bare>
+          <DataTable bare>
             <THead>
               <TR>
                 <TH>{t("admin.users.create.username")}</TH>
@@ -199,7 +200,7 @@ export default async function UsersPage() {
                 </TR>
               ))}
             </TBody>
-          </Table>
+          </DataTable>
         )}
       </Card>
     </AccountsShell>

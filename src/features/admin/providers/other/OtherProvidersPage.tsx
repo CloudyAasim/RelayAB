@@ -25,6 +25,8 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui/Table";
+import { DataTable } from "@/components/shared/DataTable";
+import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { getT } from "@/lib/i18n/server";
@@ -67,7 +69,7 @@ export default async function OtherProvidersPage() {
             />
           </div>
         ) : (
-          <Table bare>
+          <DataTable bare>
             <THead>
               <TR>
                 <TH>{t("admin.plans.name")}</TH>
@@ -134,11 +136,11 @@ export default async function OtherProvidersPage() {
                     })()}
                   </TD>
                   <TD>
-                    <Badge tone={service.enabled ? "success" : "neutral"}>
+                    <StatusTag tone={service.enabled ? "success" : "neutral"}>
                       {service.enabled
                         ? t("dashboard.status.enabled")
                         : t("dashboard.status.disabled")}
-                    </Badge>
+                    </StatusTag>
                   </TD>
                   <TD className="sticky right-0 z-10 border-l border-border bg-card">
                     <OtherProviderActions plan={service} providers={providerOptions} />
@@ -146,7 +148,7 @@ export default async function OtherProvidersPage() {
                 </TR>
               ))}
             </TBody>
-          </Table>
+          </DataTable>
         )}
       </Card>
     </ProvidersShell>

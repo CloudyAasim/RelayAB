@@ -28,6 +28,8 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui/Table";
+import { DataTable } from "@/components/shared/DataTable";
+import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { CreatePlanButton } from "./CreatePlanButton";
 import { PlanActions } from "./PlanActions";
@@ -63,7 +65,7 @@ export default async function PlansPage() {
             />
           </div>
         ) : (
-          <Table bare>
+          <DataTable bare>
             <THead>
               <TR>
                 <TH>{t("admin.plans.name")}</TH>
@@ -125,11 +127,11 @@ export default async function PlansPage() {
                       })}
                     </TD>
                     <TD>
-                      <Badge tone={p.enabled ? "success" : "neutral"}>
+                      <StatusTag tone={p.enabled ? "success" : "neutral"}>
                         {p.enabled
                           ? t("dashboard.status.enabled")
                           : t("dashboard.status.disabled")}
-                      </Badge>
+                      </StatusTag>
                     </TD>
                     <TD className="sticky right-0 z-10 border-l border-border bg-card">
                       <PlanActions plan={p} />
@@ -138,7 +140,7 @@ export default async function PlansPage() {
                 );
               })}
             </TBody>
-          </Table>
+          </DataTable>
         )}
       </Card>
     </ProvidersShell>

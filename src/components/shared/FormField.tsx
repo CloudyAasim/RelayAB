@@ -1,4 +1,7 @@
+"use client";
+
 import type { ReactNode } from "react";
+import { useT } from "@/components/i18n/I18nProvider";
 
 export function FormField({
   label,
@@ -15,11 +18,12 @@ export function FormField({
   required?: boolean;
   children: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="space-y-1.5">
       <label htmlFor={htmlFor} className="block text-sm font-medium text-foreground">
         {label}
-        {!required && <span className="ml-1 text-xs font-normal text-muted-foreground">(optional)</span>}
+        {!required && <span className="ml-1 text-xs font-normal text-muted-foreground">{t("common.optional")}</span>}
       </label>
       {children}
       {error ? (

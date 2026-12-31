@@ -35,6 +35,8 @@ import { SEARCH_TEMPLATES } from "@/lib/search/templates";
 import { specDrift, type SpecDrift } from "@/lib/search/drift";
 import { Card } from "@/components/ui/Card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Table";
+import { DataTable } from "@/components/shared/DataTable";
+import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { getT } from "@/lib/i18n/server";
@@ -159,7 +161,7 @@ export default async function SearchAdminPage() {
             />
           </div>
         ) : (
-          <Table bare>
+          <DataTable bare>
             <THead>
               <TR>
                 <TH className="whitespace-nowrap">{t("admin.searchProviders.name")}</TH>
@@ -260,11 +262,11 @@ export default async function SearchAdminPage() {
                   </TD>
                   <TD className="whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
-                      <Badge tone={p.enabled ? "success" : "neutral"}>
+                      <StatusTag tone={p.enabled ? "success" : "neutral"}>
                         {p.enabled
                           ? t("dashboard.status.enabled")
                           : t("dashboard.status.disabled")}
-                      </Badge>
+                      </StatusTag>
                       {unusable.get(p.id) && (
                         <Badge tone="danger">{t("admin.searchProviders.unusable")}</Badge>
                       )}
@@ -288,7 +290,7 @@ export default async function SearchAdminPage() {
                 </TR>
               ))}
             </TBody>
-          </Table>
+          </DataTable>
         )}
       </Card>
 

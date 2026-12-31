@@ -30,6 +30,8 @@ import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { ApiClientError, type ApiResponseSnapshot } from "@/lib/client/api";
 import { meApi, type SearchTestResult } from "@/features/me/api";
 import { CallInspector, type CallRecord } from "./CallInspector";
+import { CopyFeedback } from "@/components/docs/CopyFeedback";
+import { useCopyFeedback } from "@/components/docs/use-copy-feedback";
 
 export interface SearchTestLabels {
   title: string;
@@ -143,7 +145,7 @@ export function SearchTester({
   const [test, setTest] = useState<TestResult | null>(null);
   const [raw, setRaw] = useState<unknown>(null);
   const [view, setView] = useState<"list" | "markdown">("list");
-  const [copied, setCopied] = useState(false);
+  const { status: copyStatus, copy: copyResults, reset: resetCopy } = useCopyFeedback();
   const [latency, setLatency] = useState<number | null>(null);
   const [call, setCall] = useState<CallRecord | null>(null);
 
@@ -161,6 +163,7 @@ export function SearchTester({
 
   async function runAccount(e: React.FormEvent): Promise<void> {
     e.preventDefault();
+    resetCopy();
     setTesting(true);
     setError(null);
     setFieldErrors(null);
@@ -231,6 +234,7 @@ export function SearchTester({
   async function runKey(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     if (!relayKey.trim()) return;
+    resetCopy();
     setTesting(true);
     setError(null);
     // The gateway path carries no field sentences of its own; whatever the
@@ -435,15 +439,18 @@ export function SearchTester({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => {
-                      void navigator.clipboard?.writeText(
+                    aria-busy={copyStatus === "copying" || undefined}
+                    onClick={() =>
+                      void copyResults(
                         searchResultsToMarkdown(query, test.results, { provider: test.provider }),
-                      );
-                      setCopied(true);
-                    }}
+                      )
+                    }
                   >
-                    {copied ? labels.copied : labels.copy}
+                    {copyStatus === "copied" ? labels.copied : labels.copy}
                   </Button>
+                  {copyStatus === "failed" && (
+                    <CopyFeedback message={t("docs.copy.failed")} />
+                  )}
                 </div>
               ) : (
                 <ol className="list-decimal space-y-2 pl-5">

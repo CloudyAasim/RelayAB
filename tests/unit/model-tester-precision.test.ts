@@ -47,7 +47,9 @@ describe("call inspector", () => {
     expect(INSPECTOR).toContain("dashboard.models.inspector.copyCurl");
     expect(INSPECTOR).toContain("dashboard.models.inspector.responseBody");
     expect(INSPECTOR).toContain("dashboard.models.inspector.responseHeaders");
-    expect(INSPECTOR).toContain("navigator.clipboard");
+    // Copy now goes through the shared feedback hook instead of a hand-written promise chain.
+    expect(INSPECTOR).toContain("useCopyFeedback");
+    expect(INSPECTOR).toContain("CopyFeedback");
   });
 });
 

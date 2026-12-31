@@ -1,8 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
+import { FormField } from "@/components/shared/FormField";
 import { useRouter } from "next/navigation";
 import { Check, Copy } from "lucide-react";
+import { useCopyFeedback } from "@/components/docs/use-copy-feedback";
+import { CopyFeedback } from "@/components/docs/CopyFeedback";
 import { FormStatus } from "@/components/ui/FormStatus";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
@@ -25,7 +28,9 @@ export function CreateUserButton({
 }) {
   const t = useT();
   const router = useRouter();
-  const [copied, setCopied] = useState(false);
+  const { status: copyStatus, copy, reset: resetCopy } = useCopyFeedback();
+  const roleId = useId();
+  const groupId = useId();
   const [open, setOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -45,15 +50,30 @@ export function CreateUserButton({
     return fieldErrors?.[field]?.[0];
   }
 
+  /** Clear every input (including a self-set password) once the user is done. */
+  function resetForm() {
+    setUsername("");
+    setDisplayName("");
+    setPassword("");
+    setRole("user");
+    setGroupChoice("");
+    setError(null);
+    setFieldErrors(null);
+    setGeneratedPassword(null);
+  }
+
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setFieldErrors(null);
     setLoading(true);
     try {
+      const trimmedName = displayName.trim();
       const data = await adminApi.users.create({
         username,
-        displayName,
+        // An empty or all-space display name is omitted, not sent as "": the
+        // backend rejects the empty string, and a name of spaces is no name.
+        ...(trimmedName ? { displayName: trimmedName } : {}),
         ...(password ? { password } : {}),
         role,
         // Omitting `groupId` lets the server apply the default group; the
@@ -63,9 +83,12 @@ export function CreateUserButton({
           : { groupId: groupChoice === NO_GROUP ? null : groupChoice }),
       });
       if (data.generatedPassword) {
+        resetCopy();
         setGeneratedPassword(data.generatedPassword);
         return;
       }
+      resetCopy();
+      resetForm();
       setOpen(false);
       router.refresh();
     } catch (err) {
@@ -82,7 +105,7 @@ export function CreateUserButton({
 
   return (
     <>
-      <Button onClick={() => setOpen(true)}>{t("admin.users.create")}</Button>
+      <Button onClick={() => { resetCopy(); resetForm(); setOpen(true); }}>{t("admin.users.create")}</Button>
       <Modal
         open={open}
         onOpenChange={(o) => {
@@ -110,29 +133,27 @@ export function CreateUserButton({
                   {generatedPassword}
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(generatedPassword);
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 1500);
-                      } catch {
-                        /* clipboard unavailable: the password stays selectable */
-                      }
-                    }}
-                    aria-label={t("common.copy")}
+                    onClick={() => void copy(generatedPassword)}
+                    aria-label={copyStatus === "copied" ? t("docs.copy.copied") : t("common.copy")}
+                    aria-busy={copyStatus === "copying" || undefined}
                     className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                    {copyStatus === "copied" ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
                   </button>
                 </div>
+                <CopyFeedback
+                  message={copyStatus === "failed" ? t("docs.copy.failed") : null}
+                  className="mt-1"
+                />
                 <p className="text-xs text-muted-foreground">
                   {t("admin.users.action.passwordResetHint")}
                 </p>
                 <div className="flex justify-end pt-2">
                   <Button
                     onClick={() => {
+                      resetCopy();
+                      resetForm();
                       setOpen(false);
-                      setGeneratedPassword(null);
                       router.refresh();
                     }}
                   >
@@ -151,6 +172,7 @@ export function CreateUserButton({
               <Input
                 label={t("admin.users.create.displayName")}
                 value={displayName}
+                maxLength={64}
                 error={fieldError("displayName")}
                 onChange={(e) => setDisplayName(e.target.value)}
               />
@@ -161,28 +183,37 @@ export function CreateUserButton({
                 error={fieldError("password")}
                 onChange={(e) => setPassword(e.target.value)}
               />
-              <div>
-                <label className="block text-sm font-medium text-foreground">
-                  {t("admin.users.create.role")}
-                </label>
+              <FormField
+                label={t("admin.users.create.role")}
+                htmlFor={roleId}
+                required={false}
+                error={fieldError("role") ?? null}
+              >
                 <select
+                  id={roleId}
                   value={role}
                   onChange={(e) => setRole(e.target.value as "user" | "admin")}
-                  className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  aria-invalid={fieldError("role") ? true : undefined}
+                  aria-describedby={fieldError("role") ? `${roleId}-error` : undefined}
+                  className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 >
                   <option value="user">{t("admin.users.role.user")}</option>
                   <option value="admin">{t("admin.users.role.admin")}</option>
                 </select>
-                {fieldError("role") && <p className="text-xs text-destructive">{fieldError("role")}</p>}
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-foreground">
-                  {t("admin.users.create.group")}
-                </label>
+              </FormField>
+              <FormField
+                label={t("admin.users.create.group")}
+                htmlFor={groupId}
+                required={false}
+                error={fieldError("groupId") ?? null}
+              >
                 <select
+                  id={groupId}
                   value={groupChoice}
                   onChange={(e) => setGroupChoice(e.target.value)}
-                  className="mt-1 block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                  aria-invalid={fieldError("groupId") ? true : undefined}
+                  aria-describedby={fieldError("groupId") ? `${groupId}-error` : undefined}
+                  className="block w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 >
                   <option value="">
                     {defaultGroupName
@@ -196,11 +227,10 @@ export function CreateUserButton({
                     </option>
                   ))}
                 </select>
-                {fieldError("groupId") && <p className="text-xs text-destructive">{fieldError("groupId")}</p>}
-              </div>
+              </FormField>
               <FormStatus error={error} />
               <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                <Button type="button" variant="ghost" disabled={loading} onClick={() => { resetCopy(); setOpen(false); }}>
                   {t("common.cancel")}
                 </Button>
                 <Button type="submit" loading={loading}>

@@ -17,6 +17,8 @@ import { Check, ChevronDown, Copy } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/components/i18n/I18nProvider";
+import { CopyFeedback } from "@/components/docs/CopyFeedback";
+import { useCopyFeedback } from "@/components/docs/use-copy-feedback";
 
 export interface CallRecord {
   method: string;
@@ -85,24 +87,34 @@ function pretty(value: unknown): string {
   }
 }
 
-function CopyButton({ text, label, copiedLabel }: { text: string; label: string; copiedLabel: string }) {
-  const [copied, setCopied] = useState(false);
+function CopyButton({
+  text,
+  label,
+  copiedLabel,
+  failedLabel,
+}: {
+  text: string;
+  label: string;
+  copiedLabel: string;
+  failedLabel: string;
+}) {
+  const { status, copy } = useCopyFeedback();
+  const copied = status === "copied";
   return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="gap-1.5"
-      onClick={() => {
-        void navigator.clipboard?.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-    >
-      {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-      {copied ? copiedLabel : label}
-    </Button>
+    <span className="inline-flex min-w-0 flex-col items-start gap-1">
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="gap-1.5"
+        aria-busy={status === "copying" || undefined}
+        onClick={() => void copy(text)}
+      >
+        {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
+        {copied ? copiedLabel : label}
+      </Button>
+      {status === "failed" && <CopyFeedback message={failedLabel} />}
+    </span>
   );
 }
 
@@ -165,12 +177,14 @@ export function CallInspector({
               text={buildCurl(call)}
               label={t("dashboard.models.inspector.copyCurl")}
               copiedLabel={t("dashboard.models.inspector.copied")}
+              failedLabel={t("docs.copy.failed")}
             />
             {responseText && (
               <CopyButton
                 text={responseText}
                 label={t("dashboard.models.inspector.copyResponse")}
                 copiedLabel={t("dashboard.models.inspector.copied")}
+                failedLabel={t("docs.copy.failed")}
               />
             )}
             <span className="text-xs text-muted-foreground">

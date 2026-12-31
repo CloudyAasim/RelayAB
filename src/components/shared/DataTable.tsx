@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 export function DataTable({
   children,
   className,
+  bare = false,
   loading = false,
   error,
   onRetry,
@@ -14,6 +15,8 @@ export function DataTable({
 }: {
   children: ReactNode;
   className?: string;
+  /** Render the ledger table as-is (no card chrome), preserving sticky/empty layout. */
+  bare?: boolean;
   loading?: boolean;
   error?: string | null;
   onRetry?: () => void;
@@ -51,7 +54,7 @@ export function DataTable({
     );
   }
   return (
-    <Table className={cn("rounded-lg border border-border", className)}>
+    <Table bare={bare} className={cn(!bare && "rounded-lg border border-border", className)}>
       {children}
     </Table>
   );

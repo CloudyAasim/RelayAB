@@ -107,11 +107,33 @@ const UserScopeFields = {
   allowedPlans: z.array(z.string()).optional(),
 };
 
+const AdminPasswordSchema = z
+  .string()
+  .min(1, "Password is required")
+  .max(1024, "Password must be 1024 characters or fewer")
+  .optional();
+
+/** Creating with a blank optional display name means "inherit username". */
+const AdminCreateDisplayNameSchema = z
+  .string()
+  .trim()
+  .max(64, "Display name must be 64 characters or fewer")
+  .transform((value) => (value.length > 0 ? value : undefined))
+  .optional();
+
+/** Updating an existing account keeps the old contract: blank is not a valid name. */
+const AdminUpdateDisplayNameSchema = z
+  .string()
+  .trim()
+  .min(1, "Display name is required")
+  .max(64, "Display name must be 64 characters or fewer")
+  .optional();
+
 export const UserCreateSchema = z.object({
   username: z.string().min(3).max(32),
-  password: z.string().optional(),
+  password: AdminPasswordSchema,
   role: z.enum(["admin", "user"]).optional(),
-  displayName: z.string().optional(),
+  displayName: AdminCreateDisplayNameSchema,
   // Optional group. Omitting it applies the deployment default group; null
   // creates an ungrouped account. A group's policy overrides the fields below.
   groupId: z.string().nullable().optional(),
@@ -124,7 +146,7 @@ export const UserCreateSchema = z.object({
 });
 
 export const UserUpdateSchema = z.object({
-  displayName: z.string().optional(),
+  displayName: AdminUpdateDisplayNameSchema,
   role: z.enum(["admin", "user"]).optional(),
   // Moving the account into a group, or out of one with null. While grouped,
   // the allocation fields below are ignored — the group is the source of truth.

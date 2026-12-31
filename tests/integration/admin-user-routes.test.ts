@@ -16,7 +16,7 @@ import { zodFieldErrors } from "@/lib/http/api";
 import { __resetDbForTest } from "@/lib/db/sqlite";
 import { InMemoryCookieStore, getSessionFromStore } from "@/lib/auth/session";
 import { createGroup } from "@/lib/db/groups";
-import { createUser, getUserById, verifyUserCredentials } from "@/lib/db/users";
+import { createUser, getUserById, getUserByUsername, verifyUserCredentials } from "@/lib/db/users";
 import { createApiKey, getApiKeyById } from "@/lib/db/keys";
 
 async function loginAdmin(): Promise<string> {
@@ -119,6 +119,74 @@ describe("admin user routes", () => {
     const oneBody = await oneRes.json();
     expectPublicUser(oneBody.data.user);
     expect(oneBody.data).not.toHaveProperty("generatedPassword");
+  });
+
+  it("creates a passwordless user with a blank display name and returns the generated password once", async () => {
+    await loginAdmin();
+    const { GET, POST } = await import("@/app/api/admin/users/route");
+
+    const res = await POST(
+      jsonRequest("/api/admin/users", "POST", {
+        username: "copyqa",
+        displayName: "",
+        role: "user",
+      }),
+    );
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expectPublicUser(body.data.user);
+    expect(body.data.user).toMatchObject({
+      username: "copyqa",
+      displayName: "copyqa",
+      role: "user",
+    });
+    expect(body.data.generatedPassword).toEqual(expect.any(String));
+    expect(await verifyUserCredentials("copyqa", body.data.generatedPassword)).not.toBeNull();
+
+    const listRes = await GET(new Request("http://localhost/api/admin/users?q=copyqa"));
+    expect(listRes.status).toBe(200);
+    const listBody = await listRes.json();
+    expect(listBody.data.users).toHaveLength(1);
+    expect(listBody.data.users[0].displayName).toBe("copyqa");
+    expect(JSON.stringify(listBody)).not.toContain(body.data.generatedPassword);
+    expectPublicUser(listBody.data.users[0]);
+  });
+
+  it("rejects overlong create fields with fieldErrors before writing", async () => {
+    await loginAdmin();
+    const { POST } = await import("@/app/api/admin/users/route");
+
+    const longName = await POST(
+      jsonRequest("/api/admin/users", "POST", {
+        username: "longname",
+        displayName: "x".repeat(65),
+      }),
+    );
+    expect(longName.status).toBe(400);
+    expect(await longName.json()).toEqual({
+      ok: false,
+      error: expect.objectContaining({
+        code: "bad_request",
+        fieldErrors: { displayName: ["Display name must be 64 characters or fewer"] },
+      }),
+    });
+    expect(await getUserByUsername("longname")).toBeNull();
+
+    const longPassword = await POST(
+      jsonRequest("/api/admin/users", "POST", {
+        username: "longpw",
+        password: "x".repeat(1025),
+      }),
+    );
+    expect(longPassword.status).toBe(400);
+    expect(await longPassword.json()).toEqual({
+      ok: false,
+      error: expect.objectContaining({
+        code: "bad_request",
+        fieldErrors: { password: ["Password must be 1024 characters or fewer"] },
+      }),
+    });
+    expect(await getUserByUsername("longpw")).toBeNull();
   });
 
   it("preserves create validation, conflict, group lookup and group allocation behavior", async () => {
@@ -237,6 +305,7 @@ describe("admin user routes", () => {
     });
 
     for (const displayName of ["   ", "a".repeat(65)]) {
+      const expectedUpdate = UserUpdateSchema.safeParse({ displayName }).error!;
       const res = await PATCH(
         jsonRequest(`/api/admin/users/${target.id}`, "PATCH", { displayName }),
         paramsFor(target.id),
@@ -247,9 +316,12 @@ describe("admin user routes", () => {
         error: {
           code: "bad_request",
           message: "displayName must be 1–64 characters after trimming",
+          fieldErrors: zodFieldErrors(expectedUpdate),
         },
       });
     }
+
+    expect((await getUserById(target.id))?.displayName).toBe("target");
 
     const missing = await PATCH(
       jsonRequest("/api/admin/users/nope", "PATCH", { displayName: "Valid" }),
@@ -395,26 +467,4 @@ describe("admin user routes", () => {
     expect(await verifyUserCredentials("target", body.data.generatedPassword)).not.toBeNull();
   });
 
-  it("sanitizes unknown create failures instead of leaking err.message", async () => {
-    await loginAdmin();
-    const { POST } = await import("@/app/api/admin/users/route");
-    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      const res = await POST(
-        jsonRequest("/api/admin/users", "POST", {
-          username: "validname",
-          password: "pw",
-          displayName: "",
-        }),
-      );
-      expect(res.status).toBe(500);
-      expect(await res.json()).toEqual({
-        ok: false,
-        error: { code: "internal_error", message: "Internal server error" },
-      });
-      expect(spy.mock.calls).toEqual([["[api] unhandled error"]]);
-    } finally {
-      spy.mockRestore();
-    }
-  });
 });

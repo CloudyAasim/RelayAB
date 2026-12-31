@@ -11,6 +11,8 @@ import { useAdminMutation } from "@/components/admin/useAdminMutation";
 import { adminApi } from "@/features/admin/api";
 import type { PublicUser } from "@/lib/db/types";
 import { Check, Copy, MoreHorizontal, KeyRound, Trash2 } from "lucide-react";
+import { useCopyFeedback } from "@/components/docs/use-copy-feedback";
+import { CopyFeedback } from "@/components/docs/CopyFeedback";
 import { resetPasswordAction } from "./actions";
 
 /**
@@ -25,17 +27,20 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [passwordModal, setPasswordModal] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const { status: copyStatus, copy, reset: resetCopy } = useCopyFeedback();
   const [resetError, setResetError] = useState<string | null>(null);
   const [isResetting, startResetTransition] = useTransition();
 
   async function runReset() {
     setResetError(null);
+    // A repeated reset for the same user must not inherit the last copy state.
+    resetCopy();
     startResetTransition(async () => {
       try {
         const fd = new FormData();
         fd.set("userId", serverUser.id);
         const result = await resetPasswordAction(fd);
+        resetCopy();
         setPasswordModal(result.generatedPassword);
         setMenuOpen(false);
       } catch (e) {
@@ -131,31 +136,30 @@ export function UserActions({ user: serverUser }: { user: PublicUser }) {
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">{serverUser.username}</p>
               {passwordModal && (
+                <>
                 <div className="relative rounded-md border border-warning/30 bg-warning/10 p-3 pr-12 font-mono text-sm break-all select-all">
                   {passwordModal}
                   <button
                     type="button"
-                    onClick={async () => {
-                      try {
-                        await navigator.clipboard.writeText(passwordModal);
-                        setCopied(true);
-                        setTimeout(() => setCopied(false), 1500);
-                      } catch {
-                        /* clipboard unavailable: the password stays selectable */
-                      }
-                    }}
-                    aria-label={t("common.copy")}
+                    onClick={() => void copy(passwordModal)}
+                    aria-label={copyStatus === "copied" ? t("docs.copy.copied") : t("common.copy")}
+                    aria-busy={copyStatus === "copying" || undefined}
                     className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
-                    {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
+                    {copyStatus === "copied" ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
                   </button>
                 </div>
+                <CopyFeedback
+                  message={copyStatus === "failed" ? t("docs.copy.failed") : null}
+                  className="mt-1"
+                />
+                </>
               )}
               <p className="text-xs text-muted-foreground">
                 {t("admin.users.action.passwordResetHint")}
               </p>
               <div className="flex justify-end pt-2">
-                <Button onClick={() => { setPasswordModal(null); router.refresh(); }}>{t("common.close")}</Button>
+                <Button onClick={() => { resetCopy(); setPasswordModal(null); router.refresh(); }}>{t("common.close")}</Button>
               </div>
             </div>
           </ModalBody>

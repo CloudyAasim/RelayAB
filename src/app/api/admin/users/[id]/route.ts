@@ -30,17 +30,13 @@ export const PATCH = defineRoute({
   handler: async ({ req, params }) => {
     const data = await readBody(req, UserUpdateSchema, {
       badJsonMessage: "Invalid JSON",
-      badRequestMessage: (error) => error.message,
+      // Keep the legacy display-name sentence while schema validation now
+      // returns the field-level locations as well.
+      badRequestMessage: (error) =>
+        error.issues.some((issue) => issue.path[0] === "displayName")
+          ? "displayName must be 1–64 characters after trimming"
+          : error.message,
     });
-
-    // Enforce displayName constraints at route layer before they reach UserSchema.parse() → 500
-    if (data.displayName !== undefined) {
-      const trimmed = data.displayName.trim();
-      if (trimmed.length < 1 || trimmed.length > 64) {
-        return fail("bad_request", "displayName must be 1–64 characters after trimming", 400);
-      }
-      data.displayName = trimmed;
-    }
 
     let updated;
     try {

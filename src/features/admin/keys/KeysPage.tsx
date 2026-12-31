@@ -16,6 +16,7 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui/Table";
+import { DataTable } from "@/components/shared/DataTable";
 import {
   exactTitle,
   formatNumber,
@@ -173,7 +174,7 @@ export default async function KeysPage() {
                   countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
                   toggleHint={t("admin.keys.groups.toggle")}
                 >
-                  <Table bare>
+                  <DataTable bare>
                     <THead>
                       <TR>
                         <TH>{t("admin.keys.create.label")}</TH>
@@ -221,7 +222,7 @@ export default async function KeysPage() {
                         </TR>
                       ))}
                     </TBody>
-                  </Table>
+                  </DataTable>
                 </KeyGroup>
               );
             })}
@@ -253,7 +254,7 @@ export default async function KeysPage() {
                 countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
                 toggleHint={t("admin.keys.groups.toggle")}
               >
-                <Table bare>
+                <DataTable bare>
                   <THead>
                     <TR>
                       <TH>{t("admin.keys.table.owner")}</TH>
@@ -285,7 +286,7 @@ export default async function KeysPage() {
                       </TR>
                     ))}
                   </TBody>
-                </Table>
+                </DataTable>
               </KeyGroup>
             ))}
           </div>
