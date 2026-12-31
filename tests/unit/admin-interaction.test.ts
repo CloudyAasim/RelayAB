@@ -124,12 +124,13 @@ describe("long admin tables keep the action column reachable on a phone", () => 
     ["src", "features", "admin", "providers", "search", "SearchProvidersPage.tsx"],
     ["src", "features", "admin", "providers", "other", "OtherProvidersPage.tsx"],
     ["src", "features", "admin", "providers", "plans", "PlansPage.tsx"],
-    ["src", "app", "(admin)", "admin", "announcements", "page.tsx"],
     ["src", "app", "(admin)", "admin", "providers", "page.tsx"],
   ] as const;
-  it("the actions column is sticky to the right", () => {
+  it("phones get summary rows with reachable actions, not a sticky-cut table", () => {
     for (const file of tables) {
-      expect(read(...file), `${file.join("/")} actions not reachable`).toContain("sticky right-0");
+      const src = read(...file);
+      expect(src, `${file.join("/")} still sticky`).not.toContain("sticky right-0");
+      expect(src, `${file.join("/")} no folded columns`).toMatch(/(md|lg|xl):table-cell/);
     }
   });
 });

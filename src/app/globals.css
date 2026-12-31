@@ -85,7 +85,9 @@
   --sidebar-ring: #2456a6;
 
   --sidebar-panel-width: 232px;
-  --topbar-height: 3rem;
+  --topbar-height: 3.5rem;
+  --mobile-topbar-height: 3rem;
+  --bottombar-height: 3.5rem;
 
   --chart-1: #2456a6;
   --chart-2: #20647f;
@@ -451,4 +453,57 @@ html {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* ── Admin entity ledgers: full-width stacked list below md ────────────────
+   The desktop table keeps its columns; on a phone the same single DOM becomes
+   a stacked list: one row carries name / status / actions, the native details
+   spans the full row, and secondary columns fold into it (never unreachable).
+   The header is visually hidden on phones only, so labels never misalign. */
+@media (max-width: 767px) {
+  .admin-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .admin-stack table,
+  .admin-stack tbody {
+    display: block;
+    width: 100%;
+  }
+  .admin-stack tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name name"
+      "status status"
+      "actions actions"
+      "detail detail";
+    gap: 0.25rem 0.5rem;
+    align-items: center;
+    width: 100%;
+    border-bottom: 1px solid var(--border);
+    padding: 0.5rem 0.75rem;
+  }
+  .admin-stack td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+  .admin-stack td[data-role="name"] { grid-area: name; }
+  .admin-stack td[data-role="status"] { grid-area: status; }
+  .admin-stack td[data-role="actions"] { grid-area: actions; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+  .admin-stack td[data-role="actions"] > div { flex-wrap: wrap; }
+  .admin-stack td[data-role="detail"] { grid-area: detail; }
+  .admin-stack td[data-secondary] { display: none; }
+  .admin-stack td:not([data-role]) { display: none; }
+  .admin-stack td { overflow-wrap: anywhere; }
+  .admin-stack td[data-role="name"] { min-width: 0; }
+  .admin-stack td[data-role="name"] div,
+  .admin-stack td[data-role="name"] span { overflow-wrap: anywhere; }
+  .admin-stack td[data-role="detail"] dl { overflow-wrap: anywhere; }
 }

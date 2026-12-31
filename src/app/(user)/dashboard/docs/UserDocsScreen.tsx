@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getUserById } from "@/lib/db/users";
 import { modelVisibility } from "@/lib/auth/model-access";
-import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { buildModelCatalog } from "@/lib/docs/catalog";
 import { getSettings } from "@/lib/db/settings";
@@ -33,8 +32,7 @@ export async function UserDocsScreen({
 }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const [{ t }, owner, publicUrl, { docPages }] = await Promise.all([
-    getT(),
+  const [owner, publicUrl, { docPages }] = await Promise.all([
     getUserById(user.id),
     resolvePublicUrl(),
     getSettings(),
@@ -51,7 +49,6 @@ export async function UserDocsScreen({
       section={section}
       initialPage={initialPage}
       docPages={docPages}
-      pageTitle={t("docs.title")}
       catalogue={
         <ModelCatalog
           models={catalog.models}

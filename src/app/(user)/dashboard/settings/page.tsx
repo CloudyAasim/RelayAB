@@ -23,12 +23,10 @@ export default async function SettingsPage() {
   return (
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("settings.title")}</SectionPageLayout.Title>
-      {/* No description: the folded cards below are the settings, and each one
-          is titled; the header already carries the current value. */}
       <SectionPageLayout.Content>
-        {/* Same rhythm as the admin settings page: a responsive grid of
-            folded cards, each opening to one form. */}
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        {/* One task per row in a single column: profile, timezone and password
+            each keep their own form and feedback without nesting a card. */}
+        <div className="space-y-4">
           <CollapsibleCard title={t("settings.profile.title")} meta={displayName} keepMounted>
             <DisplayNameForm
               initialDisplayName={displayName}

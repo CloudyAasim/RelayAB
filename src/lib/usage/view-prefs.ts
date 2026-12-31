@@ -23,15 +23,46 @@ export const USAGE_VIEW_KEYS = [
 /**
  * Cookie name for a usage-screen path, or null when the path is not one.
  *
- * The user view now shares `/dashboard` with the balance and the key list, and
- * that page has to open on its own defaults: replaying yesterday's `metric` and
- * `scope` onto every visit to the dashboard would make the landing page depend
- * on what the reader filtered last time. So only the admin screen, which is a
- * usage screen and nothing else, keeps a remembered view.
+ * The user view shares `/dashboard` with the key list. Bare `/dashboard` (or
+ * `?tab=key`) must keep opening on its own defaults, so only the explicit
+ * `?tab=usage` view remembers filters. The dashboard tab navigation keeps those
+ * filters around while moving through keys and back.
  */
-export function usageViewCookieName(pathname: string): string | null {
+export function usageViewCookieName(
+  pathname: string,
+  searchParams?: URLSearchParams,
+): string | null {
   if (pathname === "/admin/usage") return "relay_usage_view_admin";
+  if (pathname === "/dashboard" && searchParams?.get("tab") === "usage") {
+    return "relay_usage_view_user";
+  }
   return null;
+}
+
+/** Prefetch requests must never write, replay or delete a remembered view. */
+export function isUsageViewPrefetch(headers: {
+  get(name: string): string | null;
+}): boolean {
+  const routerPrefetch = headers.get("next-router-prefetch");
+  if (routerPrefetch && routerPrefetch !== "0") return true;
+  const middlewarePrefetch = headers.get("x-middleware-prefetch");
+  if (middlewarePrefetch && middlewarePrefetch !== "0") return true;
+  const purpose = `${headers.get("purpose") ?? ""} ${headers.get("sec-purpose") ?? ""}`;
+  return /\bprefetch\b/i.test(purpose);
+}
+
+/**
+ * Resolve the cookie this request may touch. Only a real GET navigation can
+ * persist/replay/reset a view; prefetch and non-GET requests are side-effect-free.
+ */
+export function usageViewCookieForRequest(
+  method: string,
+  pathname: string,
+  searchParams: URLSearchParams,
+  headers: { get(name: string): string | null },
+): string | null {
+  if (method.toUpperCase() !== "GET" || isUsageViewPrefetch(headers)) return null;
+  return usageViewCookieName(pathname, searchParams);
 }
 
 /**
@@ -46,4 +77,33 @@ export function usageViewFromParams(searchParams: URLSearchParams): string | nul
   }
   const serialized = keep.toString();
   return serialized || null;
+}
+
+/** Reset clears the view but keeps the dashboard on its usage tab. */
+export function usageViewResetSearch(
+  pathname: string,
+  searchParams: URLSearchParams,
+): string {
+  return pathname === "/dashboard" && searchParams.get("tab") === "usage"
+    ? "?tab=usage"
+    : "";
+}
+
+/**
+ * Replay a saved view without dropping the context that selected it.
+ *
+ * On `/dashboard?tab=usage`, replacing the whole search string would send the
+ * reader back to the key tab. Merge the sanitized replay into the current query
+ * so `tab=usage` survives, while the stored view still wins over stale values.
+ */
+export function usageViewReplaySearch(
+  current: URLSearchParams,
+  stored: string | null,
+): string | null {
+  if (!stored) return null;
+  const replay = usageViewFromParams(new URLSearchParams(stored));
+  if (!replay) return null;
+  const merged = new URLSearchParams(current);
+  for (const [key, value] of new URLSearchParams(replay)) merged.set(key, value);
+  return `?${merged.toString()}`;
 }

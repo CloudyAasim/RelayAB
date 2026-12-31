@@ -36,6 +36,7 @@ import { specDrift, type SpecDrift } from "@/lib/search/drift";
 import { Card } from "@/components/ui/Card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Table";
 import { DataTable } from "@/components/shared/DataTable";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
@@ -161,7 +162,7 @@ export default async function SearchAdminPage() {
             />
           </div>
         ) : (
-          <DataTable bare>
+          <DataTable bare className="admin-stack">
             <THead>
               <TR>
                 <TH className="whitespace-nowrap">{t("admin.searchProviders.name")}</TH>
@@ -190,7 +191,7 @@ export default async function SearchAdminPage() {
                   {t("admin.searchProviders.spec")}
                 </TH>
                 <TH className="whitespace-nowrap">{t("dashboard.table.status")}</TH>
-                <TH className="sticky right-0 z-10 border-l border-border bg-card w-40 whitespace-nowrap">{t("common.actions")}</TH>
+                <TH className="w-40 whitespace-nowrap">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -201,8 +202,8 @@ export default async function SearchAdminPage() {
                     defaultServiceId === p.serviceId ? "bg-primary/[0.04]" : undefined
                   }
                 >
-                  <TD className="whitespace-nowrap">
-                    <div className="flex items-center gap-2">
+                  <TD data-role="name" className="whitespace-nowrap">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
                       <span className="font-medium text-foreground">{p.name}</span>
                       {/*
                         The one that answers when a caller names none.
@@ -218,7 +219,7 @@ export default async function SearchAdminPage() {
                       {p.id}
                     </div>
                   </TD>
-                  <TD className="whitespace-nowrap">
+                  <TD data-secondary className="whitespace-nowrap">
                     {/* The name a client asks for. The one that answers is
                         marked below, so the two can be told apart. */}
                     {p.serviceId ? (
@@ -229,10 +230,10 @@ export default async function SearchAdminPage() {
                       <span className="text-muted-foreground">—</span>
                     )}
                   </TD>
-                  <TD className="whitespace-nowrap">
+                  <TD data-secondary className="whitespace-nowrap">
                     <Badge tone="neutral">{kindLabel(t, p.kind)}</Badge>
                   </TD>
-                  <TD className="hidden whitespace-nowrap text-muted-foreground 2xl:table-cell">
+                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground 2xl:table-cell">
                     <div className="flex items-center gap-2">
                       <span
                         className="max-w-[22rem] truncate font-mono text-xs"
@@ -245,13 +246,13 @@ export default async function SearchAdminPage() {
                       )}
                     </div>
                   </TD>
-                  <TD className="hidden whitespace-nowrap text-right tabular-nums text-muted-foreground 2xl:table-cell">
+                  <TD data-secondary className="hidden whitespace-nowrap text-right tabular-nums text-muted-foreground 2xl:table-cell">
                     {p.priority}
                   </TD>
-                  <TD className="whitespace-nowrap text-right tabular-nums text-muted-foreground">
+                  <TD data-secondary className="hidden whitespace-nowrap text-right tabular-nums text-muted-foreground md:table-cell">
                     {p.creditsPerCall}
                   </TD>
-                  <TD className="hidden whitespace-nowrap lg:table-cell">
+                  <TD data-secondary className="hidden whitespace-nowrap lg:table-cell">
                     {p.spec ? (
                       <SpecBadge drift={specDrift(p.spec)} t={t} />
                     ) : (
@@ -260,7 +261,7 @@ export default async function SearchAdminPage() {
                       </span>
                     )}
                   </TD>
-                  <TD className="whitespace-nowrap">
+                  <TD data-role="status" className="whitespace-nowrap">
                     <div className="flex items-center gap-1.5">
                       <StatusTag tone={p.enabled ? "success" : "neutral"}>
                         {p.enabled
@@ -280,13 +281,19 @@ export default async function SearchAdminPage() {
                       </div>
                     )}
                   </TD>
-                  <TD className="sticky right-0 z-10 border-l border-border bg-card whitespace-nowrap">
+                  <TD className=" whitespace-nowrap" data-role="actions">
                     <SearchProviderActions
                       provider={p}
                       templates={TEMPLATE_OPTIONS}
                       isDefault={defaultServiceId === p.serviceId}
                     />
                   </TD>
+                <MobileRowDetail>
+                  <DetailItem label={t("admin.searchProviders.serviceId")}>{p.serviceId || "—"}</DetailItem>
+                  <DetailItem label={t("admin.searchProviders.kind")}>{kindLabel(t, p.kind)}</DetailItem>
+                  <DetailItem label={t("admin.searchProviders.baseUrl")}>{p.baseUrl || t("admin.searchProviders.defaultEndpoint")}</DetailItem>
+                  <DetailItem label={t("admin.searchProviders.creditsPerCall")}>{p.creditsPerCall}</DetailItem>
+                </MobileRowDetail>
                 </TR>
               ))}
             </TBody>

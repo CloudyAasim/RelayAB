@@ -20,7 +20,7 @@ const toneClass: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground",
   primary: "bg-primary/10 text-primary",
   success: "bg-success/10 text-success",
-  warning: "bg-warning/10 text-warning-foreground dark:text-warning",
+  warning: "bg-warning/10 text-foreground dark:text-warning",
   danger: "bg-destructive/10 text-destructive",
   info: "bg-info/10 text-info",
   slate: "bg-secondary text-secondary-foreground",

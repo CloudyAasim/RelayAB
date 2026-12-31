@@ -46,6 +46,13 @@ describe("uncreated assistant: independent entry, count matches entity rows", ()
     expect(entry).toContain("useCredentialStore()");
     expect(entry).not.toContain("MoreHorizontal");
     expect(entry).not.toContain("dismissPrompt");
+    expect(entry).toContain('t("dashboard.assistantKey.promptTitle")');
+    expect((entry.match(/<Button/g) ?? []).length).toBe(1);
+    expect(entry).not.toContain("dashboard.assistantKey.goAssistant");
+    expect(entry).not.toContain("dashboard.assistantKey.rowHintMissing");
+    // The single action still creates/enables for real and can report failure.
+    expect(entry).toContain("mutate(action)");
+    expect(entry).toContain("role=\"alert\"");
   });
 
   it("counts only real keys plus a created credential", () => {
@@ -60,12 +67,16 @@ describe("zero balance next step depends on authorised plans", () => {
 
   it("with no plan, says to contact an admin rather than opening empty plans", () => {
     const html = renderToStaticMarkup(h(AllocationSummary, { ...base, quotaLimit: 0, quotaUsed: 0, hasPlans: false }));
+    expect(html).toContain(DICTS["zh-CN"]["dashboard.pool.none"]);
     expect(html).toContain(DICTS["zh-CN"]["dashboard.pool.contactAdmin"]);
+    expect(html).not.toContain(DICTS["zh-CN"]["dashboard.pool.noneHint"]);
     expect(html).not.toContain('href="/dashboard/plans"');
   });
 
   it("with a plan, offers the plans page", () => {
     const html = renderToStaticMarkup(h(AllocationSummary, { ...base, quotaLimit: 0, quotaUsed: 0, hasPlans: true }));
+    expect(html).toContain(DICTS["zh-CN"]["dashboard.pool.none"]);
+    expect(html).not.toContain(DICTS["zh-CN"]["dashboard.pool.noneHint"]);
     expect(html).toContain('href="/dashboard/plans"');
   });
 
@@ -79,5 +90,54 @@ describe("zero balance next step depends on authorised plans", () => {
 describe("landing title does not strand a trailing orphan", () => {
   it("balances the headline wrap", () => {
     expect(landing).toContain("[text-wrap:balance]");
+  });
+});
+
+describe("workbench: single workspace, tabs, honest ordering", () => {
+  it("drops the greeting for a single-layer workspace title", () => {
+    expect(dashboard).toContain("{t(\"dashboard.title\")}");
+    expect(dashboard).not.toContain("dashboard.welcome");
+  });
+  it("splits Key / Usage via route links and keeps filters when returning", () => {
+    expect(dashboard).toContain('first(sp.tab) === "usage" ? "usage" : "key"');
+    expect(dashboard).toContain('<nav aria-label={t("dashboard.tabs.label")}');
+    expect(dashboard).toContain('aria-current={tab === option.id ? "page" : undefined}');
+    expect(dashboard).not.toContain('role="tablist"');
+    expect(dashboard).not.toContain("aria-selected");
+    expect(dashboard).toContain("tabHref(option.id)");
+    expect(dashboard).toContain('{tab === "key" && (');
+    expect(dashboard).toContain('{tab === "usage" && (');
+    expect(dashboard).toContain('q.set("tab", target)');
+    expect(dashboard).toContain("const usageParamsPresent =");
+    expect(dashboard).toContain("if (usageParamsPresent)");
+  });
+  it("removes duplicate visible headings while keeping labelled sections", () => {
+    expect(dashboard).toContain('<h3 id="dashboard-keys-heading" className="sr-only">');
+    expect(dashboard).toContain('<h3 id="dashboard-usage-heading" className="sr-only">');
+    expect(dashboard).not.toContain('id="dashboard-keys-heading" className="text-2xl');
+    expect(dashboard).not.toContain('id="dashboard-usage-heading" className="text-2xl');
+  });
+  it("orders real keys by serviceability then recent use", () => {
+    expect(dashboard).toContain("const sortedKeys = [...keys].sort");
+    expect(dashboard).toContain('keyStatus(k) === "enabled" ? 0 : 1');
+    expect(dashboard).toContain("rows={sortedKeys.map((k) => (");
+  });
+
+  it("defines the tab and compact workbench copy in both locales", () => {
+    for (const locale of ["zh-CN", "en"] as const) {
+      for (const key of [
+        "dashboard.title",
+        "dashboard.tabs.label",
+        "dashboard.tab.keys",
+        "dashboard.tab.usage",
+        "dashboard.pool.none",
+        "dashboard.pool.contactAdmin",
+        "dashboard.pool.viewPlans",
+        "dashboard.assistantKey.promptTitle",
+        "dashboard.assistantKey.rowCreate",
+      ]) {
+        expect(DICTS[locale][key], `${locale} is missing ${key}`).toBeTruthy();
+      }
+    }
   });
 });

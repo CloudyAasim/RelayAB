@@ -20,6 +20,7 @@ import {
   EmptyState,
 } from "@/components/ui/Table";
 import { DataTable } from "@/components/shared/DataTable";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { CreateMediaProviderButton } from "./CreateMediaProviderButton";
@@ -63,7 +64,7 @@ export default async function MediaProvidersPage() {
             />
           </div>
         ) : (
-          <DataTable bare>
+          <DataTable bare className="admin-stack">
             <THead>
               <TR>
                 <TH>{t("admin.mediaProviders.name")}</TH>
@@ -71,15 +72,15 @@ export default async function MediaProvidersPage() {
                 <TH>{t("admin.mediaProviders.baseUrl")}</TH>
                 <TH>{t("admin.providers.table.models")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="sticky right-0 z-10 border-l border-border bg-card w-32">{t("common.actions")}</TH>
+                <TH className="w-32">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {providers.map((p) => (
                 <TR key={p.id}>
-                  <TD>
-                    <div className="flex items-center gap-2 font-medium text-foreground">
-                      {p.name}
+                  <TD data-role="name">
+                    <div className="flex min-w-0 flex-wrap items-center gap-2 font-medium text-foreground">
+                      <span className="min-w-0 break-words">{p.name}</span>
                       {/* Only a passthrough provider is worth a badge: it is the
                           one whose routes a client may use differ. */}
                       <Badge
@@ -97,7 +98,7 @@ export default async function MediaProvidersPage() {
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
                   </TD>
-                  <TD>
+                  <TD data-secondary>
                     {isPassthroughMode(p.mode) ? (
                       // No spec routes are served, so listing capabilities
                       // would describe something nobody can call.
@@ -131,7 +132,7 @@ export default async function MediaProvidersPage() {
                   </TD>
                   {/* Truncated like the providers table: the address is the
                       longest string in the row and it was setting the width. */}
-                  <TD className="text-muted-foreground">
+                  <TD data-secondary className="hidden text-muted-foreground md:table-cell">
                     <code
                       className="block max-w-[18rem] truncate text-xs"
                       title={p.baseUrl || undefined}
@@ -139,19 +140,24 @@ export default async function MediaProvidersPage() {
                       {p.baseUrl || "—"}
                     </code>
                   </TD>
-                  <TD className="text-muted-foreground">
+                  <TD data-secondary className="hidden text-muted-foreground md:table-cell">
                     {t("common.models", { count: Object.keys(p.models).length })}
                   </TD>
-                  <TD>
+                  <TD data-role="status">
                     <StatusTag tone={p.enabled ? "success" : "neutral"}>
                       {p.enabled
                         ? t("dashboard.status.enabled")
                         : t("dashboard.status.disabled")}
                     </StatusTag>
                   </TD>
-                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                  <TD className="" data-role="actions">
                     <MediaProviderActions provider={p} templates={templates} />
                   </TD>
+                <MobileRowDetail>
+                  <DetailItem label={t("admin.mediaProviders.capabilities")}>{isPassthroughMode(p.mode) ? "—" : servedCapabilities(p.specs).map((served) => served.capability).join(t("common.listSeparator")) || "—"}</DetailItem>
+                  <DetailItem label={t("admin.mediaProviders.baseUrl")}>{p.baseUrl || "—"}</DetailItem>
+                  <DetailItem label={t("admin.providers.table.models")}>{t("common.models", { count: Object.keys(p.models).length })}</DetailItem>
+                </MobileRowDetail>
                 </TR>
               ))}
             </TBody>

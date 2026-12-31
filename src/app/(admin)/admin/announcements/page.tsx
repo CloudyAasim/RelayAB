@@ -1,13 +1,3 @@
-/**
- * app/(admin)/admin/announcements/page.tsx
- *
- * Every announcement, in the order readers get them: pinned first, then newest.
- *
- * The list deliberately shows *all* rows, not the active ones. An announcement
- * that has not started yet and one that was never written look identical from a
- * reader's side, so the admin list is the only place the schedule is visible at
- * all — filtering it to "live" would hide exactly the rows worth checking.
- */
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { announcementState, listAnnouncements } from "@/lib/db/announcements";
@@ -16,17 +6,9 @@ import { formatDate } from "@/lib/utils";
 import { SectionPageLayout } from "@/components/layouts";
 import { Card } from "@/components/ui/Card";
 import { Badge, type Tone } from "@/components/ui/Badge";
-import {
-  Table,
-  THead,
-  TBody,
-  TR,
-  TH,
-  TD,
-  EmptyState,
-} from "@/components/ui/Table";
+import { EmptyState } from "@/components/ui/Table";
 import { getT } from "@/lib/i18n/server";
-import { Megaphone, CalendarClock } from "lucide-react";
+import { CalendarClock, Megaphone } from "lucide-react";
 import { CreateAnnouncementButton } from "./CreateAnnouncementButton";
 import { AnnouncementActions } from "./AnnouncementActions";
 import { LevelBadge } from "@/components/announcements/LevelBadge";
@@ -34,10 +16,6 @@ import type { AnnouncementState } from "@/lib/announcements/types";
 
 export const dynamic = "force-dynamic";
 
-/**
- * State → tone, so the column can be read without reading it: green is on air,
- * blue is waiting its turn, muted is over.
- */
 const STATE_TONE: Record<AnnouncementState, Tone> = {
   live: "success",
   scheduled: "info",
@@ -52,8 +30,6 @@ export default async function AnnouncementsPage() {
 
   const { t } = await getT();
   const timeZone = timezoneToIana(user.timezone);
-  // One instant for the whole page: two rows whose windows touch must not
-  // disagree because a millisecond passed between two `new Date()` calls.
   const now = new Date();
   const announcements = await listAnnouncements();
 
@@ -64,78 +40,61 @@ export default async function AnnouncementsPage() {
         <CreateAnnouncementButton />
       </SectionPageLayout.Actions>
       <SectionPageLayout.Content>
-        {/* `padded={false}` for the same reason as the users table: the
-            header band is a surface, and a surface with a 24px gutter around
-            it reads as a box floating inside the card rather than as the top
-            of the list. The empty state carries its own padding. */}
         <Card padded={false} className="overflow-hidden">
           {announcements.length === 0 ? (
-            <div className="p-4 sm:p-6">
-              <EmptyState
-                icon={<Megaphone className="h-5 w-5" />}
-                title={t("admin.announcements.empty")}
-                description={t("admin.announcements.empty.description")}
-              />
-            </div>
+            <EmptyState
+              icon={<Megaphone className="h-5 w-5" />}
+              title={t("admin.announcements.empty")}
+            />
           ) : (
-            <Table bare>
-              <THead>
-                <TR>
-                  <TH>{t("admin.announcements.titleLabel")}</TH>
-                  <TH>{t("admin.announcements.level")}</TH>
-                  <TH>{t("admin.announcements.table.state")}</TH>
-                  <TH>{t("admin.announcements.table.window")}</TH>
-                  <TH className="sticky right-0 z-10 border-l border-border bg-card w-32">{t("common.actions")}</TH>
-                </TR>
-              </THead>
-              <TBody>
-                {announcements.map((a) => {
-                  const state = announcementState(a, now);
-                  return (
-                    <TR key={a.id}>
-                      <TD>
-                        <div className="flex items-center gap-2 font-medium text-foreground">
-                          {a.title}
-                          {a.pinned && (
-                            <Badge tone="primary">{t("announcements.pinnedBadge")}</Badge>
-                          )}
-                        </div>
-                        {/* First line of the body: enough to tell two notices
-                            apart without opening either of them. */}
-                        <div className="line-clamp-1 text-xs text-muted-foreground">
-                          {a.body}
-                        </div>
-                      </TD>
-                      <TD>
-                        <LevelBadge level={a.level} />
-                      </TD>
-                      <TD>
-                        <Badge tone={STATE_TONE[state]}>
-                          {t(`admin.announcements.state.${state}`)}
-                        </Badge>
-                      </TD>
-                      <TD className="whitespace-nowrap text-xs text-muted-foreground">
-                        {a.startsAt || a.endsAt ? (
-                          <span className="inline-flex items-center gap-1.5">
-                            <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <div className="divide-y divide-border">
+              {announcements.map((announcement) => {
+                const state = announcementState(announcement, now);
+                const hasWindow = Boolean(announcement.startsAt || announcement.endsAt);
+                return (
+                  <article
+                    key={announcement.id}
+                    className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <h3 className="min-w-0 break-words text-sm font-medium text-foreground">
+                        {announcement.title}
+                      </h3>
+                      {announcement.pinned && (
+                        <Badge tone="primary">{t("announcements.pinnedBadge")}</Badge>
+                      )}
+                    </div>
+                    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 sm:justify-end">
+                      <LevelBadge level={announcement.level} />
+                      <Badge tone={STATE_TONE[state]}>
+                        {t(`admin.announcements.state.${state}`)}
+                      </Badge>
+                      <span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                        <CalendarClock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        {hasWindow ? (
+                          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
                             <span>
-                              {a.startsAt ? formatDate(a.startsAt, timeZone) : "—"}
-                              {" → "}
-                              {a.endsAt ? formatDate(a.endsAt, timeZone) : t("admin.announcements.noWindow")}
+                              {announcement.startsAt
+                                ? formatDate(announcement.startsAt, timeZone)
+                                : "—"}
+                            </span>
+                            <span aria-hidden="true">→</span>
+                            <span>
+                              {announcement.endsAt
+                                ? formatDate(announcement.endsAt, timeZone)
+                                : t("admin.announcements.noWindow")}
                             </span>
                           </span>
                         ) : (
-                          t("admin.announcements.noWindow")
+                          <span>{t("admin.announcements.noWindow")}</span>
                         )}
-                      </TD>
-                      <TD className="sticky right-0 z-10 border-l border-border bg-card">
-                        <AnnouncementActions announcement={a} />
-                      </TD>
-                    </TR>
-                  );
-                })}
-              </TBody>
-            </Table>
+                      </span>
+                      <AnnouncementActions announcement={announcement} />
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
           )}
         </Card>
       </SectionPageLayout.Content>

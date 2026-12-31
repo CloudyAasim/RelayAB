@@ -44,9 +44,11 @@ describe("ledger primitives", () => {
 });
 
 describe("app shell", () => {
-  it("uses a full-height console sidebar", () => {
+  it("uses a compact horizontal worktop bar, not a sidebar", () => {
     const shell = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain("sticky top-0 hidden h-screen w-[232px]");
+    expect(shell).toContain("sticky top-0 z-30 flex h-12");
+    expect(shell).toContain("md:h-14");
+    expect(shell).not.toContain("w-[232px]");
     expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
     expect(shell).not.toContain("SidebarInset");
   });
@@ -123,8 +125,8 @@ describe("docs and admin index", () => {
 
   it("docs uses a left chapter outline and a clear title", () => {
     const docs = read("src", "components", "docs", "UserDocsApp.tsx");
-    expect(docs).toContain("lg:grid-cols-[15.5rem_minmax(0,1fr)]");
-    expect(docs).toContain("text-2xl font-medium tracking-tight text-foreground sm:text-3xl");
+    expect(docs).toContain("lg:grid-cols-[14.5rem_minmax(0,1fr)]");
+    expect(docs).toContain("lg:sticky lg:top-14");
   });
 });
 

@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { CopyButton as SharedCopyButton } from "@/components/docs/CopyButton";
+import { DocDetails, DocWarning } from "@/components/docs/DocBlocks";
 import { useT } from "@/components/i18n/I18nProvider";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import type { ProseUserDocId } from "@/lib/docs/sections";
@@ -28,6 +30,7 @@ interface Props {
    */
   section: ProseUserDocId;
   mode?: DocsMode;
+  basePath: string;
   baseUrl: string;
   openaiBase: string;
   anthropicBase: string;
@@ -44,6 +47,7 @@ interface Props {
 export function DocsContent({
   section,
   mode = "concise",
+  basePath,
   baseUrl,
   openaiBase,
   anthropicBase,
@@ -54,6 +58,7 @@ export function DocsContent({
     return (
       <DocsContentConcise
         section={section}
+        basePath={basePath}
         baseUrl={baseUrl}
         openaiBase={openaiBase}
         anthropicBase={anthropicBase}
@@ -76,50 +81,58 @@ export function DocsContent({
               <li>{t("docs.basics.line3")}</li>
               <li>{t("docs.basics.line4")}</li>
             </ol>
-            <div className="rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground dark:text-warning">
-              {t("docs.basics.warning")}
-            </div>
+            <DocWarning>{t("docs.basics.warning")}</DocWarning>
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {t("docs.start.replace")}{" "}
+              <Link href="/dashboard" className="font-medium text-primary underline underline-offset-2">
+                {t("dashboard.createKey.button")}
+              </Link>
+              {" · "}
+              <Link href={`${basePath}/models`} className="font-medium text-primary underline underline-offset-2">
+                {t("docs.start.browseModels")}
+              </Link>
+            </p>
           </div>
         </Card>
-      <Card className="p-3 sm:p-4">
-        <CardHeader
-          title={
-            <span className="flex items-center gap-2">
-              <Link2 className="h-4 w-4 text-muted-foreground" />
-              {t("docs.url.title")}
-            </span>
-          }
-          description={t("docs.url.desc")}
-        />
-        <div className="space-y-1 divide-y divide-border">
-          <UrlRow label={t("docs.url.public")} value={baseUrl} />
-          <UrlRow label={t("docs.url.openaiBase")} value={openaiBase} />
-          <UrlRow label={t("docs.url.anthropicBase")} value={anthropicBase} />
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
         <Card className="p-3 sm:p-4">
-          <CardHeader title={t("docs.python.title")} description={t("docs.python.desc")} />
-          <CodeBlock
-            label={t("docs.python.openai")}
-            value={`from openai import OpenAI
+          <CardHeader
+            title={
+              <span className="flex items-center gap-2">
+                <Link2 className="h-4 w-4 text-muted-foreground" />
+                {t("docs.url.title")}
+              </span>
+            }
+            description={t("docs.url.desc")}
+          />
+          <div className="space-y-1 divide-y divide-border">
+            <UrlRow label={t("docs.url.public")} value={baseUrl} />
+            <UrlRow label={t("docs.url.openaiBase")} value={openaiBase} />
+            <UrlRow label={t("docs.url.anthropicBase")} value={anthropicBase} />
+          </div>
+        </Card>
+
+        <div className="grid grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-2">
+          <Card className="p-3 sm:p-4">
+            <CardHeader title={t("docs.python.title")} description={t("docs.python.desc")} />
+            <CodeBlock
+              label={t("docs.python.openai")}
+              value={`from openai import OpenAI
 client = OpenAI(api_key="sk-relay-xxxx...", base_url="${openaiBase}")
 resp = client.chat.completions.create(model="YOUR_MODEL_ID", messages=[{"role": "user", "content": "Hello!"}])
 print(resp.choices[0].message.content)`}
-          />
-        </Card>
-        <Card className="p-3 sm:p-4">
-          <CardHeader title={t("docs.node.title")} description={t("docs.node.desc")} />
-          <CodeBlock
-            label={t("docs.node.openai")}
-            value={`import OpenAI from "openai";
+            />
+          </Card>
+          <Card className="p-3 sm:p-4">
+            <CardHeader title={t("docs.node.title")} description={t("docs.node.desc")} />
+            <CodeBlock
+              label={t("docs.node.openai")}
+              value={`import OpenAI from "openai";
 const client = new OpenAI({ apiKey: process.env.RELAYAB_KEY, baseURL: "${openaiBase}" });
 const resp = await client.chat.completions.create({ model: "YOUR_MODEL_ID", messages: [{ role: "user", content: "Hello!" }] });
 console.log(resp.choices[0].message.content);`}
-          />
-        </Card>
-      </div>
+            />
+          </Card>
+        </div>
       </div>
     );
   }
@@ -751,27 +764,38 @@ x-ratelimit-unit: credits      # 单位；账号按 token 计量时这里就是 
             }
             description={t("docs.media.desc")}
           />
-        <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
-          <p>{t("docs.media.line1")}</p>
-          <CodeBlock
-            label={t("docs.media.image")}
-            value={`curl ${openaiBase}/images/generations \\
+          <div className="space-y-3 text-xs text-foreground/90 sm:space-y-4 sm:text-sm">
+            <p>{t("docs.media.line1")}</p>
+            <div className="grid gap-3 lg:grid-cols-2">
+              <CodeBlock
+                label={t("docs.media.image")}
+                value={`curl ${openaiBase}/images/generations \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "image-01", "prompt": "a red apple", "n": 1, "size": "1024x1024"}'`}
-          />
-          <CodeBlock
-            label={t("docs.media.edit")}
-            value={`curl ${openaiBase}/images/edits \\
+              />
+              <CodeBlock
+                label={t("docs.media.video")}
+                value={`curl ${openaiBase}/videos/generations \\
+  -H "Authorization: Bearer $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "video-01", "prompt": "a wave"}'`}
+              />
+            </div>
+            <DocDetails summary={t("docs.media.moreEndpoints")}>
+              <div className="space-y-3">
+                <CodeBlock
+                  label={t("docs.media.edit")}
+                  value={`curl ${openaiBase}/images/edits \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -F model=image-01 \\
   -F prompt="same character, new scene" \\
   -F image=@reference.png \\
   -F image=@second.png   # 1–16 references: repeat the field`}
-          />
-          <CodeBlock
-            label={t("docs.media.jobs")}
-            value={`# Submit, get 202 immediately, then poll — nothing holds the connection.
+                />
+                <CodeBlock
+                  label={t("docs.media.jobs")}
+                  value={`# Submit, get 202 immediately, then poll — nothing holds the connection.
 curl ${openaiBase}/media/jobs \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
@@ -779,61 +803,53 @@ curl ${openaiBase}/media/jobs \\
 
 curl ${openaiBase}/media/jobs/JOB_ID \\
   -H "Authorization: Bearer $RELAYAB_KEY"`}
-          />
-          <CodeBlock
-            label={t("docs.media.video")}
-            value={`curl ${openaiBase}/videos/generations \\
-  -H "Authorization: Bearer $RELAYAB_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model": "video-01", "prompt": "a wave"}'`}
-          />
-          <CodeBlock
-            label={t("docs.media.tts")}
-            value={`curl ${openaiBase}/audio/speech \\
+                />
+                <CodeBlock
+                  label={t("docs.media.tts")}
+                  value={`curl ${openaiBase}/audio/speech \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "tts-1", "input": "Hello!", "voice": "alloy"}' \\
   --output speech.mp3`}
-          />
-          <CodeBlock
-            label={t("docs.media.stt")}
-            value={`curl ${openaiBase}/audio/transcriptions \\
+                />
+                <CodeBlock
+                  label={t("docs.media.stt")}
+                  value={`curl ${openaiBase}/audio/transcriptions \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -F model=stt-1 \\
   -F file=@speech.mp3`}
-          />
-          <CodeBlock
-            label={t("docs.media.translate")}
-            value={`curl ${openaiBase}/audio/translations \\
+                />
+                <CodeBlock
+                  label={t("docs.media.translate")}
+                  value={`curl ${openaiBase}/audio/translations \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -F model=whisper-1 \\
   -F file=@speech.mp3`}
-          />
-          <CodeBlock
-            label={t("docs.media.music")}
-            value={`curl ${openaiBase}/audio/music \\
+                />
+                <CodeBlock
+                  label={t("docs.media.music")}
+                  value={`curl ${openaiBase}/audio/music \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "music-01", "prompt": "lo-fi beat"}'`}
-          />
-          <CodeBlock
-            label={t("docs.media.voices")}
-            value={`curl ${openaiBase}/audio/voices \\
+                />
+                <CodeBlock
+                  label={t("docs.media.voices")}
+                  value={`curl ${openaiBase}/audio/voices \\
   -H "Authorization: Bearer $RELAYAB_KEY"`}
-          />
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.media.voicesNote")}
-          </p>
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.media.voicePicker")}
-          </p>
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.media.billing")}
-          </p>
-        </div>
-      </Card>
-
-    </div>
+                />
+                <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
+                  {t("docs.media.voicesNote")}
+                </p>
+                <p className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-foreground">
+                  {t("docs.media.voicePicker")}
+                </p>
+              </div>
+            </DocDetails>
+            <DocWarning>{t("docs.media.billing")}</DocWarning>
+          </div>
+        </Card>
+      </div>
     );
   }
 
@@ -966,16 +982,18 @@ curl ${openaiBase}/media/jobs/JOB_ID \\
 
 function UrlRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col gap-2 px-2 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex min-w-0 items-end gap-2 px-2 py-2.5">
       <div className="min-w-0 flex-1">
         <div className="text-xs uppercase tracking-wider text-muted-foreground sm:text-xs">
           {label}
         </div>
-        <div className="mt-0.5 select-all break-all font-mono text-xs text-foreground sm:text-sm">
+        <div className="mt-0.5 min-w-0 select-all break-all font-mono text-xs text-foreground sm:text-sm">
           {value}
         </div>
       </div>
-      <CopyButton value={value} />
+      <span className="shrink-0">
+        <CopyButton value={value} />
+      </span>
     </div>
   );
 }
@@ -987,7 +1005,7 @@ function CodeBlock({ label, value }: { label: string; value: string }) {
         <div className="text-xs font-medium text-muted-foreground">{label}</div>
         <CopyButton value={value} small />
       </div>
-      <pre className="max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-border bg-foreground/[0.03] px-2.5 py-2 text-xs font-mono leading-relaxed text-foreground sm:px-3 sm:py-2.5 sm:text-xs">
+      <pre className="max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-border bg-muted/60 px-2.5 py-2 text-xs font-mono leading-relaxed text-foreground sm:px-3 sm:py-2.5 sm:text-xs">
         {value}
       </pre>
     </div>

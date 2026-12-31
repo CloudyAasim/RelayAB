@@ -72,7 +72,12 @@ export function UsageSegment({
   children: ReactNode;
 }) {
   return (
-    <Link href={href} aria-current={active ? "true" : undefined} className={filterPill(active)}>
+    <Link
+      href={href}
+      prefetch={false}
+      aria-current={active ? "true" : undefined}
+      className={filterPill(active)}
+    >
       {children}
     </Link>
   );
@@ -85,11 +90,11 @@ export function UsageSegment({
  */
 export function UsageFilterReset({ href, label }: { href: string; label: string }) {
   return (
-    <Link
+    <a
       href={href}
       className="inline-flex h-11 shrink-0 items-center rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-8 sm:px-2"
     >
       {label}
-    </Link>
+    </a>
   );
 }

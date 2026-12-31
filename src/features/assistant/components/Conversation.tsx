@@ -46,7 +46,7 @@ export function Conversation({ session }: { session: AssistantChatSession }) {
               {t("assistant.emptyTitle")}
             </h2>
             <div className="grid w-full gap-2 sm:grid-cols-2">
-              {suggestions.map((s) => (
+              {suggestions.slice(0, 3).map((s) => (
                 <button
                   key={s}
                   type="button"

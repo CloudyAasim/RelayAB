@@ -17,7 +17,7 @@ const toneClass: Record<NonNullable<AccountFigure["tone"]>, string> = {
   primary: "bg-primary/10 text-primary",
   success: "bg-success/10 text-success",
   neutral: "bg-muted text-muted-foreground",
-  warning: "bg-warning/15 text-warning-foreground dark:text-warning",
+  warning: "bg-warning/15 text-foreground dark:text-warning",
 };
 
 interface Props {

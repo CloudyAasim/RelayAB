@@ -88,9 +88,11 @@ describe("the shell is shared and the rail keeps its groups", () => {
     expect(read("app", "(admin)", "admin", "docs", "AdminDocsScreen.tsx")).toContain('searchLabel={t("docs.search")}');
   });
 
-  it("uses a full-height console sidebar", () => {
+  it("uses a compact horizontal worktop bar, not a sidebar", () => {
     const shell = read("components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain("sticky top-0 hidden h-screen w-[232px]");
+    expect(shell).toContain("sticky top-0 z-30 flex h-12");
+    expect(shell).toContain("md:h-14");
+    expect(shell).not.toContain("w-[232px]");
     expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
   });
 

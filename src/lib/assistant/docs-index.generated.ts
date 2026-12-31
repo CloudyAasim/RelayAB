@@ -37,7 +37,7 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     surface: "user",
     id: "start",
     summary: "快速开始：这是什么、对外地址（/v1 与 /anthropic）、第一个请求和 Python / Node 示例",
-    keys: ["docs.basics.title","docs.basics.desc","docs.basics.line1","docs.basics.line2","docs.basics.line3","docs.basics.line4","docs.basics.warning","docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase","docs.python.title","docs.python.desc","docs.python.openai","docs.node.title","docs.node.desc","docs.node.openai"],
+    keys: ["docs.basics.title","docs.basics.desc","docs.basics.line1","docs.basics.line2","docs.basics.line3","docs.basics.line4","docs.basics.warning","docs.start.replace","dashboard.createKey.button","docs.start.browseModels","docs.url.title","docs.url.desc","docs.url.public","docs.url.openaiBase","docs.url.anthropicBase","docs.python.title","docs.python.desc","docs.python.openai","docs.node.title","docs.node.desc","docs.node.openai"],
     chrome: ["docs.unknown.title","docs.unknown.desc","common.copy","docs.copy.copied","docs.copy.failed"],
   },
   {
@@ -74,7 +74,7 @@ export const WEB_DOC_SECTIONS: WebDocSection[] = [
     surface: "user",
     id: "media",
     summary: "媒体能力总览与模型目录：图片、视频、语音、音乐",
-    keys: ["docs.media.title","docs.media.desc","docs.media.line1","docs.media.image","docs.media.edit","docs.media.jobs","docs.media.video","docs.media.tts","docs.media.stt","docs.media.translate","docs.media.music","docs.media.voices","docs.media.voicesNote","docs.media.voicePicker","docs.media.billing"],
+    keys: ["docs.media.title","docs.media.desc","docs.media.line1","docs.media.image","docs.media.video","docs.media.moreEndpoints","docs.media.edit","docs.media.jobs","docs.media.tts","docs.media.stt","docs.media.translate","docs.media.music","docs.media.voices","docs.media.voicesNote","docs.media.voicePicker","docs.media.billing"],
     chrome: ["docs.catalog.reasoningSwitchOnly","docs.catalog.reasoningAlwaysOn","docs.catalog.reasoningEffortOnly","docs.catalog.reasoningNone","docs.catalog.all","docs.catalog.chat","docs.catalog.media","docs.catalog.filterSearch","docs.catalog.filterOther","docs.catalog.filterPlans","announcements.pinnedBadge","announcements.until","docs.catalog.baseUrl","docs.catalog.chatModels","docs.catalog.mediaModels","docs.catalog.searchServices","docs.catalog.otherProviders","docs.catalog.plans","docs.catalog.search","docs.catalog.searchPlaceholder","docs.catalog.filter","docs.catalog.count","docs.catalog.groupChat","docs.catalog.groupMedia","docs.catalog.model","docs.catalog.context","docs.catalog.maxOutput","docs.catalog.kind","docs.catalog.endpoint","docs.catalog.rateIn","docs.catalog.perMillion","docs.catalog.rateOut","docs.catalog.rateCachedRead","docs.catalog.rateCachedWrite","docs.catalog.pricePerItem","docs.catalog.perItem","docs.catalog.otherProviderName","docs.catalog.searchServiceId","docs.catalog.creditsPerCall","docs.catalog.planName","docs.catalog.empty","docs.catalog.pricePerItemValue","docs.catalog.detail","docs.catalog.base","docs.catalog.format","docs.catalog.upstream","docs.catalog.reasoningLevels","docs.catalog.thinkingSwitch","docs.catalog.thinkingSwitchYes","docs.catalog.thinkingSwitchNo","docs.catalog.priority","docs.catalog.modes","docs.catalog.maxReference","docs.catalog.sizes","docs.catalog.detailEmpty"],
     after: "实时模型目录用 list_gateway_models 取，那才是当前这张表的真实内容；这一页里内嵌的目录组件是按页面渲染的界面，不是文档正文。",
   },

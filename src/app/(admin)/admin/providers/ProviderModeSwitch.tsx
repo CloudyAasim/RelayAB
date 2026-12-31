@@ -55,7 +55,7 @@ export function ProviderModeSwitch({
         </optgroup>
       </Select>
       {isBetaProtocolMode(mode) && (
-        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning-foreground dark:text-warning">
+        <div className="flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-foreground dark:text-warning">
           <Badge tone="warning">{t("admin.providers.mode.beta")}</Badge>
           <span>{t("admin.providers.mode.betaNotice")}</span>
         </div>

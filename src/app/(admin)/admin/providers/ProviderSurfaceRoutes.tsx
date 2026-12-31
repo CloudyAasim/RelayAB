@@ -213,7 +213,7 @@ export function ProviderUpstreamDialects({
         })}
       </div>
       {dialects.length === 0 && (
-        <p className="mt-2 text-xs text-warning-foreground dark:text-warning">
+        <p className="mt-2 text-xs text-foreground dark:text-warning">
           {t("admin.providers.routes.upstream.none")}
         </p>
       )}

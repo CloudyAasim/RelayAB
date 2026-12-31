@@ -75,7 +75,7 @@ export async function SpecCheckReference() {
             />
           </div>
 
-          <pre className="max-h-[70vh] max-w-full overflow-auto rounded-md border border-border bg-foreground/[0.03] px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
+          <pre className="max-h-[70vh] max-w-full overflow-auto rounded-md border border-border bg-muted/60 px-3 py-2.5 font-mono text-xs leading-relaxed text-foreground">
             <code>{source}</code>
           </pre>
         </>

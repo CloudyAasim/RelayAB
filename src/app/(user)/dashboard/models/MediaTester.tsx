@@ -944,7 +944,7 @@ export function MediaTester({
         </div>
 
         {outcome && (
-          <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3 text-sm">
+          <div className="space-y-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
             <p className="text-xs text-muted-foreground">
               {outcome.kind === "error" ? labels.failed : ""} {outcome.ms} ms
             </p>

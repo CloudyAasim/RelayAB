@@ -1,6 +1,6 @@
-﻿# RelayAB Design Specification — Daylight Switchboard
+﻿# RelayAB Design Specification — Daylight Worktop
 
-Version: 4.0.0
+Version: 5.0.0
 
 ## Visual Theme & Mood
 
@@ -81,6 +81,10 @@ No type below 12px. No oversized or heavy display headings inside the app.
 
 ## Layout & Spacing
 
+### Worktop navigation
+
+Personal primary: 工作台 / 测试 / 助手 / 文档; plans, announcements, settings group by frequency in 更多. Admin primary: 总览 / 账号 / 服务商 / 用量; model-notes, announcements, admin docs, system settings tuck into 更多. The directory (更多) and ⌘K are the single source of every destination; `src/lib/navigation.ts` remains the only nav source.
+
 ### Switchboard
 
 Pages that carry a task use the switchboard grid (`.switchboard` in `globals.css`): `title` and `scope` share the first row on wide screens, `tools` sit just above `work`, and everything stacks on a phone. The scope slot states the account/task status (balance + allowed range together); the work slot holds the tables and charts.
@@ -101,7 +105,10 @@ Use the Tailwind spacing scale; no arbitrary bracket spacing values.
 
 ### Grid
 
-- Console shell: full-height 232px left sidebar on `lg+`; content column with 48px top bar; mobile top bar + drawer.
+- Worktop shell: one compact horizontal top bar, sticky, 56px on desktop and 48px on mobile; no sidebar. It carries the brand, an admin-only personal↔admin workspace switch, the current space's four high-frequency destinations, then 更多 / search (⌘K) / account.
+- Primary destinations fold into 更多 as the bar narrows (progressive breakpoints), never simply hidden: 更多 and ⌘K always list every destination of the current space, subpage hubs included, with accurate highlighting.
+- Mobile adds a fixed bottom tab bar with four labelled primaries + 更多, safe-area inset aware; immersive routes (the assistant) drop it so it never covers the composer. 更多 is a focus-managed grouped panel.
+- Spaces are isolated: a normal user sees only the personal space; the admin switch appears only for admins. Announcements, preferences, language, logout and ⌘K remain reachable from the bar/account.
 - Data pages: content up to 1440px; reading pages max 1200px.
 - Landing: 1280px grid; hero pairs a message with an interactive protocol terminal.
 
@@ -126,6 +133,7 @@ No gradients, glows, glass blur, or decorative shadows. Chart bars are a solid s
 
 ### UI Hard Constraints
 
+- Page titles are a single layer: title + actions on one wrapping row; no filler subtitle site-wide.
 - At most one `h1` per page.
 - At most 2 font families; no type below 12px.
 - One accent colour (`--primary`); status tokens only for real state.

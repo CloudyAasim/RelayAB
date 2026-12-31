@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { KeyStatusBadge } from "@/components/keys/KeyStatusBadge";
@@ -16,6 +17,7 @@ import { getT } from "@/lib/i18n/server";
 import { listProviders } from "@/lib/db/providers";
 import { listPlans } from "@/lib/db/plans";
 import { isLocalPlan } from "@/lib/plans/types";
+import { keyStatus } from "@/lib/keys/status";
 import { listMediaProviders } from "@/lib/db/media-providers";
 import { groupModelsByKind, type ModelGroup } from "@/lib/admin/model-groups";
 import { listApiKeyIdsForUsage } from "@/lib/db/keys";
@@ -95,6 +97,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     to: toParam,
     tzOffsetMinutes,
   });
+  const tab = first(sp.tab) === "usage" ? "usage" : "key";
   const metric = parseUsageMetric(first(sp.metric));
   const group = first(sp.group) === "model" ? "model" : "key";
   const requestedScope = first(sp.scope);
@@ -278,6 +281,39 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     metric,
   );
 
+  // Carry usage filters only when there is a usage view to carry. A bare
+  // `/dashboard` (or `?tab=key`) links to `/dashboard?tab=usage` so middleware
+  // can replay the remembered usage view without stamping defaults over it.
+  const usageParamsPresent =
+    tab === "usage" ||
+    ["range", "scope", "keyId", "model", "metric", "group", "from", "to"].some(
+      (key) => sp[key] !== undefined,
+    );
+  const keyTotal = keys.length + (assistantCredential ? 1 : 0);
+  const tabHref = (target: "key" | "usage") => {
+    const q = new URLSearchParams();
+    q.set("tab", target);
+    if (usageParamsPresent) {
+      const carry: Record<string, string | undefined> = {
+        range: range.key,
+        metric,
+        group,
+        scope,
+        from: fromParam,
+        to: toParam,
+        keyId: effectiveKeyId,
+        model: effectiveModel,
+      };
+      for (const [k, v] of Object.entries(carry)) if (v) q.set(k, v);
+    }
+    return `${BASE_PATH}?${q.toString()}`;
+  };
+  // Real keys ordered by whether they can serve, then most recently used.
+  const sortedKeys = [...keys].sort((a, b) => {
+    const live = (k: typeof a) => (keyStatus(k) === "enabled" ? 0 : 1);
+    return live(a) - live(b) || (Date.parse(b.lastUsedAt ?? "") || 0) - (Date.parse(a.lastUsedAt ?? "") || 0);
+  });
+
   const scopeText = (models: string[]) =>
     models.length > 0 ? models.join(", ") : t("dashboard.table.inheritsAccount");
 
@@ -297,7 +333,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   return (
     <SectionPageLayout headerInline>
       <SectionPageLayout.Title>
-        {t("dashboard.welcome", { name: fullUser?.displayName ?? sessionUser.username })}
+        {t("dashboard.title")}
       </SectionPageLayout.Title>
       <SectionPageLayout.Actions>
         <CreateKeyButton allocation={allocation} />
@@ -315,15 +351,40 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             />
           )}
 
+          <nav aria-label={t("dashboard.tabs.label")} className="flex items-center gap-1 rounded-md bg-muted p-1">
+            {(
+              [
+                { id: "key", label: t("dashboard.tab.keys") },
+                { id: "usage", label: t("dashboard.tab.usage") },
+              ] as const
+            ).map((option) => (
+              <Link
+                key={option.id}
+                href={tabHref(option.id)}
+                prefetch={false}
+                aria-current={tab === option.id ? "page" : undefined}
+                className={cn(
+                  "inline-flex h-11 flex-1 items-center justify-center gap-1.5 rounded px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-9 sm:flex-none",
+                  tab === option.id
+                    ? "bg-card font-medium text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {option.label}
+                {option.id === "key" && (
+                  <span className="font-mono text-xs tabular-nums opacity-70" aria-hidden="true">
+                    {keyTotal}
+                  </span>
+                )}
+              </Link>
+            ))}
+          </nav>
+
+          {tab === "key" && (
           <section aria-labelledby="dashboard-keys-heading">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="dashboard-keys-heading" className="text-2xl font-medium text-foreground">
-                {t("dashboard.apiKeys.title")}
-              </h2>
-              <span className="font-mono text-xs text-muted-foreground">
-                {keys.length + (assistantCredential ? 1 : 0)}
-              </span>
-            </div>
+            <h3 id="dashboard-keys-heading" className="sr-only">
+              {t("dashboard.apiKeys.title")}
+            </h3>
 
             {/* An uncreated credential is not a key: one quiet independent entry,
                 not a blank row in the list, and not counted above. */}
@@ -363,7 +424,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   <AssistantKeyActions initialNeeds={!assistantCredentialUsable} />
                 </li>
               )}
-              {keys.map((k) => (
+              {sortedKeys.map((k) => (
                 <li key={k.id} className="flex items-start justify-between gap-3 px-3 py-3">
                   <div className="min-w-0 flex-1">
                     <div className="break-words font-medium text-foreground">{k.label}</div>
@@ -425,7 +486,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   )}
 
                   <ExpandableTableRows
-                    rows={keys.map((k) => (
+                    rows={sortedKeys.map((k) => (
                       <TR key={k.id}>
                         <TD className="font-medium">{k.label}</TD>
                         <TD className="hidden text-muted-foreground md:table-cell">
@@ -457,13 +518,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </div>
           </section>
 
+          )}
+
+          {tab === "usage" && (
           <section aria-labelledby="dashboard-usage-heading">
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="dashboard-usage-heading" className="text-2xl font-medium text-foreground">
-                {t("usage.title")}
-              </h2>
-              <span className="font-mono text-xs text-muted-foreground">{rangeLabel}</span>
-            </div>
+            <h3 id="dashboard-usage-heading" className="sr-only">
+              {t("usage.title")}
+            </h3>
             <div className="space-y-4">
               <div className="border-y border-border py-3">
                 <UsageFilterToggle
@@ -479,7 +540,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                     <div className="flex w-full min-w-0 flex-1 flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-2">
                       <UsageScopePicker
                         basePath={BASE_PATH}
-                        params={{ range: range.key, ...rangeParams, metric, group }}
+                        params={{ tab: "usage", range: range.key, ...rangeParams, metric, group }}
                         scope={scope}
                         keyId={effectiveKeyId}
                         model={effectiveModel}
@@ -497,7 +558,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       />
                       <UsageRangePicker
                         basePath={BASE_PATH}
-                        params={{ ...scopeParams, metric, group }}
+                        params={{ tab: "usage", ...scopeParams, metric, group }}
                         active={range.key}
                         from={fromParam}
                         to={toParam}
@@ -516,7 +577,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       />
                       <UsageViewTabs
                         basePath={BASE_PATH}
-                        params={{ ...scopeParams, range: range.key, ...rangeParams, group }}
+                        params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, group }}
                         param="metric"
                         active={metric}
                         label={t("usage.view.metric")}
@@ -529,7 +590,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                       />
                       <UsageViewTabs
                         basePath={BASE_PATH}
-                        params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}
+                        params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, metric }}
                         param="group"
                         active={group}
                         label={t("usage.group.label")}
@@ -539,7 +600,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                         ]}
                       />
                     </div>
-                    <UsageFilterReset href={`${BASE_PATH}?reset=1`} label={t("usage.viewReset")} />
+                    <UsageFilterReset href={`${BASE_PATH}?tab=usage&reset=1`} label={t("usage.viewReset")} />
                   </div>
                 </UsageFilterToggle>
               </div>
@@ -593,6 +654,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               )}
             </div>
           </section>
+          )}
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>

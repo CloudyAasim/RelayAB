@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/Table";
 import { Badge } from "@/components/ui/Badge";
 import { CreateProviderButton } from "./CreateProviderButton";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { ProviderActions } from "./ProviderActions";
 import { getT } from "@/lib/i18n/server";
 import type { Provider } from "@/lib/db/types";
@@ -208,7 +209,7 @@ export default async function ProvidersPage() {
             />
           </div>
         ) : (
-          <Table bare>
+          <Table bare className="admin-stack">
             <THead>
               <TR>
                 <TH>{t("admin.providers.create.name")}</TH>
@@ -219,13 +220,13 @@ export default async function ProvidersPage() {
                 <TH className="hidden lg:table-cell">{t("admin.providers.create.baseUrl")}</TH>
                 <TH>{t("admin.providers.table.models")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="sticky right-0 z-10 border-l border-border bg-card w-56">{t("common.actions")}</TH>
+                <TH className="w-56">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {providers.map((p) => (
                 <TR key={p.id}>
-                  <TD>
+                  <TD data-role="name">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium text-foreground">{p.name}</span>
                       <Badge tone={isBetaProtocolMode(p.protocolMode) ? "warning" : "success"}>
@@ -236,7 +237,7 @@ export default async function ProvidersPage() {
                     </div>
                     <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
                   </TD>
-                  <TD>
+                  <TD data-secondary>
                     {/*
                       What this provider answers, not what it was typed as.
                       */}
@@ -264,7 +265,7 @@ export default async function ProvidersPage() {
                     the squeeze that broke the headers. The whole address is a
                     hover away, and the edit form still shows it in full.
                   */}
-                  <TD className="hidden text-muted-foreground lg:table-cell">
+                  <TD data-secondary className="hidden text-muted-foreground lg:table-cell">
                     <code
                       className="block max-w-[18rem] truncate text-xs"
                       title={p.baseUrl || undefined}
@@ -272,19 +273,24 @@ export default async function ProvidersPage() {
                       {p.baseUrl || "—"}
                     </code>
                   </TD>
-                  <TD className="whitespace-nowrap text-muted-foreground">
+                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
                     {t("common.models", { count: Object.keys(p.modelMapping).length })}
                   </TD>
-                  <TD className="whitespace-nowrap">
+                  <TD data-role="status" className="whitespace-nowrap">
                     <Badge tone={p.enabled ? "success" : "neutral"}>
                       {p.enabled
                         ? t("dashboard.status.enabled")
                         : t("dashboard.status.disabled")}
                     </Badge>
                   </TD>
-                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                  <TD data-role="actions">
                     <ProviderActions providerId={p.id} providerName={p.name} />
                   </TD>
+                  <MobileRowDetail>
+                    <DetailItem label={t("admin.providers.table.interfaces")}><InterfaceCell routes={routesOf(p)} textSpecs={p.textSpecs ?? []} mode={p.protocolMode} labels={{ none: t("admin.providers.table.noInterface"), hasRule: t("admin.providers.table.hasRule"), chat: t("admin.providers.format.short.chat"), responses: t("admin.providers.format.short.responses"), anthropic: t("admin.providers.format.short.anthropic"), gemini: t("admin.providers.format.short.gemini"), passthrough: t("admin.providers.table.passthrough"), routedTo: (dialect: string) => t("admin.providers.table.routedTo", { dialect }) }} /></DetailItem>
+                    <DetailItem label={t("admin.providers.create.baseUrl")}>{p.baseUrl || "—"}</DetailItem>
+                    <DetailItem label={t("admin.providers.table.models")}>{t("common.models", { count: Object.keys(p.modelMapping).length })}</DetailItem>
+                  </MobileRowDetail>
                 </TR>
               ))}
             </TBody>

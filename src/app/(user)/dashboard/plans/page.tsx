@@ -30,6 +30,7 @@ import { timezoneOffsetMinutes, timezoneToIana } from "@/lib/timezone";
 import { isLocalPlan } from "@/lib/plans/types";
 import { getT } from "@/lib/i18n/server";
 import { resolvePublicUrl } from "@/lib/public-url";
+import { formatNumber } from "@/lib/utils";
 import { SectionPageLayout } from "@/components/layouts";
 import { EmptyState } from "@/components/ui/Table";
 import { Package } from "lucide-react";
@@ -181,104 +182,121 @@ export default async function PlansPage({ searchParams }: PlansPageProps) {
     <SectionPageLayout headerInline className="space-y-4">
       <SectionPageLayout.Title>{t("dashboard.plans.title")}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        {visible.length === 0 ? (
-          <EmptyState
-            icon={<Package className="h-5 w-5" />}
-            title={t("dashboard.plans.empty.title")}
-          />
-        ) : (
-          <div className="space-y-2">
-            {visible.map((plan) => {
-              // One base URL per domain the plan answers on. A row without a
-              // host is the catch-all: it answers on whichever domain the
-              // request arrived at, so it is shown as this deployment's own
-              // address rather than inventing a host for it.
-              // Two real surfaces, each with a path that exists. The old example
-              // (/v1/messages) was neither: it was the OpenAI base with an
-              // Anthropic suffix, and a client copying it got a 404.
-              const endpoints = plan.upstreams.flatMap((u) => {
-                const gateway = u.host ? `https://${u.host}` : base;
-                return [
-                  {
-                    label: t("dashboard.plans.endpoint.anthropic"),
-                    url: `${gateway}/anthropic`,
-                  },
-                  {
-                    label: t("dashboard.plans.endpoint.openai"),
-                    url: `${gateway}/v1`,
-                  },
-                ];
-              });
+        <div className="space-y-2">
+          {visible.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              {t("dashboard.plans.applicable", { count: visible.length })}
+            </p>
+          )}
+          {visible.length === 0 ? (
+            <EmptyState
+              icon={<Package className="h-5 w-5" />}
+              title={t("dashboard.plans.empty.title")}
+            />
+          ) : (
+            <div className="space-y-2">
+              {visible.map((plan) => {
+                // One base URL per domain the plan answers on. A row without a
+                // host is the catch-all: it answers on whichever domain the
+                // request arrived at, so it is shown as this deployment's own
+                // address rather than inventing a host for it.
+                // Two real surfaces, each with a path that exists. The old example
+                // (/v1/messages) was neither: it was the OpenAI base with an
+                // Anthropic suffix, and a client copying it got a 404.
+                const endpoints = plan.upstreams.flatMap((u) => {
+                  const gateway = u.host ? `https://${u.host}` : base;
+                  return [
+                    {
+                      label: t("dashboard.plans.endpoint.anthropic"),
+                      url: `${gateway}/anthropic`,
+                    },
+                    {
+                      label: t("dashboard.plans.endpoint.openai"),
+                      url: `${gateway}/v1`,
+                    },
+                  ];
+                });
 
-              return (
-                <PlanCard
-                  key={plan.id}
-                  name={plan.name}
-                  id={plan.id}
-                  kindLabel={kindLabels[plan.kind] ?? plan.kind}
-                  defaultOpen={visible.length === 1}
-                  quota={quotaByPlan.get(plan.id) ?? null}
-                  keyCount={(planKeys.get(plan.id) ?? []).length}
-                  keys={planKeys.get(plan.id) ?? []}
-                  timeZone={timezoneToIana(sessionUser.timezone)}
-                  usageSlot={
-                    planReports.get(plan.id) ? (
-                      <div className="space-y-2">
-                        {showRange && (
-                          // The range belongs to the usage numbers in this card,
-                          // not to the page title at the top of the screen.
-                          <div className="flex justify-start">
-                            <UsageViewTabs
-                              basePath="/dashboard/plans"
-                              params={{}}
-                              param="range"
-                              active={range.key}
-                              label=""
-                              options={[
-                                { value: "today", label: t("usage.range.today") },
-                                { value: "7d", label: t("usage.range.7d") },
-                                { value: "30d", label: t("usage.range.30d") },
-                                { value: "all", label: t("usage.range.all") },
-                              ]}
-                            />
-                          </div>
-                        )}
-                        <UsageReportView
-                          summary={planReports.get(plan.id)!.summary}
-                          points={planReports.get(plan.id)!.series}
-                          grain={range.grain}
-                          metric="tokens"
-                          metricLabel={t("usage.table.tokens")}
-                          locale={locale}
-                          contextLabel={rangeLabel}
-                          rangeLabel={rangeLabel}
-                          heatmapPoints={planHeatmap.get(plan.id)}
-                          shareRows={sortByMetric(
-                            planReports.get(plan.id)!.byKey.map((row) => {
-                              const key = (planKeys.get(plan.id) ?? []).find(
-                                (candidate) => candidate.id === row.id,
-                              );
-                              return {
-                                ...row,
-                                label: key ? key.label : t("usage.table.removedKey"),
-                              };
-                            }),
-                            "tokens",
+                const report = planReports.get(plan.id);
+                return (
+                  <PlanCard
+                    key={plan.id}
+                    name={plan.name}
+                    id={plan.id}
+                    kindLabel={kindLabels[plan.kind] ?? plan.kind}
+                    defaultOpen={visible.length === 1}
+                    quota={quotaByPlan.get(plan.id) ?? null}
+                    keyCount={(planKeys.get(plan.id) ?? []).length}
+                    keys={planKeys.get(plan.id) ?? []}
+                    timeZone={timezoneToIana(sessionUser.timezone)}
+                    usageSummary={
+                      report
+                        ? {
+                            label: t("usage.table.tokens"),
+                            value: formatNumber(report.summary.totalTokens, locale),
+                            range: rangeLabel,
+                          }
+                        : null
+                    }
+                    usageSlot={
+                      report ? (
+                        <div className="space-y-2">
+                          {showRange && (
+                            // The range belongs to the usage numbers in this card,
+                            // not to the page title at the top of the screen.
+                            <div className="flex justify-start">
+                              <UsageViewTabs
+                                basePath="/dashboard/plans"
+                                params={{}}
+                                param="range"
+                                active={range.key}
+                                label=""
+                                options={[
+                                  { value: "today", label: t("usage.range.today") },
+                                  { value: "7d", label: t("usage.range.7d") },
+                                  { value: "30d", label: t("usage.range.30d") },
+                                  { value: "all", label: t("usage.range.all") },
+                                ]}
+                              />
+                            </div>
                           )}
-                          hideCredits
-                          compact
-                          embedded
-                        />
-                      </div>
-                    ) : null
-                  }
-                  endpoints={endpoints}
-                  labels={cardLabels}
-                />
-              );
-            })}
-          </div>
-        )}
+                          <UsageReportView
+                            summary={report.summary}
+                            points={report.series}
+                            grain={range.grain}
+                            metric="tokens"
+                            metricLabel={t("usage.table.tokens")}
+                            locale={locale}
+                            contextLabel={rangeLabel}
+                            rangeLabel={rangeLabel}
+                            heatmapPoints={planHeatmap.get(plan.id)}
+                            shareRows={sortByMetric(
+                              report.byKey.map((row) => {
+                                const key = (planKeys.get(plan.id) ?? []).find(
+                                  (candidate) => candidate.id === row.id,
+                                );
+                                return {
+                                  ...row,
+                                  label: key ? key.label : t("usage.table.removedKey"),
+                                };
+                              }),
+                              "tokens",
+                            )}
+                            hideCredits
+                            compact
+                            embedded
+                          />
+                        </div>
+                      ) : null
+                    }
+                    endpoints={endpoints}
+                    labels={cardLabels}
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
   );

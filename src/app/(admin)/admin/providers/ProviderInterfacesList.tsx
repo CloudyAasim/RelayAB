@@ -299,7 +299,7 @@ function RuleBody({
         </ul>
       )}
       {entry.kind === "ok" && entry.warnings.length > 0 && (
-        <ul className="space-y-1 rounded-md bg-warning/10 p-2 text-xs text-warning-foreground">
+        <ul className="space-y-1 rounded-md bg-warning/10 p-2 text-xs text-foreground dark:text-warning">
           {entry.warnings.map((w) => (
             <li key={w}>· {w}</li>
           ))}

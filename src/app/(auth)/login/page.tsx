@@ -41,20 +41,14 @@ export default async function LoginPage() {
 
       <main className="flex flex-1 items-start justify-center overflow-y-auto px-4 py-10 sm:items-center sm:py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-6">
+          <div className="mb-4">
             <h1 className="text-2xl font-semibold tracking-[-0.01em] text-foreground">
               {t("login.signIn")}
             </h1>
-            <p className="mt-2 text-sm text-muted-foreground">
-              {brand.description || t("login.pageTitle")}
-            </p>
           </div>
           <div className="rounded-md border border-border bg-card p-5 sm:p-6">
             <LoginForm />
           </div>
-          <p className="mt-5 text-center font-mono text-xs text-muted-foreground">
-            {t("login.footnote")}
-          </p>
         </div>
       </main>
     </div>

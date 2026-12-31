@@ -339,22 +339,23 @@ describe("the integration guide renders what it says it renders", () => {
     expect(APP).toMatch(/onClick=\{\(\) => nextChapter && toIntegration\(nextChapter\.id\)\}/);
   });
 
-  it("and the previous/next bar is hidden while a parameters page is open", () => {
+  it("and the compact previous/next controls are hidden while a parameters page is open", () => {
     expect(APP).toMatch(/const onParameters = chapter === PARAMETERS_SECTION && pages\.length > 0;/);
-    expect(APP).toMatch(/\{!onParameters && \(prevChapter \|\| nextChapter\) && \(/);
+    expect(APP).toMatch(/\{!onParameters && \(\s*<div className="hidden min-w-0 items-center gap-1 lg:flex">/);
   });
 
-  it("and the copy button sits above the prose while the navigation is below it", () => {
-    // Order is the whole claim: the button belongs to the page you are reading,
-    // and prev/next close the page rather than opening it.
+  it("and the copy and compact navigation controls share one row above the prose", () => {
+    // The old large card pair below the prose is gone; the nearby toolbar is
+    // now the one place for copy and chapter navigation.
     const copy = APP.indexOf("onClick={copyPage}");
     const panel = APP.indexOf('role="tabpanel"');
-    const nav = APP.indexOf("{!onParameters && (prevChapter || nextChapter) && (");
+    const nav = APP.indexOf("!onParameters && (");
     expect(copy).toBeGreaterThan(-1);
     expect(panel).toBeGreaterThan(-1);
     expect(nav).toBeGreaterThan(-1);
     expect(copy).toBeLessThan(panel);
-    expect(nav).toBeGreaterThan(panel);
+    expect(nav).toBeLessThan(panel);
+    expect(APP).not.toContain("{!onParameters && (prevChapter || nextChapter) && (");
   });
 });
 
@@ -463,14 +464,12 @@ describe("the outline", () => {
     }
   });
 
-  it("the switch is unconditional, and says what is on each side", () => {
-    // The two guides are drawn as a tablist before the chapter list, and each
-    // carries its own count label so a reader sees how much sits behind it.
-    expect(APP).toMatch(
-      /role="tablist"[\s\S]{0,240}?grid-cols-2 gap-1 rounded-lg bg-muted p-1[\s\S]{0,120}?\{guides\.map\(/,
-    );
-    expect(APP).toMatch(/\{g\.label\}/);
-    expect(APP).toMatch(/\{g\.countLabel\}/);
+  it("the grouped index is unconditional, and says what is on each side", () => {
+    // Both guides are always offered as compact groups, and the group heading
+    // carries its label and count while the search is idle.
+    expect(APP).toMatch(/groups\.map\(\(group\) => \(/);
+    expect(APP).toMatch(/\{group\.label\}/);
+    expect(APP).toMatch(/\{group\.countLabel\}/);
     // **Strings, resolved on the server.** The counts and labels are finished
     // in `userDocGuides`; passing functions into a client component's props
     // would make `/docs` answer 500 while the build and tests stayed green.
@@ -484,18 +483,18 @@ describe("the outline", () => {
     expect(CUSTOM).toMatch(/t\("docs\.guide\.chapters", \{ n: chapters\.length \}\)/);
   });
 
-  it("keeps chapter tabs and reference pages in the same panel", () => {
+  it("keeps chapter links and reference pages in the same grouped index", () => {
     // Reference is where lookup lives, so the operator's parameter pages sit
-    // in that guide next to the built-in reference chapters instead of being a
-    // second mini-document with its own switch.
+    // inside that group next to the built-in reference chapters.
     expect(APP).toMatch(/const onParameters = chapter === PARAMETERS_SECTION && pages\.length > 0;/);
-    expect(APP).toMatch(/\{pages\.length > 0 && \(/);
+    expect(APP).toMatch(/\{group\.pages\.length > 0 && \(/);
     expect(APP).toMatch(/\{parametersLabel\}/);
+    expect(APP).toContain("onSelectPage={toParameters}");
   });
 
   it("and a deep link resolves to the owning guide and chapter", () => {
     expect(APP).toMatch(/const findGuideForChapter = \(id: string\): GuideId =>/);
-    expect(APP).toMatch(/guides\.find\(\(g\) => g\.chapters\.some\(\(c\) => c\.id === id\)\)\?\.id \?\? guides\[0\]\.id/);
+    expect(APP).toMatch(/guides\.find\(\(guide\) => guide\.chapters\.some\(\(chapter\) => chapter\.id === id\)\)\?\.id \?\?/);
     // The page within the reference guide travels in the query, because the
     // route is one segment deep and a second segment would mean a second route.
     expect(APP).toMatch(/\$\{basePath\}\/\$\{PARAMETERS_SECTION\}\?p=\$\{encodeURIComponent\(id\)\}/);
@@ -576,30 +575,34 @@ describe("the document is one page, not one route per chapter", () => {
    * no request to be stale, nothing to prefetch and nothing to wait for, which
    * removes the whole class rather than one instance of it.
    */
-  it("the floating outline contains no links at all, so switching cannot navigate", () => {
+  it("the index and mobile Sheet contain buttons rather than navigation links", () => {
     // A `<Link>` or an `<a href>` here would be a route change wearing a tab's
     // clothes, and the whole guarantee would be gone.
-    const panel = APP.slice(APP.indexOf("<aside"), APP.indexOf("</aside>"));
+    const indexStart = APP.indexOf("function DocsIndex(");
+    const indexEnd = APP.indexOf("export function UserDocsApp", indexStart);
+    const panel = APP.slice(indexStart, indexEnd);
     expect(panel, "no outline panel found").not.toMatch(/<Link\b/);
     expect(panel).not.toMatch(/<a\b/);
     expect(panel).toMatch(/<button\b/);
     // And the panel sits beside the prose, not as a row of tabs above it.
-    expect(APP.indexOf("<aside")).toBeGreaterThan(APP.indexOf('role="tabpanel"'));
+    expect(indexStart, "no index renderer found").toBeGreaterThan(-1);
+    expect(APP.indexOf("<aside")).toBeLessThan(APP.indexOf('role="tabpanel"'));
   });
 
-  it("switching updates the url without entering it in the history", () => {
-    // `pushState` would put every tab in the history and make the back button
-    // walk the document instead of leaving it.
-    expect(APP).toMatch(/window\.history\.replaceState\(null, "", `\$\{basePath\}\/\$\{id\}`\)/);
-    expect(APP).not.toMatch(/window\.history\.pushState/);
+  it("switching updates the url and participates in browser history", () => {
+    // Chapter switches are real history entries so back/forward move through
+    // the document; the popstate listener below restores the same state.
+    expect(APP).toMatch(/window\.history\.pushState\(null, "", next\)/);
+    expect(APP).toMatch(/window\.addEventListener\("popstate"/);
+    expect(APP).toContain("bodyRef.current?.scrollIntoView");
   });
 
   it("a deep link still opens the right chapter, and a stale one lands somewhere real", () => {
     // Against the offered tabs, not the configured ones: a deep link to the
     // catalogue on a deployment that does not publish it has to land somewhere.
-    expect(APP).toMatch(
-      /guides\.some\(\(g\) => g\.chapters\.some\(\(c\) => c\.id === initial\)\)\s*\n\s*\? initial\s*\n\s*: \(guides\[0\]\?\.chapters\[0\]\?\.id \?\? "start"\)/,
-    );
+    expect(APP).toContain("const chapterExists = (id: string): boolean =>");
+    expect(APP).toMatch(/chapter\.id === id && \(chapter\.id !== "catalog" \|\| Boolean\(catalogue\)\)/);
+    expect(APP).toMatch(/chapterExists\(initial\) \? initial : \(guides\[0\]\?\.chapters\[0\]\?\.id \?\? "start"\)/);
   });
 
   it("and the back button moves between chapters", () => {
@@ -622,8 +625,8 @@ describe("the document is one page, not one route per chapter", () => {
     // that opens onto an empty panel is worse than no tab at all, and this was
     // shipped once: the chapter was in the outline unconditionally and the
     // public surface had nothing to put in it.
-    expect(APP).toMatch(/currentGuide\.chapters\.filter\(\(s\) => s\.id !== "catalog" \|\| catalogue\)/);
-    expect(APP).toMatch(/guides\.some\(\(g\) => g\.chapters\.some\(\(c\) => c\.id === initial\)\)/);
+    expect(APP).toMatch(/currentGuide\.chapters\.filter\(\(item\) => item\.id !== "catalog" \|\| catalogue\)/);
+    expect(APP).toMatch(/guide\.chapters\.some\(\(chapter\) => chapter\.id === id/);
   });
 
   it("and the chapter slug is still a real route, so old links are not dead", () => {
@@ -687,7 +690,7 @@ describe("the body is prose, not markup", () => {
     // The page list lives in the right-side floating outline now; a 24-page
     // guide navigated only by "previous" would be a linear walk with no way to
     // jump to a page you know.
-    expect(APP).toMatch(/\{pages\.map\(\(p, i\) =>/);
+    expect(APP).toMatch(/\{group\.pages\.map\(\(page\) =>/);
     expect(NOTES).toMatch(/docs\.notes\.prev/);
     expect(NOTES).toMatch(/docs\.notes\.next/);
     expect(NOTES).toMatch(/docs\.notes\.pageLabel/);

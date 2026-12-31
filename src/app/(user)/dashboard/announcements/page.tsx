@@ -1,40 +1,15 @@
-/**
- * app/(user)/dashboard/announcements/page.tsx
- *
- * The announcement centre: everything that has been published, newest first.
- *
- * The banner at the top of the shell carries exactly one notice, because a list
- * on every page is a second navigation bar. This is where the rest of them
- * live, and why the banner can afford to be one line.
- *
- * Two states, drawn differently on purpose:
- *
- *  - **live** keeps the level's own wash — it is a notice that applies now;
- *  - **finished** is a plain card with a muted mark and a 「已结束」 badge, because
- *    a red box around a maintenance window that ended last month is an alarm
- *    about nothing. It stays readable rather than disappearing: "was there a
- *    notice about this?" is a real question, and an announcement that is a row
- *    (not a paragraph somebody overwrites) can answer it.
- *
- * `listPublishedAnnouncements` decides what is here. Not-started rows are
- * drafts and switched-off rows were withdrawn; neither belongs in a reader's
- * history. One `now` is taken for the whole page so the two states cannot
- * disagree about a row whose window closes between two clock reads.
- */
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listPublishedAnnouncements } from "@/lib/db/announcements";
 import { announcementState } from "@/lib/announcements/types";
 import { getT } from "@/lib/i18n/server";
 import { timezoneToIana } from "@/lib/timezone";
-import { cn, formatDate } from "@/lib/utils";
+import { formatDate } from "@/lib/utils";
 import { SectionPageLayout } from "@/components/layouts";
-import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/Table";
-import { AnnouncementMarkdown } from "@/components/announcements/AnnouncementMarkdown";
-import { LevelChip, noticeToneClass } from "@/components/announcements/level";
-import { Megaphone, Pin } from "lucide-react";
+import { LevelChip } from "@/components/announcements/level";
+import { ArrowRight, Megaphone, Pin } from "lucide-react";
 import Link from "next/link";
 import { announcementHref } from "@/lib/announcements/links";
 
@@ -53,79 +28,70 @@ export default async function AnnouncementsPage() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("announcements.title")}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        {announcements.length === 0 ? (
-          <Card>
+        <div className="overflow-hidden rounded-lg border border-border bg-card">
+          {announcements.length === 0 ? (
             <EmptyState
               icon={<Megaphone className="h-5 w-5" />}
               title={t("announcements.empty")}
             />
-          </Card>
-        ) : (
-          <div className="space-y-3">
-            {announcements.map((announcement) => {
-              const live = announcementState(announcement, now) === "live";
-              return (
-                <Card
-                  key={announcement.id}
-                  // The card *is* the notice, so the level's wash goes on the card
-                  // itself. It used to be a bordered tint drawn inside a bordered
-                  // card, which gave one fact two hairlines and two radii — the
-                  // only place in the app that stacked a box in a box.
-                  //
-                  // Only a live notice is tinted: the wash is the level saying
-                  // "this applies", so painting a finished one with it would say
-                  // the opposite of the 「已结束」 badge beside it.
-                  className={cn(live ? noticeToneClass(announcement.level) : "bg-muted/30")}
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    {/*
-                      The chip already carries the level's mark, so there is no
-                      bare icon beside it: that drew the same triangle twice.
-                    */}
-                    <span className="font-medium text-foreground">{announcement.title}</span>
-                    <LevelChip
-                      level={announcement.level}
-                      label={t(`announcements.level.${announcement.level}`)}
-                    />
-                    {announcement.pinned && (
-                      <Badge tone="primary">
-                        <Pin className="h-3 w-3" aria-hidden="true" />
-                        {t("announcements.pinnedBadge")}
-                      </Badge>
-                    )}
-                    {!live && <Badge tone="neutral">{t("announcements.ended")}</Badge>}
-                    {/*
-                      The whole card is not a link: it contains a rendered
-                      body, so wrapping it would make selecting the text of
-                      a notice open it instead. This one explicit affordance
-                      is where the reader gets the permalink.
-                    */}
+          ) : (
+            <div className="divide-y divide-border">
+              {announcements.map((announcement) => {
+                const live = announcementState(announcement, now) === "live";
+                return (
+                  <article
+                    key={announcement.id}
+                    className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <h3 className="min-w-0 break-words text-sm font-medium text-foreground">
+                          {announcement.title}
+                        </h3>
+                        <LevelChip
+                          level={announcement.level}
+                          label={t(`announcements.level.${announcement.level}`)}
+                        />
+                        {announcement.pinned && (
+                          <Badge tone="primary">
+                            <Pin className="h-3 w-3" aria-hidden="true" />
+                            {t("announcements.pinnedBadge")}
+                          </Badge>
+                        )}
+                        <Badge tone={live ? "success" : "neutral"}>
+                          {live
+                            ? t("admin.announcements.state.live")
+                            : t("announcements.ended")}
+                        </Badge>
+                      </div>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                        <span>
+                          {t("announcements.posted", {
+                            date: formatDate(announcement.createdAt, timeZone),
+                          })}
+                        </span>
+                        {live && announcement.endsAt && (
+                          <span>
+                            {t("announcements.until", {
+                              date: formatDate(announcement.endsAt, timeZone),
+                            })}
+                          </span>
+                        )}
+                      </p>
+                    </div>
                     <Link
                       href={announcementHref(announcement.id)}
-                      className="ml-auto text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                      className="inline-flex shrink-0 items-center gap-1 self-start text-sm font-medium text-primary underline-offset-4 hover:underline sm:self-center"
                     >
                       {t("announcements.read")}
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
-                  </div>
-                  <AnnouncementMarkdown
-                    body={announcement.body}
-                    className={cn("mt-2", !live && "text-muted-foreground")}
-                  />
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    {t("announcements.posted", {
-                      date: formatDate(announcement.createdAt, timeZone),
-                    })}
-                    {live && announcement.endsAt
-                      ? ` · ${t("announcements.until", {
-                          date: formatDate(announcement.endsAt, timeZone),
-                        })}`
-                      : ""}
-                  </p>
-                </Card>
-              );
-            })}
-          </div>
-        )}
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
   );

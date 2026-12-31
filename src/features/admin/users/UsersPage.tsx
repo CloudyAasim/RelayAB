@@ -20,6 +20,7 @@ import {
   EmptyState,
 } from "@/components/ui/Table";
 import { DataTable } from "@/components/shared/DataTable";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { formatDate } from "@/lib/utils";
 import { timezoneToIana } from "@/lib/timezone";
 import { getT } from "@/lib/i18n/server";
@@ -118,7 +119,7 @@ export default async function UsersPage() {
             />
           </div>
         ) : (
-          <DataTable bare>
+          <DataTable bare className="admin-stack">
             <THead>
               <TR>
                 <TH>{t("admin.users.create.username")}</TH>
@@ -133,13 +134,13 @@ export default async function UsersPage() {
                 {/* Two 36px icon buttons and the 4px gap between them: `w-20`
                     is the column they actually need, not the `w-44` the
                     labelled config button used to demand. */}
-                <TH className="sticky right-0 z-10 border-l border-border bg-card w-20">{t("common.actions")}</TH>
+                <TH className="w-20">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {publicUsers.map((u) => (
                 <TR key={u.id}>
-                  <TD>
+                  <TD data-role="name">
                     <div className="font-medium">{u.username}</div>
                     {/* The panel writes the username into the display-name
                         field on creation, so most rows would print the same
@@ -149,14 +150,14 @@ export default async function UsersPage() {
                       <div className="text-xs text-muted-foreground">{u.displayName}</div>
                     ) : null}
                   </TD>
-                  <TD>
+                  <TD data-role="status">
                     <Badge tone={u.role === "admin" ? "primary" : "neutral"}>
                       {u.role === "admin"
                         ? t("admin.users.role.admin")
                         : t("admin.users.role.user")}
                     </Badge>
                   </TD>
-                  <TD className="whitespace-nowrap">
+                  <TD data-secondary className="hidden whitespace-nowrap md:table-cell">
                     {u.groupId ? (
                       (groupNameById.get(u.groupId) ?? (
                         <span className="text-muted-foreground">
@@ -169,23 +170,23 @@ export default async function UsersPage() {
                       </span>
                     )}
                   </TD>
-                  <TD>
+                  <TD data-secondary className="hidden md:table-cell">
                     <UserPoolSummary user={u} />
                   </TD>
                   {/* One line: the summary is a count plus a chevron, and a
                       narrow column used to break 「全部模型」 across two rows. */}
-                  <TD className="whitespace-nowrap">
+                  <TD data-secondary className="hidden whitespace-nowrap md:table-cell">
                     <AllowedModelsSummary allowedModels={u.allowedModels} groups={modelGroups} />
                   </TD>
-                  <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
+                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
                     {u.maxActiveKeys > 0
                       ? u.maxActiveKeys
                       : t("admin.users.allocation.uncapped")}
                   </TD>
-                  <TD className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
+                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground lg:table-cell">
                     {formatDate(u.createdAt, timeZone)}
                   </TD>
-                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                  <TD className="" data-role="actions">
                     <div className="flex items-center gap-1">
                       <UserConfigButton
                         user={u}
@@ -197,6 +198,13 @@ export default async function UsersPage() {
                       <UserActions user={u} />
                     </div>
                   </TD>
+                  <MobileRowDetail>
+                    <DetailItem label={t("admin.users.create.group")}>{u.groupId ? (groupNameById.get(u.groupId) ?? t("admin.users.group.unknown")) : t("admin.users.group.none")}</DetailItem>
+                    <DetailItem label={t("admin.users.createdAt")}>{formatDate(u.createdAt, timeZone)}</DetailItem>
+                    <DetailItem label={t("admin.users.allocation.quota")}><UserPoolSummary user={u} /></DetailItem>
+                    <DetailItem label={t("admin.users.allocation.models")}><AllowedModelsSummary allowedModels={u.allowedModels} groups={modelGroups} /></DetailItem>
+                    <DetailItem label={t("admin.users.allocation.maxActiveKeys")}>{u.maxActiveKeys > 0 ? u.maxActiveKeys : t("admin.users.allocation.uncapped")}</DetailItem>
+                  </MobileRowDetail>
                 </TR>
               ))}
             </TBody>

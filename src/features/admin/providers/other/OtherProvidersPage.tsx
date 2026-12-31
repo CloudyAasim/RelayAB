@@ -26,6 +26,7 @@ import {
   EmptyState,
 } from "@/components/ui/Table";
 import { DataTable } from "@/components/shared/DataTable";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
@@ -69,7 +70,7 @@ export default async function OtherProvidersPage() {
             />
           </div>
         ) : (
-          <DataTable bare>
+          <DataTable bare className="admin-stack">
             <THead>
               <TR>
                 <TH>{t("admin.plans.name")}</TH>
@@ -77,13 +78,13 @@ export default async function OtherProvidersPage() {
                 <TH>{t("admin.plans.localModel")}</TH>
                 <TH>{t("admin.plans.pool")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="sticky right-0 z-10 border-l border-border bg-card w-40">{t("common.actions")}</TH>
+                <TH className="w-40">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {services.map((service) => (
                 <TR key={service.id}>
-                  <TD>
+                  <TD data-role="name">
                     <Link
                       href="/admin/usage?billing=plan"
                       className="flex items-center gap-2 font-medium text-foreground hover:underline"
@@ -92,12 +93,12 @@ export default async function OtherProvidersPage() {
                     </Link>
                     <div className="font-mono text-xs text-muted-foreground">{service.id}</div>
                   </TD>
-                  <TD>
+                  <TD data-secondary>
                     <Badge tone="neutral">
                       {t(`admin.plans.localType.${localPlanTypeOf(service.localType)}`)}
                     </Badge>
                   </TD>
-                  <TD className="text-muted-foreground">
+                  <TD data-secondary className="hidden text-muted-foreground md:table-cell">
                     <div
                       className="max-w-[18rem] truncate font-mono text-xs"
                       title={service.localModel ?? ""}
@@ -105,7 +106,7 @@ export default async function OtherProvidersPage() {
                       {service.localModel}
                     </div>
                   </TD>
-                  <TD className="text-muted-foreground">
+                  <TD data-secondary className="hidden text-muted-foreground md:table-cell">
                     {(() => {
                       const lines = (service.pool ?? []).map((entry) => {
                         const provider = providerNames.get(entry.providerId) ?? entry.providerId;
@@ -135,16 +136,21 @@ export default async function OtherProvidersPage() {
                       );
                     })()}
                   </TD>
-                  <TD>
+                  <TD data-role="status">
                     <StatusTag tone={service.enabled ? "success" : "neutral"}>
                       {service.enabled
                         ? t("dashboard.status.enabled")
                         : t("dashboard.status.disabled")}
                     </StatusTag>
                   </TD>
-                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                  <TD className="" data-role="actions">
                     <OtherProviderActions plan={service} providers={providerOptions} />
                   </TD>
+                <MobileRowDetail>
+                  <DetailItem label={t("admin.plans.localType")}>{t(`admin.plans.localType.${localPlanTypeOf(service.localType)}`)}</DetailItem>
+                  <DetailItem label={t("admin.plans.localModel")}>{service.localModel || "—"}</DetailItem>
+                  <DetailItem label={t("admin.plans.pool")}>{(service.pool ?? []).length === 0 ? "—" : t("admin.groups.countSelected", { count: (service.pool ?? []).length })}</DetailItem>
+                </MobileRowDetail>
                 </TR>
               ))}
             </TBody>

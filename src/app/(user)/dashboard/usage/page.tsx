@@ -22,6 +22,9 @@ export default async function UsagePage({ searchParams }: UsagePageProps) {
     if (typeof value === "string") params.set(key, value);
     else if (Array.isArray(value)) for (const item of value) params.append(key, item);
   }
+  // The old path was always the usage view; never let a missing/forged `tab`
+  // turn this bookmark into the key tab.
+  params.set("tab", "usage");
   const query = params.toString();
-  redirect(query ? `/dashboard?${query}` : "/dashboard");
+  redirect(`/dashboard?${query}`);
 }

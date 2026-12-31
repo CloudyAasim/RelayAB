@@ -76,7 +76,7 @@ export async function ProtocolReference({
 
       {source ? (
         <div
-          className="prose prose-sm max-w-none text-foreground dark:prose-invert prose-headings:scroll-mt-20 prose-pre:max-w-full prose-pre:overflow-x-auto prose-pre:bg-foreground/[0.03] prose-code:before:content-none prose-code:after:content-none"
+          className="prose prose-sm max-w-none text-foreground dark:prose-invert prose-headings:scroll-mt-20 prose-pre:max-w-full prose-pre:overflow-x-auto prose-pre:bg-muted/60 prose-code:before:content-none prose-code:after:content-none"
           dangerouslySetInnerHTML={{ __html: markdownToHtml(source) }}
         />
       ) : (

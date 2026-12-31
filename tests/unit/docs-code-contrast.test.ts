@@ -5,7 +5,7 @@
  *
  * The typography plugin ships one palette: body text near-black, and a fenced
  * block that is **light text on a dark background**. The docs pages override the
- * block's *background* (`prose-pre:bg-foreground/[0.03]`) and nothing else, so in
+ * block's *background* (`prose-pre:bg-muted/60`) and nothing else, so in
  * light mode the block became pale grey text on near-white — the sample was
  * there and unreadable. Dark mode looked right by accident, which is why it
  * shipped (reported 2026-11-13).
@@ -49,6 +49,7 @@ describe("prose code blocks follow the theme", () => {
       ["ProtocolReference", PROTOCOL],
     ] as const) {
       expect(source, name).toMatch(/\bprose prose-sm\b/);
+      expect(source, `${name} lost its visible code panel`).toContain("prose-pre:bg-muted/60");
     }
   });
 
@@ -56,6 +57,7 @@ describe("prose code blocks follow the theme", () => {
     // DocsContent renders `pre` itself rather than going through prose.
     const block = DOCS.slice(DOCS.indexOf("function CodeBlock"));
     expect(block.slice(0, 800)).toContain("text-foreground");
+    expect(block.slice(0, 800)).toContain("bg-muted/60");
     expect(block.slice(0, 800)).not.toMatch(/text-(white|gray-[123]00|zinc-[123]00)/);
   });
 });

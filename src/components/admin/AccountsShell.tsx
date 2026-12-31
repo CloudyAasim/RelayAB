@@ -49,7 +49,7 @@ export async function AccountsShell({
       <SectionPageLayout.Actions>{actions}</SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <nav aria-label={t("admin.accounts.tabs.label")} className="mb-6 border-b border-border">
-          <div className="flex flex-wrap gap-6">
+          <div className="flex gap-4 overflow-x-auto">
             {TABS.map((tab) => {
               const isActive = tab.key === active;
               return (

@@ -23,8 +23,6 @@ export async function IntegrationDocs({
   initialPage = null,
   docPages,
   catalogue,
-  pageTitle,
-  pageDescription,
 }: {
   basePath: string;
   section: string;
@@ -32,8 +30,6 @@ export async function IntegrationDocs({
   initialPage?: string | null;
   docPages?: Awaited<ReturnType<typeof getSettings>>["docPages"];
   catalogue?: ReactNode;
-  pageTitle?: string;
-  pageDescription?: string;
 }) {
   const { t } = await getT();
   const base = await resolvePublicUrl();
@@ -60,8 +56,6 @@ export async function IntegrationDocs({
       copyFailedLabel={t("docs.copy.failed")}
       searchLabel={t("docs.search")}
       searchPlaceholder={t("docs.searchPlaceholder")}
-      pageTitle={pageTitle}
-      pageDescription={pageDescription}
       supportContact={supportContact}
       supportLabel={t("footer.support")}
     />

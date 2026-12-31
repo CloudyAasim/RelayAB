@@ -227,7 +227,7 @@ describe("dashboard and usage density controls", () => {
     expect(allocation).toContain('function Meta({ icon, label, value }');
     expect(allocation).toContain('className="min-w-0 sm:max-w-xs sm:text-right"');
     expect(allocation).toContain('className="flex items-center gap-1.5 text-xs text-muted-foreground sm:justify-end"');
-    expect(allocation).toContain("rounded-lg border border-border bg-card p-4 sm:p-5");
+    expect(allocation).toContain("rounded-lg border border-border bg-card p-3 sm:p-4");
   });
 
   it("keeps the page title and action on one row on phones", () => {

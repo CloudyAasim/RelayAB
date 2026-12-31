@@ -37,6 +37,9 @@ const DETAIL_NOT_FOUND = read(
   "not-found.tsx",
 );
 const ADMIN_PAGE = read("app", "(admin)", "admin", "announcements", "page.tsx");
+const ADMIN_FORM = read("app", "(admin)", "admin", "announcements", "AnnouncementForm.tsx");
+const ADMIN_ACTIONS = read("app", "(admin)", "admin", "announcements", "AnnouncementActions.tsx");
+const CREATE_BUTTON = read("app", "(admin)", "admin", "announcements", "CreateAnnouncementButton.tsx");
 const CATALOG = read("components", "docs", "ModelCatalog.tsx");
 const PUBLIC_FRAME = read("components", "docs", "PublicDocsFrame.tsx");
 const USER_DOCS = read("app", "(user)", "dashboard", "docs", "UserDocsScreen.tsx");
@@ -215,20 +218,21 @@ describe("the level's look lives in exactly one place", () => {
 
 describe("the shell puts the strip in the right place", () => {
   it("sits in the content column below the work, never taking the first screen", () => {
-    const column = SHELL.indexOf("flex min-w-0 flex-1 flex-col");
+    const column = SHELL.indexOf("flex min-h-screen w-full flex-col");
     const main = SHELL.indexOf("<main", column);
     const banner = SHELL.indexOf("<AnnouncementBanner", main);
     expect(column).toBeGreaterThan(-1);
     expect(main).toBeGreaterThan(column);
     expect(banner).toBeGreaterThan(main);
     // A compact top-bar indicator keeps the notice discoverable without the strip.
-    expect(SHELL).toContain('href={role === "admin" ? "/admin/announcements" : "/dashboard/announcements"}');
+    expect(SHELL).toContain('href={space === "admin" ? "/admin/announcements" : "/dashboard/announcements"}');
   });
 
   it("is skipped on the assistant, whose height is exact", () => {
     // The chat computes "viewport minus app header" and pins its composer to
     // that bottom edge; a strip above it would push the composer under the fold.
-    expect(SHELL).toContain("!EDGE_TO_EDGE_ROUTES.has(pathname)");
+    expect(SHELL).toContain("const immersive = EDGE_TO_EDGE_ROUTES.has(pathname);");
+    expect(SHELL).toContain("{announcements.length > 0 && !immersive && (");
     expect(SHELL).toContain("announcements.length > 0");
   });
 
@@ -257,24 +261,14 @@ describe("the notice centre is a reader's history", () => {
     expect(READER_PAGE).not.toContain("listAnnouncements(");
   });
 
-  it("tints a live notice and mutes a finished one", () => {
+  it("labels the live or ended state in text, never by colour alone", () => {
     expect(READER_PAGE).toContain('announcementState(announcement, now) === "live"');
-    // The wash goes on the card, because the card *is* the notice. Drawn as a
-    // bordered box inside a bordered card it gave one fact two hairlines and two
-    // radii.
-    expect(READER_PAGE).toContain("live ? noticeToneClass(announcement.level) : \"bg-muted/30\"");
-    expect(READER_PAGE).not.toMatch(/rounded-md border[^"]*noticeToneClass/);
-    // A finished notice also steps its body back, so the muted wash and the
-    // muted prose say the same thing rather than contradicting each other.
-    expect(READER_PAGE).toContain('!live && "text-muted-foreground"');
-    // The wash is the level saying "this applies"; a red box around a finished
-    // maintenance window is an alarm about nothing.
-    expect(READER_PAGE).toContain('{!live && <Badge tone="neutral">{t("announcements.ended")}</Badge>}');
-    // No bare colour literal inside the card either: the wash is the shared map.
+    expect(READER_PAGE).toContain('t("admin.announcements.state.live")');
+    expect(READER_PAGE).toContain('t("announcements.ended")');
     expect(READER_PAGE).not.toMatch(/bg-(red|green|yellow|blue)-\d/);
   });
 
-  it("draws the level once per card, not twice", () => {
+  it("draws the level once per row, not twice", () => {
     // `LevelChip` is the mark plus the word; a bare `LevelIcon` beside it put two
     // warning triangles in one row.
     expect(READER_PAGE).toContain("<LevelChip");
@@ -290,6 +284,16 @@ describe("the notice centre is a reader's history", () => {
   it("has an empty state rather than an empty page", () => {
     expect(READER_PAGE).toContain("<EmptyState");
     expect(READER_PAGE).toContain('t("announcements.empty")');
+  });
+
+  it("uses compact divided rows that hold their shape at 320 and 390px", () => {
+    expect(READER_PAGE).toContain("divide-y divide-border");
+    expect(READER_PAGE).toMatch(/flex min-w-0 flex-col[^\n]*sm:flex-row/);
+    expect(READER_PAGE).toContain("flex-wrap");
+    expect(READER_PAGE).toContain("min-w-0 break-words");
+    expect(READER_PAGE).not.toContain("<Card");
+    // The reader list is an index, not a second rendering of every body.
+    expect(READER_PAGE).not.toContain("<AnnouncementMarkdown");
   });
 
   it("does not import the database from a page the client never sees anyway", () => {
@@ -338,15 +342,32 @@ describe("the notice has a page of its own", () => {
   it("says how to get back to the rest", () => {
     expect(DETAIL_PAGE).toContain("ANNOUNCEMENTS_HREF");
     expect(DETAIL_PAGE).toContain('t("announcements.back")');
+    // One back affordance beside the title replaces the old top-and-bottom pair.
+    expect(DETAIL_PAGE.match(/href=\{ANNOUNCEMENTS_HREF\}/g)).toHaveLength(1);
+    expect(DETAIL_PAGE.match(/t\("announcements\.back"\)/g)).toHaveLength(1);
+    expect(DETAIL_PAGE).not.toContain("SectionPageLayout.Breadcrumb");
   });
 
-  it("wears the level on the card, the same way the centre does", () => {
-    // The detail page and the centre are the same notice at two lengths; a
-    // different frame on each would read as two different kinds of thing.
-    expect(DETAIL_PAGE).toContain("live ? noticeToneClass(announcement.level) : \"bg-muted/30\"");
-    expect(DETAIL_PAGE).not.toMatch(/rounded-md border[^"]*notice/);
+  it("puts title, metadata and body in that order without a card frame", () => {
+    const titleAt = DETAIL_PAGE.indexOf("<SectionPageLayout.Title");
+    const metaAt = DETAIL_PAGE.indexOf('t("announcements.posted"');
+    const bodyAt = DETAIL_PAGE.indexOf("<AnnouncementMarkdown");
+    expect(titleAt).toBeGreaterThan(-1);
+    expect(metaAt).toBeGreaterThan(titleAt);
+    expect(bodyAt).toBeGreaterThan(metaAt);
+    expect(DETAIL_PAGE).not.toContain("<Card");
     expect(DETAIL_PAGE).toContain("<LevelChip");
     expect(DETAIL_PAGE).not.toContain("<LevelIcon");
+    expect(DETAIL_PAGE).not.toContain('t("announcements.detail.description")');
+  });
+
+  it("keeps long bodies readable at 320 and 390px without truncation", () => {
+    expect(DETAIL_PAGE).toContain("min-w-0");
+    expect(DETAIL_PAGE).toContain("flex-wrap");
+    expect(DETAIL_PAGE).toContain("break-words");
+    expect(DETAIL_PAGE).toContain("[&_pre]:overflow-x-auto");
+    expect(DETAIL_PAGE).not.toContain("truncate");
+    expect(DETAIL_PAGE).not.toContain("line-clamp");
   });
 
   it("has a 404 of its own, in words the reader can act on", () => {
@@ -366,9 +387,9 @@ describe("the notice has a page of its own", () => {
 });
 
 describe("the centre links into each notice", () => {
-  it("gives every card a way to its own page", () => {
-    // The card itself is not a link: it holds a rendered body, so wrapping it
-    // would make selecting a notice's text open it instead.
+  it("gives every row a way to its own page", () => {
+    // The row itself is not a link: wrapping it would make selecting its title
+    // open the notice instead of letting the reader copy what they need.
     expect(READER_PAGE).toContain("announcementHref(announcement.id)");
     expect(READER_PAGE).toContain('t("announcements.read")');
   });
@@ -384,13 +405,80 @@ describe("the admin page publishes, it does not merely list", () => {
   });
 
   it("names the derived state instead of storing one", () => {
-    expect(ADMIN_PAGE).toContain("announcementState(a, now)");
+    expect(ADMIN_PAGE).toMatch(/announcementState\(announcement, now\)/);
     expect(ADMIN_PAGE).toContain("admin.announcements.state.");
   });
 
   it("is admin-only and always fresh", () => {
     expect(ADMIN_PAGE).toContain('export const dynamic = "force-dynamic"');
     expect(ADMIN_PAGE).toContain('redirect("/dashboard")');
+  });
+
+  it("uses compact divided rows with state, date and actions in reach", () => {
+    expect(ADMIN_PAGE).toContain("divide-y divide-border");
+    expect(ADMIN_PAGE).toMatch(/flex min-w-0 flex-col[^\n]*sm:flex-row/);
+    expect(ADMIN_PAGE).toContain("flex-wrap");
+    expect(ADMIN_PAGE).toContain("min-w-0 break-words");
+    expect(ADMIN_PAGE).not.toContain("<Table");
+    expect(ADMIN_PAGE).not.toContain("sticky right-0");
+    expect(ADMIN_PAGE).not.toContain("<AnnouncementMarkdown");
+
+    const row = ADMIN_PAGE.slice(
+      ADMIN_PAGE.indexOf("<article"),
+      ADMIN_PAGE.indexOf("</article>"),
+    );
+    expect(row).toContain("<LevelBadge");
+    expect(row).toContain("STATE_TONE[state]");
+    expect(row).toContain("formatDate");
+    expect(row).toContain("<AnnouncementActions");
+  });
+
+  it("keeps a compact empty state with the create action already in the header", () => {
+    expect(ADMIN_PAGE).toContain("<EmptyState");
+    expect(ADMIN_PAGE).toContain('t("admin.announcements.empty")');
+    expect(ADMIN_PAGE).not.toContain('t("admin.announcements.empty.description")');
+    expect(ADMIN_PAGE).toContain("<CreateAnnouncementButton />");
+  });
+});
+
+describe("the admin editor and row actions keep their contract", () => {
+  it("keeps every create/update field and both API paths", () => {
+    for (const token of [
+      "title",
+      "body",
+      "level",
+      "pinned",
+      "enabled",
+      "startsAt",
+      "endsAt",
+      "adminApi.announcements.create",
+      "adminApi.announcements.update",
+      "fieldErrors",
+      "FormStatus",
+    ]) {
+      expect(ADMIN_FORM, `editor lost ${token}`).toContain(token);
+    }
+    expect(ADMIN_FORM).toContain("<Textarea");
+    expect(ADMIN_FORM).toContain("<Select");
+    expect(ADMIN_FORM).toContain('type="datetime-local"');
+    expect(ADMIN_FORM).toContain("<SwitchField");
+  });
+
+  it("reuses one form for create and edit with one modal title", () => {
+    expect(ADMIN_ACTIONS).toContain("<AnnouncementForm");
+    expect(ADMIN_ACTIONS).toContain("announcement={announcement}");
+    expect(CREATE_BUTTON).toContain("<AnnouncementForm");
+    expect((ADMIN_ACTIONS.match(/<ModalTitle>/g) ?? []).length).toBe(1);
+    expect((CREATE_BUTTON.match(/<ModalTitle>/g) ?? []).length).toBe(1);
+    expect(ADMIN_FORM).not.toMatch(/<h[1-3][ >]/);
+  });
+
+  it("keeps delete confirmation and labelled row actions", () => {
+    expect(ADMIN_ACTIONS).toContain("<ConfirmDialog");
+    expect(ADMIN_ACTIONS).toContain('t("admin.announcements.confirmDelete"');
+    expect(ADMIN_ACTIONS).toContain('aria-label={t("common.edit")}');
+    expect(ADMIN_ACTIONS).toContain('aria-label={t("common.delete")}');
+    expect(ADMIN_ACTIONS).not.toContain("window.confirm");
   });
 });
 

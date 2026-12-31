@@ -95,7 +95,7 @@ export default async function AdminOverviewPage() {
 
       <div className="sb-work">
         <Card>
-          <dl className="grid grid-cols-1 gap-x-6 gap-y-4 border-b border-border pb-4 sm:grid-cols-3">
+          <dl className="grid grid-cols-3 gap-x-4 gap-y-2 border-b border-border pb-4 sm:gap-x-6">
             <Figure
               label={t("admin.stat.requests")}
               value={lifetime ? formatNumber(lifetime.requests, locale) : null}
@@ -130,7 +130,7 @@ export default async function AdminOverviewPage() {
                     <TR>
                       <TH className="whitespace-nowrap">{t("admin.users.create.username")}</TH>
                       <TH className="whitespace-nowrap">{t("admin.users.create.role")}</TH>
-                      <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
+                      <TH className="hidden whitespace-nowrap sm:table-cell">{t("dashboard.table.time")}</TH>
                     </TR>
                   </THead>
                   <TBody>
@@ -153,7 +153,7 @@ export default async function AdminOverviewPage() {
                               {u.role === "admin" ? t("admin.users.role.admin") : t("admin.users.role.user")}
                             </Badge>
                           </TD>
-                          <TD className="whitespace-nowrap text-muted-foreground">
+                          <TD className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                             {formatDate(u.createdAt, timeZone)}
                           </TD>
                         </TR>
@@ -177,7 +177,7 @@ export default async function AdminOverviewPage() {
                 <Table bare>
                   <THead>
                     <TR>
-                      <TH className="whitespace-nowrap">{t("dashboard.table.time")}</TH>
+                      <TH className="hidden whitespace-nowrap sm:table-cell">{t("dashboard.table.time")}</TH>
                       <TH className="whitespace-nowrap">{t("admin.overview.recentUsageModel")}</TH>
                       <TH className="whitespace-nowrap text-right">{t("admin.overview.recentUsageCredits")}</TH>
                       <TH className="whitespace-nowrap" title={t("admin.overview.recentUsageDesc")}>
@@ -188,7 +188,7 @@ export default async function AdminOverviewPage() {
                   <TBody>
                     {recentUsage.map((row) => (
                       <TR key={row.id}>
-                        <TD className="whitespace-nowrap text-muted-foreground">
+                        <TD className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">
                           {formatDate(row.createdAt, timeZone)}
                         </TD>
                         <TD className="whitespace-nowrap">

@@ -422,7 +422,7 @@ export function SearchTester({
               .replace("{remaining}", String(test.remaining ?? 0))}
           </p>
           {test.results.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{labels.empty}</p>
+            <p className="text-xs text-muted-foreground">{labels.empty}</p>
           ) : (
             <>
               <ResultViewToggle

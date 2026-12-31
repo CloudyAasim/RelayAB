@@ -157,6 +157,7 @@ const SCENES = [
 const VIEWPORTS = [
   ["desktop", { width: 1440, height: 900 }],
   ["mobile", { width: 390, height: 844 }],
+  ["small", { width: 320, height: 568 }],
 ];
 
 function clickButton(name) {
@@ -187,11 +188,14 @@ function openMenuThen(menuName, itemName) {
   };
 }
 async function openSidebarPanel(page) {
-  // Desktop always renders the sidebar. The mobile header has the real toggle.
-  const toggle = page.locator('button[aria-label="切换侧边栏"]:visible').first();
-  if (await toggle.count()) {
-    await toggle.click();
-    await page.waitForTimeout(500);
+  // The sidebar is gone: the worktop bar's 更多 opens the grouped directory.
+  // Click it explicitly and assert the directory actually appeared.
+  const more = page.getByRole("button", { name: /^(更多|More)$/ }).first();
+  await more.click();
+  await page.waitForTimeout(400);
+  const heading = page.getByText(/^(全部目的地|All destinations)$/).first();
+  if (!(await heading.isVisible())) {
+    throw new Error("更多 directory did not open");
   }
 }
 
@@ -491,8 +495,48 @@ async function shoot(page, file, problems, name) {
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   );
+  // Document overflow alone misses table-internal clipping: a cell or nav label
+  // can be cut while the page itself fits. Report any labelled control whose
+  // content is wider than its box (ellipsis / vertical-break symptoms).
+  const clipped = await page.evaluate(() => {
+    // Only report REAL visible clipping. Ancestors that are visually hidden
+    // (the phone thead uses a 1px clip rect) must not count, and icon-only
+    // controls are judged by whether the icon itself overflows, not by empty
+    // text metrics. No cell text is emitted, so secrets never reach the log.
+    const clippedAncestor = (el) => {
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (cs.display === "none" || cs.visibility === "hidden") return true;
+        const rect = cs.clip || "";
+        if (rect.replace(/\s/g, "") === "rect(0px,0px,0px,0px)") return true;
+        if (cs.position === "absolute" && cs.width === "1px" && cs.height === "1px" && cs.overflow === "hidden") return true;
+      }
+      return false;
+    };
+    const out = [];
+    for (const el of document.querySelectorAll("td, th, button, a, summary")) {
+      if (clippedAncestor(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden") continue;
+      const tag = el.tagName.toLowerCase();
+      const hasText = (el.textContent || "").trim().length > 0;
+      if (hasText) {
+        if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) out.push(tag + " text");
+      } else {
+        const icon = el.querySelector("svg, img");
+        if (!icon) continue;
+        const box = icon.getBoundingClientRect();
+        const host = el.getBoundingClientRect();
+        if (box.width > host.width + 1 || box.right > host.right + 1 || box.left < host.left - 1) {
+          out.push(tag + " icon");
+        }
+      }
+    }
+    return out.slice(0, 12);
+  });
   await page.screenshot({ path: file, fullPage: true });
   if (overflow > 1) problems.push(`${name}: horizontal overflow ${overflow}px`);
+  for (const c of clipped) problems.push(`${name}: clipped label ${c}`);
   for (const error of consoleErrors) problems.push(`${name}: page error ${error.slice(0, 200)}`);
   for (const request of failed.slice(0, 5)) {
     problems.push(`${name}: request failed ${request.slice(0, 200)}`);

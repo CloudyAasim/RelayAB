@@ -51,7 +51,7 @@ export async function ProvidersShell({
       <SectionPageLayout.Actions>{actions}</SectionPageLayout.Actions>
       <SectionPageLayout.Content>
         <nav aria-label={t("admin.providers.tabs.label")} className="mb-5 border-b border-border">
-          <div className="flex flex-wrap gap-6">
+          <div className="flex gap-4 overflow-x-auto">
             {TABS.map((tab) => {
               const isActive = tab.key === active;
               return (

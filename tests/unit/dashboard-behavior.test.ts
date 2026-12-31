@@ -80,9 +80,10 @@ describe("uncreated assistant credential is not a key yet", () => {
 describe("zero / exhausted balance states a next step in the same area", () => {
   const base = { quotaType: "credits" as const, allowedModels: null, modelGroups: [] };
 
-  it("never-granted shows the explanation and a plans next step", () => {
+  it("never-granted shows one status and a plans next step without repeating the hint", () => {
     const html = renderToStaticMarkup(h(AllocationSummary, { ...base, quotaLimit: 0, quotaUsed: 0 }));
-    expect(html).toContain(DICTS["zh-CN"]["dashboard.pool.noneHint"]);
+    expect(html).toContain(DICTS["zh-CN"]["dashboard.pool.none"]);
+    expect(html).not.toContain(DICTS["zh-CN"]["dashboard.pool.noneHint"]);
     expect(html).toContain('href="/dashboard/plans"');
     expect(html).toContain(DICTS["zh-CN"]["dashboard.pool.viewPlans"]);
   });
@@ -148,8 +149,10 @@ describe("failed submit keeps the draft; filters survive navigation", () => {
   });
 
   it("usage pickers carry the current slice so a click never drops filters", () => {
-    expect(dashboard).toContain("params={{ range: range.key, ...rangeParams, metric, group }}");
-    expect(dashboard).toContain("params={{ ...scopeParams, metric, group }}");
-    expect(dashboard).toContain("params={{ ...scopeParams, range: range.key, ...rangeParams, group }}");
+    expect(dashboard).toContain('params={{ tab: "usage", range: range.key, ...rangeParams, metric, group }}');
+    expect(dashboard).toContain('params={{ tab: "usage", ...scopeParams, metric, group }}');
+    expect(dashboard).toContain('params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, group }}');
+    expect(dashboard).toContain('params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, metric }}');
+    expect(dashboard).toContain('href={`${BASE_PATH}?tab=usage&reset=1`}');
   });
 });

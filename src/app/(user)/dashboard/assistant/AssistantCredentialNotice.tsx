@@ -33,7 +33,7 @@ export function CredentialNotice({
     <p
       className={
         className ??
-        "mt-1.5 space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-warning-foreground dark:text-warning"
+        "mt-1.5 space-y-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-xs text-foreground dark:text-warning"
       }
     >
       <span className="block">{loading ? t("assistant.settings.wayAccountLoading") : text}</span>

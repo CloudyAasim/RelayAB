@@ -830,7 +830,8 @@ export function ModelTester({
       {configMode === "other" ? (
         <CustomModelProbe embedded labels={otherLabels} rawLabels={rawLabels} onFetched={onFetched} />
       ) : (
-        <>
+        <div className="space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-6">
+          <div className="space-y-4 lg:min-w-0">
           {labels.endpoint && (
             <EndpointLine
               label={labels.endpoint}
@@ -1146,7 +1147,8 @@ export function ModelTester({
             </pre>
           )}
 
-          <div className="space-y-2">
+          </div>
+          <div className="space-y-2 lg:min-w-0">
             {turns.map((turn, index) => (
               <div
                 key={index}
@@ -1199,14 +1201,13 @@ export function ModelTester({
               </div>
             )}
             {turns.length === 0 && !answer && !toolCalls && (
-              <p className="rounded-md border border-border bg-muted/30 p-3 text-sm text-muted-foreground">
+              <p className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                 {labels.empty}
               </p>
             )}
-          </div>
-
           {call && <CallInspector call={call} />}
-        </>
+          </div>
+        </div>
       )}
     </div>
   );

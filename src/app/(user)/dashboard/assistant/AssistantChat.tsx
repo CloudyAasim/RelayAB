@@ -44,7 +44,7 @@ export function AssistantChat(props: AssistantChatProps) {
   } = session;
 
   return (
-    <div className="flex h-[calc(100vh-3rem)] h-[calc(100dvh-3rem)] flex-col">
+    <div className="flex h-[calc(100vh-3rem)] h-[calc(100dvh-3rem)] flex-col md:h-[calc(100vh-3.5rem)] md:h-[calc(100dvh-3.5rem)]">
       {/* ---- top bar: a new chat on the left, what is answering on the right ---- */}
       <div className="mx-auto flex w-full max-w-4xl shrink-0 items-center gap-2 border-b pt-2 pb-2">
         <Button

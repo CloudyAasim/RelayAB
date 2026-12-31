@@ -20,7 +20,12 @@ import {
   corsRequestInfo,
   isCorsPathname,
 } from "@/lib/http/cors";
-import { usageViewCookieName, usageViewFromParams } from "@/lib/usage/view-prefs";
+import {
+  usageViewCookieForRequest,
+  usageViewFromParams,
+  usageViewReplaySearch,
+  usageViewResetSearch,
+} from "@/lib/usage/view-prefs";
 import { isKnownDocsPath } from "@/lib/docs/sections";
 import {
   classifyHost,
@@ -137,14 +142,18 @@ export function middleware(request: NextRequest) {
   // Usage screens remember the last-used view (range/scope/metric/group/…).
   // Persist it when the URL carries one; replay it when the URL carries none.
   let viewCookie: { name: string; value: string } | null = null;
-  const viewCookieName =
-    request.method === "GET" ? usageViewCookieName(cleanPath) : null;
+  const viewCookieName = usageViewCookieForRequest(
+    request.method,
+    cleanPath,
+    url.searchParams,
+    request.headers,
+  );
   if (viewCookieName) {
     // `?reset=1` is the escape hatch: forget the saved view and land on the
-    // bare URL, which renders the defaults.
+    // clean usage URL, which renders the defaults (and keeps `tab=usage`).
     if (url.searchParams.has("reset")) {
       const target = url.clone();
-      target.search = "";
+      target.search = usageViewResetSearch(cleanPath, url.searchParams);
       const response = NextResponse.redirect(target);
       response.cookies.delete(viewCookieName);
       return response;
@@ -154,12 +163,10 @@ export function middleware(request: NextRequest) {
       viewCookie = { name: viewCookieName, value: current };
     } else {
       const stored = request.cookies.get(viewCookieName)?.value;
-      const replay = stored
-        ? usageViewFromParams(new URLSearchParams(stored))
-        : null;
-      if (replay) {
+      const replaySearch = usageViewReplaySearch(url.searchParams, stored ?? null);
+      if (replaySearch) {
         const target = url.clone();
-        target.search = `?${replay}`;
+        target.search = replaySearch;
         return NextResponse.redirect(target);
       }
     }

@@ -41,9 +41,16 @@ export function AnnouncementActions({ announcement }: { announcement: Announceme
 
   return (
     <>
-      <div className={`flex flex-col gap-1 ${running ? "opacity-60" : ""}`}>
+      <div className={`flex min-w-0 flex-col items-start gap-1 sm:items-end ${running ? "opacity-60" : ""}`}>
         <div className="flex flex-row items-center gap-1">
-          <Button size="icon" variant="ghost" onClick={() => setEditOpen(true)} title={t("common.edit")} disabled={running}>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={() => setEditOpen(true)}
+            title={t("common.edit")}
+            aria-label={t("common.edit")}
+            disabled={running}
+          >
             <Pencil className="h-4 w-4" />
           </Button>
           <Button
@@ -65,6 +72,7 @@ export function AnnouncementActions({ announcement }: { announcement: Announceme
             loading={busy === "delete"}
             disabled={running}
             title={t("common.delete")}
+            aria-label={t("common.delete")}
           >
             <Trash2 className="h-4 w-4" />
           </Button>

@@ -29,6 +29,7 @@ import {
   Settings,
 } from "lucide-react";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { DocWarning } from "@/components/docs/DocBlocks";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { ProtocolReference } from "@/components/docs/ProtocolReference";
 import { SpecCheckReference } from "@/components/docs/SpecCheckReference";
@@ -44,11 +45,31 @@ export function AdminDocsContent({ section, t }: { section: AdminDocId; t: TFn }
             description={t("admin.docs.quickstart.desc")}
           />
           <ol className="list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
-            <li>{t("admin.docs.quickstart.step1")}</li>
-            <li>{t("admin.docs.quickstart.step2")}</li>
-            <li>{t("admin.docs.quickstart.step3")}</li>
-            <li>{t("admin.docs.quickstart.step4")}</li>
-            <li>{t("admin.docs.quickstart.step5")}</li>
+            <li>
+              <Link href="/admin/settings" className="underline underline-offset-2">
+                {t("admin.docs.quickstart.step1")}
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/providers" className="underline underline-offset-2">
+                {t("admin.docs.quickstart.step2")}
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/accounts/users" className="underline underline-offset-2">
+                {t("admin.docs.quickstart.step3")}
+              </Link>
+            </li>
+            <li>
+              <Link href="/dashboard/models" className="underline underline-offset-2">
+                {t("admin.docs.quickstart.step4")}
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/usage" className="underline underline-offset-2">
+                {t("admin.docs.quickstart.step5")}
+              </Link>
+            </li>
           </ol>
         </Card>
       </div>
@@ -168,9 +189,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.add.step3")}</li>
             <li>{t("admin.docs.add.step4")}</li>
           </ol>
-          <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-muted-foreground">
-            {t("admin.docs.add.why")}
-          </p>
+          <DocWarning className="mt-3">{t("admin.docs.add.why")}</DocWarning>
           <p className="mt-2 text-xs text-muted-foreground">{t("admin.docs.add.note")}</p>
           {/* The other direction: a vendor that only speaks Anthropic is still
               reachable from the OpenAI side, because the gateway translates. */}
@@ -297,7 +316,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.plans.point4")}</li>
           </ul>
           <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <Link href="/admin/plans" className="underline underline-offset-2">
+            <Link href="/admin/providers/plans" className="underline underline-offset-2">
               {t("admin.docs.nav.plans")}
             </Link>
             <Link href="/dashboard/plans" className="underline underline-offset-2">
@@ -343,7 +362,7 @@ pnpm list-usage [--user <name>] [--days N]`}
             <li>{t("admin.docs.media.rule3")}</li>
           </ul>
           <p className="mt-3 text-xs text-muted-foreground">
-            <Link href="/admin/media-providers" className="underline underline-offset-2">
+            <Link href="/admin/providers/media" className="underline underline-offset-2">
               {t("admin.docs.nav.media")}
             </Link>
           </p>
@@ -444,8 +463,8 @@ pnpm list-usage [--user <name>] [--days N]`}
             }
             description={t("admin.search.desc")}
           />
-          <Link href="/admin/search" className="text-sm text-primary hover:underline">
-            /admin/search
+          <Link href="/admin/providers/search" className="text-sm text-primary hover:underline">
+            /admin/providers/search
           </Link>
         </Card>
         <Card className="p-3 sm:p-4">

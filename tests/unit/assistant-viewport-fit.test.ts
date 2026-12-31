@@ -97,8 +97,14 @@ describe("assistant: the chat fits the viewport", () => {
     const topBar = classListAfter("---- top bar:");
     const composer = classListWith("shrink-0 bg-background");
 
-    const topGap = topBar.match(/\bpt-(\d+(?:\.\d+)?)\b/)?.[1];
-    const bottomGap = composer.match(/\bpb-(\d+(?:\.\d+)?)\b/)?.[1];
+    // Normalize both edges to rem: the top bar uses the spacing scale (pt-2 =
+    // 0.5rem) and the composer pads by calc(0.5rem + safe-area) so the keyboard
+    // never covers the input; the base distance must still agree.
+    const topRaw = topBar.match(/\bpt-(\d+(?:\.\d+)?)\b/)?.[1];
+    const topGap = topRaw === undefined ? undefined : Number(topRaw) / 4;
+    const pbRaw = composer.match(/\bpb-(\d+(?:\.\d+)?)\b/)?.[1];
+    const calcRaw = composer.match(/pb-\[calc\((\d+(?:\.\d+)?)rem/)?.[1];
+    const bottomGap = pbRaw !== undefined ? Number(pbRaw) / 4 : calcRaw === undefined ? undefined : Number(calcRaw);
 
     expect(topGap, "the top bar has no gap above it").toBeDefined();
     expect(bottomGap, "the composer has no gap below it").toBeDefined();

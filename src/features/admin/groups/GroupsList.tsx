@@ -17,6 +17,7 @@ import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { UserGroup } from "@/lib/db/types";
 import { Layers, Pencil, Star, Trash2 } from "lucide-react";
 import { GroupForm } from "./GroupForm";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 
 interface SearchServiceOption {
   serviceId: string;
@@ -105,7 +106,7 @@ export function GroupsList({
             />
           </div>
         ) : (
-          <Table bare>
+          <Table bare className="admin-stack">
             <THead>
               <TR>
                 <TH>{t("admin.groups.column.name")}</TH>
@@ -115,7 +116,7 @@ export function GroupsList({
                   {t("admin.groups.column.searchServices")}
                 </TH>
                 <TH className="hidden xl:table-cell">{t("admin.groups.column.plans")}</TH>
-                <TH className="sticky right-0 z-10 w-32 border-l border-border bg-card">{t("common.actions")}</TH>
+                <TH className="w-32">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
@@ -124,7 +125,7 @@ export function GroupsList({
                   key={group.id}
                   className={undefined}
                 >
-                  <TD>
+                  <TD data-role="name">
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{group.name}</span>
                       {group.id === defaultGroupId && (
@@ -135,16 +136,16 @@ export function GroupsList({
                       <div className="text-xs text-muted-foreground">{group.description}</div>
                     )}
                   </TD>
-                  <TD className="whitespace-nowrap text-muted-foreground">
+                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
                     {t("admin.groups.members", { count: group.memberCount })}
                   </TD>
-                  <TD className="whitespace-nowrap">
+                  <TD data-secondary className="hidden whitespace-nowrap md:table-cell">
                     <AllowedModelsSummary
                       allowedModels={group.allowedModels}
                       groups={modelGroups}
                     />
                   </TD>
-                  <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
+                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
                     {group.allowedSearchProviders === null
                       ? t("admin.users.allocation.allSearchServicesToggle")
                       : group.allowedSearchProviders.length === 0
@@ -153,12 +154,12 @@ export function GroupsList({
                             count: group.allowedSearchProviders.length,
                           })}
                   </TD>
-                  <TD className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
+                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
                     {group.allowedPlans.length === 0
                       ? t("admin.users.allocation.noPlansConfigured")
                       : t("admin.groups.countSelected", { count: group.allowedPlans.length })}
                   </TD>
-                  <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                  <TD className="" data-role="actions">
                     <div className="flex items-center gap-1">
                       <Button
                         size="icon"
@@ -211,6 +212,12 @@ export function GroupsList({
                       </Button>
                     </div>
                   </TD>
+                <MobileRowDetail>
+                  <DetailItem label={t("admin.groups.column.members")}>{t("admin.groups.members", { count: group.memberCount })}</DetailItem>
+                  <DetailItem label={t("admin.groups.column.models")}>{<AllowedModelsSummary allowedModels={group.allowedModels} groups={modelGroups} />}</DetailItem>
+                  <DetailItem label={t("admin.groups.column.searchServices")}>{group.allowedSearchProviders === null ? t("admin.users.allocation.allSearchServicesToggle") : group.allowedSearchProviders.length === 0 ? t("models.summary.none") : t("admin.groups.countSelected", { count: group.allowedSearchProviders.length })}</DetailItem>
+                  <DetailItem label={t("admin.groups.column.plans")}>{group.allowedPlans.length === 0 ? t("admin.users.allocation.noPlansConfigured") : t("admin.groups.countSelected", { count: group.allowedPlans.length })}</DetailItem>
+                </MobileRowDetail>
                 </TR>
               ))}
             </TBody>

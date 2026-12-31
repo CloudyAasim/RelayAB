@@ -30,17 +30,18 @@ describe("the account menu", () => {
 });
 
 describe("the console shell", () => {
-  it("uses a full-height 232px sidebar and 48px content bar", () => {
-    expect(GLOBALS).toContain("--sidebar-panel-width: 232px;");
-    expect(GLOBALS).toContain("--topbar-height: 3rem;");
-    expect(SHELL).toContain("sticky top-0 hidden h-screen w-[232px]");
-    expect(SHELL).toContain("h-12 shrink-0 items-center");
+  it("uses a compact worktop bar: 56px desktop, 48px mobile", () => {
+    expect(GLOBALS).toContain("--topbar-height: 3.5rem;");
+    expect(GLOBALS).toContain("--mobile-topbar-height: 3rem;");
+    expect(SHELL).toContain("sticky top-0 z-30 flex h-12");
+    expect(SHELL).toContain("md:h-14");
   });
 
-  it("offers a mobile drawer, search quick jump and account footer", () => {
-    expect(SHELL).toContain("fixed inset-0 z-50 lg:hidden");
+  it("offers a labelled mobile tab bar, search quick jump and top-bar account", () => {
+    expect(SHELL).toContain("fixed inset-x-0 bottom-0");
+    expect(SHELL).toContain("md:hidden");
     expect(SHELL).toContain("nav.quickJump");
-    expect(SHELL).toContain('<UserMenu username={username} displayName={displayName} role={role} variant="panel" />');
+    expect(SHELL).toContain("<UserMenu username={username} displayName={displayName} role={role} />");
   });
 
   it("supports keyboard quick jump", () => {

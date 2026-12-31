@@ -161,7 +161,7 @@ const baseConfig = {
       { source: "/admin/search", destination: "/admin/providers/search", permanent: true },
       { source: "/admin/other-providers", destination: "/admin/providers/other", permanent: true },
       { source: "/admin/plans", destination: "/admin/providers/plans", permanent: true },
-      { source: "/dashboard/usage", destination: "/dashboard", permanent: true },
+      { source: "/dashboard/usage", destination: "/dashboard?tab=usage", permanent: true },
     ];
   },
 

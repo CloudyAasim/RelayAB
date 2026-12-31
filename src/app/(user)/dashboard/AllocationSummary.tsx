@@ -64,8 +64,8 @@ export function AllocationSummary({
   const barTone: ProgressTone = exhausted ? "danger" : pct >= 80 ? "warn" : "primary";
 
   return (
-    <section className="rounded-lg border border-border bg-card p-4 sm:p-5" aria-label={t("dashboard.pool.title")}>
-      <div className="grid gap-6 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+    <section className="rounded-lg border border-border bg-card p-3 sm:p-4" aria-label={t("dashboard.pool.title")}>
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2 font-mono text-xs uppercase tracking-[0.12em] text-muted-foreground">
             <span>{t("dashboard.pool.title")}</span>
@@ -76,7 +76,7 @@ export function AllocationSummary({
             )}
           </div>
           <div
-            className="mt-2 break-words text-2xl font-semibold tabular-nums leading-none tracking-tight text-foreground sm:text-3xl"
+            className="mt-1.5 break-words text-xl font-semibold tabular-nums leading-none tracking-tight text-foreground sm:text-2xl"
             title={neverGranted ? undefined : exactTitle(balance.shown, balance.full)}
           >
             {neverGranted ? t("dashboard.pool.none") : balance.shown}
@@ -84,23 +84,23 @@ export function AllocationSummary({
               <span className="ml-2 font-sans text-sm font-normal text-muted-foreground">{unitLabel}</span>
             )}
           </div>
-          <div
-            className="mt-2 break-words text-xs text-muted-foreground"
-            title={
-              neverGranted || !exactTitle(used.shown, used.full)
-                ? undefined
-                : t("dashboard.pool.used", { used: `${used.full} ${unitLabel}` })
-            }
-          >
-            {neverGranted
-              ? t("dashboard.pool.noneHint")
-              : t("dashboard.pool.used", { used: `${used.shown} ${unitLabel}` })}
-          </div>
+          {!neverGranted && (
+            <div
+              className="mt-1.5 break-words text-xs text-muted-foreground"
+              title={
+                !exactTitle(used.shown, used.full)
+                  ? undefined
+                  : t("dashboard.pool.used", { used: `${used.full} ${unitLabel}` })
+              }
+            >
+              {t("dashboard.pool.used", { used: `${used.shown} ${unitLabel}` })}
+            </div>
+          )}
           {(neverGranted || exhausted) &&
             (hasPlans ? (
               <Link
                 href="/dashboard/plans"
-                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary underline-offset-2 hover:underline"
+                className="mt-1.5 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
               >
                 {t("dashboard.pool.viewPlans")}
                 <ArrowRight className="h-3 w-3" aria-hidden />
@@ -108,7 +108,7 @@ export function AllocationSummary({
             ) : (
               // No authorised plan: sending the reader to an empty plans page
               // answers nothing. Say who can grant the balance instead.
-              <p className="mt-2 text-xs text-muted-foreground">{t("dashboard.pool.contactAdmin")}</p>
+              <p className="mt-1.5 text-xs text-muted-foreground">{t("dashboard.pool.contactAdmin")}</p>
             ))}
         </div>
 
@@ -120,7 +120,7 @@ export function AllocationSummary({
       </div>
 
       {!neverGranted && (
-        <div className="mt-4 flex items-center gap-3">
+        <div className="mt-3 flex items-center gap-3">
           <ProgressBar pct={pct} tone={barTone} className="flex-1" />
           <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">
             {Math.round(pct)}%

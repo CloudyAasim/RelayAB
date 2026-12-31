@@ -29,6 +29,7 @@ import {
   EmptyState,
 } from "@/components/ui/Table";
 import { DataTable } from "@/components/shared/DataTable";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { CreatePlanButton } from "./CreatePlanButton";
@@ -65,7 +66,7 @@ export default async function PlansPage() {
             />
           </div>
         ) : (
-          <DataTable bare>
+          <DataTable bare className="admin-stack">
             <THead>
               <TR>
                 <TH>{t("admin.plans.name")}</TH>
@@ -73,14 +74,14 @@ export default async function PlansPage() {
                 <TH>{t("admin.plans.baseUrl")}</TH>
                 <TH>{t("admin.plans.endpoint")}</TH>
                 <TH>{t("dashboard.table.status")}</TH>
-                <TH className="sticky right-0 z-10 border-l border-border bg-card w-40">{t("common.actions")}</TH>
+                <TH className="w-40">{t("common.actions")}</TH>
               </TR>
             </THead>
             <TBody>
               {plans.map((p) => {
                 return (
                   <TR key={p.id}>
-                    <TD>
+                    <TD data-role="name">
                       {/* The plan ledger is one merged report, so the name
                           links to that report rather than to a per-plan
                           section. */}
@@ -92,10 +93,10 @@ export default async function PlansPage() {
                       </Link>
                       <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
                     </TD>
-                    <TD>
+                    <TD data-secondary>
                       <Badge tone="neutral">{t(`admin.plans.kind.${p.kind}`)}</Badge>
                     </TD>
-                    <TD className="text-muted-foreground">
+                    <TD data-secondary className="hidden text-muted-foreground md:table-cell">
                       {/* One line per address, in binding order, so the two
                           columns read as pairs. Truncated like the providers
                           table: a vendor URL with a version path was setting
@@ -110,7 +111,7 @@ export default async function PlansPage() {
                         </div>
                       ))}
                     </TD>
-                    <TD className="text-muted-foreground">
+                    <TD data-secondary className="hidden text-muted-foreground md:table-cell">
                       {p.upstreams.map((u) => {
                         const endpoint = u.host
                           ? `https://${u.host}/v1`
@@ -126,16 +127,21 @@ export default async function PlansPage() {
                         );
                       })}
                     </TD>
-                    <TD>
+                    <TD data-role="status">
                       <StatusTag tone={p.enabled ? "success" : "neutral"}>
                         {p.enabled
                           ? t("dashboard.status.enabled")
                           : t("dashboard.status.disabled")}
                       </StatusTag>
                     </TD>
-                    <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                    <TD className="" data-role="actions">
                       <PlanActions plan={p} />
                     </TD>
+                  <MobileRowDetail>
+                    <DetailItem label={t("admin.plans.kind")}>{t(`admin.plans.kind.${p.kind}`)}</DetailItem>
+                    <DetailItem label={t("admin.plans.baseUrl")}>{p.upstreams.map((u) => u.baseUrl).join(t("common.listSeparator")) || "—"}</DetailItem>
+                    <DetailItem label={t("admin.plans.endpoint")}>{p.upstreams.map((u) => (u.host ? `https://${u.host}/v1` : t("admin.plans.upstream.catchAll"))).join(t("common.listSeparator"))}</DetailItem>
+                  </MobileRowDetail>
                   </TR>
                 );
               })}

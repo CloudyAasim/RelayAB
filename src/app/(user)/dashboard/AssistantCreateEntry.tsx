@@ -8,7 +8,6 @@
  * single button that creates and enables it. No dismissal, no manage menu —
  * those belong to a credential that exists.
  */
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -36,26 +35,17 @@ export function AssistantCreateEntry() {
           : t("dashboard.assistantKey.rowCreate");
 
   return (
-    <div className="mb-3 flex flex-col gap-2 rounded-lg border border-border bg-card px-3 py-2.5 sm:flex-row sm:items-center sm:gap-3">
-      <div className="flex min-w-0 flex-1 items-start gap-2">
-        <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-        <div className="min-w-0">
-          <p className="text-sm font-medium text-foreground">
+    <div className="mb-3 rounded-md border border-border bg-card px-3 py-2">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <p className="min-w-0 break-words text-sm font-medium text-foreground">
             {t("dashboard.assistantKey.promptTitle")}
           </p>
-          <p className="mt-0.5 break-words text-xs text-muted-foreground">
-            {created ? t("dashboard.assistantKey.rowHint") : t("dashboard.assistantKey.rowHintMissing")}
-          </p>
-          {error && (
-            <p role="alert" className="mt-1 text-xs text-destructive">
-              {apiErrorMessage(t, error.code, error.message)}
-            </p>
-          )}
         </div>
-      </div>
-      <div className="flex shrink-0 items-center gap-2">
         <Button
           size="sm"
+          className="w-full shrink-0 sm:w-auto"
           disabled={busy !== null}
           onClick={async () => {
             const ok = await mutate(action);
@@ -64,13 +54,12 @@ export function AssistantCreateEntry() {
         >
           {label}
         </Button>
-        <Link
-          href="/dashboard/assistant"
-          className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-        >
-          {t("dashboard.assistantKey.goAssistant")}
-        </Link>
       </div>
+      {error && (
+        <p role="alert" className="mt-1 break-words text-xs text-destructive">
+          {apiErrorMessage(t, error.code, error.message)}
+        </p>
+      )}
     </div>
   );
 }

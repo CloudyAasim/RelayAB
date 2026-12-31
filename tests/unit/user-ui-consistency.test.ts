@@ -17,8 +17,9 @@ const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf8");
 describe("user dashboard settings", () => {
   const page = read("src", "app", "(user)", "dashboard", "settings", "page.tsx");
 
-  it("lays its cards out as the same two-column grid the admin settings use", () => {
-    expect(page).toContain("grid items-start gap-4 lg:grid-cols-2");
+  it("stacks its task cards in one column without a nested grid", () => {
+    expect(page).toContain("space-y-4");
+    expect(page).not.toContain("lg:grid-cols-2");
     expect(page).not.toContain("space-y-6");
   });
 
@@ -47,6 +48,7 @@ describe("plans page", () => {
     expect(page).toMatch(/usageSlot=\{[\s\S]{0,900}?<UsageViewTabs[\s\S]{0,900}?<UsageReportView/);
     // The empty state is still the page's own, not hidden behind the picker.
     expect(page).toContain("<EmptyState");
+    expect(page).toContain("dashboard.plans.applicable");
   });
 
   it("uses flat sections inside the plan card rather than boxes in a box", () => {
@@ -138,6 +140,17 @@ describe("plans page: simplified and collapsible", () => {
     expect(card).toContain("headerSummary(labels, quota, keyCount)");
     // One plan has nothing to scan past and opens; several start folded.
     expect(page).toContain("defaultOpen={visible.length === 1}");
+  });
+
+  it("shows usage and the create action in the always-visible header", () => {
+    const start = card.indexOf("<Card padded={false}>");
+    const header = card.slice(start, card.indexOf("{open && (", start));
+    expect(header).toContain("usageSummary");
+    expect(header).toContain("<CreateKeyButton");
+    expect(header).toContain("min-h-11");
+    expect(header).toContain("focus-visible:ring-ring");
+    expect(page).toContain("usageSummary={");
+    expect(page).toContain("formatNumber(report.summary.totalTokens, locale)");
   });
 
   it("hides the range filter when no plan has a usage chart", () => {
@@ -331,12 +344,15 @@ describe("assistant credential is discoverable and one click away", () => {
     expect(DICTS["zh-CN"]["dashboard.assistantKey.promptAction"]).toContain("启用");
   });
 
-  it("the chat itself surfaces the wall with an inline create/enable action", () => {
+  it("the chat surfaces one compact on-demand config guidance with inline create/enable", () => {
     expect(chat).toContain("accountCredentialBlocked");
-    expect(chat).toMatch(/mutateCredential\(action\)/);
-    expect(chat).toMatch(/assistant\.credential\.chatBannerMissing/);
-    expect(chat).toMatch(/assistant\.credential\.chatBannerOff/);
+    expect(chat).toContain("missingUpstream");
+    // One merged details guidance, not two stacked banners.
+    expect(chat).toContain("{(accountCredentialBlocked || missingUpstream) && (");
+    expect(chat).toContain("<details");
+    expect(chat).toMatch(/activateCredential\(\)/);
     expect(chat).toMatch(/credentialBusy === "create"/);
+    expect(chat).toContain('href="/dashboard#assistant-key"');
   });
 
   it("the assistant settings and tester choice create or enable without leaving the page", () => {

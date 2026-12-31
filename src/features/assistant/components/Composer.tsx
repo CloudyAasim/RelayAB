@@ -44,7 +44,7 @@ export function Composer({
   return (
     <>
       {/* ---- composer: one rounded box, send button inside it ---- */}
-      <div className="shrink-0 bg-background pb-2">
+      <div className="shrink-0 bg-background pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         <div className="mx-auto w-full max-w-4xl">
           {error && (
             <pre role="alert" className="mb-2 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-md border border-destructive/30 bg-destructive/10 p-2 text-xs text-destructive">
@@ -52,52 +52,46 @@ export function Composer({
             </pre>
           )}
 
-          {accountCredentialBlocked && (
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-foreground dark:text-warning">
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold">{t("dashboard.assistantKey.promptTitle")}</p>
-                <p className="mt-0.5 text-xs">
-                  {credentialState.created
-                    ? t("assistant.credential.chatBannerOff")
-                    : t("assistant.credential.chatBannerMissing")}
-                </p>
+          {(accountCredentialBlocked || missingUpstream) && (
+            <details className="mb-2 rounded-md border border-warning/40 bg-warning/10 px-2.5 py-1.5 text-xs text-foreground dark:text-warning">
+              <summary className="cursor-pointer font-medium">
+                {accountCredentialBlocked
+                  ? t("dashboard.assistantKey.promptTitle")
+                  : t("assistant.notConfigured")}
+              </summary>
+              <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                {accountCredentialBlocked && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={credentialBusy !== null}
+                      onClick={() => void activateCredential()}
+                    >
+                      {credentialBusy === "create"
+                        ? t("assistant.credential.creating")
+                        : credentialBusy === "enable"
+                          ? t("assistant.credential.enabling")
+                          : credentialState.created
+                            ? t("assistant.credential.enableNow")
+                            : t("dashboard.assistantKey.promptAction")}
+                    </Button>
+                    <a href="/dashboard#assistant-key" className="underline underline-offset-2">
+                      {t("assistant.credential.viewKeyList")}
+                    </a>
+                  </>
+                )}
+                {missingUpstream && (
+                  <button
+                    type="button"
+                    className="underline underline-offset-2"
+                    onClick={openDrawer(setSettingsOpen)}
+                  >
+                    {t("assistant.openSettings")}
+                  </button>
+                )}
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={credentialBusy !== null}
-                  onClick={() => void activateCredential()}
-                >
-                  {credentialBusy === "create"
-                    ? t("assistant.credential.creating")
-                    : credentialBusy === "enable"
-                      ? t("assistant.credential.enabling")
-                      : credentialState.created
-                        ? t("assistant.credential.enableNow")
-                        : t("dashboard.assistantKey.promptAction")}
-                </Button>
-                <a
-                  href="/dashboard#assistant-key"
-                  className="text-xs underline underline-offset-2"
-                >
-                  {t("assistant.credential.viewKeyList")}
-                </a>
-              </div>
-            </div>
-          )}
-
-          {missingUpstream && (
-            <p role="alert" className="mb-2 rounded-md border border-destructive/40 bg-destructive/10 p-2 text-sm text-destructive">
-              {t("assistant.notConfigured")}{" "}
-              <button
-                type="button"
-                className="underline underline-offset-2"
-                onClick={openDrawer(setSettingsOpen)}
-              >
-                {t("assistant.openSettings")}
-              </button>
-            </p>
+            </details>
           )}
 
           {pendingCount > 0 && (

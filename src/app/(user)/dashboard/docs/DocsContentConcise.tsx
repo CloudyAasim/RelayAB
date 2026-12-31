@@ -1,22 +1,141 @@
 "use client";
 
 /**
- * The concise user documentation: only the URL, the key and one example per
- * chapter. Everything that explains edge cases stays in the full mode.
+ * The concise user documentation: the task, the real endpoint and one
+ * copyable example. Extended notes remain in full mode.
  */
-import { Card, CardHeader } from "@/components/ui/Card";
+import { useState } from "react";
+import Link from "next/link";
 import { CopyButton } from "@/components/docs/CopyButton";
+import { DocDetails, DocTask, DocWarning } from "@/components/docs/DocBlocks";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { useT } from "@/components/i18n/I18nProvider";
 import type { ProseUserDocId } from "@/lib/docs/sections";
 
+type ProtocolId = "openai" | "responses" | "anthropic" | "gemini";
+
+function ProtocolPicker({
+  baseUrl,
+  openaiBase,
+  anthropicBase,
+}: {
+  baseUrl: string;
+  openaiBase: string;
+  anthropicBase: string;
+}) {
+  const t = useT();
+  const [active, setActive] = useState<ProtocolId>("openai");
+  const protocols: Array<{
+    id: ProtocolId;
+    label: string;
+    baseLabel: string;
+    endpoint: string;
+    headerLabel: string;
+    header: string;
+    exampleLabel: string;
+    example: string;
+  }> = [
+    {
+      id: "openai",
+      label: t("docs.openai.title"),
+      baseLabel: t("docs.openai.baseUrl"),
+      endpoint: openaiBase,
+      headerLabel: t("docs.openai.header"),
+      header: "Authorization: Bearer $RELAYAB_KEY",
+      exampleLabel: t("docs.openai.example"),
+      example: `curl ${openaiBase}/chat/completions \\
+  -H "Authorization: Bearer $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "YOUR_MODEL_ID","messages": [{"role": "user", "content": "Hello!"}]}'`,
+    },
+    {
+      id: "responses",
+      label: t("docs.responses.title"),
+      baseLabel: t("docs.responses.baseUrl"),
+      endpoint: openaiBase,
+      headerLabel: t("docs.responses.header"),
+      header: "Authorization: Bearer $RELAYAB_KEY",
+      exampleLabel: t("docs.responses.example"),
+      example: `curl ${openaiBase}/responses \\
+  -H "Authorization: Bearer $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "YOUR_MODEL_ID","input": "Hello!"}'`,
+    },
+    {
+      id: "anthropic",
+      label: t("docs.anthropic.title"),
+      baseLabel: t("docs.anthropic.baseUrl"),
+      endpoint: anthropicBase,
+      headerLabel: t("docs.anthropic.header"),
+      header: "x-api-key: $RELAYAB_KEY",
+      exampleLabel: t("docs.anthropic.example"),
+      example: `curl ${anthropicBase}/v1/messages \\
+  -H "x-api-key: $RELAYAB_KEY" \\
+  -H "anthropic-version: 2023-06-01" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "YOUR_MODEL_ID","max_tokens": 1024,"messages": [{"role": "user", "content": "Hello!"}]}'`,
+    },
+    {
+      id: "gemini",
+      label: t("docs.gemini.title"),
+      baseLabel: t("docs.gemini.endpoint"),
+      endpoint: `${baseUrl}/v1beta/models/YOUR_MODEL_ID:generateContent`,
+      headerLabel: t("docs.gemini.key"),
+      header: "x-goog-api-key: $RELAYAB_KEY",
+      exampleLabel: t("docs.gemini.example"),
+      example: `curl -X POST "${baseUrl}/v1beta/models/YOUR_MODEL_ID:generateContent" \\
+  -H "x-goog-api-key: $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"contents":[{"role":"user","parts":[{"text":"Hello!"}]}]}'`,
+    },
+  ];
+  const selected = protocols.find((item) => item.id === active) ?? protocols[0];
+
+  return (
+    <div className="min-w-0 space-y-3">
+      <div
+        role="tablist"
+        aria-label={t("docs.nav.protocols")}
+        className="flex flex-wrap gap-1 rounded-md bg-muted p-1"
+      >
+        {protocols.map((item) => {
+          const on = item.id === selected.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setActive(item.id)}
+              className={
+                on
+                  ? "rounded px-2.5 py-1.5 text-xs font-medium text-primary"
+                  : "rounded px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+              }
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+      <div role="tabpanel" className="min-w-0 space-y-3">
+        <EndpointLine label={selected.baseLabel} value={selected.endpoint} />
+        <EndpointLine label={selected.headerLabel} value={selected.header} />
+        <Snippet label={selected.exampleLabel} value={selected.example} />
+      </div>
+    </div>
+  );
+}
+
 export function DocsContentConcise({
   section,
+  basePath,
   baseUrl,
   openaiBase,
   anthropicBase,
 }: {
   section: ProseUserDocId;
+  basePath: string;
   baseUrl: string;
   openaiBase: string;
   anthropicBase: string;
@@ -25,282 +144,236 @@ export function DocsContentConcise({
 
   if (section === "start") {
     return (
-      <div className="space-y-3">
-        <Card className="p-3 sm:p-4">
-          <CardHeader title={t("docs.basics.title")} description={t("docs.basics.desc")} />
-          <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-            <li>{t("docs.basics.line2")}</li>
-            <li>{t("docs.basics.line3")}</li>
-            <li>{t("docs.basics.line4")}</li>
-          </ol>
-          <p className="mt-3 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.basics.warning")}
-          </p>
-        </Card>
-        <Card className="p-3 sm:p-4">
-          <CardHeader title={t("docs.url.title")} description={t("docs.url.desc")} />
-          <div className="space-y-1 divide-y divide-border">
-            <UrlRow label={t("docs.url.public")} value={baseUrl} />
-            <UrlRow label={t("docs.url.openaiBase")} value={openaiBase} />
-            <UrlRow label={t("docs.url.anthropicBase")} value={anthropicBase} />
-          </div>
-          <div className="mt-3">
-            <Snippet
-              label="curl"
-              value={`curl ${openaiBase}/chat/completions \\
+      <DocTask title={t("docs.nav.start")}>
+        <div className="space-y-2">
+          <EndpointLine label={t("docs.openai.baseUrl")} value={openaiBase} />
+          <EndpointLine label={t("docs.openai.header")} value="Authorization: Bearer $RELAYAB_KEY" />
+        </div>
+        <Snippet
+          label={t("docs.openai.example")}
+          value={`curl ${openaiBase}/chat/completions \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"model":"YOUR_MODEL_ID","messages":[{"role":"user","content":"Hello!"}]}'`}
-            />
-          </div>
-        </Card>
-      </div>
+  -d '{"model": "YOUR_MODEL_ID","messages": [{"role": "user", "content": "Hello!"}]}'`}
+        />
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {t("docs.start.replace")}{" "}
+          <Link
+            href="/dashboard"
+            className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+          >
+            {t("dashboard.createKey.button")}
+          </Link>
+          {" · "}
+          <Link
+            href={`${basePath}/models`}
+            className="font-medium text-primary underline underline-offset-2 hover:text-primary/80"
+          >
+            {t("docs.start.browseModels")}
+          </Link>
+        </p>
+        <DocWarning>{t("docs.basics.warning")}</DocWarning>
+      </DocTask>
     );
   }
 
   if (section === "concepts") {
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader title={t("docs.concepts.title")} description={t("docs.concepts.desc")} />
-        <div className="grid gap-3 text-sm sm:grid-cols-2">
-          <div className="rounded-md border border-border p-3">
-            <h3 className="font-medium text-foreground">{t("docs.concepts.routingTitle")}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+      <DocTask title={t("docs.nav.concepts")}>
+        <dl className="grid gap-3 text-sm sm:grid-cols-2">
+          <div>
+            <dt className="font-medium text-foreground">{t("docs.concepts.routingTitle")}</dt>
+            <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {t("docs.concepts.routing")}
-            </p>
+            </dd>
           </div>
-          <div className="rounded-md border border-border p-3">
-            <h3 className="font-medium text-foreground">{t("docs.concepts.protocolsTitle")}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          <div>
+            <dt className="font-medium text-foreground">{t("docs.concepts.protocolsTitle")}</dt>
+            <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {t("docs.concepts.protocols")}
-            </p>
+            </dd>
           </div>
-          <div className="rounded-md border border-border p-3">
-            <h3 className="font-medium text-foreground">{t("docs.concepts.billingTitle")}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          <div>
+            <dt className="font-medium text-foreground">{t("docs.concepts.billingTitle")}</dt>
+            <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {t("docs.concepts.billing")}
-            </p>
+            </dd>
           </div>
-          <div className="rounded-md border border-border p-3">
-            <h3 className="font-medium text-foreground">{t("docs.concepts.securityTitle")}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+          <div>
+            <dt className="font-medium text-foreground">{t("docs.concepts.securityTitle")}</dt>
+            <dd className="mt-1 text-xs leading-relaxed text-muted-foreground">
               {t("docs.concepts.security")}
-            </p>
+            </dd>
           </div>
-        </div>
-      </Card>
+        </dl>
+      </DocTask>
     );
   }
 
   if (section === "search") {
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader title={t("docs.search.title")} description={t("docs.search.desc")} />
-        <div className="space-y-3 text-sm">
-          <p>{t("docs.search.line1")}</p>
-          <Snippet label={t("docs.search.baseUrl")} value={`${openaiBase}/search`} />
-          <Snippet
-            label={t("docs.search.examplePost")}
-            value={`curl ${openaiBase}/search \\
+      <DocTask title={t("docs.nav.search")}>
+        <EndpointLine label={t("docs.search.baseUrl")} value={`${openaiBase}/search`} />
+        <Snippet
+          label={t("docs.search.examplePost")}
+          value={`curl ${openaiBase}/search \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"query": "智谱 bigmodel 图像生成 API 文档", "limit": 5}'`}
-          />
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            <MarkdownText text={t("docs.search.billing")} />
-          </p>
-          <p className="text-xs text-muted-foreground">{t("docs.search.note")}</p>
-        </div>
-      </Card>
+  -d '{"query": "latest model release", "limit": 5}'`}
+        />
+        <p className="text-xs text-muted-foreground">
+          <MarkdownText text={t("docs.search.billing")} />
+        </p>
+        <p className="text-xs text-muted-foreground">{t("docs.search.note")}</p>
+      </DocTask>
     );
   }
 
   if (section === "protocols") {
-    const endpoints = [
-      {
-        title: t("docs.openai.title"),
-        base: openaiBase,
-        path: "/chat/completions",
-        header: "Authorization: Bearer sk-relay-…",
-      },
-      {
-        title: t("docs.responses.title"),
-        base: openaiBase,
-        path: "/responses",
-        header: "Authorization: Bearer sk-relay-…",
-      },
-      {
-        title: t("docs.anthropic.title"),
-        base: anthropicBase,
-        path: "/v1/messages",
-        header: "x-api-key: sk-relay-…",
-      },
-      {
-        title: t("docs.gemini.title"),
-        base: `${baseUrl}/v1beta`,
-        path: "/models/{model}:generateContent",
-        header: "x-goog-api-key: sk-relay-…",
-      },
-    ];
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader
-          title={t("docs.concise.protocols.title")}
-          description={t("docs.concise.protocols.desc")}
-        />
-        <div className="grid gap-2 sm:grid-cols-2">
-          {endpoints.map((item) => (
-            <div key={item.title} className="min-w-0 rounded-md border border-border p-3">
-              <p className="text-sm font-medium text-foreground">{item.title}</p>
-              <code className="mt-1 block break-all text-xs text-foreground">
-                {item.base}
-                {item.path}
-              </code>
-              <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
-                {item.header}
-              </p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-3">
-          <Snippet
-            label={t("docs.openai.example")}
-            value={`curl ${openaiBase}/chat/completions \\
-  -H "Authorization: Bearer $RELAYAB_KEY" \\
-  -H "Content-Type: application/json" \\
-  -d '{"model": "YOUR_MODEL_ID","messages": [{"role": "user", "content": "Hello!"}]}'`}
-          />
-        </div>
-      </Card>
+      <DocTask title={t("docs.concise.protocols.title")}>
+        <ProtocolPicker baseUrl={baseUrl} openaiBase={openaiBase} anthropicBase={anthropicBase} />
+      </DocTask>
     );
   }
 
   if (section === "models") {
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader title={t("docs.models.title")} description={t("docs.models.desc")} />
-        <div className="space-y-3 text-sm">
-          <p>{t("docs.models.line1")}</p>
-          <p className="text-xs text-muted-foreground">{t("docs.models.line2")}</p>
-          <Snippet
-            label={t("docs.cli.example")}
-            value={`curl -H "Authorization: Bearer $RELAYAB_KEY" ${openaiBase}/models`}
-          />
-        </div>
-      </Card>
+      <DocTask title={t("docs.nav.models")}>
+        <p className="text-sm text-muted-foreground">{t("docs.models.line1")}</p>
+        <Snippet
+          label={t("docs.cli.example")}
+          value={`curl -H "Authorization: Bearer $RELAYAB_KEY" ${openaiBase}/models`}
+        />
+      </DocTask>
     );
   }
 
   if (section === "credits") {
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader title={t("docs.credits.title")} description={t("docs.credits.desc")} />
-        <div className="space-y-3 text-sm">
-          <p>{t("docs.credits.body")}</p>
-          <Snippet
-            label={t("docs.credits.exampleLabel")}
-            value={`curl ${openaiBase}/credits \\
+      <DocTask title={t("docs.nav.credits")}>
+        <p className="text-sm text-muted-foreground">{t("docs.credits.body")}</p>
+        <Snippet
+          label={t("docs.credits.exampleLabel")}
+          value={`curl ${openaiBase}/credits \\
   -H "Authorization: Bearer $RELAYAB_KEY"`}
-          />
-          <Snippet
-            label={t("docs.credits.shapeLabel")}
-            value={`{ "object": "credit_balance",
+        />
+        <Snippet
+          label={t("docs.credits.shapeLabel")}
+          value={`{ "object": "credit_balance",
   "is_available": true,
   "unit": "credits",
   "scale": 1000,
   "limit": 500000,
   "used": 12345,
   "remaining": 487655 }`}
-          />
-        </div>
-      </Card>
+        />
+      </DocTask>
     );
   }
 
   if (section === "media") {
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader title={t("docs.media.title")} description={t("docs.media.desc")} />
-        <div className="space-y-3 text-sm">
-          <p>{t("docs.media.line1")}</p>
-          <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-            <li>{t("docs.media.image")}</li>
-            <li>{t("docs.media.edit")}</li>
-            <li>{t("docs.media.jobs")}</li>
-            <li>{t("docs.media.video")}</li>
-            <li>{t("docs.media.tts")}</li>
-            <li>{t("docs.media.stt")}</li>
-            <li>{t("docs.media.translate")}</li>
-            <li>{t("docs.media.music")}</li>
-            <li>{t("docs.media.voices")}</li>
-          </ul>
+      <DocTask title={t("docs.nav.media")}>
+        <p className="text-sm text-muted-foreground">{t("docs.media.line1")}</p>
+        <div className="grid gap-3 lg:grid-cols-2">
           <Snippet
-            label="curl"
+            label={t("docs.media.image")}
             value={`curl ${openaiBase}/images/generations \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
   -d '{"model": "image-01", "prompt": "a red apple", "n": 1, "size": "1024x1024"}'`}
           />
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.media.billing")}
-          </p>
+          <Snippet
+            label={t("docs.media.video")}
+            value={`curl ${openaiBase}/videos/generations \\
+  -H "Authorization: Bearer $RELAYAB_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{"model": "video-01", "prompt": "a wave"}'`}
+          />
         </div>
-      </Card>
+        <DocDetails summary={t("docs.media.moreEndpoints")}>
+          <ul className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
+            {[
+              "docs.media.edit",
+              "docs.media.jobs",
+              "docs.media.tts",
+              "docs.media.stt",
+              "docs.media.translate",
+              "docs.media.music",
+              "docs.media.voices",
+            ].map((key) => (
+              <li key={key} className="break-words">
+                {t(key)}
+              </li>
+            ))}
+          </ul>
+        </DocDetails>
+        <DocWarning>{t("docs.media.billing")}</DocWarning>
+      </DocTask>
     );
   }
 
   if (section === "plans") {
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader title={t("docs.plans.title")} description={t("docs.plans.desc")} />
-        <div className="space-y-3 text-sm">
-          <p>{t("docs.plans.line1")}</p>
-          <Snippet
-            label={t("docs.plans.baseUrl")}
-            value={`OpenAI: ${openaiBase}\nAnthropic: ${anthropicBase}`}
-          />
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.plans.auth")}
-          </p>
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.plans.billing")}
-          </p>
-        </div>
-      </Card>
+      <DocTask title={t("docs.nav.plans")}>
+        <p className="text-sm text-muted-foreground">{t("docs.plans.line1")}</p>
+        <Snippet
+          label={t("docs.plans.baseUrl")}
+          value={`OpenAI: ${openaiBase}\nAnthropic: ${anthropicBase}`}
+        />
+        <p className="text-xs text-muted-foreground">{t("docs.plans.auth")}</p>
+        <DocWarning>{t("docs.plans.billing")}</DocWarning>
+      </DocTask>
     );
   }
 
   if (section === "vectors") {
     return (
-      <Card className="p-3 sm:p-4">
-        <CardHeader title={t("docs.vectors.title")} description={t("docs.vectors.desc")} />
-        <div className="space-y-3 text-sm">
-          <p>{t("docs.vectors.line1")}</p>
-          <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
-            <li>{t("docs.vectors.embeddings")}</li>
-            <li>{t("docs.vectors.rerank")}</li>
-            <li>{t("docs.vectors.moderations")}</li>
-          </ul>
-          <Snippet
-            label={t("docs.vectors.embeddings")}
-            value={`curl ${openaiBase}/embeddings \\
+      <DocTask title={t("docs.nav.vectors")}>
+        <p className="text-sm text-muted-foreground">{t("docs.vectors.line1")}</p>
+        <ul className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-3">
+          {["docs.vectors.embeddings", "docs.vectors.rerank", "docs.vectors.moderations"].map(
+            (key) => (
+              <li key={key} className="break-words">
+                {t(key)}
+              </li>
+            ),
+          )}
+        </ul>
+        <Snippet
+          label={t("docs.vectors.embeddings")}
+          value={`curl ${openaiBase}/embeddings \\
   -H "Authorization: Bearer $RELAYAB_KEY" \\
   -H "Content-Type: application/json" \\
-  -d '{"model": "text-embedding-3-small", "input": "一段文本"}'`}
-          />
-          <p className="rounded-md border border-border bg-foreground/[0.03] px-3 py-2 text-xs text-muted-foreground">
-            {t("docs.vectors.billing")}
-          </p>
-        </div>
-      </Card>
+  -d '{"model": "text-embedding-3-small", "input": "one short paragraph"}'`}
+        />
+        <DocWarning>{t("docs.vectors.billing")}</DocWarning>
+      </DocTask>
     );
   }
 
   return (
-    <Card className="p-3 sm:p-4">
-      <CardHeader title={t("docs.unknown.title")} description={t("docs.unknown.desc")} />
-      <p className="font-mono text-xs text-muted-foreground">{section}</p>
-    </Card>
+    <DocTask title={t("docs.unknown.title")}>
+      <p className="text-sm text-muted-foreground">{t("docs.unknown.desc")}</p>
+      <code className="block break-all font-mono text-xs text-muted-foreground">{section}</code>
+    </DocTask>
+  );
+}
+
+function EndpointLine({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex min-w-0 items-end gap-2">
+      <div className="min-w-0 flex-1">
+        <div className="text-xs text-muted-foreground">{label}</div>
+        <code className="mt-0.5 block min-w-0 select-all break-all font-mono text-xs text-foreground">
+          {value}
+        </code>
+      </div>
+      <span className="shrink-0">
+        <CopyLine value={value} />
+      </span>
+    </div>
   );
 }
 
@@ -309,31 +382,21 @@ function Snippet({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <div className="min-w-0 truncate text-xs font-medium text-muted-foreground">{label}</div>
-        <CopyButton
-          value={value}
-          label={t("common.copy")}
-          copiedLabel={t("docs.copy.copied")}
-          failedLabel={t("docs.copy.failed")}
-          small
-          iconClassName="mr-1 h-3 w-3"
-        />
+        <div className="min-w-0 truncate text-xs font-medium text-foreground/80">{label}</div>
+        <span className="shrink-0">
+          <CopyButton
+            value={value}
+            label={t("common.copy")}
+            copiedLabel={t("docs.copy.copied")}
+            failedLabel={t("docs.copy.failed")}
+            small
+            iconClassName="mr-1 h-3 w-3"
+          />
+        </span>
       </div>
-      <pre className="max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-border bg-foreground/[0.03] px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground">
+      <pre className="max-w-full overflow-x-auto overscroll-x-contain rounded-md border border-border bg-muted/60 px-2.5 py-2 font-mono text-xs leading-relaxed text-foreground">
         {value}
       </pre>
-    </div>
-  );
-}
-
-function UrlRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 px-1 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-      <div className="min-w-0">
-        <div className="text-xs text-muted-foreground">{label}</div>
-        <div className="select-all break-all font-mono text-xs text-foreground">{value}</div>
-      </div>
-      <CopyLine value={value} />
     </div>
   );
 }

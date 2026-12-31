@@ -1,39 +1,19 @@
 /**
- * src/app/(user)/dashboard/docs/DocsParameters.tsx
- *
- * The parameters guide: the operator's own reference, one page at a time.
- *
- * **Why it pages.** It used to render every page in the chapter as one long
- * column, which is fine for two pages and unusable for twenty-four. A 327-row
- * voice table pushed everything above it off the screen, and a reader who wanted
- * the Korean voices had to scroll past the Portuguese ones to find out whether
- * there were any. Paging also gives each page a URL, so "the voice list" is
- * something you can send somebody.
- *
- * The order is the reading order `sortDocPages` already decided, so the prev/next
- * pair and the page list can never disagree about what comes next — they read
- * the same array.
- *
- * It is markdown, put through the same escaping path as the built-in pages —
- * `markdownToHtml` escapes before it emits anything — so an admin writing prose
- * cannot introduce markup that runs.
- *
- * A client component, like `DocsContent` beside it: it reads the dictionary
- * through `useT`, and a server component calling a client hook throws at render
- * time rather than at build time. The whole guide silently 500s, which is a bad
- * way to find out.
+ * The operator-written parameters guide, one page at a time. Its URL page id
+ * stays addressable and the reader supplies the same transport controls as the
+ * built-in chapters.
  */
 "use client";
 
-import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { DocTask } from "@/components/docs/DocBlocks";
 import { useT } from "@/components/i18n/I18nProvider";
 import { markdownToHtml } from "@/lib/markdown";
 import type { DocPage } from "@/lib/docs/custom";
 
 const PROSE =
-  "prose prose-sm max-w-none break-words text-foreground prose-headings:mt-4 prose-headings:mb-2 prose-p:my-2 prose-pre:my-3 prose-pre:max-w-full prose-pre:overflow-x-auto prose-pre:bg-foreground/[0.03] prose-code:before:content-none prose-code:after:content-none prose-a:text-primary";
+  "prose prose-sm max-w-none break-words text-foreground prose-headings:mt-4 prose-headings:mb-2 prose-p:my-2 prose-pre:my-3 prose-pre:max-w-full prose-pre:overflow-x-auto prose-pre:bg-muted/60 prose-code:before:content-none prose-code:after:content-none prose-a:text-primary";
 
 export function DocsParameters({
   pages,
@@ -47,14 +27,11 @@ export function DocsParameters({
 }) {
   const t = useT();
 
-  // Only reachable by typing the url: the guide is not in the outline at all
-  // when there is nothing in it. Say so rather than rendering a blank column.
   if (pages.length === 0) {
     return (
-      <Card>
-        <CardHeader title={t("docs.notes.title")} description={t("docs.notes.desc")} />
+      <DocTask title={t("docs.notes.title")}>
         <p className="text-sm text-muted-foreground">{t("docs.notes.empty")}</p>
-      </Card>
+      </DocTask>
     );
   }
 
@@ -65,55 +42,45 @@ export function DocsParameters({
   const page = pages[at];
   const prev = at > 0 ? pages[at - 1] : null;
   const next = at < pages.length - 1 ? pages[at + 1] : null;
-
   // Operator pages usually start with their own H1; drop it so the page title
-  // is rendered once in the same card surface the other docs modules use.
+  // is rendered once in the reader's heading.
   const body = page.body.replace(/^\s*#\s+[^\n]*\n+/, "");
 
   return (
-    <div className="space-y-3">
-      <Card className="p-3 sm:p-4">
-        <article id={page.id} className="scroll-mt-20 space-y-2">
-          <h2 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-            {page.title}
-          </h2>
-          <div
-            className={PROSE}
-            dangerouslySetInnerHTML={{ __html: markdownToHtml(body) }}
-          />
-        </article>
-      </Card>
-
-      {/*
-        Prev/next as well as the list. The list is for arriving at a page you
-        know the name of; these are for reading through, and they are the only
-        affordance that says how much is left.
-      */}
-      <div className="flex items-center justify-between gap-3 border-t pt-2.5">
+    <DocTask title={page.title}>
+      <article id={page.id} className="min-w-0 scroll-mt-20">
+        <div
+          className={PROSE}
+          dangerouslySetInnerHTML={{ __html: markdownToHtml(body) }}
+        />
+      </article>
+      <div className="flex items-center justify-between gap-2 border-t border-border pt-2 text-xs">
         <Button
           type="button"
-          size="sm"
-          variant="secondary"
+          size="icon"
+          variant="ghost"
           disabled={!prev}
+          aria-label={prev ? prev.title : t("docs.notes.prev")}
+          title={prev ? prev.title : t("docs.notes.prev")}
           onClick={() => prev && onSelect(prev.id)}
         >
-          <ChevronLeft className="mr-1 h-3.5 w-3.5" />
-          {prev ? prev.title : t("docs.notes.prev")}
+          <ChevronLeft className="h-4 w-4" aria-hidden />
         </Button>
-        <span className="shrink-0 text-xs text-muted-foreground">
+        <span className="shrink-0 text-muted-foreground">
           {t("docs.notes.pageLabel", { n: at + 1, total: pages.length })}
         </span>
         <Button
           type="button"
-          size="sm"
-          variant="secondary"
+          size="icon"
+          variant="ghost"
           disabled={!next}
+          aria-label={next ? next.title : t("docs.notes.next")}
+          title={next ? next.title : t("docs.notes.next")}
           onClick={() => next && onSelect(next.id)}
         >
-          {next ? next.title : t("docs.notes.next")}
-          <ChevronRight className="ml-1 h-3.5 w-3.5" />
+          <ChevronRight className="h-4 w-4" aria-hidden />
         </Button>
       </div>
-    </div>
+    </DocTask>
   );
 }

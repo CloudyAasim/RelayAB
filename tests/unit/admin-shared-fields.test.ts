@@ -82,11 +82,11 @@ describe("the admin lists and forms actually use the shared pieces", () => {
     ["src", "features", "admin", "providers", "search", "SearchProvidersPage.tsx"],
   ] as const;
 
-  it("lists render through DataTable bare, preserving sticky columns", () => {
+  it("lists render through DataTable bare with phone summary rows", () => {
     for (const f of lists) {
       const src = read(...f);
       expect(src, f.join("/")).toContain("<DataTable bare");
-      expect(src, f.join("/")).toContain("sticky right-0");
+      expect(src, f.join("/")).not.toContain("sticky right-0");
     }
   });
 

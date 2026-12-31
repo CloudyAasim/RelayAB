@@ -104,6 +104,12 @@ export interface PlanCardProps {
   keys: ApiKey[];
   /** The usage chart, rendered by the page with the shared usage components. */
   usageSlot?: ReactNode;
+  /** The real total for the selected usage range, visible before expanding. */
+  usageSummary?: {
+    label: string;
+    value: string;
+    range?: string;
+  } | null;
   /** IANA zone for the key rows' timestamps. */
   timeZone?: string;
   endpoints: { label: string; url: string }[];
@@ -181,6 +187,7 @@ export function PlanCard({
   keyCount,
   keys,
   usageSlot,
+  usageSummary,
   timeZone,
   endpoints,
   labels,
@@ -192,31 +199,48 @@ export function PlanCard({
 
   return (
     <Card padded={false}>
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
-        aria-controls={open ? bodyId : undefined}
-        className="flex w-full items-center gap-1.5 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/40 sm:px-3"
-      >
-        <ChevronDown
-          className={cn(
-            "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
-            !open && "-rotate-90",
-          )}
-        />
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-1.5">
-            <span className="font-medium text-foreground">{name}</span>
-            <Badge tone="neutral">{kindLabel}</Badge>
-          </span>
-          {!open && (
-            <span className="mt-0.5 block truncate text-xs text-muted-foreground" title={summary}>
-              {summary}
+      <div className="flex items-center gap-1.5 pr-2.5 sm:pr-3">
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-controls={open ? bodyId : undefined}
+          className="flex min-h-11 min-w-0 flex-1 items-start gap-1.5 px-2.5 py-1.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:min-h-9 sm:items-center"
+        >
+          <ChevronDown
+            className={cn(
+              "mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform sm:mt-0",
+              !open && "-rotate-90",
+            )}
+          />
+          <span className="min-w-0 flex-1">
+            <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+              <span className="min-w-0 break-words font-medium text-foreground">{name}</span>
+              <Badge tone="neutral">{kindLabel}</Badge>
             </span>
-          )}
-        </span>
-      </button>
+            {!open && (
+              <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+                <span className="min-w-0 break-words">{summary}</span>
+                {usageSummary && (
+                  <span className="min-w-0 break-words">
+                    {usageSummary.label}{" "}
+                    <span className="font-mono text-foreground">{usageSummary.value}</span>
+                    {usageSummary.range ? <span> · {usageSummary.range}</span> : null}
+                  </span>
+                )}
+              </span>
+            )}
+          </span>
+        </button>
+        <div className="shrink-0">
+          <CreateKeyButton
+            allocation={null}
+            narrowable={false}
+            planId={id}
+            label={labels.createKey}
+          />
+        </div>
+      </div>
 
       {open && (
         <div
@@ -252,21 +276,13 @@ export function PlanCard({
 
           <div className="space-y-1 border-t border-border pt-1.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
+              <KeyRound className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
               <span className="text-xs font-medium">{labels.keyTitle}</span>
               {keyCount > 0 ? (
                 <Badge tone="success">{keyCount}</Badge>
               ) : (
                 <span className="text-xs text-muted-foreground">{labels.noKeyYet}</span>
               )}
-              <span className="ml-auto">
-                <CreateKeyButton
-                  allocation={null}
-                  narrowable={false}
-                  planId={id}
-                  label={labels.createKey}
-                />
-              </span>
             </div>
 
             {keys.length > 0 && (
@@ -328,7 +344,7 @@ function QuotaBar({ label, value }: { label: string; value: number }) {
   // which is half the height of a two-row bar.
   return (
     <div className="flex items-center gap-1.5 text-xs">
-      <span className="w-16 shrink-0 truncate text-muted-foreground" title={label}>
+      <span className="w-20 shrink-0 break-words text-muted-foreground" title={label}>
         {label}
       </span>
       <ProgressBar pct={value} tone={tone} className="min-w-0 flex-1" />
@@ -398,12 +414,12 @@ function QuotaRow({ window: w, labels }: { window: QuotaWindow; labels: PlanCard
 
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-medium text-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <span className="min-w-0 break-words text-xs font-medium text-foreground">
           {labels.modelNames[w.model] ?? w.model}
         </span>
         {w.intervalResetsAt && !excluded && (
-          <span className="text-xs text-muted-foreground">
+          <span className="min-w-0 break-words text-xs text-muted-foreground">
             {labels.resetsAt} {new Date(w.intervalResetsAt).toLocaleString()}
           </span>
         )}

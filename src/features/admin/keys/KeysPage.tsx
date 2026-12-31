@@ -17,6 +17,7 @@ import {
   EmptyState,
 } from "@/components/ui/Table";
 import { DataTable } from "@/components/shared/DataTable";
+import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import {
   exactTitle,
   formatNumber,
@@ -174,7 +175,7 @@ export default async function KeysPage() {
                   countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
                   toggleHint={t("admin.keys.groups.toggle")}
                 >
-                  <DataTable bare>
+                  <DataTable bare className="admin-stack">
                     <THead>
                       <TR>
                         <TH>{t("admin.keys.create.label")}</TH>
@@ -188,13 +189,13 @@ export default async function KeysPage() {
                           {t("admin.keys.create.expiresAt")}
                         </TH>
                         <TH>{t("dashboard.table.status")}</TH>
-                        <TH className="sticky right-0 z-10 border-l border-border bg-card w-20">{t("common.actions")}</TH>
+                        <TH className="w-20">{t("common.actions")}</TH>
                       </TR>
                     </THead>
                     <TBody>
                       {groupKeys.map((k) => (
                         <TR key={k.id}>
-                          <TD className="font-medium">
+                          <TD data-role="name" className="font-medium">
                           <span className="inline-flex items-center gap-1">
                             {k.label === ASSISTANT_KEY_LABEL && (
                               <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
@@ -202,23 +203,27 @@ export default async function KeysPage() {
                             {assistantKeyLabel(k.label, t)}
                           </span>
                         </TD>
-                          <TD className="hidden xl:table-cell text-muted-foreground">
+                          <TD data-secondary className="hidden xl:table-cell text-muted-foreground">
                             {k.allowedModels.length > 0
                               ? k.allowedModels.join(", ")
                               : t("dashboard.table.inheritsAccount")}
                           </TD>
-                          <TD className="hidden lg:table-cell text-muted-foreground">
+                          <TD data-secondary className="hidden lg:table-cell text-muted-foreground">
                             {formatDate(k.expiresAt, timeZone)}
                           </TD>
-                          <TD>
+                          <TD data-role="status">
                             {/* The same badge the user's own page draws, so a
                                 key cannot read one way here and another way
                                 there — and so an expired key says so here. */}
                             <KeyStatusBadge apiKey={k} />
                           </TD>
-                          <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                          <TD className="" data-role="actions">
                             <KeyActions apiKey={k} />
                           </TD>
+                          <MobileRowDetail>
+                            <DetailItem label={t("dashboard.table.modelScope")}>{k.allowedModels.length > 0 ? k.allowedModels.join(", ") : t("dashboard.table.inheritsAccount")}</DetailItem>
+                            <DetailItem label={t("admin.keys.create.expiresAt")}>{formatDate(k.expiresAt, timeZone)}</DetailItem>
+                          </MobileRowDetail>
                         </TR>
                       ))}
                     </TBody>
@@ -254,22 +259,22 @@ export default async function KeysPage() {
                 countLabel={t("admin.keys.groups.keyCount", { count: groupKeys.length })}
                 toggleHint={t("admin.keys.groups.toggle")}
               >
-                <DataTable bare>
+                <DataTable bare className="admin-stack">
                   <THead>
                     <TR>
                       <TH>{t("admin.keys.table.owner")}</TH>
                       <TH>{t("admin.keys.create.label")}</TH>
                       <TH>{t("dashboard.table.status")}</TH>
-                      <TH className="sticky right-0 z-10 border-l border-border bg-card w-20">{t("common.actions")}</TH>
+                      <TH className="w-20">{t("common.actions")}</TH>
                     </TR>
                   </THead>
                   <TBody>
                     {groupKeys.map((k) => (
                       <TR key={k.id}>
-                        <TD className="text-muted-foreground">
+                        <TD data-role="detail" className="text-muted-foreground">
                           {userLabelById.get(k.userId) ?? k.userId}
                         </TD>
-                        <TD className="font-medium">
+                        <TD data-role="name" className="font-medium">
                           <span className="inline-flex items-center gap-1">
                             {k.label === ASSISTANT_KEY_LABEL && (
                               <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
@@ -277,12 +282,16 @@ export default async function KeysPage() {
                             {assistantKeyLabel(k.label, t)}
                           </span>
                         </TD>
-                        <TD>
+                        <TD data-role="status">
                           <KeyStatusBadge apiKey={k} />
                         </TD>
-                        <TD className="sticky right-0 z-10 border-l border-border bg-card">
+                        <TD className="" data-role="actions">
                           <KeyActions apiKey={k} />
                         </TD>
+                        <MobileRowDetail>
+                          <DetailItem label={t("dashboard.table.modelScope")}>{k.allowedModels.length > 0 ? k.allowedModels.join(", ") : t("dashboard.table.inheritsAccount")}</DetailItem>
+                          <DetailItem label={t("admin.keys.create.expiresAt")}>{formatDate(k.expiresAt, timeZone)}</DetailItem>
+                        </MobileRowDetail>
                       </TR>
                     ))}
                   </TBody>
