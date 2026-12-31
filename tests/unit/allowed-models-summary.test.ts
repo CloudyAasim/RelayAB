@@ -21,8 +21,8 @@ const ROOT = process.cwd();
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8");
 
 const SUMMARY = read("src", "components", "models", "AllowedModelsSummary.tsx");
-const ADMIN_PAGE = read("src", "app", "(admin)", "admin", "users", "page.tsx");
-const ADMIN_EDITOR = read("src", "app", "(admin)", "admin", "users", "UserConfig.tsx");
+const ADMIN_PAGE = read("src", "features", "admin", "users", "UsersPage.tsx");
+const ADMIN_EDITOR = read("src", "features", "admin", "users", "UserConfig.tsx");
 const DASHBOARD_PAGE = read("src", "app", "(user)", "dashboard", "page.tsx");
 const ALLOCATION = read("src", "app", "(user)", "dashboard", "AllocationSummary.tsx");
 

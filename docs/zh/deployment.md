@@ -131,9 +131,9 @@ echo 'RELAY_DB_PATH="/var/lib/relayab/relayab.db"' >> /opt/relayab/.env.producti
   - 多个 key 会创建多个 provider 实体（启用 rotation）
 
 **首次登录后建议立即**：
-1. 在 `/admin/users` 给自己改密码
-2. 在 `/admin/users` 创建普通用户
-3. 在 `/admin/keys` 为每个用户创建 API Key（明文仅显示一次！）
+1. 在 `/admin/accounts/users` 给自己改密码
+2. 在 `/admin/accounts/users` 创建普通用户
+3. 在 `/admin/accounts/keys` 为每个用户创建 API Key（明文仅显示一次！）
 4. 在 `/admin/providers` 确认/添加 Upstream Provider
 5. 把客户 Key 分发给用户
 
@@ -199,14 +199,14 @@ curl -s https://你的域名/healthz | jq
 - [ ] 登录后跳转到 `/admin`
 
 ### 6.2 管理
-- [ ] 在 `/admin/users` 新建一个测试用户
+- [ ] 在 `/admin/accounts/users` 新建一个测试用户
 - [ ] 给该用户新建一把 Key（设置 `quotaType=credits`，`quotaLimit=100000`）
 - [ ] 复制明文 Key（仅显示一次）
 - [ ] 禁用该 Key，再启用，确认状态正确切换
 
 ### 6.3 Provider
 - [ ] 在 `/admin/providers` 添加一个真实上游 Provider
-- [ ] 保存后在 `/admin/media-providers` 确认媒体服务商配置（若用到图片/音视频）
+- [ ] 保存后在 `/admin/providers/media` 确认媒体服务商配置（若用到图片/音视频）
 
 ### 6.4 代理调用
 - [ ] 非流式调用：

@@ -27,6 +27,8 @@ import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Select";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError, type ApiResponseSnapshot } from "@/lib/client/api";
+import { meApi, type SearchTestResult } from "@/features/me/api";
 import { CallInspector, type CallRecord } from "./CallInspector";
 
 export interface SearchTestLabels {
@@ -53,14 +55,8 @@ export interface SearchTestLabels {
   copied: string;
 }
 
-interface TestResult {
-  provider: string;
-  backend: string;
-  results: Array<{ title: string; url: string; snippet: string }>;
-  latencyMs: number;
-  credits: number;
-  remaining: number | null;
-}
+/** What `POST /api/me/search-test` answers with — declared once, in `features/me/api.ts`. */
+type TestResult = SearchTestResult;
 
 type Mode = "account" | "key" | "other";
 
@@ -142,6 +138,8 @@ export function SearchTester({
   const [service, setService] = useState("");
   const [testing, setTesting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [test, setTest] = useState<TestResult | null>(null);
   const [raw, setRaw] = useState<unknown>(null);
   const [view, setView] = useState<"list" | "markdown">("list");
@@ -151,42 +149,80 @@ export function SearchTester({
 
   const available = Boolean(backendName);
 
+  /** The first sentence the server wrote about one field, if it wrote any. */
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
+  /** Field sentences with no input of their own on this form. */
+  const otherFieldErrors = Object.entries(fieldErrors ?? {}).filter(
+    ([field]) => !["query", "limit"].includes(field),
+  );
+
   async function runAccount(e: React.FormEvent): Promise<void> {
     e.preventDefault();
     setTesting(true);
     setError(null);
+    setFieldErrors(null);
     setTest(null);
     setCall(null);
     const body = { query, limit: Number(limit) || 6, ...(service ? { service } : {}) };
     const headers = { "Content-Type": "application/json" };
     const started = Date.now();
+    const observed: { response: ApiResponseSnapshot | null } = { response: null };
     try {
-      const res = await fetch("/api/me/search-test", {
-        method: "POST",
-        headers,
-        body: JSON.stringify(body),
+      const data = await meApi.searchTest(body, {
+        onResponse: (response) => {
+          observed.response = response;
+        },
       });
-      const responseHeaders = Object.fromEntries(res.headers.entries());
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; data?: TestResult; error?: { code?: string; message?: string } }
-        | null;
+      const response = observed.response;
       setCall({
         method: "POST",
+        // The path is shown, not called: the request itself goes through
+        // `meApi` → `apiFetch`, which owns the URL and the envelope.
         url: "/api/me/search-test",
         headers,
         body,
-        status: res.status,
-        latencyMs: data?.data?.latencyMs ?? Date.now() - started,
-        responseHeaders,
-        responseBody: data,
+        // The callback sees the real exchange before apiFetch decides
+        // success/failure; do not replace its status, headers or body.
+        status: response?.status ?? 0,
+        latencyMs: data.latencyMs ?? Date.now() - started,
+        responseHeaders: response?.headers,
+        responseBody: response?.body,
       });
-      if (!data?.ok || !data.data) {
-        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? labels.failed));
-        return;
+      setTest(data);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        const response = observed.response;
+        // The inspector still shows the failure the route answered with, and
+        // the sentence the user reads comes from the code, not the server's
+        // English.
+        setCall({
+          method: "POST",
+          url: "/api/me/search-test",
+          headers,
+          body,
+          status: response?.status ?? err.status,
+          latencyMs: Date.now() - started,
+          responseHeaders: response?.headers,
+          responseBody: response
+            ? response.body
+            : {
+                ok: false,
+                error: {
+                  code: err.code,
+                  message: err.message,
+                  ...(err.fieldErrors ? { fieldErrors: err.fieldErrors } : {}),
+                  ...(err.details !== undefined ? { details: err.details } : {}),
+                },
+              },
+        });
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
       }
-      setTest(data.data);
-    } catch {
-      setError(t("common.networkError"));
     } finally {
       setTesting(false);
     }
@@ -197,6 +233,9 @@ export function SearchTester({
     if (!relayKey.trim()) return;
     setTesting(true);
     setError(null);
+    // The gateway path carries no field sentences of its own; whatever the
+    // account path left behind must not stay on screen.
+    setFieldErrors(null);
     setRaw(null);
     setLatency(null);
     setCall(null);
@@ -336,6 +375,7 @@ export function SearchTester({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={labels.placeholder}
+                error={fieldError("query")}
               />
             </div>
             <div className="w-28">
@@ -346,6 +386,7 @@ export function SearchTester({
                 max={OWN_SEARCH_MAX}
                 value={limit}
                 onChange={(e) => setLimit(e.target.value)}
+                error={fieldError("limit")}
               />
             </div>
             <Button type="submit" loading={testing} disabled={!query.trim()}>
@@ -356,6 +397,15 @@ export function SearchTester({
       )}
 
       {error && <p className="text-sm text-destructive">{error}</p>}
+      {otherFieldErrors.length > 0 && (
+        <ul className="list-disc pl-4 text-xs text-destructive">
+          {otherFieldErrors.map(([field, messages]) => (
+            <li key={field}>
+              {field}: {messages.join("; ")}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {test && (
         <div className="space-y-2">

@@ -337,7 +337,7 @@ as the password.
 - Username: `admin` (or your custom `RELAY_ADMIN_USERNAME`)
 - Password: your `RELAY_AUTH` value
 
-After the first login you should change the password at `/admin/users`
+After the first login you should change the password at `/admin/accounts/users`
 immediately, or reset it to a new strong one.
 
 ## Upstream provider configuration

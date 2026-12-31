@@ -52,6 +52,14 @@ describe("provider hub", () => {
     expect(shell).toContain("item.altHrefs?.some");
   });
 
+  it("renders the canonical accounts group page as a real route", () => {
+    const page = read("app", "(admin)", "admin", "accounts", "groups", "page.tsx");
+    const config = readFileSync(join(__dirname, "..", "..", "next.config.mjs"), "utf-8");
+    expect(page).toContain('from "@/features/admin/groups"');
+    expect(config).toContain('source: "/admin/groups", destination: "/admin/accounts/groups", permanent: true');
+    expect(config).not.toContain('{ source: "/admin/accounts/groups", destination: "/admin/groups" }');
+  });
+
   it("tab labels exist in both dictionaries", () => {
     for (const key of [
       "admin.providers.hub.title",

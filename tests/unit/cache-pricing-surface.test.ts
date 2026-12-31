@@ -46,6 +46,7 @@ const PROVIDER_EDITOR = read(
 const MODEL_ROWS = read("src", "app", "(admin)", "admin", "providers", "model-rows.ts");
 const MODEL_CONFIG = read("src", "lib", "admin", "model-config.ts");
 const MODEL_CONFIG_ROUTE = read("src", "app", "api", "admin", "model-config", "route.ts");
+const ADMIN_SCHEMAS = read("src", "lib", "api", "contracts", "admin.ts");
 const TOOLS = read("src", "lib", "assistant", "tools.ts");
 const OVERVIEW_PAGE = read("src", "app", "(admin)", "admin", "page.tsx");
 const DASHBOARD_PAGE = read("src", "app", "(user)", "dashboard", "page.tsx");
@@ -151,7 +152,7 @@ describe("cache pricing: blank is not zero", () => {
     // That page merges, so absent means "keep". `null` is the only way to say
     // "clear it", and without it an operator who typed a price and then emptied
     // the box had no way to undo it.
-    expect(MODEL_CONFIG_ROUTE).toMatch(
+    expect(ADMIN_SCHEMAS).toMatch(
       /cachedInputCost: z\.number\(\)\.nonnegative\(\)[\s\S]{0,40}?\.nullable\(\)/,
     );
     expect(MODEL_CONFIG_ROUTE).toMatch(/delete configs\[entry\.clientId\]\.cachedInputCost/);

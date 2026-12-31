@@ -8,10 +8,8 @@
  * PATCH is a merge, so the toggle that only changes `allowedModels` does not
  * have to resend the name or the other scope fields.
  */
-import { NextResponse } from "next/server";
-import { z } from "zod";
-
-import { getCurrentUser } from "@/lib/auth/session";
+import { GroupUpdateSchema } from "@/lib/api/contracts/admin";
+import { defineRoute, fail, ok, readBody } from "@/lib/http/api";
 import {
   deleteGroup,
   getGroupById,
@@ -22,117 +20,59 @@ import {
 
 export const dynamic = "force-dynamic";
 
-async function requireAdmin(): Promise<NextResponse | null> {
-  const me = await getCurrentUser();
-  if (!me || me.role !== "admin") {
-    return NextResponse.json(
-      { ok: false, error: { code: "forbidden", message: "Admin required" } },
-      { status: 403 },
-    );
-  }
-  return null;
-}
-
-const PatchSchema = z.object({
-  name: z.string().trim().min(1).max(64).optional(),
-  description: z.string().max(500).nullable().optional(),
-  // `null` = unrestricted; `[]` = nothing. Absent fields keep their value.
-  allowedModels: z.array(z.string()).nullable().optional(),
-  allowedSearchProviders: z.array(z.string()).nullable().optional(),
-  allowedPlans: z.array(z.string()).optional(),
+export const GET = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: async ({ params }) => {
+    const [group, counts] = await Promise.all([getGroupById(params.id), groupMemberCounts()]);
+    if (!group) {
+      return fail("not_found", "Group not found", 404);
+    }
+    return ok({
+      group: { ...group, memberCount: counts.get(group.id) ?? 0 },
+    });
+  },
 });
 
-function badRequest(message: string): NextResponse {
-  return NextResponse.json({ ok: false, error: { code: "bad_request", message } }, { status: 400 });
-}
-
-export async function GET(
-  _req: Request,
-  context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-
-  const { id } = await context.params;
-  const [group, counts] = await Promise.all([getGroupById(id), groupMemberCounts()]);
-  if (!group) {
-    return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "Group not found" } },
-      { status: 404 },
-    );
-  }
-  return NextResponse.json({
-    ok: true,
-    data: { group: { ...group, memberCount: counts.get(group.id) ?? 0 } },
-  });
-}
-
-export async function PATCH(
-  req: Request,
-  context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_json", message: "Invalid JSON body" } },
-      { status: 400 },
-    );
-  }
-
-  const parsed = PatchSchema.safeParse(body);
-  if (!parsed.success) {
-    return badRequest(
-      parsed.error.issues.map((issue) => issue.message).join("; ") || "invalid body",
-    );
-  }
-
-  const { id } = await context.params;
-  try {
-    const group = await updateGroup(id, parsed.data);
-    if (!group) {
-      return NextResponse.json(
-        { ok: false, error: { code: "not_found", message: "Group not found" } },
-        { status: 404 },
-      );
-    }
-    const counts = await groupMemberCounts();
-    return NextResponse.json({
-      ok: true,
-      data: { group: { ...group, memberCount: counts.get(group.id) ?? 0 } },
+export const PATCH = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: async ({ req, params }) => {
+    const data = await readBody(req, GroupUpdateSchema, {
+      badJsonMessage: "Invalid JSON body",
+      badRequestMessage: (error) =>
+        error.issues.map((issue) => issue.message).join("; ") || "invalid body",
     });
-  } catch (err) {
-    if (err instanceof GroupNameConflictError) {
-      return NextResponse.json(
-        { ok: false, error: { code: "name_conflict", message: err.message } },
-        { status: 409 },
-      );
-    }
-    if (err instanceof Error && err.name === "ZodError") {
-      return badRequest("Invalid group data");
-    }
-    throw err;
-  }
-}
 
-export async function DELETE(
-  _req: Request,
-  context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const denied = await requireAdmin();
-  if (denied) return denied;
+    try {
+      const group = await updateGroup(params.id, data);
+      if (!group) {
+        return fail("not_found", "Group not found", 404);
+      }
+      const counts = await groupMemberCounts();
+      return ok({
+        group: { ...group, memberCount: counts.get(group.id) ?? 0 },
+      });
+    } catch (err) {
+      if (err instanceof GroupNameConflictError) {
+        return fail("name_conflict", err.message, 409);
+      }
+      if (err instanceof Error && err.name === "ZodError") {
+        return fail("bad_request", "Invalid group data", 400);
+      }
+      throw err;
+    }
+  },
+});
 
-  const { id } = await context.params;
-  const removed = await deleteGroup(id);
-  if (!removed) {
-    return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "Group not found" } },
-      { status: 404 },
-    );
-  }
-  return NextResponse.json({ ok: true, data: { deletedGroupId: id } });
-}
+export const DELETE = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: async ({ params }) => {
+    const removed = await deleteGroup(params.id);
+    if (!removed) {
+      return fail("not_found", "Group not found", 404);
+    }
+    return ok({ deletedGroupId: params.id });
+  },
+});

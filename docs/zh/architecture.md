@@ -156,8 +156,8 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 | `/api/auth/logout` | POST | 登出 |
 | `/api/auth/change-password` | POST | 用户自助修改密码（需原密码 + 两次新密码） |
 | `/api/config` | GET | 公共运行时信息（公网 URL、OpenAI/Anthropic 兼容端点） |
-| `/api/user/keys` | GET / POST | 普通用户列出 / 创建自己的 Key（额度继承自分配） |
-| `/api/user/keys/[id]` | GET / PATCH / DELETE | 普通用户查看 / 改配置 / 启停 / 删除自己的 Key |
+| `/api/me/keys` | GET / POST | 普通用户列出 / 创建自己的 Key（额度继承自分配） |
+| `/api/me/keys/[id]` | GET / PATCH / DELETE | 普通用户查看 / 改配置 / 启停 / 删除自己的 Key |
 | `/api/admin/users` | GET / POST | 用户列表 / 创建（含每用户额度分配） |
 | `/api/admin/users/[id]` | GET / PATCH / DELETE | 用户详情 / 编辑 / 删除 |
 | `/api/admin/users/[id]/reset-password` | POST | 重置密码 |
@@ -167,7 +167,7 @@ Session 由 iron-session 放在 cookie 里，**不落库**。
 | `/api/admin/providers` | GET / POST | Provider 列表 / 创建 |
 | `/api/admin/providers/[id]` | GET / PATCH / DELETE | Provider 管理 |
 | `/api/admin/usage` | GET | 全站用量统计（`range` / `userId` / `byUser`·`byKey`·`byModel` 明细） |
-| `/api/user/usage` | GET | 当前账号用量统计（`range` / `byKey`·`byModel` 明细） |
+| `/api/me/usage` | GET | 当前账号用量统计（`range` / `byKey`·`byModel` 明细） |
 | `/api/admin/media-providers` | GET / POST | 媒体服务商与声明式适配 spec 的增删改查 |
 | `/v1/images/*`、`/v1/videos/*`、`/v1/audio/*` | POST | 媒体生成（图片/图生图/视频/语音/音乐），由适配协议驱动 |
 

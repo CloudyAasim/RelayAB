@@ -40,8 +40,12 @@ export class ApiError extends Error {
   }
 }
 
-export function ok<T>(data: T, init?: ResponseInit): NextResponse<ApiSuccess<T>> {
-  return NextResponse.json({ ok: true, data } as ApiSuccess<T>, {
+export function ok<T>(
+  data: T,
+  init?: ResponseInit,
+  extra?: Record<string, unknown>,
+): NextResponse<ApiSuccess<T> & Record<string, unknown>> {
+  return NextResponse.json({ ok: true, data, ...(extra ?? {}) } as ApiSuccess<T> & Record<string, unknown>, {
     ...init,
     headers: { "Cache-Control": "no-store", ...(init?.headers ?? {}) },
   });
@@ -73,19 +77,47 @@ export function validationError(error: z.ZodError): ApiError {
   return new ApiError("validation_failed", first, 400, zodFieldErrors(error));
 }
 
+/**
+ * Read a JSON body without losing the route's legacy bad_json wording.
+ * Most routes can use readBody directly; hand-validated form-style routes use
+ * this to avoid duplicating the same try/catch around req.json().
+ */
+export async function readJson(req: Request, badJsonMessage = "Invalid JSON body"): Promise<unknown> {
+  try {
+    return await req.json();
+  } catch {
+    throw new ApiError("bad_json", badJsonMessage, 400);
+  }
+}
+
+export interface ReadBodyOptions {
+  strictJson?: boolean;
+  /** Preserve a legacy invalid-JSON message while still returning the shared envelope. */
+  badJsonMessage?: string;
+  /**
+   * Preserve legacy `bad_request` message/status while adding fieldErrors.
+   * When omitted, schema failures use the newer `validation_failed` contract.
+   */
+  badRequestMessage?: string | ((error: z.ZodError) => string);
+}
+
 export async function readBody<T>(
   req: Request,
   schema: z.ZodType<T>,
-  opts: { strictJson?: boolean } = {},
+  opts: ReadBodyOptions = {},
 ): Promise<T> {
-  let raw: unknown;
-  try {
-    raw = await req.json();
-  } catch {
-    throw new ApiError("bad_json", "Invalid JSON body", 400);
-  }
+  const raw = await readJson(req, opts.badJsonMessage);
   const parsed = schema.safeParse(raw);
-  if (!parsed.success) throw validationError(parsed.error);
+  if (!parsed.success) {
+    if (opts.badRequestMessage !== undefined) {
+      const message =
+        typeof opts.badRequestMessage === "function"
+          ? opts.badRequestMessage(parsed.error)
+          : opts.badRequestMessage;
+      throw new ApiError("bad_request", message, 400, zodFieldErrors(parsed.error));
+    }
+    throw validationError(parsed.error);
+  }
   if (opts.strictJson && raw && typeof raw === "object" && Array.isArray(raw)) {
     throw new ApiError("validation_failed", "Body must be a JSON object", 400);
   }
@@ -100,10 +132,23 @@ export function readQuery<T>(req: Request, schema: z.ZodType<T>): T {
   return parsed.data;
 }
 
-export async function authorize(mode: ApiAuthMode): Promise<AuthedUser | null> {
+export interface AuthorizeOptions {
+  /** Legacy admin routes returned 403, not 401, to anonymous callers. */
+  adminAnonymousForbidden?: boolean;
+}
+
+export async function authorize(
+  mode: ApiAuthMode,
+  opts: AuthorizeOptions = {},
+): Promise<AuthedUser | null> {
   const me = await getCurrentUser();
   if (mode === "public") return me;
-  if (!me) throw new ApiError("unauthenticated", "Login required", 401);
+  if (!me) {
+    if (mode === "admin" && opts.adminAnonymousForbidden) {
+      throw new ApiError("forbidden", "Admin required", 403);
+    }
+    throw new ApiError("unauthenticated", "Login required", 401);
+  }
   if (mode === "admin" && me.role !== "admin") {
     throw new ApiError("forbidden", "Admin required", 403);
   }
@@ -117,7 +162,9 @@ export function errorResponse(err: unknown): NextResponse<ApiFailure> {
       ...(err.details !== undefined ? { details: err.details } : {}),
     });
   }
-  console.error("[api] unhandled error:", err);
+  // Never log raw exception objects or messages: they can contain credentials,
+  // SQLite paths, upstream bodies, or other operator-sensitive detail.
+  console.error("[api] unhandled error");
   return fail("internal_error", "Internal server error", 500);
 }
 
@@ -125,6 +172,11 @@ type RouteContext = { params: Promise<Record<string, string>> };
 
 export function defineRoute(opts: {
   auth?: ApiAuthMode;
+  /**
+   * Keep the legacy admin-route behavior for anonymous callers (403 forbidden
+   * instead of the newer 401 unauthenticated). New routes should omit this.
+   */
+  adminAnonymousForbidden?: boolean;
   handler: (ctx: {
     req: Request;
     user: AuthedUser | null;
@@ -133,7 +185,9 @@ export function defineRoute(opts: {
 }) {
   return async (req: Request, context?: RouteContext): Promise<Response> => {
     try {
-      const user = await authorize(opts.auth ?? "user");
+      const user = await authorize(opts.auth ?? "user", {
+        adminAnonymousForbidden: opts.adminAnonymousForbidden,
+      });
       const params = context?.params ? await context.params : {};
       return await opts.handler({ req, user, params });
     } catch (err) {

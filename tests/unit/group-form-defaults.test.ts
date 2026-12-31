@@ -27,7 +27,7 @@ import { join } from "node:path";
 const ROOT = process.cwd();
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8");
 
-const form = () => read("src", "app", "(admin)", "admin", "groups", "GroupForm.tsx");
+const form = () => read("src", "features", "admin", "groups", "GroupForm.tsx");
 
 describe("group form defaults", () => {
   it("starts a new group at 'none', not 'everything'", () => {

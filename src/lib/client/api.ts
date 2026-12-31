@@ -23,6 +23,15 @@ export class ApiClientError extends Error {
   }
 }
 
+export interface ApiResponseSnapshot {
+  status: number;
+  headers: Record<string, string>;
+  /** Parsed JSON when possible, otherwise the raw text (or null for an empty body). */
+  body: unknown;
+}
+
+export type ApiResponseHandler = (response: ApiResponseSnapshot) => void;
+
 type Json = Record<string, unknown>;
 
 export interface ApiFetchOptions {
@@ -32,8 +41,21 @@ export interface ApiFetchOptions {
   headers?: HeadersInit;
   signal?: AbortSignal;
   cache?: RequestCache;
-  /** Return the raw body (downloads / non-envelope legacy endpoints). */
+  /** Return the raw body text (downloads / non-envelope legacy endpoints). */
   raw?: boolean;
+  /**
+   * Receive the actual response status, headers and parsed/text body for both
+   * successful and failed envelope calls. This runs before ApiClientError is
+   * thrown, so diagnostics can still show the real failure exchange.
+   */
+  onResponse?: ApiResponseHandler;
+  /**
+   * Return the untouched Response, including its body stream, instead of
+   * parsing an envelope. Use this for SSE and other streaming endpoints.
+   */
+  rawResponse?: boolean;
+  /** Stream-oriented alias for rawResponse. */
+  stream?: boolean;
 }
 
 function withQuery(path: string, query?: ApiFetchOptions["query"]): string {
@@ -46,8 +68,29 @@ function withQuery(path: string, query?: ApiFetchOptions["query"]): string {
   return qs ? `${path}${path.includes("?") ? "&" : "?"}${qs}` : path;
 }
 
+async function parseResponseBody(res: Response): Promise<{ text: string; body: unknown }> {
+  const text = await res.text().catch(() => "");
+  if (!text) return { text, body: null };
+  try {
+    return { text, body: JSON.parse(text) };
+  } catch {
+    return { text, body: text };
+  }
+}
+
 export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Promise<T> {
-  const { method = "GET", body, query, headers, signal, cache = "no-store", raw } = opts;
+  const {
+    method = "GET",
+    body,
+    query,
+    headers,
+    signal,
+    cache = "no-store",
+    raw,
+    onResponse,
+    rawResponse,
+    stream,
+  } = opts;
   const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const res = await fetch(withQuery(path, query), {
     method,
@@ -60,18 +103,25 @@ export async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Pro
     body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
   });
 
-  if (raw) {
-    if (!res.ok) throw new ApiClientError(res.status, { code: "http_error", message: `HTTP ${res.status}` });
-    return (await res.text()) as T;
+  if (rawResponse || stream) {
+    return res as unknown as T;
   }
 
-  let json: unknown = null;
-  try {
-    json = await res.json();
-  } catch {
-    json = null;
+  const responseHeaders = Object.fromEntries(res.headers.entries());
+
+  if (raw) {
+    const { text } = await parseResponseBody(res);
+    onResponse?.({ status: res.status, headers: responseHeaders, body: text });
+    if (!res.ok) {
+      throw new ApiClientError(res.status, { code: "http_error", message: `HTTP ${res.status}` });
+    }
+    return text as T;
   }
-  const envelope = (json ?? {}) as {
+
+  const { body: responseBody } = await parseResponseBody(res);
+  onResponse?.({ status: res.status, headers: responseHeaders, body: responseBody });
+
+  const envelope = (responseBody && typeof responseBody === "object" ? responseBody : {}) as {
     ok?: boolean;
     data?: T;
     error?: Partial<ApiClientErrorShape> | string;

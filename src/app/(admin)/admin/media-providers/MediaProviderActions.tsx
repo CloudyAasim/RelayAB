@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
 import { MediaProviderForm, type MediaProviderRow, type MediaTemplate } from "./MediaProviderForm";
 
@@ -25,22 +27,32 @@ export function MediaProviderActions({
   const [busy, setBusy] = useState<"toggle" | "delete" | "">("");
   const [isPending, startTransition] = useTransition();
 
+  /**
+   * One sentence for a failure that has no field of its own to sit under (the
+   * row actions have no form to hang one on).
+   *
+   * Every internal route answers the shared envelope and `apiFetch` has
+   * already turned `{ ok: false, error }` into an `ApiClientError`, so the
+   * code is localized here and any field sentences ride along instead of being
+   * dropped.
+   */
+  function describeFailure(err: unknown): string {
+    if (!(err instanceof ApiClientError)) return t("common.networkError");
+    const base = apiErrorMessage(t, err.code, err.message);
+    const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+      messages.map((message) => `${field}: ${message}`),
+    );
+    return fields.length > 0 ? `${base} (${fields.join("; ")})` : base;
+  }
+
   async function toggle() {
     setBusy("toggle");
     try {
-      const res = await fetch(`/api/admin/media-providers/${provider.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: !provider.enabled }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
-        return;
-      }
+      // No credential is sent here: a toggle changes `enabled` and nothing else.
+      await adminApi.mediaProviders.update(provider.id, { enabled: !provider.enabled });
       startTransition(() => window.location.reload());
-    } catch {
-      alert(t("common.networkError"));
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setBusy("");
     }
@@ -50,17 +62,10 @@ export function MediaProviderActions({
     if (!confirm(t("admin.mediaProviders.confirmDelete", { name: provider.name }))) return;
     setBusy("delete");
     try {
-      const res = await fetch(`/api/admin/media-providers/${provider.id}`, {
-        method: "DELETE",
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
-        return;
-      }
+      await adminApi.mediaProviders.remove(provider.id);
       startTransition(() => window.location.reload());
-    } catch {
-      alert(t("common.networkError"));
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setBusy("");
     }

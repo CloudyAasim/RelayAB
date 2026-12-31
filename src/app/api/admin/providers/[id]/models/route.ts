@@ -4,7 +4,7 @@
  * Fetch the stored provider's model list. Body may override baseUrl,
  * encryptedApiKey or path; absent fields use the stored provider.
  */
-import { ApiError, defineRoute, ok } from "@/lib/http/api";
+import { ApiError, defineRoute, ok, readJson } from "@/lib/http/api";
 import { getProviderById } from "@/lib/db/providers";
 import { routesOf, keyCarrierOfRoutes, modelListPathOf } from "@/lib/protocol/surface-routes";
 import { callUpstream, extractModelEntries, decryptProviderKey } from "@/lib/providers/upstream";
@@ -17,7 +17,7 @@ async function handle({ req, params }: { req: Request; params: Record<string, st
 
   let body: { baseUrl?: string; encryptedApiKey?: string; path?: string } = {};
   try {
-    body = (await req.json()) as typeof body;
+    body = (await readJson(req, "Invalid JSON")) as typeof body;
   } catch {
     body = {};
   }
@@ -55,5 +55,9 @@ async function handle({ req, params }: { req: Request; params: Record<string, st
   });
 }
 
-export const POST = defineRoute({ auth: "admin", handler: handle });
+export const POST = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: handle,
+});
 export const GET = POST;

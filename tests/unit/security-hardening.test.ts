@@ -54,6 +54,7 @@ describe("security hardening: source invariants", () => {
     expect(mw).toContain("NO_STORE_API_PREFIXES");
     expect(mw).toContain('"/api/auth"');
     expect(mw).toContain('"/api/admin"');
+    expect(mw).toContain('"/api/me"');
     expect(mw).toContain('"/api/user"');
     expect(mw).toContain('"Cache-Control", "no-store"');
   });

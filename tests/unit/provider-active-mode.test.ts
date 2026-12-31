@@ -114,18 +114,14 @@ describe("the mode is stored and migrated, not inferred on every read", () => {
 
   it("the admin API accepts the new fields, on both verbs", () => {
     // The PATCH schema is `.strict()`, so a field the editor starts sending
-    // without a declaration here is refused outright.
-    for (const file of [
-      "src/app/api/admin/providers/route.ts",
-      "src/app/api/admin/providers/[id]/route.ts",
-    ]) {
-      const src = read(...file.split("/"));
-      expect(src, `${file} does not declare the mode`).toMatch(
-        /protocolMode: z\.enum\(\["preset", "custom", "passthrough"\]\)\.optional\(\),/,
-      );
-      expect(src, `${file} does not declare the dialects`).toMatch(/upstreamDialects: z\s*\n/);
-      expect(src, `${file} does not declare the routes`).toMatch(/surfaceRoutes: z\s*\n/);
-    }
+    // without a declaration here is refused outright. Both schemas live in
+    // the shared admin contracts and are re-exported by the route for tests.
+    const contracts = read("src", "lib", "api", "contracts", "admin.ts");
+    expect(contracts.match(/protocolMode: z\.enum\(\["preset", "custom", "passthrough"\]\)\.optional\(\),/g)).toHaveLength(2);
+    expect(contracts.match(/upstreamDialects: z\s*\n/g)).toHaveLength(2);
+    expect(contracts.match(/surfaceRoutes: z\s*\n/g)).toHaveLength(2);
+    expect(read("src", "app", "api", "admin", "providers", "route.ts")).toContain("ProviderCreateSchema");
+    expect(read("src", "app", "api", "admin", "providers", "[id]", "route.ts")).toContain("ProviderUpdateSchema");
   });
 });
 

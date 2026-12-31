@@ -88,7 +88,7 @@ afterEach(() => {
 describe("authorization", () => {
   it("refuses anonymous access on every method", async () => {
     currentStore = new InMemoryCookieStore();
-    expect((await listGET()).status).toBe(403);
+    expect((await listGET(new Request("http://localhost/api/admin/search-providers"))).status).toBe(403);
     expect((await createPOST(json({ name: "x", kind: "searxng", baseUrl: "https://a.example" }))).status).toBe(403);
     expect((await oneGET(new Request("http://localhost"), ctx("x"))).status).toBe(403);
     expect((await onePATCH(json({ name: "y" }), ctx("x"))).status).toBe(403);
@@ -98,7 +98,7 @@ describe("authorization", () => {
 
   it("refuses a signed-in non-admin", async () => {
     await asUser();
-    expect((await listGET()).status).toBe(403);
+    expect((await listGET(new Request("http://localhost/api/admin/search-providers"))).status).toBe(403);
     expect((await createPOST(json({ name: "x", kind: "searxng", baseUrl: "https://a.example" }))).status).toBe(403);
   });
 });
@@ -109,7 +109,7 @@ describe("GET /api/admin/search-providers", () => {
     await createSearchProvider({ name: "T", kind: "tavily", apiKey: "tvly-secret" });
     await createSearchProvider({ name: "S", kind: "searxng", baseUrl: "https://s.example" });
 
-    const res = await listGET();
+    const res = await listGET(new Request("http://localhost/api/admin/search-providers"));
     expect(res.status).toBe(200);
     const text = await res.text();
     expect(text).not.toContain("tvly-secret");

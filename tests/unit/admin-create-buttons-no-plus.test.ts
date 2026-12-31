@@ -17,6 +17,7 @@ import { join } from "node:path";
 
 const ROOT = process.cwd();
 const ADMIN = join(ROOT, "src", "app", "(admin)", "admin");
+const ADMIN_FEATURES = join(ROOT, "src", "features", "admin");
 
 /** `<dir>/Create<Name>Button.tsx` for every admin sub-page that has one. */
 function createButtons(): { name: string; source: string }[] {
@@ -28,6 +29,17 @@ function createButtons(): { name: string; source: string }[] {
         out.push({
           name: `${dir.name}/${file}`,
           source: readFileSync(join(ADMIN, dir.name, file), "utf-8"),
+        });
+      }
+    }
+  }
+  for (const dir of readdirSync(ADMIN_FEATURES, { withFileTypes: true })) {
+    if (!dir.isDirectory()) continue;
+    for (const file of readdirSync(join(ADMIN_FEATURES, dir.name))) {
+      if (/^Create\w*Button\.tsx$/.test(file)) {
+        out.push({
+          name: `${dir.name}/${file}`,
+          source: readFileSync(join(ADMIN_FEATURES, dir.name, file), "utf-8"),
         });
       }
     }

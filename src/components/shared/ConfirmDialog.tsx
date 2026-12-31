@@ -1,6 +1,7 @@
 "use client";
 
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@/components/ui/Modal";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 
 export function ConfirmDialog({
@@ -17,7 +18,7 @@ export function ConfirmDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  description?: string;
+  description?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;

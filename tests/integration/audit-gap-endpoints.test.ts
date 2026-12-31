@@ -311,7 +311,7 @@ describe("UI exposes the previously unreachable fields", () => {
   it("key create/edit dialogs expose per-key model narrowing", () => {
     const create = read("src/app/(user)/dashboard/CreateKeyButton.tsx");
     const userEdit = read("src/app/(user)/dashboard/UserKeyActions.tsx");
-    const adminEdit = read("src/app/(admin)/admin/keys/KeyActions.tsx");
+    const adminEdit = read("src/features/admin/keys/KeyActions.tsx");
     expect(create).toContain("allowedModels: allowedModels");
     expect(create).toContain("admin.keys.create.allowedModels");
     expect(userEdit).toContain("allowedModels: allowedModels");
@@ -320,8 +320,8 @@ describe("UI exposes the previously unreachable fields", () => {
   });
 
   it("user config exposes role and user creation handles generated passwords", () => {
-    const config = read("src/app/(admin)/admin/users/UserConfig.tsx");
-    const create = read("src/app/(admin)/admin/users/CreateUserButton.tsx");
+    const config = read("src/features/admin/users/UserConfig.tsx");
+    const create = read("src/features/admin/users/CreateUserButton.tsx");
     expect(config).toContain("role,");
     expect(config).toContain("admin.users.create.role");
     expect(create).toContain("generatedPassword");

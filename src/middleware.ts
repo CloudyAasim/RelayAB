@@ -57,6 +57,7 @@ function cleanDoubleV1Path(path: string): string {
 const NO_STORE_API_PREFIXES = [
   "/api/auth",
   "/api/admin",
+  "/api/me",
   "/api/user",
   // Assistant threads and artifacts are per-user too; without this a shared
   // cache in front of the app could serve one account's list to another.

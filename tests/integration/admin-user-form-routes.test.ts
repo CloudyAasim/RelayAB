@@ -66,7 +66,7 @@ describe("admin user form-POST endpoints", () => {
     );
 
     expect(res.status).toBe(303);
-    expect(res.headers.get("location")).toBe("/admin/users");
+    expect(res.headers.get("location")).toBe("/admin/accounts/users");
     expect(await getUserById(target.id)).toBeNull();
     expect(await getApiKeyById(key.id)).toBeNull();
     expect(readFlashCookie(res)).toMatchObject({ kind: "ok" });
@@ -106,5 +106,24 @@ describe("admin user form-POST endpoints", () => {
     expect(res.status).toBe(303);
     expect(readFlashCookie(res)?.kind).toBe("error");
     expect(await getUserById(admin.id)).not.toBeNull();
+  });
+
+  it("delete-form rejects a mismatched confirmation token without deleting", async () => {
+    const admin = await createUser({ username: "admin", password: "pw", role: "admin" });
+    const target = await createUser({ username: "target", password: "pw" });
+    const store = new InMemoryCookieStore();
+    await loginAs(store, admin.id, "admin", "admin");
+    currentStore = store;
+
+    const { POST } = await import("@/app/api/admin/users/[id]/delete-form/route");
+    const res = await POST(
+      formRequest(`/api/admin/users/${target.id}/delete-form`, {
+        userId: admin.id,
+      }),
+    );
+
+    expect(res.status).toBe(303);
+    expect(readFlashCookie(res)?.kind).toBe("error");
+    expect(await getUserById(target.id)).not.toBeNull();
   });
 });

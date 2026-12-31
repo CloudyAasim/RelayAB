@@ -284,7 +284,7 @@ pnpm dev          # → http://localhost:3000
 - 用户名：`admin`（或自定义 `RELAY_ADMIN_USERNAME`）
 - 密码：你的 `RELAY_AUTH` 值
 
-首次登录后建议立即在 `/admin/users` 给自己改密码，或重置一个新的强密码。
+首次登录后建议立即在 `/admin/accounts/users` 给自己改密码，或重置一个新的强密码。
 
 ## 上游 Provider 配置
 

@@ -73,7 +73,7 @@ describe("GET /api/admin/search", () => {
     // cookie jar before it can answer "is anyone signed in".
     currentStore = new InMemoryCookieStore();
     const { GET } = await import("@/app/api/admin/search/settings/route");
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/search/settings"));
     expect(res.status).toBe(403);
   });
 
@@ -82,14 +82,14 @@ describe("GET /api/admin/search", () => {
     currentStore = new InMemoryCookieStore();
     await login(currentStore, user.id, "user");
     const { GET } = await import("@/app/api/admin/search/settings/route");
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/search/settings"));
     expect(res.status).toBe(403);
   });
 
   it("reports the effective configuration", async () => {
     await asAdmin();
     const { GET } = await import("@/app/api/admin/search/settings/route");
-    const res = await GET();
+    const res = await GET(new Request("http://localhost/api/admin/search/settings"));
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       ok: boolean;

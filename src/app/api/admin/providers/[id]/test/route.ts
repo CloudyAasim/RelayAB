@@ -14,6 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const POST = defineRoute({
   auth: "admin",
+  adminAnonymousForbidden: true,
   handler: async ({ params }) => {
     const provider = await getProviderById(params.id);
     if (!provider) throw new ApiError("not_found", "Provider not found", 404);

@@ -4,34 +4,25 @@
  * POST /api/admin/users/[id]/reset-password
  * Generates a new random password and returns it ONCE.
  */
-import { NextResponse } from "next/server";
-import { resetUserPassword } from "@/lib/db/users";
+import { PasswordResetResultSchema } from "@/lib/api/contracts/admin";
+import { defineRoute, fail, ok } from "@/lib/http/api";
 import { generateInitialPassword } from "@/lib/crypto/password";
-import { getCurrentUser } from "@/lib/auth/session";
+import { resetUserPassword } from "@/lib/db/users";
 
-export async function POST(
-  _req: Request,
-  context: { params: Promise<{ id: string }> },
-): Promise<Response> {
-  const me = await getCurrentUser();
-  if (!me || me.role !== "admin") {
-    return NextResponse.json(
-      { ok: false, error: { code: "forbidden", message: "Admin required" } },
-      { status: 403 },
+export const POST = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: async ({ params }) => {
+    const newPassword = generateInitialPassword();
+    const updated = await resetUserPassword(params.id, newPassword);
+    if (!updated) {
+      return fail("not_found", "User not found", 404);
+    }
+    return ok(
+      PasswordResetResultSchema.parse({
+        userId: params.id,
+        generatedPassword: newPassword,
+      }),
     );
-  }
-  const { id } = await context.params;
-
-  const newPassword = generateInitialPassword();
-  const updated = await resetUserPassword(id, newPassword);
-  if (!updated) {
-    return NextResponse.json(
-      { ok: false, error: { code: "not_found", message: "User not found" } },
-      { status: 404 },
-    );
-  }
-  return NextResponse.json({
-    ok: true,
-    data: { userId: id, generatedPassword: newPassword },
-  });
-}
+  },
+});

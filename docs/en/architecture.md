@@ -148,8 +148,8 @@ See [`api-routes.md`](./api-routes.md) for the full definition. Summary:
 | `/api/auth/logout` | POST | Log out |
 | `/api/auth/change-password` | POST | Self-service password change (old password + new password twice) |
 | `/api/config` | GET | Public runtime info (public URL, OpenAI/Anthropic-compatible endpoints) |
-| `/api/user/keys` | GET / POST | Regular user lists / creates their own keys (quota inherited from the allocation) |
-| `/api/user/keys/[id]` | GET / PATCH / DELETE | Regular user reads / edits / enables-disables / deletes their own keys |
+| `/api/me/keys` | GET / POST | Regular user lists / creates their own keys (quota inherited from the allocation) |
+| `/api/me/keys/[id]` | GET / PATCH / DELETE | Regular user reads / edits / enables-disables / deletes their own keys |
 | `/api/admin/users` | GET / POST | User list / create (including per-user quota allocation) |
 | `/api/admin/users/[id]` | GET / PATCH / DELETE | User detail / edit / delete |
 | `/api/admin/users/[id]/reset-password` | POST | Reset password |
@@ -159,7 +159,7 @@ See [`api-routes.md`](./api-routes.md) for the full definition. Summary:
 | `/api/admin/providers` | GET / POST | Provider list / create |
 | `/api/admin/providers/[id]` | GET / PATCH / DELETE | Provider management |
 | `/api/admin/usage` | GET | Site-wide usage statistics (`range` / `userId` / `byUser`·`byKey`·`byModel` breakdown) |
-| `/api/user/usage` | GET | Current account's usage statistics (`range` / `byKey`·`byModel` breakdown) |
+| `/api/me/usage` | GET | Current account's usage statistics (`range` / `byKey`·`byModel` breakdown) |
 | `/api/admin/media-providers` | GET / POST | CRUD for media providers and their declarative adapter specs |
 | `/v1/images/*`, `/v1/videos/*`, `/v1/audio/*` | POST | Media generation (image / image-to-image / video / speech / music), driven by the adapter protocol |
 

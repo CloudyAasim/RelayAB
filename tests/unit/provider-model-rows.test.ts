@@ -320,8 +320,8 @@ describe("the edit modal persists model configs", () => {
     // failed the moment the shared schema replaced the hand-written copy. What
     // matters is whether a payload the editor builds survives the route's
     // schema, so the route's schema is what gets handed the payload.
-    const route = read("app/api/admin/providers/[id]/route.ts");
-    expect(route, "the PATCH route no longer takes model configs").toContain(
+    const contracts = read("lib/api/contracts/admin.ts");
+    expect(contracts, "the shared schema no longer takes model configs").toContain(
       "modelConfigs:",
     );
     const entry = PatchSchema.shape.modelConfigs.unwrap()._def.valueType;

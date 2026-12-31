@@ -81,7 +81,7 @@ own duplicate detection.
 > `api_keys` therefore carries **no** quota column at all.
 >
 > `allowedModels` belongs to the account as well; a key may only **narrow** it
-> (see §2 below), never widen it. Admins configure all three on `/admin/users`;
+> (see §2 below), never widen it. Admins configure all three on `/admin/accounts/users`;
 > users cannot change them themselves.
 
 **What a row looks like**:

@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { formatUserIdentity } from "@/lib/user-identity";
 
 interface UserOpt { id: string; displayName?: string; username: string; }
@@ -19,38 +21,49 @@ export function CreateKeyButton({ users }: { users: UserOpt[] }) {
   const [allowedModels, setAllowedModels] = useState("");
   const [plainKey, setPlainKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [loading, setLoading] = useState(false);
 
   function reset() {
     setLabel(""); setExpiresAt(""); setAllowedModels("");
-    setPlainKey(null); setError(null);
+    setPlainKey(null); setError(null); setFieldErrors(null);
   }
+
+  /** The first sentence the server wrote about one field, if it wrote any. */
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
+  /** Field sentences with no input of their own in this dialog. */
+  const otherFieldErrors = Object.entries(fieldErrors ?? {}).filter(
+    ([field]) => !["label", "expiresAt", "allowedModels"].includes(field),
+  );
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+    setFieldErrors(null);
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/keys", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          userId,
-          label,
-          expiresAt: expiresAt || null,
-          allowedModels: allowedModels
-            ? allowedModels.split(",").map(s => s.trim()).filter(Boolean)
-            : undefined,
-        }),
+      const data = await adminApi.keys.create({
+        userId,
+        label,
+        expiresAt: expiresAt || null,
+        allowedModels: allowedModels
+          ? allowedModels.split(",").map(s => s.trim()).filter(Boolean)
+          : undefined,
       });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
-        return;
+      // The plaintext key is answered exactly once; it lives in this state
+      // until the dialog closes, and `reset()` drops it there.
+      setPlainKey(data.plainKey ?? null);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
       }
-      setPlainKey(data.data?.plainKey ?? null);
-    } catch {
-      setError(t("common.networkError"));
     } finally {
       setLoading(false);
     }
@@ -97,20 +110,32 @@ export function CreateKeyButton({ users }: { users: UserOpt[] }) {
                   required
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
+                  error={fieldError("label")}
                 />
                 <Input
                   label={t("admin.keys.create.expiresAt")}
                   type="datetime-local"
                   value={expiresAt}
                   onChange={(e) => setExpiresAt(e.target.value)}
+                  error={fieldError("expiresAt")}
                 />
                 <Input
                   label={t("admin.keys.create.allowedModels")}
                   value={allowedModels}
                   onChange={(e) => setAllowedModels(e.target.value)}
                   labelHint={t("admin.keys.create.allowedModelsHint")}
+                  error={fieldError("allowedModels")}
                 />
                 {error && <p className="text-sm text-destructive">{error}</p>}
+                {otherFieldErrors.length > 0 && (
+                  <ul className="list-disc pl-4 text-xs text-destructive">
+                    {otherFieldErrors.map(([field, messages]) => (
+                      <li key={field}>
+                        {field}: {messages.join("; ")}
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 <div className="flex justify-end gap-2 pt-2">
                   <Button type="button" variant="ghost" onClick={() => { setOpen(false); reset(); }}>
                     {t("common.cancel")}

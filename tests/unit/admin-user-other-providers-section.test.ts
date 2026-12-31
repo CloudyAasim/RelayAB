@@ -12,9 +12,17 @@ import { translate } from "@/lib/i18n/dict";
 const read = (...p: string[]) => readFileSync(join(process.cwd(), ...p), "utf-8");
 
 describe("其它服务商 are a separate section from 套餐", () => {
+  it("renders the canonical accounts users route as a real feature page", () => {
+    const route = read("src", "app", "(admin)", "admin", "accounts", "users", "page.tsx");
+    const config = read("next.config.mjs");
+    expect(route).toContain('import { UsersPage } from "@/features/admin/users"');
+    expect(config).toContain('source: "/admin/users", destination: "/admin/accounts/users", permanent: true');
+    expect(config).not.toContain('{ source: "/admin/accounts/users", destination: "/admin/users" }');
+  });
+
   for (const [file, parts] of [
-    ["UserConfig.tsx", ["src", "app", "(admin)", "admin", "users", "UserConfig.tsx"]],
-    ["GroupForm.tsx", ["src", "app", "(admin)", "admin", "groups", "GroupForm.tsx"]],
+    ["UserConfig.tsx", ["src", "features", "admin", "users", "UserConfig.tsx"]],
+    ["GroupForm.tsx", ["src", "features", "admin", "groups", "GroupForm.tsx"]],
   ] as const) {
     it(`${file} splits local plans from subscription plans`, () => {
       const src = read(...parts);

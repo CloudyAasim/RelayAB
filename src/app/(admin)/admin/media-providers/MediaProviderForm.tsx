@@ -12,6 +12,8 @@ import { Switch } from "@/components/ui/Switch";
 import { Badge } from "@/components/ui/Badge";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import {
   MEDIA_PROVIDER_UI_MODES,
   mediaCapabilityForModel,
@@ -103,6 +105,8 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
 
   const activeTemplate = templates.find((tpl) => tpl.id === presetId) ?? null;
 
@@ -169,10 +173,21 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
     setModelRows([...modelRows, ...added]);
   }
 
+  /** The first sentence the server wrote about one field, if it wrote any. */
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
+  /** Field sentences with no input of their own in this form. */
+  const otherFieldErrors = Object.entries(fieldErrors ?? {}).filter(
+    ([field]) => !["name", "baseUrl", "apiKey", "priority"].includes(field),
+  );
+
   async function save() {
     setBusy(true);
     setError(null);
     setSaved(false);
+    setFieldErrors(null);
     try {
       const problem = modelRowsProblem(modelRows);
       if (problem === "empty") {
@@ -227,29 +242,25 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
           : {}),
         models: modelsFromRows(modelRows),
       };
-      // Blank key in edit mode means "keep the stored one".
+      // Blank key in edit mode means "keep the stored one": the credential is
+      // only ever written, never read back into the form.
       if (apiKey || !editing) payload.apiKey = apiKey;
 
-      const res = await fetch(
-        editing
-          ? `/api/admin/media-providers/${provider!.id}`
-          : "/api/admin/media-providers",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = await res.json();
-      if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("common.failed")));
-        return;
-      }
+      // The route still dry-runs the specs and answers with the shared
+      // envelope; `apiFetch` turns a failure into an `ApiClientError`, so the
+      // code is localized here and any field sentences land on their fields.
+      if (editing) await adminApi.mediaProviders.update(provider!.id, payload);
+      else await adminApi.mediaProviders.create(payload);
       setSaved(true);
       onSaved?.();
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setBusy(false);
     }
@@ -263,6 +274,7 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
+          error={fieldError("name")}
         />
         <Select
           id="media-provider-mode"
@@ -284,6 +296,7 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
         value={baseUrl}
         onChange={(e) => setBaseUrl(e.target.value)}
         placeholder="https://api.example.com"
+        error={fieldError("baseUrl")}
       />
 
       <Input
@@ -295,6 +308,7 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
         type="password"
         value={apiKey}
         onChange={(e) => setApiKey(e.target.value)}
+        error={fieldError("apiKey")}
         placeholder={editing ? "••••••" : ""}
       />
 
@@ -304,6 +318,7 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
           label={t("admin.mediaProviders.priority")}
           value={parseNumberShorthand(priority)}
           onChange={(value) => setPriority(value === null ? "" : String(value))}
+          error={fieldError("priority")}
         />
         <label
           htmlFor="media-provider-enabled"
@@ -433,6 +448,15 @@ export function MediaProviderForm({ provider, templates = [], onSaved }: Props) 
       />
 
       <FormStatus error={error} saved={saved} savedText={t("admin.mediaProviders.saved")} />
+      {otherFieldErrors.length > 0 && (
+        <ul className="list-disc pl-4 text-xs text-destructive">
+          {otherFieldErrors.map(([field, messages]) => (
+            <li key={field}>
+              {field}: {messages.join("; ")}
+            </li>
+          ))}
+        </ul>
+      )}
 
       <FormFooter>
         <Button type="button" loading={busy} onClick={save}>

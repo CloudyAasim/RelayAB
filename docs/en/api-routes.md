@@ -666,7 +666,7 @@ truncated (cap of 1000 entries).
 > switching ranges or refreshing hits the cache. In other words, the data this endpoint
 > returns can lag by up to about 30 seconds.
 
-#### `GET /api/user/usage`
+#### `GET /api/me/usage`
 Same parameters (`range` / `from` / `to` / `tzOffset`), scoped to all keys of the currently
 logged-in account. The response fields are `range` / `summary` / `series` / `byKey` /
 `byModel` / `byProvider` / `webSearch` (no `byUser`).
@@ -785,7 +785,7 @@ each of these is reachable under **two** paths:
 | `/v1/*` | `/api/v1/*` |
 | `/anthropic/*` | `/api/anthropic/*` |
 
-Everything under `/api/admin/*`, `/api/user/*` and `/api/auth/*` is reachable only
+Everything under `/api/admin/*`, `/api/me/*` and `/api/auth/*` is reachable only
 at its `/api/...` path.
 
 ### 2.8 Additional routes not covered above
@@ -799,8 +799,8 @@ at its `/api/...` path.
 | `GET /api/admin/providers/[id]/models` | Fetch the model list an upstream offers |
 | `POST /api/admin/providers/[id]/test` | Test connectivity to a saved provider |
 | `POST /api/admin/users/[id]/delete-form` | Delete a user (HTML form POST, 303 redirect back to the list) |
-| `GET /api/user/keys` · `GET/PATCH/DELETE /api/user/keys/[id]` | The user's own key management |
-| `GET /api/user/profile` | The signed-in user's own profile |
+| `GET /api/me/keys` · `GET/PATCH/DELETE /api/me/keys/[id]` | The user's own key management |
+| `GET /api/me/profile` | The signed-in user's own profile |
 | `POST/GET /v1/search` | Paid web search (Bearer `sk-relay-…`); billed at a fixed price per call. The `service` field names which of the deployment's search services to use; with no name, the service the operator marked as the default answers. `count` is another name for `limit`, and `need_content: true` asks the search service for the page bodies. **A search that found nothing is not charged** |
 | `POST /v1/tools/search` | The other name for `/v1/search`: the same endpoint, the same price |
 | `POST /v1/fetch` | Fetch one page and get it back as Markdown (Bearer auth, **not charged**); `/v1/tools/fetch` is the same endpoint |
@@ -829,7 +829,7 @@ at its `/api/...` path.
 2. **CORS** — answers preflight `OPTIONS` requests and stamps CORS headers on the
    public `/v1/*` and `/anthropic/*` surface, so browser-hosted clients can read
    responses.
-3. **`Cache-Control: no-store`** on `/api/auth*`, `/api/admin*` and `/api/user*`
+3. **`Cache-Control: no-store`** on `/api/auth*`, `/api/admin*`, `/api/me*` and legacy `/api/user*`
    responses, as defence in depth (the handlers read cookies too).
 4. **Usage-view cookie** — remembers the last-used range/scope/metric on the usage
    screens and replays it when the URL carries no view parameters.

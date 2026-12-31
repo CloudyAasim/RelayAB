@@ -114,7 +114,8 @@ describe("the configuration choices are named once", () => {
     expect(PROBE).toContain("labels.thinkingMode");
     expect(PROBE).toContain("out.reasoning_effort = effort");
     expect(PROBE).toContain("out.thinking = { type: thinking }");
-    expect(PROBE).toContain("/api/probes/chat");
+    expect(PROBE).toContain("probesApi.chatProbe");
+    expect(PROBE).toContain("probesApi.chatStream");
     expect(PROBE).toContain("stream");
     expect(PROBE).toContain("labels.raw");
   });

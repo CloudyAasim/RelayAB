@@ -20,10 +20,18 @@ import { join } from "node:path";
 
 const ROOT = process.cwd();
 const read = (...p: string[]): string => readFileSync(join(ROOT, ...p), "utf-8");
-const GROUP = read("src", "app", "(admin)", "admin", "keys", "KeyGroup.tsx");
-const PAGE = read("src", "app", "(admin)", "admin", "keys", "page.tsx");
+const GROUP = read("src", "features", "admin", "keys", "KeyGroup.tsx");
+const PAGE = read("src", "features", "admin", "keys", "KeysPage.tsx");
 
 describe("a key group starts closed", () => {
+  it("the canonical keys route renders the feature page directly", () => {
+    const route = read("src", "app", "(admin)", "admin", "accounts", "keys", "page.tsx");
+    const config = readFileSync(join(ROOT, "next.config.mjs"), "utf-8");
+    expect(route).toContain('import { KeysPage } from "@/features/admin/keys"');
+    expect(config).toContain('source: "/admin/keys", destination: "/admin/accounts/keys", permanent: true');
+    expect(config).not.toContain('{ source: "/admin/accounts/keys", destination: "/admin/keys" }');
+  });
+
   it("the initial state is closed", () => {
     expect(GROUP, "a group still starts open").not.toMatch(/useState\(true\)/);
     expect(GROUP).toMatch(/const \[open, setOpen\] = useState\(false\);/);

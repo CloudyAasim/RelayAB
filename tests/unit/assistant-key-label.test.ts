@@ -51,13 +51,13 @@ describe("the assistant's own credential is named in the reader's language", () 
 
 describe("every screen that shows a key label goes through it", () => {
   it("the admin key list", () => {
-    const page = read("src", "app", "(admin)", "admin", "keys", "page.tsx");
+    const page = read("src", "features", "admin", "keys", "KeysPage.tsx");
     expect(page).toContain("assistantKeyLabel(k.label, t)");
     expect(page).not.toContain("{k.label}");
   });
 
   it("the action menu and the rename form", () => {
-    const actions = read("src", "app", "(admin)", "admin", "keys", "KeyActions.tsx");
+    const actions = read("src", "features", "admin", "keys", "KeyActions.tsx");
     expect(actions).toContain("assistantKeyLabel(apiKey.label, t)");
     // And saving the name unchanged puts the **stored** marker back rather than
     // writing the translation into the row — the marker is what tells the row

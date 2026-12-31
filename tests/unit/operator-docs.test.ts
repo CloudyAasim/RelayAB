@@ -33,6 +33,7 @@ import { ASSISTANT_PAGE_READ_LIMIT } from "@/lib/assistant/docs-reader";
 import { renderDocPagesDiff } from "@/lib/assistant/diff";
 import { docPageAdvice } from "@/lib/assistant/tools";
 import { markdownToHtml } from "@/lib/markdown";
+import { AdminSettingsUpdateSchema } from "@/lib/api/contracts/admin";
 
 const SECTIONS = readFileSync(join(process.cwd(), "src", "lib", "docs", "sections.ts"), "utf-8");
 const CUSTOM = readFileSync(join(process.cwd(), "src", "lib", "docs", "custom.ts"), "utf-8");
@@ -753,25 +754,40 @@ describe("what a page may be called, and where it may go", () => {
 
   it("the server refuses two pages with one id", () => {
     // Two entries at one anchor means the second is unreachable, silently.
-    expect(API).toMatch(/seen\.has\(page\.id\)/);
-    expect(API).toMatch(/重复/);
+    const parsed = AdminSettingsUpdateSchema.safeParse({
+      docPages: [
+        { id: "same", title: "A", body: "" },
+        { id: "same", title: "B", body: "" },
+      ],
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.success ? "" : parsed.error.issues[0]?.message).toMatch(/重复/);
   });
 
   it("and the server re-checks the id shape, not just the editor", () => {
     // The editor refusing is a convenience; the endpoint is the boundary. A
     // caller that is not the editor form — a script, an older tab — must be
     // stopped here too.
-    expect(API).toMatch(/\.regex\(\/\^\[a-z0-9\]/);
-    expect(API).toMatch(/DocPageIdSchema/);
+    expect(
+      AdminSettingsUpdateSchema.safeParse({
+        docPages: [{ id: "Rate Limits", title: "x", body: "" }],
+      }).success,
+    ).toBe(false);
+    expect(
+      AdminSettingsUpdateSchema.safeParse({
+        docPages: [{ id: "rate-limits", title: "x", body: "" }],
+      }).success,
+    ).toBe(true);
   });
 
   it("and the stored shape has no chapter field, so a stale one is rejected rather than honoured", () => {
     // `.strict()` on the page schema, which is what turns a leftover `section`
-    // from an older client into a 400 instead of a silently ignored key. Scoped
-    // to the DocPageSchema block: the outer settings object has a `.strict()`
-    // too, and a looser search would match that one and pass forever.
-    const block = API.slice(API.indexOf("const DocPageSchema"));
-    expect(block.slice(0, block.indexOf("const UpdateSchema"))).toMatch(/\.strict\(\)/);
+    // from an older client into a 400 instead of a silently ignored key.
+    const parsed = AdminSettingsUpdateSchema.safeParse({
+      docPages: [{ id: "ok", title: "x", body: "", section: "old" }],
+    });
+    expect(parsed.success).toBe(false);
+    expect(parsed.success ? "" : parsed.error.message).toMatch(/section|Unrecognized/i);
   });
 });
 

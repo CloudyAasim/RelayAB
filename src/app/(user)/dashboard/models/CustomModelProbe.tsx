@@ -21,6 +21,8 @@ import { RawRequestPanel, type RawRequestLabels } from "./RawRequestPanel";
 import { EndpointLine } from "@/components/ui/EndpointLine";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { probesApi, type ProbeResult as ProbeResultDto } from "@/features/probes/api";
 
 interface Labels {
   ephemeral: string;
@@ -57,17 +59,8 @@ interface Labels {
   noStream: string;
 }
 
-interface ProbeResult {
-  ok: boolean;
-  httpStatus: number;
-  latencyMs: number;
-  models?: string[];
-  error?: string;
-  response?: string;
-  answer?: string;
-  finishReason?: string | null;
-  totalTokens?: number | null;
-}
+/** What the probes answer with — declared once, in `features/probes/api.ts`. */
+type ProbeResult = ProbeResultDto;
 
 const NUMERIC = new Set(["temperature", "top_p", "max_tokens", "presence_penalty", "frequency_penalty", "seed"]);
 
@@ -100,6 +93,8 @@ export function CustomModelProbe({
   const [result, setResult] = useState<ProbeResult | null>(null);
   const [answer, setAnswer] = useState("");
   const [showRaw, setShowRaw] = useState(false);
+  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
 
   const endpoint = useMemo(() => {
     const base = baseUrl.trim().replace(/\/+$/, "");
@@ -139,37 +134,33 @@ export function CustomModelProbe({
   async function listModels() {
     setBusy(true);
     setResult(null);
+    setFieldErrors(null);
     try {
-      const res = await fetch("/api/probes/upstream", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ baseUrl: baseUrl.trim(), apiKey: apiKey.trim(), mode: "list" }),
+      const data = await probesApi.upstreamProbe({
+        baseUrl: baseUrl.trim(),
+        apiKey: apiKey.trim(),
+        mode: "list",
       });
-      const json = (await res.json().catch(() => null)) as
-        | {
-            ok?: boolean;
-            data?: ProbeResult;
-            error?: { code?: string; message?: string };
-          }
-        | null;
-      if (json?.ok && json.data) {
-        setResult(json.data);
-        if (json.data.models?.length) {
-          onFetched?.(json.data.models);
-          if (!model.trim()) setModel(json.data.models[0]);
-        }
-      } else {
+      setResult(data);
+      if (data.models?.length) {
+        onFetched?.(data.models);
+        if (!model.trim()) setModel(data.models[0]);
+      }
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors ?? null);
         setResult({
           ok: false,
-          httpStatus: 0,
+          httpStatus: err.status,
           latencyMs: 0,
-          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+          error: apiErrorMessage(t, err.code, err.message),
         });
+      } else {
+        setResult({ ok: false, httpStatus: 0, latencyMs: 0, error: t("common.networkError") });
       }
-    } catch {
-      setResult({ ok: false, httpStatus: 0, latencyMs: 0, error: t("common.networkError") });
     } finally {
       setBusy(false);
+      // The key lives in this component for the one call, and is dropped here.
       setApiKey("");
     }
   }
@@ -184,22 +175,42 @@ export function CustomModelProbe({
     setBusy(true);
     setResult(null);
     setAnswer("");
+    setFieldErrors(null);
     const started = Date.now();
+    const payload = {
+      baseUrl: baseUrl.trim(),
+      apiKey: apiKey.trim(),
+      model: model.trim(),
+      prompt: prompt.trim(),
+      ...(system.trim()
+        ? {
+            // `as const`: the roles are the route's union, not plain strings.
+            messages: [
+              { role: "system" as const, content: system.trim() },
+              { role: "user" as const, content: prompt.trim() },
+            ],
+          }
+        : {}),
+      ...(path.trim() ? { path: path.trim() } : {}),
+      parameters: built,
+    };
     try {
-      const res = await fetch("/api/probes/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          baseUrl: baseUrl.trim(),
-          apiKey: apiKey.trim(),
-          model: model.trim(),
-          prompt: prompt.trim(),
-          ...(system.trim() ? { messages: [{ role: "system", content: system.trim() }, { role: "user", content: prompt.trim() }] } : {}),
-          ...(path.trim() ? { path: path.trim() } : {}),
-          stream,
-          parameters: built,
-        }),
-      });
+      if (!stream) {
+        // The envelope path: the route answers `{ ok, data }`, so the call goes
+        // through the feature client like every other internal request.
+        const data = await probesApi.chatProbe(payload);
+        setResult(data);
+        setAnswer(answerOf(data));
+        return;
+      }
+
+      /**
+       * The stream is the point of this tester.
+       *
+       * `probesApi.chatStream` returns the untouched Response, so what this
+       * reads is what a client would read — framing and keep-alives included.
+       */
+      const res = await probesApi.chatStream(payload);
 
       if (!res.ok) {
         const json = (await res.json().catch(() => null)) as
@@ -211,23 +222,6 @@ export function CustomModelProbe({
           latencyMs: Date.now() - started,
           error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
         });
-        return;
-      }
-
-      if (!stream) {
-        const json = (await res.json()) as { data?: ProbeResult };
-        const data = json.data;
-        if (!data) {
-          setResult({
-            ok: false,
-            httpStatus: 0,
-            latencyMs: Date.now() - started,
-            error: t("common.emptyResponse"),
-          });
-          return;
-        }
-        setResult(data);
-        setAnswer(answerOf(data));
         return;
       }
 
@@ -270,10 +264,24 @@ export function CustomModelProbe({
         }
       }
       setResult({ ok: true, httpStatus: res.status, latencyMs: Date.now() - started, answer: text });
-    } catch {
-      setResult({ ok: false, httpStatus: 0, latencyMs: Date.now() - started, error: t("common.networkError") });
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors ?? null);
+        // A 2xx with no `data` at all is the empty answer the route used to be
+        // checked for by hand.
+        const empty = err.status >= 200 && err.status < 300;
+        setResult({
+          ok: false,
+          httpStatus: err.status,
+          latencyMs: Date.now() - started,
+          error: empty ? t("common.emptyResponse") : apiErrorMessage(t, err.code, err.message),
+        });
+      } else {
+        setResult({ ok: false, httpStatus: 0, latencyMs: Date.now() - started, error: t("common.networkError") });
+      }
     } finally {
       setBusy(false);
+      // The key lives in this component for the one call, and is dropped here.
       setApiKey("");
     }
   }
@@ -435,6 +443,16 @@ export function CustomModelProbe({
           {labels.raw} {showRaw ? "▾" : "▸"}
         </Button>
       </div>
+
+      {fieldErrors && Object.keys(fieldErrors).length > 0 && (
+        <ul className="list-disc pl-4 text-xs text-destructive">
+          {Object.entries(fieldErrors).map(([field, messages]) => (
+            <li key={field}>
+              {field}: {messages.join("; ")}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {(result || answer) && (
         <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3 text-sm">

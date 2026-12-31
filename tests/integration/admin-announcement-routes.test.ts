@@ -79,7 +79,12 @@ afterEach(() => {
 describe("authorization", () => {
   it("refuses anonymous access on every admin method", async () => {
     currentStore = new InMemoryCookieStore();
-    expect((await listGET()).status).toBe(403);
+    const listRes = await listGET(new Request("http://localhost/api/admin/announcements"));
+    expect(listRes.status).toBe(403);
+    expect(await listRes.json()).toEqual({
+      ok: false,
+      error: { code: "forbidden", message: "Admin required" },
+    });
     expect((await createPOST(json({ title: "T", body: "B" }))).status).toBe(403);
     expect((await oneGET(new Request("http://localhost"), ctx("x"))).status).toBe(403);
     expect((await onePATCH(json({ title: "T" }, "PATCH"), ctx("x"))).status).toBe(403);
@@ -88,7 +93,7 @@ describe("authorization", () => {
 
   it("refuses a signed-in non-admin", async () => {
     await asUser();
-    expect((await listGET()).status).toBe(403);
+    expect((await listGET(new Request("http://localhost/api/admin/announcements"))).status).toBe(403);
     expect((await createPOST(json({ title: "T", body: "B" }))).status).toBe(403);
     const body = (await (await createPOST(json({ title: "T", body: "B" }))).json()) as {
       error: { code: string };
@@ -110,10 +115,14 @@ describe("GET /api/admin/announcements", () => {
     await createAnnouncement({ title: "draft", body: "B", startsAt: "2099-01-01T00:00" });
     await createAnnouncement({ title: "off", body: "B", enabled: false });
 
-    const body = (await (await listGET()).json()) as {
-      data: { announcements: Array<{ title: string }> };
+    const body = (await (
+      await listGET(new Request("http://localhost/api/admin/announcements"))
+    ).json()) as {
+      data: { announcements: Array<{ title: string; enabled: boolean; updatedAt: string }> };
     };
     expect(body.data.announcements.map((a) => a.title).sort()).toEqual(["draft", "live", "off"]);
+    expect(body.data.announcements.every((a) => typeof a.enabled === "boolean")).toBe(true);
+    expect(body.data.announcements.every((a) => typeof a.updatedAt === "string")).toBe(true);
   });
 });
 
@@ -125,11 +134,22 @@ describe("POST /api/admin/announcements", () => {
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      data: { announcement: { id: string; title: string; level: string; pinned: boolean } };
+      data: {
+        announcement: {
+          id: string;
+          title: string;
+          level: string;
+          pinned: boolean;
+          enabled: boolean;
+          updatedAt: string;
+        };
+      };
     };
     expect(body.data.announcement.title).toBe("Maintenance");
     expect(body.data.announcement.level).toBe("warning");
     expect(body.data.announcement.pinned).toBe(true);
+    expect(body.data.announcement.enabled).toBe(true);
+    expect(body.data.announcement.updatedAt).toBeTruthy();
     expect(body.data.announcement.id).toBeTruthy();
   });
 
@@ -237,6 +257,37 @@ describe("PATCH /api/admin/announcements/[id]", () => {
     await asAdmin();
     const res = await onePATCH(json({ enabled: false }, "PATCH"), ctx("nope"));
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      ok: false,
+      error: { code: "not_found", message: "Announcement not found" },
+    });
+  });
+
+  it("preserves malformed JSON and strict unknown-field validation", async () => {
+    await asAdmin();
+    const row = await createAnnouncement({ title: "T", body: "B" });
+
+    const malformed = await onePATCH(
+      new Request(`http://localhost/api/admin/announcements/${row.id}`, {
+        method: "PATCH",
+        body: "{",
+      }),
+      ctx(row.id),
+    );
+    expect(malformed.status).toBe(400);
+    expect(await malformed.json()).toEqual({
+      ok: false,
+      error: { code: "bad_json", message: "Invalid JSON body" },
+    });
+
+    const unknown = await onePATCH(
+      json({ startAt: "2026-01-01T00:00" }, "PATCH"),
+      ctx(row.id),
+    );
+    expect(unknown.status).toBe(400);
+    const unknownBody = await unknown.json();
+    expect(unknownBody.error.code).toBe("bad_request");
+    expect(unknownBody.error.message).toContain("startAt");
   });
 
   it("validates the merged row, so the edit path cannot invert a window", async () => {

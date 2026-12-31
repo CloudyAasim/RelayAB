@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * One collapsible group of keys on /admin/keys.
+ * One collapsible group of keys on /admin/accounts/keys.
  *
  * A client component only for the open/closed bit of state — every row inside
  * is server-rendered and arrives as `children`. That split is forced by the

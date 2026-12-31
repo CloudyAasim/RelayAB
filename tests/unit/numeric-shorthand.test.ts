@@ -181,8 +181,7 @@ describe("configuration forms use the shorthand-aware input", () => {
   it("account quota fields", () => {
     const config = read(
       "src",
-      "app",
-      "(admin)",
+      "features",
       "admin",
       "users",
       "UserConfig.tsx",

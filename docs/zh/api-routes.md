@@ -620,7 +620,7 @@ OpenAI 自己的形状，所以客户端不用为它们写第二套解析。
 > 计算结果在 Next 数据缓存中保留约 30 秒，所以快速切换区间/刷新会命中缓存。
 > 也就是说接口数据最长可能有约 30 秒的延迟。
 
-#### `GET /api/user/usage`
+#### `GET /api/me/usage`
 参数同上（`range` / `from` / `to` / `tzOffset`），范围限定为当前登录账号的所有密钥。
 响应字段为 `range` / `summary` / `series` / `byKey` / `byModel` / `byProvider` / `webSearch`
 （不含 `byUser`）。
@@ -731,7 +731,7 @@ OpenAI 则**没有**任何列表接口，只能在 spec 里声明。同一 id �
 | `/v1/*` | `/api/v1/*` |
 | `/anthropic/*` | `/api/anthropic/*` |
 
-`/api/admin/*`、`/api/user/*` 和 `/api/auth/*` 下的所有内容只能通过其 `/api/...`
+`/api/admin/*`、`/api/me/*` 和 `/api/auth/*` 下的所有内容只能通过其 `/api/...`
 路径访问。
 
 ### 2.8 上文未覆盖的其他路由
@@ -745,8 +745,8 @@ OpenAI 则**没有**任何列表接口，只能在 spec 里声明。同一 id �
 | `GET /api/admin/providers/[id]/models` | 拉取上游提供的模型列表 |
 | `POST /api/admin/providers/[id]/test` | 测试与已保存 Provider 的连通性 |
 | `POST /api/admin/users/[id]/delete-form` | 删除用户（HTML 表单提交，303 重定向回列表） |
-| `GET /api/user/keys` · `GET/PATCH/DELETE /api/user/keys/[id]` | 用户自己的 Key 管理 |
-| `GET /api/user/profile` | 已登录用户的个人资料 |
+| `GET /api/me/keys` · `GET/PATCH/DELETE /api/me/keys/[id]` | 用户自己的 Key 管理 |
+| `GET /api/me/profile` | 已登录用户的个人资料 |
 | `POST/GET /v1/search` | 计费网页搜索（Bearer `sk-relay-…`），按次固定扣费。可用 `service` 字段点名要站点的哪一个搜索服务；不点名时由管理员指定的默认服务应答。`count` 是 `limit` 的别名，`need_content: true` 会向搜索服务要网页正文。**搜不到结果不扣费** |
 | `POST /v1/tools/search` | `/v1/search` 的另一个名字：同一个接口、同一个价格 |
 | `POST /v1/fetch` | 抓一个网页，返回 Markdown 正文（Bearer 鉴权，**不计费**）；`/v1/tools/fetch` 是同一个接口 |
@@ -771,8 +771,8 @@ OpenAI 则**没有**任何列表接口，只能在 spec 里声明。同一 id �
    base URL 已经以 `/v1` 结尾时产生的情况（`/v1/v1/models` → `/v1/models`）。
 2. **CORS** —— 应答预检 `OPTIONS` 请求，并为公开的 `/v1/*` 与 `/anthropic/*`
    路径打上 CORS 响应头，使浏览器端客户端能读取响应。
-3. **`Cache-Control: no-store`** —— 作用于 `/api/auth*`、`/api/admin*` 和
-   `/api/user*` 的响应，作为纵深防御（处理函数本身也会读取 cookie）。
+3. **`Cache-Control: no-store`** —— 作用于 `/api/auth*`、`/api/admin*`、
+   `/api/me*` 和旧 `/api/user*` 的响应，作为纵深防御（处理函数本身也会读取 cookie）。
 4. **用量视图 cookie** —— 记住用量页面上最近使用的 range/scope/metric，并在 URL
    不带视图参数时重放它。
 5. **未知 `/docs` slug** —— 重定向到文档索引。

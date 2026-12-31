@@ -7,6 +7,8 @@ import { GrantChecklist } from "@/components/admin/GrantChecklist";
 import { ModelAccessField } from "@/components/models/ModelAccessField";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { UserGroup } from "@/lib/db/types";
 import { Layers, ListChecks, Package, Search, Server } from "lucide-react";
@@ -147,34 +149,22 @@ export function GroupForm({
     setSaving(true);
     setError(null);
     try {
-      const res = await fetch(
-        editing ? `/api/admin/groups/${group!.id}` : "/api/admin/groups",
-        {
-          method: editing ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: trimmedName,
-            description: description.trim() || null,
-            // "All" travels as null and must be ticked on purpose; an empty
-            // array is a real answer too — it means "none".
-            allowedModels: allModels ? null : Array.from(selectedModels),
-            allowedSearchProviders: allSearch ? null : Array.from(selectedSearch),
-            allowedPlans: Array.from(selectedPlans),
-          }),
-        },
-      );
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        setError(
-          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
-        );
-        return;
-      }
+      const input = {
+        name: trimmedName,
+        description: description.trim() || null,
+        // "All" travels as null and must be ticked on purpose; an empty
+        // array is a real answer too — it means "none".
+        allowedModels: allModels ? null : Array.from(selectedModels),
+        allowedSearchProviders: allSearch ? null : Array.from(selectedSearch),
+        allowedPlans: Array.from(selectedPlans),
+      };
+      if (editing) await adminApi.groups.update(group!.id, input);
+      else await adminApi.groups.create(input);
       onSaved();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      setError(err instanceof ApiClientError
+        ? apiErrorMessage(t, err.code, err.message)
+        : t("common.networkError"));
     } finally {
       setSaving(false);
     }

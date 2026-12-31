@@ -28,8 +28,8 @@ export async function deleteUserAction(formData: FormData): Promise<void> {
   await deleteApiKeysByUser(userId);
   await deleteUser(userId);
 
-  revalidatePath("/admin/users");
-  redirect("/admin/users");
+  revalidatePath("/admin/accounts/users");
+  redirect("/admin/accounts/users");
 }
 
 /**
@@ -49,6 +49,6 @@ export async function resetPasswordAction(formData: FormData): Promise<{ generat
   const newPassword = generateInitialPassword();
   await resetUserPassword(userId, newPassword);
 
-  revalidatePath("/admin/users");
+  revalidatePath("/admin/accounts/users");
   return { generatedPassword: newPassword };
 }

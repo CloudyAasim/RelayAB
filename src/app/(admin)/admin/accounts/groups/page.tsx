@@ -10,8 +10,7 @@ import { listPlans } from "@/lib/db/plans";
 import { getT } from "@/lib/i18n/server";
 import { AccountsShell } from "@/components/admin/AccountsShell";
 import { groupModelsByKind } from "@/lib/admin/model-groups";
-import { CreateGroupButton } from "./CreateGroupButton";
-import { GroupsList } from "./GroupsList";
+import { CreateGroupButton, GroupsList } from "@/features/admin/groups";
 
 export async function generateMetadata() {
   const { t } = await getT();

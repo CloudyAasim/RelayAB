@@ -8,49 +8,38 @@
  * running counter (`UsageTotals` hash). Range and breakdown figures come from
  * `usage_buckets`, whose older hours are merged into day rows rather than
  * deleted — so every range is complete at whatever resolution it has aged into.
- *
- * The response carries `summary` / `series` / `byKey` / `byModel` / `byUser`.
- * See docs/api-routes.md.
  */
-import { NextResponse } from "next/server";
+import { defineRoute, ok } from "@/lib/http/api";
 import { listAllApiKeyIdsForUsage } from "@/lib/db/keys";
-import { getCurrentUser } from "@/lib/auth/session";
 import { loadUsageReportCached } from "@/lib/usage/load";
 import { parseTzOffset, rangeToJson, resolveRange } from "@/lib/usage/report";
 
-export async function GET(req: Request): Promise<Response> {
-  const me = await getCurrentUser();
-  if (!me || me.role !== "admin") {
-    return NextResponse.json(
-      { ok: false, error: { code: "forbidden", message: "Admin required" } },
-      { status: 403 },
-    );
-  }
+export const GET = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: async ({ req }) => {
+    const url = new URL(req.url);
+    const tzOffsetMinutes = parseTzOffset(url.searchParams.get("tzOffset"));
+    const userId = url.searchParams.get("userId") ?? undefined;
+    const range = resolveRange({
+      key: url.searchParams.get("range") ?? "all",
+      from: url.searchParams.get("from"),
+      to: url.searchParams.get("to"),
+      tzOffsetMinutes,
+    });
 
-  const url = new URL(req.url);
-  const tzOffsetMinutes = parseTzOffset(url.searchParams.get("tzOffset"));
-  const userId = url.searchParams.get("userId") ?? undefined;
-  const range = resolveRange({
-    key: url.searchParams.get("range") ?? "all",
-    from: url.searchParams.get("from"),
-    to: url.searchParams.get("to"),
-    tzOffsetMinutes,
-  });
+    // Every id the money can be traced through, deleted keys included — their
+    // ledger rows outlive the `api_keys` row, so a set built from the key list
+    // alone under-reported the very spending this endpoint exists to report.
+    const keyIds = await listAllApiKeyIdsForUsage({ userId });
+    const report = await loadUsageReportCached({
+      keyIds,
+      tzOffsetMinutes,
+      range,
+      includeUsers: true,
+    });
 
-  // Every id the money can be traced through, deleted keys included — their
-  // ledger rows outlive the `api_keys` row, so a set built from the key list
-  // alone under-reported the very spending this endpoint exists to report.
-  const keyIds = await listAllApiKeyIdsForUsage({ userId });
-  const report = await loadUsageReportCached({
-    keyIds,
-    tzOffsetMinutes,
-    range,
-    includeUsers: true,
-  });
-
-  return NextResponse.json({
-    ok: true,
-    data: {
+    return ok({
       range: rangeToJson(report.range),
       summary: report.summary,
       series: report.series,
@@ -60,6 +49,6 @@ export async function GET(req: Request): Promise<Response> {
       byProvider: report.byProvider,
       // A subset of the figures above, for the web-search card. Not additive.
       webSearch: report.webSearch,
-    },
-  });
-}
+    });
+  },
+});

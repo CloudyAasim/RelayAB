@@ -146,9 +146,9 @@ Visiting `https://your.domain/login`:
   - multiple keys create multiple provider entities (rotation enabled)
 
 **Right after the first login:**
-1. Change your own password in `/admin/users`
-2. Create regular users in `/admin/users`
-3. Issue API keys in `/admin/keys` (plaintext is shown once!)
+1. Change your own password in `/admin/accounts/users`
+2. Create regular users in `/admin/accounts/users`
+3. Issue API keys in `/admin/accounts/keys` (plaintext is shown once!)
 4. Confirm/add upstream providers in `/admin/providers`
 5. Distribute the keys
 
@@ -218,14 +218,14 @@ and encrypted exactly like any other upstream key.
 - [ ] Redirects to `/admin`
 
 ### 6.2 Administration
-- [ ] Create a test user in `/admin/users`
+- [ ] Create a test user in `/admin/accounts/users`
 - [ ] Issue a key for them (`quotaType=credits`, `quotaLimit=100000`)
 - [ ] Copy the plaintext key (shown once)
 - [ ] Disable then re-enable the key, confirm the state flips
 
 ### 6.3 Providers
 - [ ] Add a real upstream provider in `/admin/providers`
-- [ ] If you use image/audio/video, confirm `/admin/media-providers`
+- [ ] If you use image/audio/video, confirm `/admin/providers/media`
 
 ### 6.4 Proxy calls
 - [ ] Non-streaming:

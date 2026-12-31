@@ -31,7 +31,7 @@ const DOC = readFileSync(join(ROOT, "docs", "文本适配协议", "README.md"), 
 const SPEC = readFileSync(join(ROOT, "src", "lib", "protocol", "text-spec.ts"), "utf-8");
 const MAPPING = readFileSync(join(ROOT, "src", "lib", "protocol", "text-spec-mapping.ts"), "utf-8");
 const POLICY = readFileSync(join(ROOT, "src", "lib", "protocol", "parameter-policy.ts"), "utf-8");
-const ROUTE = readFileSync(join(ROOT, "src", "app", "api", "admin", "providers", "[id]", "route.ts"), "utf-8");
+const ROUTE = readFileSync(join(ROOT, "src", "lib", "api", "contracts", "admin.ts"), "utf-8");
 const OPENAI = [
   readFileSync(join(ROOT, "src", "lib", "proxy", "dialects", "chat.ts"), "utf-8"),
   readFileSync(join(ROOT, "src", "lib", "proxy", "dialects", "responses.ts"), "utf-8"),

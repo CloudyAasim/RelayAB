@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { probesApi, type RawProbeResult } from "@/features/probes/api";
 
 export interface RawRequestLabels {
   title: string;
@@ -29,14 +31,8 @@ export interface RawRequestLabels {
   headersJsonObject: string;
 }
 
-interface Result {
-  status: number;
-  ok: boolean;
-  latencyMs: number;
-  contentType: string;
-  text?: string;
-  error?: string;
-}
+/** What the raw probe answers with — declared once, in `features/probes/api.ts`. */
+type Result = RawProbeResult;
 
 export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
   const t = useT();
@@ -47,6 +43,8 @@ export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
   const [busy, setBusy] = useState(false);
   const [headersError, setHeadersError] = useState<string | null>(null);
   const [result, setResult] = useState<Result | null>(null);
+  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
 
   async function send() {
     setHeadersError(null);
@@ -68,34 +66,41 @@ export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
     }
     setBusy(true);
     setResult(null);
+    setFieldErrors(null);
     try {
-      const res = await fetch("/api/probes/raw", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ method, url: url.trim(), headers: parsedHeaders, body }),
+      // The route answers with the upstream exchange inside `data`, so an
+      // upstream failure still arrives as a result — only an envelope failure
+      // (login, bad JSON, a non-http URL) throws.
+      const data = await probesApi.rawRequest({
+        method,
+        url: url.trim(),
+        headers: parsedHeaders,
+        body,
       });
-      const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; data?: Result; error?: { code?: string; message?: string } }
-        | null;
-      if (!json?.ok || !json.data) {
+      setResult(data);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors ?? null);
         setResult({
+          url: url.trim(),
+          method,
+          status: err.status,
+          ok: false,
+          latencyMs: 0,
+          contentType: "",
+          error: apiErrorMessage(t, err.code, err.message),
+        });
+      } else {
+        setResult({
+          url: url.trim(),
+          method,
           status: 0,
           ok: false,
           latencyMs: 0,
           contentType: "",
-          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+          error: t("common.networkError"),
         });
-        return;
       }
-      setResult(json.data);
-    } catch {
-      setResult({
-        status: 0,
-        ok: false,
-        latencyMs: 0,
-        contentType: "",
-        error: t("common.networkError"),
-      });
     } finally {
       setBusy(false);
     }
@@ -168,6 +173,16 @@ export function RawRequestPanel({ labels }: { labels: RawRequestLabels }) {
       <Button type="button" onClick={send} disabled={busy || !url.trim()}>
         {busy ? labels.sending : labels.send}
       </Button>
+
+      {fieldErrors && Object.keys(fieldErrors).length > 0 && (
+        <ul className="list-disc pl-4 text-xs text-destructive">
+          {Object.entries(fieldErrors).map(([field, messages]) => (
+            <li key={field}>
+              {field}: {messages.join("; ")}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {result && (
         <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3 text-sm">

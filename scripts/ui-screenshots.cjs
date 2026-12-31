@@ -48,18 +48,18 @@ const ROUTES = [
   ["public-docs-basics", "/docs/basics", null],
   ["public-license", "/license", null],
   ["admin-overview", "/admin", "admin"],
-  ["admin-users", "/admin/users", "admin"],
-  ["admin-keys", "/admin/keys", "admin"],
+  ["admin-users", "/admin/accounts/users", "admin"],
+  ["admin-keys", "/admin/accounts/keys", "admin"],
   ["admin-providers", "/admin/providers", "admin"],
-  ["admin-media-providers", "/admin/media-providers", "admin"],
-  ["admin-search", "/admin/search", "admin"],
+  ["admin-media-providers", "/admin/providers/media", "admin"],
+  ["admin-search", "/admin/providers/search", "admin"],
   ["admin-model-notes", "/admin/model-notes", "admin"],
   ["admin-announcements", "/admin/announcements", "admin"],
   ["admin-settings", "/admin/settings", "admin"],
   ["admin-usage", "/admin/usage", "admin"],
   ["admin-docs", "/admin/docs", "admin"],
   ["admin-docs-provider", "/admin/docs/provider", "admin"],
-  ["admin-plans", "/admin/plans", "admin"],
+  ["admin-plans", "/admin/providers/plans", "admin"],
   // Plan usage is a scope of the usage page, not a route of its own; shoot it
   // there so the second ledger stays in the visual sweep.
   ["admin-usage-plan", "/admin/usage?billing=plan", "admin"],
@@ -100,16 +100,16 @@ const SCENES = [
   // Every row's ⋮ names its row now ("操作：<label>"), so the scene has to say
   // which row it means — /^操作$/ would match the assistant's row first.
   ["dashboard-key-menu", "/dashboard", "user", clickButton(/^操作：UI 审计密钥$/)],
-  ["admin-create-user", "/admin/users", "admin", clickButton(/新建用户/)],
-  ["admin-user-menu", "/admin/users", "admin", clickButton(/^操作：uiuser$/)],
+  ["admin-create-user", "/admin/accounts/users", "admin", clickButton(/新建用户/)],
+  ["admin-user-menu", "/admin/accounts/users", "admin", clickButton(/^操作：uiuser$/)],
   ["admin-create-provider", "/admin/providers", "admin", clickButton(/添加服务商/)],
-  ["admin-create-media", "/admin/media-providers", "admin", clickButton(/添加服务商/)],
-  ["admin-create-search", "/admin/search", "admin", clickButton(/添加服务商/)],
-  ["admin-create-key", "/admin/keys", "admin", clickButton(/新建接口密钥/)],
+  ["admin-create-media", "/admin/providers/media", "admin", clickButton(/添加服务商/)],
+  ["admin-create-search", "/admin/providers/search", "admin", clickButton(/添加服务商/)],
+  ["admin-create-key", "/admin/accounts/keys", "admin", clickButton(/新建接口密钥/)],
   ["admin-create-announcement", "/admin/announcements", "admin", clickButton(/发布公告/)],
   ["admin-announcement-menu", "/admin/announcements", "admin", clickTitle("编辑")],
-  ["admin-key-menu", "/admin/keys", "admin", clickButton(/^操作：/)],
-  ["admin-allocation", "/admin/users", "admin", clickButton(/^配置$/)],
+  ["admin-key-menu", "/admin/accounts/keys", "admin", clickButton(/^操作：/)],
+  ["admin-allocation", "/admin/accounts/users", "admin", clickButton(/^配置$/)],
   ["models-media-tab", "/dashboard/models", "user", clickTab("媒体")],
   ["models-search-tab", "/dashboard/models", "admin", clickTab("搜索")],
   ["models-gateway-params", "/dashboard/models", "user", clickButton("请求参数")],
@@ -128,16 +128,16 @@ const SCENES = [
     await chooseOtherConfiguration(page);
   }],
   ["admin-provider-edit", "/admin/providers", "admin", clickTitle("编辑")],
-  ["admin-media-edit", "/admin/media-providers", "admin", clickTitle("编辑")],
-  ["admin-search-edit", "/admin/search", "admin", clickTitle("编辑")],
+  ["admin-media-edit", "/admin/providers/media", "admin", clickTitle("编辑")],
+  ["admin-search-edit", "/admin/providers/search", "admin", clickTitle("编辑")],
   ["admin-model-expand", "/admin/model-notes", "admin", clickButton(/^▸/)],
-  ["admin-key-rename", "/admin/keys", "admin", openMenuThen(/^操作：/, /重命名/)],
+  ["admin-key-rename", "/admin/accounts/keys", "admin", openMenuThen(/^操作：/, /重命名/)],
   ["user-key-edit", "/dashboard", "user", openMenuThen(/^操作：UI 审计密钥$/, /编辑/)],
   // Plans: a create form, a row editor and the quota probe on the admin side;
   // the account's own plan card, its create-key dialog and its row menu.
-  ["admin-create-plan", "/admin/plans", "admin", clickButton(/添加服务商/)],
-  ["admin-plan-edit", "/admin/plans", "admin", clickTitle("编辑")],
-  ["admin-plan-probe", "/admin/plans", "admin", clickTitle("查询额度")],
+  ["admin-create-plan", "/admin/providers/plans", "admin", clickButton(/添加服务商/)],
+  ["admin-plan-edit", "/admin/providers/plans", "admin", clickTitle("编辑")],
+  ["admin-plan-probe", "/admin/providers/plans", "admin", clickTitle("查询额度")],
   ["dashboard-plan-create-key", "/dashboard/plans", "user", clickButton(/^创建密钥$/)],
   ["dashboard-plan-key-menu", "/dashboard/plans", "user", clickButton(/^操作：UI 审计套餐密钥$/)],
 ];
@@ -313,10 +313,10 @@ async function seed(contexts, problems) {
       enabled: true,
     }, "search provider");
   }
-  const keys = await contexts.user.request.get(`${BASE}/api/user/keys`);
+  const keys = await contexts.user.request.get(`${BASE}/api/me/keys`);
   const keyList = keys.ok() ? (await keys.json().catch(() => null))?.data?.keys ?? [] : [];
   if (!keyList.some((key) => key?.label === "UI 审计密钥")) {
-    await post(contexts.user.request, "/api/user/keys", { label: "UI 审计密钥" }, "account key");
+    await post(contexts.user.request, "/api/me/keys", { label: "UI 审计密钥" }, "account key");
   }
 
   /**
@@ -359,12 +359,12 @@ async function seed(contexts, problems) {
         );
       }
     }
-    const planKeys = await contexts.user.request.get(`${BASE}/api/user/plans/${plan.id}/keys`);
+    const planKeys = await contexts.user.request.get(`${BASE}/api/me/plans/${plan.id}/keys`);
     const planKeyList = planKeys.ok() ? (await planKeys.json().catch(() => null))?.data?.keys ?? [] : [];
     if (!planKeyList.some((key) => key?.label === "UI 审计套餐密钥")) {
       await post(
         contexts.user.request,
-        `/api/user/plans/${plan.id}/keys`,
+        `/api/me/plans/${plan.id}/keys`,
         { label: "UI 审计套餐密钥" },
         "plan key",
       );

@@ -1,82 +1,44 @@
 /**
  * app/api/admin/groups/default/route.ts
  *
- *   GET → { defaultGroupId } — the group a new account lands in
- *   PUT → set or clear it (body: { groupId: string | null })
+ *   GET  → { defaultGroupId } — the group a new account lands in
+ *   PUT  → set or clear it (body: { groupId: string | null })
  *
  * Kept apart from `/groups/[id]` so "the default" is not addressable as if it
  * were a group id, and so the admin page can read the setting without loading
  * the whole list.
  */
-import { NextResponse } from "next/server";
-import { z } from "zod";
-
-import { getCurrentUser } from "@/lib/auth/session";
+import { GroupDefaultUpdateSchema } from "@/lib/api/contracts/admin";
+import { defineRoute, fail, ok, readBody } from "@/lib/http/api";
 import { getDefaultGroupId, GroupNotFoundError, setDefaultGroupId } from "@/lib/db/groups";
 
 export const dynamic = "force-dynamic";
 
-async function requireAdmin(): Promise<NextResponse | null> {
-  const me = await getCurrentUser();
-  if (!me || me.role !== "admin") {
-    return NextResponse.json(
-      { ok: false, error: { code: "forbidden", message: "Admin required" } },
-      { status: 403 },
-    );
-  }
-  return null;
-}
-
-const PutSchema = z.object({
-  groupId: z.string().nullable(),
+export const GET = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: async () => ok({ defaultGroupId: await getDefaultGroupId() }),
 });
 
-export async function GET(): Promise<Response> {
-  const denied = await requireAdmin();
-  if (denied) return denied;
+export const PUT = defineRoute({
+  auth: "admin",
+  adminAnonymousForbidden: true,
+  handler: async ({ req }) => {
+    const data = await readBody(req, GroupDefaultUpdateSchema, {
+      badJsonMessage: "Invalid JSON body",
+      badRequestMessage: (error) =>
+        error.issues.map((issue) => issue.message).join("; ") || "invalid body",
+    });
 
-  return NextResponse.json({ ok: true, data: { defaultGroupId: await getDefaultGroupId() } });
-}
-
-export async function PUT(req: Request): Promise<Response> {
-  const denied = await requireAdmin();
-  if (denied) return denied;
-
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { ok: false, error: { code: "bad_json", message: "Invalid JSON body" } },
-      { status: 400 },
-    );
-  }
-
-  const parsed = PutSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      {
-        ok: false,
-        error: {
-          code: "bad_request",
-          message: parsed.error.issues.map((issue) => issue.message).join("; ") || "invalid body",
-        },
-      },
-      { status: 400 },
-    );
-  }
-
-  try {
-    await setDefaultGroupId(parsed.data.groupId);
-  } catch (err) {
-    if (err instanceof GroupNotFoundError) {
-      return NextResponse.json(
-        { ok: false, error: { code: "group_not_found", message: err.message } },
-        { status: 404 },
-      );
+    try {
+      await setDefaultGroupId(data.groupId);
+    } catch (err) {
+      if (err instanceof GroupNotFoundError) {
+        return fail("group_not_found", err.message, 404);
+      }
+      throw err;
     }
-    throw err;
-  }
 
-  return NextResponse.json({ ok: true, data: { defaultGroupId: parsed.data.groupId } });
-}
+    return ok({ defaultGroupId: data.groupId });
+  },
+});

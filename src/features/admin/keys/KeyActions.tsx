@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/Input";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import type { ApiKey } from "@/lib/db/types";
 import { assistantKeyLabel } from "@/lib/assistant-key-label";
 import { MoreHorizontal, Power, Trash2, Ban, Pencil } from "lucide-react";
@@ -28,6 +30,8 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
   const [editExpiresAt, setEditExpiresAt] = useState(toLocalInput(apiKey.expiresAt));
   const [editModels, setEditModels] = useState(apiKey.allowedModels.join(", "));
   const [renameError, setRenameError] = useState<string | null>(null);
+  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
+  const [renameFieldErrors, setRenameFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [renameLoading, setRenameLoading] = useState(false);
   /**
    * What this key is called, in the reader's language.
@@ -39,19 +43,41 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
    */
   const displayLabel = assistantKeyLabel(apiKey.label, t);
 
+  /**
+   * One sentence for a failure that has no field of its own to sit under (the
+   * row actions have no form to hang one on).
+   *
+   * Every internal route answers the shared envelope and `apiFetch` has
+   * already turned `{ ok: false, error }` into an `ApiClientError`, so the
+   * code is localized here and any field sentences ride along instead of being
+   * dropped.
+   */
+  function describeFailure(err: unknown): string {
+    if (!(err instanceof ApiClientError)) return t("common.networkError");
+    const base = apiErrorMessage(t, err.code, err.message);
+    const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+      messages.map((message) => `${field}: ${message}`),
+    );
+    return fields.length > 0 ? `${base} (${fields.join("; ")})` : base;
+  }
+
+  /** The first sentence the server wrote about one field, if it wrote any. */
+  function renameFieldError(field: string): string | undefined {
+    return renameFieldErrors?.[field]?.[0];
+  }
+
+  /** Field sentences with no input of their own in the rename dialog. */
+  const otherRenameFieldErrors = Object.entries(renameFieldErrors ?? {}).filter(
+    ([field]) => !["label", "expiresAt", "allowedModels"].includes(field),
+  );
+
   async function toggle(enabled: boolean) {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/keys/${apiKey.id}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled }),
-      });
-      const data = await res.json();
-      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
-      else window.location.reload();
-    } catch {
-      alert(t("common.networkError"));
+      await adminApi.keys.toggle(apiKey.id, { enabled });
+      window.location.reload();
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setLoading(false);
     }
@@ -60,16 +86,12 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
   async function forceDisable() {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/keys/${apiKey.id}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: false, forceDisabled: true }),
-      });
-      const data = await res.json();
-      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
-      else window.location.reload();
-    } catch {
-      alert(t("common.networkError"));
+      // The admin override rides the same endpoint as the key's own switch:
+      // the key goes off *and* the flag that keeps it off is set.
+      await adminApi.keys.toggle(apiKey.id, { enabled: false, forceDisabled: true });
+      window.location.reload();
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setLoading(false);
     }
@@ -86,16 +108,12 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
   async function clearForceDisable() {
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/keys/${apiKey.id}/toggle`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ forceDisabled: false }),
-      });
-      const data = await res.json();
-      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
-      else window.location.reload();
-    } catch {
-      alert(t("common.networkError"));
+      // Only the flag: the key stays off, and the regular button can switch it
+      // on again once the override is gone.
+      await adminApi.keys.toggle(apiKey.id, { forceDisabled: false });
+      window.location.reload();
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setLoading(false);
     }
@@ -105,12 +123,10 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
     if (!confirm(t("admin.keys.action.confirmDelete"))) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/admin/keys/${apiKey.id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message ?? t("admin.keys.action.failed")));
-      else window.location.reload();
-    } catch {
-      alert(t("common.networkError"));
+      await adminApi.keys.remove(apiKey.id);
+      window.location.reload();
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setLoading(false);
     }
@@ -216,6 +232,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                   setEditExpiresAt(toLocalInput(apiKey.expiresAt));
                   setEditModels(apiKey.allowedModels.join(", "));
                   setRenameError(null);
+                  setRenameFieldErrors(null);
                   setMenuOpen(false);
                   setRenameModal(true);
                 }}
@@ -258,7 +275,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                   setRenameValue(e.target.value);
                   setRenameError(null);
                 }}
-                error={renameError ?? undefined}
+                error={renameError ?? renameFieldError("label")}
                 maxLength={64}
               />
               <Input
@@ -267,6 +284,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                 value={editExpiresAt}
                 onChange={(e) => setEditExpiresAt(e.target.value)}
                 disabled={Boolean(apiKey.planId)}
+                error={renameFieldError("expiresAt")}
               />
               {!apiKey.planId && (
                 <Input
@@ -274,7 +292,17 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                   labelHint={t("admin.keys.create.allowedModelsHint")}
                   value={editModels}
                   onChange={(e) => setEditModels(e.target.value)}
+                  error={renameFieldError("allowedModels")}
                 />
+              )}
+              {otherRenameFieldErrors.length > 0 && (
+                <ul className="list-disc pl-4 text-xs text-destructive">
+                  {otherRenameFieldErrors.map(([field, messages]) => (
+                    <li key={field}>
+                      {field}: {messages.join("; ")}
+                    </li>
+                  ))}
+                </ul>
               )}
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={() => setRenameModal(false)}>
@@ -294,6 +322,7 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                     }
                     setRenameLoading(true);
                     setRenameError(null);
+                    setRenameFieldErrors(null);
                     try {
                       /**
                        * The stored value, not the translation.
@@ -304,35 +333,31 @@ export function KeyActions({ apiKey }: { apiKey: ApiKey }) {
                        * unchanged: the stored marker goes back.
                        */
                       const label = trimmed === displayLabel ? apiKey.label : trimmed;
-                      const res = await fetch(`/api/admin/keys/${apiKey.id}`, {
-                        method: "PATCH",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
-                          label,
-                          expiresAt: editExpiresAt
-                            ? new Date(editExpiresAt).toISOString()
-                            : null,
-                          ...(apiKey.planId
-                            ? {}
-                            : {
-                                allowedModels: editModels
-                                  .split(",")
-                                  .map((s) => s.trim())
-                                  .filter(Boolean),
-                              }),
-                        }),
+                      // A plan key's model narrowing belongs to the plan, so this
+                      // form never sends one for it.
+                      await adminApi.keys.update(apiKey.id, {
+                        label,
+                        expiresAt: editExpiresAt
+                          ? new Date(editExpiresAt).toISOString()
+                          : null,
+                        ...(apiKey.planId
+                          ? {}
+                          : {
+                              allowedModels: editModels
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter(Boolean),
+                            }),
                       });
-                      const json = await res.json();
-                      if (!res.ok || !json.ok) {
-                        setRenameError(
-                          apiErrorMessage(t, json?.error?.code, t("common.failed")),
-                        );
-                        return;
-                      }
                       setRenameModal(false);
                       window.location.reload();
-                    } catch {
-                      setRenameError(apiErrorMessage(t, undefined, t("common.failed")));
+                    } catch (err) {
+                      if (err instanceof ApiClientError) {
+                        setRenameError(apiErrorMessage(t, err.code, err.message));
+                        setRenameFieldErrors(err.fieldErrors ?? null);
+                      } else {
+                        setRenameError(t("common.networkError"));
+                      }
                     } finally {
                       setRenameLoading(false);
                     }

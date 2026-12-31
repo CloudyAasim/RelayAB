@@ -16,6 +16,8 @@ import { RawRequestPanel, type RawRequestLabels } from "./RawRequestPanel";
 import { EndpointLine } from "@/components/ui/EndpointLine";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { probesApi, type MediaProbeResult } from "@/features/probes/api";
 
 type Capability = "image.generate" | "video.generate" | "audio.tts" | "audio.stt" | "music.generate";
 
@@ -54,17 +56,7 @@ export interface OtherMediaLabels {
   raw: string;
 }
 
-interface Result {
-  endpoint: string;
-  ok: boolean;
-  status: number;
-  latencyMs: number;
-  contentType?: string;
-  json?: unknown;
-  text?: string;
-  dataUrl?: string;
-  error?: string;
-}
+type Result = MediaProbeResult;
 
 async function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -101,6 +93,7 @@ export function OtherMediaProbe({
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
   const [showRaw, setShowRaw] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
 
   const endpoint = useMemo(() => {
     const base = baseUrl.trim().replace(/\/+$/, "");
@@ -121,44 +114,39 @@ export function OtherMediaProbe({
     if (!canRun) return;
     setBusy(true);
     setResult(null);
+    setFieldErrors(null);
     try {
-      const res = await fetch("/api/probes/media", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          capability,
-          baseUrl: baseUrl.trim(),
-          apiKey: apiKey.trim(),
-          model: model.trim(),
-          ...(isStt ? {} : { prompt: prompt.trim() }),
-          ...(needsSize && size ? { size } : {}),
-          ...(needsVoice && voice ? { voice } : {}),
-          ...(duration ? { duration: Number(duration) } : {}),
-          ...(n ? { n: Number(n) } : {}),
-          ...(negativePrompt.trim() ? { negativePrompt: negativePrompt.trim() } : {}),
-          ...(seed ? { seed: Number(seed) } : {}),
-          ...(capability === "audio.tts" && speed ? { speed: Number(speed) } : {}),
-          ...(capability === "audio.tts" && format ? { responseFormat: format } : {}),
-          ...(capability === "audio.stt" && language.trim() ? { language: language.trim() } : {}),
-          ...(isStt && file ? { dataUrl: await fileToDataUrl(file) } : {}),
-        }),
+      const data = await probesApi.media({
+        capability,
+        baseUrl: baseUrl.trim(),
+        apiKey: apiKey.trim(),
+        model: model.trim(),
+        ...(isStt ? {} : { prompt: prompt.trim() }),
+        ...(needsSize && size ? { size } : {}),
+        ...(needsVoice && voice ? { voice } : {}),
+        ...(duration ? { duration: Number(duration) } : {}),
+        ...(n ? { n: Number(n) } : {}),
+        ...(negativePrompt.trim() ? { negativePrompt: negativePrompt.trim() } : {}),
+        ...(seed ? { seed: Number(seed) } : {}),
+        ...(capability === "audio.tts" && speed ? { speed: Number(speed) } : {}),
+        ...(capability === "audio.tts" && format ? { responseFormat: format } : {}),
+        ...(capability === "audio.stt" && language.trim() ? { language: language.trim() } : {}),
+        ...(isStt && file ? { dataUrl: await fileToDataUrl(file) } : {}),
       });
-      const json = (await res.json().catch(() => null)) as
-        | { ok?: boolean; data?: Result; error?: { code?: string; message?: string } }
-        | null;
-      if (!json?.ok || !json.data) {
+      setResult(data);
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setFieldErrors(err.fieldErrors ?? null);
         setResult({
           endpoint,
           ok: false,
-          status: 0,
+          status: err.status,
           latencyMs: 0,
-          error: apiErrorMessage(t, json?.error?.code, json?.error?.message ?? `HTTP ${res.status}`),
+          error: apiErrorMessage(t, err.code, err.message),
         });
-        return;
+      } else {
+        setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: t("common.networkError") });
       }
-      setResult(json.data);
-    } catch {
-      setResult({ endpoint, ok: false, status: 0, latencyMs: 0, error: t("common.networkError") });
     } finally {
       setBusy(false);
       setApiKey("");
@@ -288,6 +276,16 @@ export function OtherMediaProbe({
           {labels.raw} {showRaw ? "▾" : "▸"}
         </Button>
       </div>
+
+      {fieldErrors && Object.keys(fieldErrors).length > 0 && (
+        <ul className="list-disc pl-4 text-xs text-destructive">
+          {Object.entries(fieldErrors).map(([field, messages]) => (
+            <li key={field}>
+              {field}: {messages.join("; ")}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {result && (
         <div className="space-y-2 rounded-md border border-border bg-muted/30 p-3 text-sm">

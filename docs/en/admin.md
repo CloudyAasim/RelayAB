@@ -9,10 +9,10 @@
 Go to `/admin` and sign in with an administrator account to enter the admin panel.
 
 The admin panel contains the following modules:
-- **Users** (`/admin/users`) - create, edit, and delete users
-- **API keys** (`/admin/keys`) - view, create, enable/disable, and delete API keys
+- **Users** (`/admin/accounts/users`) - create, edit, and delete users
+- **API keys** (`/admin/accounts/keys`) - view, create, enable/disable, and delete API keys
 - **Providers** (`/admin/providers`) - manage the AI upstream provider configurations
-- **Media providers** (`/admin/media-providers`) - declarative media provider specs
+- **Media providers** (`/admin/providers/media`) - declarative media provider specs
 - **Usage** (`/admin/usage`) - usage statistics
 - **Settings** (`/admin/settings`) - system-wide settings
 - **Docs** (`/admin/docs`) - the media adapter protocol, rendered from the repository

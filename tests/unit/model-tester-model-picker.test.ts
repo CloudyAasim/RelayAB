@@ -136,7 +136,7 @@ describe("the combobox is the same control the assistant settings use", () => {
 describe("the probe's models reach the pickers", () => {
   it("it reports what it listed", () => {
     expect(PROBE).toMatch(/onFetched\?: \(models: string\[\]\) => void/);
-    expect(PROBE).toMatch(/onFetched\?\.\(json\.data\.models\)/);
+    expect(PROBE).toMatch(/onFetched\?\.\(data\.models\)/);
   });
 
   it("the probe's models land in those closed lists", () => {
@@ -144,7 +144,7 @@ describe("the probe's models reach the pickers", () => {
     // only way a newly listed model becomes testable is for the probe to hand
     // it to the list.
     expect(PROBE).toMatch(/onFetched\?: \(models: string\[\]\) => void/);
-    expect(PROBE).toMatch(/onFetched\?\.\(json\.data\.models\)/);
+    expect(PROBE).toMatch(/onFetched\?\.\(data\.models\)/);
     expect(WORKSPACE).toMatch(/onFetched=\{onFetched\}/);
     expect(WORKSPACE).toMatch(/\[\.\.\.new Set\(\[\.\.\.catalogChatModels, \.\.\.probed\]\)\]/);
   });

@@ -4,11 +4,13 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Table";
+import { ConfirmDialog, DrawerForm } from "@/components/shared";
 import { AllowedModelsSummary } from "@/components/models/AllowedModelsSummary";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import type { ModelGroup } from "@/lib/admin/model-groups";
 import type { UserGroup } from "@/lib/db/types";
 import { Layers, Pencil, Star, Trash2 } from "lucide-react";
@@ -48,6 +50,7 @@ export function GroupsList({
   const t = useT();
   const [pending, startTransition] = useTransition();
   const [editing, setEditing] = useState<GroupRow | null>(null);
+  const [deleting, setDeleting] = useState<GroupRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -58,42 +61,28 @@ export function GroupsList({
    */
   async function toggleDefault(group: GroupRow) {
     try {
-      const res = await fetch("/api/admin/groups/default", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ groupId: group.id === defaultGroupId ? null : group.id }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        alert(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
-        return;
-      }
+      await adminApi.groups.setDefault(group.id === defaultGroupId ? null : group.id);
       startTransition(() => window.location.reload());
-    } catch {
-      alert(t("common.networkError"));
+    } catch (err) {
+      alert(err instanceof ApiClientError
+        ? apiErrorMessage(t, err.code, err.message)
+        : t("common.networkError"));
     }
   }
 
-  async function remove(group: GroupRow) {
-    if (!confirm(t("admin.groups.deleteConfirm", { name: group.name }))) return;
+  async function remove() {
+    if (!deleting) return;
+    const group = deleting;
     setDeletingId(group.id);
     setDeleteError(null);
     try {
-      const res = await fetch(`/api/admin/groups/${group.id}`, { method: "DELETE" });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        setDeleteError(
-          apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")),
-        );
-        return;
-      }
+      await adminApi.groups.remove(group.id);
+      setDeleting(null);
       window.location.reload();
-    } catch {
-      setDeleteError(t("common.networkError"));
+    } catch (err) {
+      setDeleteError(err instanceof ApiClientError
+        ? apiErrorMessage(t, err.code, err.message)
+        : t("common.networkError"));
     } finally {
       setDeletingId(null);
     }
@@ -101,12 +90,6 @@ export function GroupsList({
 
   return (
     <div className="space-y-4">
-      {deleteError && (
-        <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {deleteError}
-        </div>
-      )}
-
       <Card data-groups-table padded={false} className="overflow-hidden">
         {groups.length === 0 ? (
           <div className="p-4 sm:p-6">
@@ -214,7 +197,10 @@ export function GroupsList({
                         title={t("admin.groups.delete")}
                         loading={deletingId === group.id}
                         disabled={deletingId !== null}
-                        onClick={() => remove(group)}
+                        onClick={() => {
+                          setDeleteError(null);
+                          setDeleting(group);
+                        }}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -227,29 +213,45 @@ export function GroupsList({
         )}
       </Card>
 
-      {editing && (
-        <Modal open={true} onOpenChange={(o) => { if (!o) (() => setEditing(null))(); }}>
-          <ModalContent wide>
-            <ModalHeader>
-              <ModalTitle>{t("admin.groups.edit")}</ModalTitle>
-            </ModalHeader>
-            <ModalBody>
-              <GroupForm
-                group={editing}
-                memberCount={editing.memberCount}
-                modelGroups={modelGroups}
-                searchServices={searchServices}
-                plans={plans}
-                onClose={() => setEditing(null)}
-                onSaved={() => {
-                  setEditing(null);
-                  window.location.reload();
-                }}
-              />
-            </ModalBody>
-          </ModalContent>
-        </Modal>
-      )}
+      <DrawerForm
+        open={editing !== null}
+        onOpenChange={(open) => { if (!open) setEditing(null); }}
+        title={t("admin.groups.edit")}
+        wide
+      >
+        {editing && (
+          <GroupForm
+            group={editing}
+            memberCount={editing.memberCount}
+            modelGroups={modelGroups}
+            searchServices={searchServices}
+            plans={plans}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              window.location.reload();
+            }}
+          />
+        )}
+      </DrawerForm>
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => { if (!open && deletingId === null) setDeleting(null); }}
+        title={t("admin.groups.delete")}
+        description={deleting ? (
+          <span className="block space-y-2">
+            <span className="block">{t("admin.groups.deleteConfirm", { name: deleting.name })}</span>
+            {deleteError && (
+              <span role="alert" className="block text-destructive">{deleteError}</span>
+            )}
+          </span>
+        ) : undefined}
+        confirmLabel={t("admin.groups.delete")}
+        cancelLabel={t("common.cancel")}
+        destructive
+        busy={deletingId !== null}
+        onConfirm={remove}
+      />
     </div>
   );
 }

@@ -26,6 +26,7 @@ import {
 } from "@/lib/protocol/text-specs";
 import { protocolPreset } from "@/lib/protocol/text-protocols";
 import { DICTS } from "@/lib/i18n/dict";
+import { ProviderCreateSchema, ProviderUpdateSchema } from "@/lib/api/contracts/admin";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf-8");
@@ -46,6 +47,7 @@ const HOOK = read("src", "app", "(admin)", "admin", "providers", "form", "use-pr
 const PAYLOAD = read("src", "lib", "admin", "provider-payload.ts");
 const API_PATCH = read("src", "app", "api", "admin", "providers", "[id]", "route.ts");
 const API_POST = read("src", "app", "api", "admin", "providers", "route.ts");
+const ADMIN_SCHEMAS = read("src", "lib", "api", "contracts", "admin.ts");
 const DB = read("src", "lib", "db", "providers.ts");
 const SQLITE = read("src", "lib", "db", "sqlite.ts");
 const OPENAI = [
@@ -320,7 +322,7 @@ describe("the modes configure different fields of the same row", () => {
     // `""` is not a valid spec; `[]` is the documented "no policy" state, and
     // both modals send it so an existing rule can be cleared.
     expect(PAYLOAD).toMatch(/textSpecs: values\.textSpecs/);
-    expect(API_PATCH).toMatch(/textSpecs: z\s*\.array/);
+    expect(ADMIN_SCHEMAS).toMatch(/textSpecs: z\s*\.array/);
     for (const src of [EDIT, CREATE]) {
       expect(src).toMatch(/buildPayload\(/);
     }
@@ -372,17 +374,24 @@ describe("the mode belongs to whoever is editing", () => {
 
 describe("the endpoint refuses an invalid spec on both verbs", () => {
   it("a patch and a create validate the same way", () => {
-    for (const src of [API_PATCH, API_POST]) {
-      expect(src).toMatch(/textSpecs: z\s*\.array[\s\S]*?superRefine/);
-      expect(src).toMatch(/validateTextSpecs\(value \?\? \[\]\)/);
+    for (const schema of [ProviderUpdateSchema, ProviderCreateSchema]) {
+      const invalid = schema.safeParse({
+        name: "P",
+        kind: "openai",
+        apiKey: "k",
+        textSpecs: ["not-json"],
+      });
+      expect(invalid.success).toBe(false);
     }
+    expect(ADMIN_SCHEMAS).toMatch(/textSpecs: z\s*\.array[\s\S]*?superRefine/);
+    expect(ADMIN_SCHEMAS).toMatch(/validateTextSpecs\(value \?\? \[\]\)/);
   });
 
   it("and both actually store it", () => {
     // The bug this file's neighbour was written for, twice: the schema accepted
     // it, the route passed it on, and the statement did not name the column —
     // so a create answered 200 with nothing stored.
-    expect(API_POST).toMatch(/textSpecs: parsed\.data\.textSpecs \?\? \[\]/);
+    expect(API_POST).toMatch(/textSpecs: data\.textSpecs \?\? \[\]/);
     expect(DB).toMatch(/textSpecs: input\.textSpecs \?\? \[\],/);
     // The column list grew when the route table arrived (surface_routes,
     // protocol_mode, upstream_dialects); the order and the names around it are

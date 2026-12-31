@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/Input";
 import { Switch } from "@/components/ui/Switch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { meApi } from "@/features/me/api";
 import type { ApiKey } from "@/lib/db/types";
 import { formatDate } from "@/lib/utils";
 import { MoreHorizontal, Edit3, Power, Trash2, Ban } from "lucide-react";
@@ -34,6 +36,8 @@ export function UserKeyActions({
   const [allowedModels, setAllowedModels] = useState(apiKey.allowedModels.join(", "));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Per-field sentences from a `validation_failed` envelope, keyed by field name. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
 
   function reset() {
     setLabel(apiKey.label);
@@ -41,39 +45,65 @@ export function UserKeyActions({
     setExpiresAt(toLocalInput(apiKey.expiresAt));
     setAllowedModels(apiKey.allowedModels.join(", "));
     setError(null);
+    setFieldErrors(null);
   }
+
+  /**
+   * One sentence for a failure that has no field of its own to sit under
+   * (the menu actions, whose surface is closed by the time they answer).
+   *
+   * Every internal route answers the shared envelope, and `apiFetch` has
+   * already turned `{ ok: false, error }` into an `ApiClientError` — so the
+   * code is localized here and the field sentences ride along instead of
+   * being dropped, which is what a bare `res.json()` read used to do.
+   */
+  function describeFailure(err: unknown): string {
+    if (!(err instanceof ApiClientError)) return t("common.networkError");
+    const base = apiErrorMessage(t, err.code, err.message);
+    const fields = Object.entries(err.fieldErrors ?? {}).flatMap(([field, messages]) =>
+      messages.map((message) => `${field}: ${message}`),
+    );
+    return fields.length > 0 ? `${base} (${fields.join("; ")})` : base;
+  }
+
+  /** The first sentence the server wrote about one field, if it wrote any. */
+  function fieldError(field: string): string | undefined {
+    return fieldErrors?.[field]?.[0];
+  }
+
+  /** Field sentences with no input of their own in this dialog. */
+  const otherFieldErrors = Object.entries(fieldErrors ?? {}).filter(
+    ([field]) => !["label", "expiresAt", "allowedModels"].includes(field),
+  );
 
   async function save(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setFieldErrors(null);
     try {
-      const res = await fetch(`/api/me/keys/${apiKey.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          label,
-          enabled,
-          expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
-          ...(apiKey.planId
-            ? {}
-            : {
-                allowedModels: allowedModels
-                  .split(",")
-                  .map((s) => s.trim())
-                  .filter(Boolean),
-              }),
-        }),
+      await meApi.updateKey(apiKey.id, {
+        label,
+        enabled,
+        expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
+        ...(apiKey.planId
+          ? {}
+          : {
+              allowedModels: allowedModels
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean),
+            }),
       });
-      const data = await res.json();
-      if (!data.ok) {
-        setError(apiErrorMessage(t, data.error?.code, data.error?.message));
-        return;
-      }
       setEditOpen(false);
       router.refresh();
-    } catch {
-      setError(t("common.failed"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+        setFieldErrors(err.fieldErrors ?? null);
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setLoading(false);
     }
@@ -83,24 +113,15 @@ export function UserKeyActions({
     const newEnabled = !enabled;
     setLoading(true);
     try {
-      const res = await fetch(`/api/me/keys/${apiKey.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ enabled: newEnabled }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        alert(apiErrorMessage(t, data.error?.code, data.error?.message));
-        return;
-      }
+      await meApi.updateKey(apiKey.id, { enabled: newEnabled });
       setEnabled(newEnabled);
       setMenuOpen(false);
       // The Status column and the "active keys" card are server-rendered, so
       // they only catch up when the server is asked again. Without this the row
       // would keep saying "enabled" for a key that was just switched off.
       router.refresh();
-    } catch {
-      alert(t("common.failed"));
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setLoading(false);
     }
@@ -110,12 +131,10 @@ export function UserKeyActions({
     if (!confirm(t("dashboard.keyActions.confirmDelete"))) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/me/keys/${apiKey.id}`, { method: "DELETE" });
-      const data = await res.json();
-      if (!data.ok) alert(apiErrorMessage(t, data.error?.code, data.error?.message));
-      else router.refresh();
-    } catch {
-      alert(t("common.failed"));
+      await meApi.deleteKey(apiKey.id);
+      router.refresh();
+    } catch (err) {
+      alert(describeFailure(err));
     } finally {
       setLoading(false);
     }
@@ -229,6 +248,7 @@ export function UserKeyActions({
                 required
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
+                error={fieldError("label")}
               />
               <Input
                 label={t("dashboard.createKey.expiresAt")}
@@ -236,6 +256,7 @@ export function UserKeyActions({
                 value={expiresAt}
                 onChange={(e) => setExpiresAt(e.target.value)}
                 hint={apiKey.expiresAt ? `${t("common.current")}: ${formatDate(apiKey.expiresAt, timeZone)}` : undefined}
+                error={fieldError("expiresAt")}
               />
               {!apiKey.planId && (
                 <Input
@@ -243,6 +264,7 @@ export function UserKeyActions({
                   labelHint={t("admin.keys.create.allowedModelsHint")}
                   value={allowedModels}
                   onChange={(e) => setAllowedModels(e.target.value)}
+                  error={fieldError("allowedModels")}
                 />
               )}
               <label
@@ -262,8 +284,20 @@ export function UserKeyActions({
                 )}
               </label>
               {error && (
-                <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                <div
+                  role="alert"
+                  className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
                   {error}
+                  {otherFieldErrors.length > 0 && (
+                    <ul className="mt-1 list-disc pl-4 text-xs">
+                      {otherFieldErrors.map(([field, messages]) => (
+                        <li key={field}>
+                          {field}: {messages.join("; ")}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </div>
               )}
               <div className="flex justify-end gap-2 pt-2">
