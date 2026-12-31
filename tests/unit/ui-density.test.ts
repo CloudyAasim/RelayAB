@@ -129,10 +129,14 @@ describe("docs and admin index", () => {
 
 describe("assistant three-pane workbench", () => {
   const chat = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+  const history = read("src", "features", "assistant", "components", "AssistantHistoryPane.tsx");
+  const context = read("src", "features", "assistant", "components", "AssistantContextPane.tsx");
 
   it("renders desktop history and context panes", () => {
-    expect(chat).toContain("hidden w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex");
-    expect(chat).toContain("hidden w-64 shrink-0 flex-col border-l border-border bg-sidebar/60 p-3 lg:flex");
+    expect(chat).toContain("AssistantHistoryPane");
+    expect(chat).toContain("AssistantContextPane");
+    expect(history).toContain("hidden w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex");
+    expect(context).toContain("hidden w-64 shrink-0 flex-col border-l border-border bg-sidebar/60 p-3 lg:flex");
   });
 
   it("uses the shared Lucide icon set", () => {

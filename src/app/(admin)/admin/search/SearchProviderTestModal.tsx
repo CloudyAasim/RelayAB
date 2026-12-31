@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError, apiFetch } from "@/lib/client/api";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalHeader, ModalTitle } from "@/components/ui/Modal";
@@ -52,21 +53,14 @@ export function SearchProviderTestModal({
     setError(null);
     setResult(null);
     try {
-      const res = await fetch(`/api/admin/search-providers/${providerId}/test`, {
+      const result = await apiFetch<TestResult>(`/api/admin/search-providers/${providerId}/test`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ query, limit: 5 }),
+        body: { query, limit: 5 },
       });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; data?: TestResult; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok || !data.data) {
-        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
-        return;
-      }
-      setResult(data.data);
-    } catch {
-      setError(t("common.networkError"));
+      setResult(result);
+    } catch (err) {
+      if (err instanceof ApiClientError) setError(apiErrorMessage(t, err.code, err.message));
+      else setError(t("common.networkError"));
     } finally {
       setBusy(false);
     }

@@ -5,6 +5,8 @@ import { Pencil, Power, PowerOff, Search, Star, Trash2 } from "lucide-react";
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { SearchProviderForm, type SearchProviderRow, type SearchTemplateOption } from "./SearchProviderForm";
@@ -35,21 +37,11 @@ export function SearchProviderActions({
    */
   async function markDefault(): Promise<void> {
     try {
-      const res = await fetch("/api/admin/search/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ defaultServiceId: isDefault ? null : provider.serviceId }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        alert(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
-        return;
-      }
+      await adminApi.searchSettings.update({ defaultServiceId: isDefault ? null : provider.serviceId });
       startTransition(() => window.location.reload());
-    } catch {
-      alert(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) alert(apiErrorMessage(t, err.code, err.message));
+      else alert(t("common.networkError"));
     }
   }
 

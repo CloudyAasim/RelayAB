@@ -109,26 +109,29 @@ export async function POST(req: Request): Promise<Response> {
     if (!fetched) {
       return NextResponse.json({
         ok: true,
-        status: attempted[attempted.length - 1]?.status ?? 0,
-        latencyMs: 0,
-        models: [],
-        // What was tried and what each one said. "不支持" was a guess; this is
-        // the upstream's own answer.
-        attempted,
-        notice:
-          "这个上游的模型列表没取到。已尝试：" +
-          attempted.map((a) => `${a.path} → HTTP ${a.status}`).join("、") +
-          "。可以在「路径」里直接填它的模型列表地址，或者手动添加模型。",
+        data: {
+          reachable: false,
+          status: attempted[attempted.length - 1]?.status ?? 0,
+          latencyMs: 0,
+          models: [],
+          attempted,
+          notice:
+            "这个上游的模型列表没取到。已尝试：" +
+            attempted.map((a) => `${a.path} → HTTP ${a.status}`).join("、") +
+            "。可以在「路径」里直接填它的模型列表地址，或者手动添加模型。",
+        },
       });
     }
 
     return NextResponse.json({
       ok: true,
-      status: 200,
-      latencyMs: 0,
-      path: fetched.usedPath,
-      /** The whole entries, so a vendor's own context window is not thrown away. */
-      models: fetched.models,
+      data: {
+        reachable: true,
+        status: 200,
+        latencyMs: 0,
+        path: fetched.usedPath,
+        models: fetched.models,
+      },
     });
   }
 
@@ -141,10 +144,14 @@ export async function POST(req: Request): Promise<Response> {
 
   if (!result.ok) {
     return NextResponse.json({
-      ok: false,
-      status: result.status,
-      latencyMs: result.latencyMs,
-      error: result.error ?? `Upstream returned HTTP ${result.status}`,
+      ok: true,
+      data: {
+        reachable: false,
+        status: result.status,
+        latencyMs: result.latencyMs,
+        models: [],
+        detail: result.error ?? `Upstream returned HTTP ${result.status}`,
+      },
     });
   }
 
@@ -158,9 +165,12 @@ export async function POST(req: Request): Promise<Response> {
 
   return NextResponse.json({
     ok: true,
-    status: result.status,
-    latencyMs: result.latencyMs,
-    path,
-    models: entries,
+    data: {
+      reachable: true,
+      status: result.status,
+      latencyMs: result.latencyMs,
+      path,
+      models: entries,
+    },
   });
 }

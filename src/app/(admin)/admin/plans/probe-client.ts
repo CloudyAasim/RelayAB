@@ -90,18 +90,31 @@ export async function runProbe(req: ProbeRequest): Promise<ProbeOutcome> {
 export function interpretProbe(data: unknown): ProbeOutcome {
   const wire = (data && typeof data === "object" ? data : {}) as {
     ok?: unknown;
-    status?: unknown;
-    latencyMs?: unknown;
-    path?: unknown;
-    body?: unknown;
+    data?: unknown;
     error?: unknown;
-    errorCode?: unknown;
-    errorDetail?: unknown;
   };
 
-  const err = wire.error;
-  if (wire.ok === false && err && typeof err === "object") {
-    const coded = err as { code?: unknown; message?: unknown };
+  // Canonical envelope from /api/admin/plans/probe: probe verdict is data.
+  if (wire.ok === true && wire.data && typeof wire.data === "object") {
+    const result = wire.data as Record<string, unknown>;
+    return {
+      kind: "result",
+      result: {
+        ok: result.ok === true,
+        status: typeof result.status === "number" ? result.status : 0,
+        latencyMs: typeof result.latencyMs === "number" ? result.latencyMs : 0,
+        ...(typeof result.path === "string" ? { path: result.path } : {}),
+        ...(result.body !== undefined ? { body: result.body } : {}),
+        ...(result.errorCode === "network" ? { errorCode: "network" as const } : {}),
+        ...(typeof result.errorDetail === "string" && result.errorDetail
+          ? { errorDetail: result.errorDetail }
+          : {}),
+      },
+    };
+  }
+
+  if (wire.ok === false && wire.error && typeof wire.error === "object") {
+    const coded = wire.error as { code?: unknown; message?: unknown };
     const code = typeof coded.code === "string" ? coded.code : "";
     return {
       kind: "failure",
@@ -113,17 +126,7 @@ export function interpretProbe(data: unknown): ProbeOutcome {
   }
 
   return {
-    kind: "result",
-    result: {
-      ok: wire.ok === true,
-      status: typeof wire.status === "number" ? wire.status : 0,
-      latencyMs: typeof wire.latencyMs === "number" ? wire.latencyMs : 0,
-      ...(typeof wire.path === "string" ? { path: wire.path } : {}),
-      ...(wire.body !== undefined ? { body: wire.body } : {}),
-      ...(wire.errorCode === "network" ? { errorCode: "network" as const } : {}),
-      ...(typeof wire.errorDetail === "string" && wire.errorDetail
-        ? { errorDetail: wire.errorDetail }
-        : {}),
-    },
+    kind: "failure",
+    failure: { messageKey: "admin.plans.probe.error.request" },
   };
 }

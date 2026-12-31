@@ -135,11 +135,14 @@ export async function POST(req: Request): Promise<Response> {
     // headline: `errorCode` is the contract the panel translates, and
     // `errorDetail` is kept only as the muted diagnostic under it.
     return NextResponse.json({
-      ok: false,
-      status: 0,
-      latencyMs: Date.now() - startedAt,
-      errorCode: "network",
-      errorDetail: err instanceof Error ? err.message : undefined,
+      ok: true,
+      data: {
+        ok: false,
+        status: 0,
+        latencyMs: Date.now() - startedAt,
+        errorCode: "network",
+        errorDetail: err instanceof Error ? err.message : undefined,
+      },
     });
   }
   const latencyMs = Date.now() - startedAt;
@@ -156,10 +159,13 @@ export async function POST(req: Request): Promise<Response> {
   // badge states the status. Restating it here produced a second, English copy
   // of the same fact above the raw response.
   return NextResponse.json({
-    ok: upstream.ok,
-    status: upstream.status,
-    latencyMs,
-    path: probePath,
-    ...(parsed === null ? { body: text } : { body: parsed }),
+    ok: true,
+    data: {
+      ok: upstream.ok,
+      status: upstream.status,
+      latencyMs,
+      path: probePath,
+      ...(parsed === null ? { body: text } : { body: parsed }),
+    },
   });
 }

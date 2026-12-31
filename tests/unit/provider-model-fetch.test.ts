@@ -214,7 +214,7 @@ describe("the probe asks, rather than deciding in advance", () => {
 
   it("the client keeps the entries and shows the notice", () => {
     expect(BUTTON).toMatch(/models\?: Array<string \| \{ id: string;/);
-    expect(BUTTON, "an empty fetch says nothing").toMatch(/data\.notice/);
+    expect(BUTTON, "an empty fetch says nothing").toMatch(/result\.notice/);
   });
 });
 

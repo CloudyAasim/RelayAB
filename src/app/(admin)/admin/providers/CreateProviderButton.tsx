@@ -143,14 +143,15 @@ export function CreateProviderButton({ onCreated }: Props) {
       }
       let data: {
         ok?: boolean;
-        /** Whole entries, not ids: an upstream that publishes a context window
-         *  has answered the question, and the id alone would discard it. */
-        models?: Array<string | { id: string; contextLength?: number; maxOutputTokens?: number }>;
-        status?: number;
-        latencyMs?: number;
-        error?: string;
-        /** Why the list came back empty — what was tried and what each one said. */
-        notice?: string;
+        data?: {
+          reachable?: boolean;
+          models?: Array<string | { id: string; contextLength?: number; maxOutputTokens?: number }>;
+          status?: number;
+          latencyMs?: number;
+          detail?: string;
+          notice?: string;
+        };
+        error?: { code?: string; message?: string };
       };
       try {
         data = JSON.parse(text);
@@ -166,27 +167,29 @@ export function CreateProviderButton({ onCreated }: Props) {
         });
         return;
       }
-      if (data.ok) {
+      const result = data?.data;
+      if (data.ok && result?.reachable) {
         setFetchResult({
-          count: data.models?.length ?? 0,
-          status: data.status ?? 0,
-          latencyMs: data.latencyMs ?? 0,
-          // Said rather than shown as a silent zero: a vendor that publishes only
-          // ids leaves the window and the cap to be typed, and a reader who does
-          // not know that will assume the fetch filled them.
-          ...(data.models?.length === 0 && data.notice ? { error: data.notice } : {}),
+          count: result.models?.length ?? 0,
+          status: result.status ?? 0,
+          latencyMs: result.latencyMs ?? 0,
+          ...(result.models?.length === 0 && result.notice ? { error: result.notice } : {}),
         });
-        // Asked, not answered for you — same as the edit modal. A template may
-        // have pre-filled rows, and the vendor's list is longer than that, so
-        // which of it to add is the operator's call.
-        setFetchedEntries(toPickedEntries(data.models));
+        setFetchedEntries(toPickedEntries(result.models));
         setPickerOpen(true);
+      } else if (data.ok && result) {
+        setFetchResult({
+          count: 0,
+          status: result.status ?? 0,
+          latencyMs: result.latencyMs ?? 0,
+          error: result.detail ?? result.notice ?? t("common.failed"),
+        });
       } else {
         setFetchResult({
           count: 0,
-          status: data.status ?? 0,
-          latencyMs: data.latencyMs ?? 0,
-          error: wireErrorMessage(t, data.error, t("common.failed")),
+          status: 0,
+          latencyMs: 0,
+          error: wireErrorMessage(t, data?.error, t("common.failed")),
         });
       }
     } catch {

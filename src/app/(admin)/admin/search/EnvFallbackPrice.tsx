@@ -18,6 +18,8 @@ import { useRouter } from "next/navigation";
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
+import { ApiClientError } from "@/lib/client/api";
+import { adminApi } from "@/features/admin/api";
 import { Card } from "@/components/ui/Card";
 import { NumericInput } from "@/components/ui/NumericInput";
 import { Button } from "@/components/ui/Button";
@@ -49,22 +51,15 @@ export function EnvFallbackPrice({
         return;
       }
       const parsed = price;
-      const res = await fetch("/api/admin/search/settings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ creditsPerCall: parsed }),
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { ok: boolean; error?: { code?: string; message?: string } }
-        | null;
-      if (!data?.ok) {
-        setError(apiErrorMessage(t, data?.error?.code, data?.error?.message ?? t("common.failed")));
-        return;
-      }
+      await adminApi.searchSettings.update({ creditsPerCall: parsed });
       setSaved(true);
       router.refresh();
-    } catch {
-      setError(t("common.networkError"));
+    } catch (err) {
+      if (err instanceof ApiClientError) {
+        setError(apiErrorMessage(t, err.code, err.message));
+      } else {
+        setError(t("common.networkError"));
+      }
     } finally {
       setSaving(false);
     }
