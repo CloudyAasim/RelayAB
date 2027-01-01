@@ -39,7 +39,7 @@ export default async function WelcomePage() {
   const consoleHref = user?.role === "admin" ? "/admin" : "/dashboard";
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex flex-1 flex-col bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-background">
         <div className="mx-auto flex h-14 w-full max-w-[880px] items-center justify-between gap-4 px-4 sm:px-8">
           <Link href="/" className={cn("flex h-11 min-w-0 items-center gap-2.5", FOCUS_RING)}>

@@ -14,6 +14,7 @@ import { DICTS } from "@/lib/i18n/dict";
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf8");
 const landing = read("src", "app", "page.tsx");
+const rootLayout = read("src", "app", "layout.tsx");
 const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
 const planCard = read("src", "app", "(user)", "dashboard", "plans", "PlanCard.tsx");
 const settings = read("src", "app", "(user)", "dashboard", "settings", "page.tsx");
@@ -58,6 +59,16 @@ describe("public entry is a lean protocol door", () => {
     expect(landing).toContain("max-w-[880px]");
     expect(landing).toMatch(/flex flex-col gap-3 sm:flex-row/);
     expect(landing).toContain("px-4");
+  });
+
+  it("shares the body's free space with the global footer instead of adding a viewport", () => {
+    expect(landing).toContain(
+      '<div className="flex flex-1 flex-col bg-background text-foreground">',
+    );
+    expect(landing).not.toMatch(/\bmin-h-screen\b|\bh-screen\b|\boverflow-hidden\b/);
+    expect(rootLayout).toContain('<body className="flex min-h-screen flex-col antialiased">');
+    expect(rootLayout).toContain('<div className="flex flex-1 flex-col">{children}</div>');
+    expect(rootLayout).toContain("<Footer");
   });
 });
 
