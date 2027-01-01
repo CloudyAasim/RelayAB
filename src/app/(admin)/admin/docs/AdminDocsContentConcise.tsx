@@ -50,28 +50,17 @@ export function AdminDocsContentConcise({ section, t }: { section: AdminDocId; t
   if (section === "overview") {
     return (
       <DocTask title={t("admin.docs.settings.title")}>
-        <ul className="space-y-2 text-sm text-muted-foreground">
-          <li>
-            <span className="font-medium text-foreground">{t("admin.settings.publicUrl")}</span>
-            {" — "}
-            {t("admin.settings.publicUrlHint")}
-          </li>
-          <li>
-            <span className="font-medium text-foreground">{t("admin.settings.consoleUrl")}</span>
-            {" — "}
-            {t("admin.settings.consoleUrlHint")}
-          </li>
-          <li>
-            <span className="font-medium text-foreground">{t("admin.docsSettings.siteTitle")}</span>
-            {" — "}
-            {t("admin.docsSettings.siteDesc")}
-          </li>
-        </ul>
-        <p className="text-xs text-muted-foreground">
+        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
           <Link href="/admin/settings" className="underline underline-offset-2">
-            {t("admin.settings.title")}
+            {t("admin.settings.publicUrl")}
           </Link>
-        </p>
+          <Link href="/admin/settings" className="underline underline-offset-2">
+            {t("admin.settings.consoleUrl")}
+          </Link>
+          <Link href="/admin/settings" className="underline underline-offset-2">
+            {t("admin.docsSettings.siteTitle")}
+          </Link>
+        </div>
       </DocTask>
     );
   }

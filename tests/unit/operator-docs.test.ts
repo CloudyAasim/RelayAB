@@ -594,7 +594,7 @@ describe("the document is one page, not one route per chapter", () => {
     // the document; the popstate listener below restores the same state.
     expect(APP).toMatch(/window\.history\.pushState\(null, "", next\)/);
     expect(APP).toMatch(/window\.addEventListener\("popstate"/);
-    expect(APP).toContain("bodyRef.current?.scrollIntoView");
+    expect(APP).toContain("toolsRef.current?.scrollIntoView");
   });
 
   it("a deep link still opens the right chapter, and a stale one lands somewhere real", () => {
@@ -724,7 +724,7 @@ describe("what a page may be called, and where it may go", () => {
   it("the editor refuses to save while a page is unusable", () => {
     // Refusing the whole save, rather than dropping the broken page, so a
     // half-typed page cannot vanish on the way past.
-    expect(FORM).toMatch(/if \(!pagesOk\)/);
+    expect(FORM).toMatch(/if \(busy \|\| !pagesOk\)/);
     expect(FORM).toMatch(/pageProblems\.every/);
   });
 
@@ -735,7 +735,7 @@ describe("what a page may be called, and where it may go", () => {
     // long list and the only symptom a save button that does nothing. Which
     // reads as "my page disappeared", not as "there is a problem".
     expect(FORM).toMatch(/function isBlank\(p: DocPageInput\): boolean/);
-    expect(FORM).toMatch(/if \(isBlank\(p\)\) return null;/);
+    expect(FORM).toContain("if (isBlank(page)) return null;");
   });
 
   it("and a new page is published unless you say otherwise", () => {
@@ -743,16 +743,17 @@ describe("what a page may be called, and where it may go", () => {
     // then be invisible — the same thing, from the other end. The object
     // literal, not the comment above it, which explains exactly this.
     const added = FORM.slice(
-      FORM.indexOf("const addPage"),
-      FORM.indexOf("const removePage"),
+      FORM.indexOf("export function addDocPageRow"),
+      FORM.indexOf("export function patchDocPageRow"),
     );
     const literal = added.match(/\{[^{}]*id: ""[^{}]*\}/)?.[0] ?? "";
     expect(literal, "the new-page literal was not found").not.toBe("");
     expect(literal).not.toMatch(/hidden/);
+    expect(FORM).toContain("addDocPageRow(prev, rowKey)");
   });
 
   it("an abandoned row is not published as an unlinkable entry", () => {
-    expect(FORM).toMatch(/\.filter\(\(p\) => p\.id && p\.title\)/);
+    expect(FORM).toMatch(/\.filter\(\(page\) => page\.id && page\.title\)/);
   });
 
   it("the server refuses two pages with one id", () => {
@@ -824,12 +825,13 @@ describe("editing it", () => {
     // published row without the flag, so every new page's slug box came up
     // read-only. The id could not be typed, `docsPagesPayload` drops rows with
     // no id, and the page saved and vanished: zero pages, no error.
-    expect(FORM).toMatch(/readOnly=\{idLocked\(p\)\}/);
-    expect(FORM).toMatch(/return Boolean\(p\.id\?\.trim\(\)\);/);
+    expect(FORM).toMatch(/readOnly=\{locked\}/);
+    expect(FORM).toContain("const locked = idLocked(p)");
+    expect(FORM).toMatch(/return Boolean\(p\.persistedId\);/);
   });
 
   it("sends the pages to the same endpoint as everything else", () => {
-    expect(FORM).toMatch(/docPages: pages/);
+    expect(FORM).toContain("docPagesSavePlan(pages)");
   });
 });
 

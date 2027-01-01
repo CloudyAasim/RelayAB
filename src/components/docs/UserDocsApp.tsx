@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -21,6 +21,22 @@ import {
   isDocsMode,
   type DocsMode,
 } from "@/lib/docs/mode";
+import {
+  docSearchSpecsFor,
+  protocolFromSearch,
+  searchDocSpecs,
+  type DocProtocol,
+  type DocSearchSurface,
+} from "@/lib/docs/search";
+
+interface DocSearchResultView {
+  id: string;
+  chapterId: string;
+  protocol?: DocProtocol;
+  pageId?: string;
+  label: string;
+  path?: string;
+}
 
 /**
  * One reader for the public, account and admin docs.
@@ -52,7 +68,7 @@ function ModeToggle({
             aria-pressed={on}
             onClick={() => onChange(value)}
             className={cn(
-              "inline-flex h-8 cursor-pointer items-center rounded px-2 text-sm font-medium transition-colors",
+              "inline-flex h-8 cursor-pointer items-center rounded px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               on
                 ? "bg-primary/10 text-primary"
                 : "text-muted-foreground hover:text-foreground",
@@ -79,6 +95,11 @@ function DocsIndex({
   searchPlaceholder,
   query,
   onQueryChange,
+  searchResults,
+  onSelectResult,
+  onClearSearch,
+  searchClearLabel,
+  searchNoResultsLabel,
   outlineLabel,
 }: {
   groups: DocGuide[];
@@ -93,80 +114,139 @@ function DocsIndex({
   searchPlaceholder?: string;
   query: string;
   onQueryChange: (value: string) => void;
+  searchResults: DocSearchResultView[];
+  onSelectResult: (result: DocSearchResultView) => void;
+  onClearSearch: () => void;
+  searchClearLabel: string;
+  searchNoResultsLabel: string;
   outlineLabel: string;
 }) {
   const total = groups.reduce((sum, group) => sum + group.chapters.length + group.pages.length, 0);
   const showSearch = total > 4 || query.trim().length > 0;
+  const searchActive = query.trim().length > 0;
+  const composingRef = useRef(false);
+
+  function handleSearchKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing || composingRef.current || event.keyCode === 229) return;
+    if (event.key !== "Enter" || searchResults.length !== 1) return;
+    event.preventDefault();
+    onSelectResult(searchResults[0]);
+  }
 
   return (
     <div className="min-w-0 space-y-4">
       {showSearch && searchLabel && (
-        <Input
-          label={searchLabel}
-          placeholder={searchPlaceholder}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value)}
-        />
-      )}
-      <nav aria-label={outlineLabel} className="space-y-4">
-        {groups.map((group) => (
-          <div key={group.id} className="space-y-1">
-            <div className="flex items-center justify-between gap-2 px-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
-              <span className="truncate">{group.label}</span>
-              {!query.trim() && <span className="shrink-0">{group.countLabel}</span>}
-            </div>
-            {group.chapters.map((item) => {
-              const on = !onParameters && item.id === chapter;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => onSelectChapter(item.id)}
-                  aria-current={on ? "page" : undefined}
-                  className={cn(
-                    "block min-h-10 w-full cursor-pointer truncate rounded-md px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0",
-                    on
-                      ? "bg-primary/10 font-medium text-primary"
-                      : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                  )}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-            {group.pages.length > 0 && (
-              <div className="space-y-1 pt-1">
-                <p className="px-2 text-xs font-medium text-muted-foreground">
-                  {parametersLabel}
-                </p>
-                {group.pages.map((page) => {
-                  const on =
-                    activeGuide === group.id &&
-                    onParameters &&
-                    page.id === activePageId;
-                  return (
-                    <button
-                      key={page.id}
-                      type="button"
-                      onClick={() => onSelectPage(page.id)}
-                      aria-current={on ? "page" : undefined}
-                      title={page.title}
-                      className={cn(
-                        "block w-full truncate rounded-md px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        on
-                          ? "bg-primary/10 font-medium text-primary"
-                          : "text-muted-foreground hover:bg-accent hover:text-foreground",
-                      )}
-                    >
-                      {page.title}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+        <div className="flex min-w-0 items-end gap-2">
+          <div className="min-w-0 flex-1">
+            <Input
+              label={searchLabel}
+              placeholder={searchPlaceholder}
+              value={query}
+              onChange={(event) => onQueryChange(event.target.value)}
+              onKeyDown={handleSearchKeyDown}
+              onCompositionStart={() => {
+                composingRef.current = true;
+              }}
+              onCompositionEnd={() => {
+                composingRef.current = false;
+              }}
+            />
           </div>
-        ))}
-      </nav>
+          {searchActive && (
+            <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={onClearSearch}>
+              {searchClearLabel}
+            </Button>
+          )}
+        </div>
+      )}
+      {searchActive ? (
+        searchResults.length > 0 ? (
+          <nav aria-label={searchLabel} aria-live="polite" className="space-y-1">
+            {searchResults.map((result) => (
+              <button
+                key={result.id}
+                type="button"
+                onClick={() => onSelectResult(result)}
+                title={result.path ?? result.label}
+                className="block min-h-10 w-full cursor-pointer rounded-md px-2.5 py-2 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
+              >
+                <span className="block min-w-0 truncate text-sm font-medium text-foreground">
+                  {result.label}
+                </span>
+                {result.path && (
+                  <span className="mt-0.5 block min-w-0 break-all font-mono text-xs text-muted-foreground">
+                    {result.path}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <p role="status" className="px-2 text-sm text-muted-foreground">
+            {searchNoResultsLabel}
+          </p>
+        )
+      ) : (
+        <nav aria-label={outlineLabel} className="space-y-4">
+          {groups.map((group) => (
+            <div key={group.id} className="space-y-1">
+              <div className="flex items-center justify-between gap-2 px-2 text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">
+                <span className="truncate">{group.label}</span>
+                <span className="shrink-0">{group.countLabel}</span>
+              </div>
+              {group.chapters.map((item) => {
+                const on = !onParameters && item.id === chapter;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => onSelectChapter(item.id)}
+                    aria-current={on ? "page" : undefined}
+                    className={cn(
+                      "block min-h-10 w-full cursor-pointer truncate rounded-md px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0",
+                      on
+                        ? "bg-primary/10 font-medium text-primary"
+                        : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                    )}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+              {group.pages.length > 0 && (
+                <div className="space-y-1 pt-1">
+                  <p className="px-2 text-xs font-medium text-muted-foreground">
+                    {parametersLabel}
+                  </p>
+                  {group.pages.map((page) => {
+                    const on =
+                      activeGuide === group.id &&
+                      onParameters &&
+                      page.id === activePageId;
+                    return (
+                      <button
+                        key={page.id}
+                        type="button"
+                        onClick={() => onSelectPage(page.id)}
+                        aria-current={on ? "page" : undefined}
+                        title={page.title}
+                        className={cn(
+                          "block w-full truncate rounded-md px-2.5 py-1.5 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          on
+                            ? "bg-primary/10 font-medium text-primary"
+                            : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                        )}
+                      >
+                        {page.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ))}
+        </nav>
+      )}
     </div>
   );
 }
@@ -189,6 +269,7 @@ export function UserDocsApp({
   copyFailedLabel,
   searchLabel,
   searchPlaceholder,
+  searchSurface = "user",
   supportContact,
   supportLabel,
 }: {
@@ -215,6 +296,8 @@ export function UserDocsApp({
   /** Optional: filter the chapter list. */
   searchLabel?: string;
   searchPlaceholder?: string;
+  /** Search only the chapters available on this surface (admin vs user/public). */
+  searchSurface?: DocSearchSurface;
   /** Site support contact, shown once at the bottom of the user docs page. */
   supportContact?: string;
   supportLabel?: string;
@@ -245,7 +328,9 @@ export function UserDocsApp({
   const [query, setQuery] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   const [mode, setMode] = useState<DocsMode>(DOCS_MODE_DEFAULT);
+  const [protocol, setProtocol] = useState<DocProtocol>("openai");
   const bodyRef = useRef<HTMLDivElement | null>(null);
+  const toolsRef = useRef<HTMLDivElement | null>(null);
 
   const currentGuide = guides.find((item) => item.id === guide) ?? guides[0];
   const chapters = useMemo(
@@ -270,19 +355,49 @@ export function UserDocsApp({
       })),
     [guides, catalogue],
   );
-  const visibleGroups = useMemo(() => {
+  const searchResults = useMemo<DocSearchResultView[]>(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return allGroups;
-    return allGroups
-      .map((item) => ({
-        ...item,
-        chapters: item.chapters.filter((entry) =>
-          entry.label.toLowerCase().includes(needle),
-        ),
-        pages: item.pages.filter((page) => page.title.toLowerCase().includes(needle)),
-      }))
-      .filter((item) => item.chapters.length > 0 || item.pages.length > 0);
-  }, [allGroups, query]);
+    if (!needle) return [];
+
+    const chapterLabels = new Map<string, string>();
+    const availableChapterIds = new Set<string>();
+    for (const group of allGroups) {
+      for (const entry of group.chapters) {
+        availableChapterIds.add(entry.id);
+        chapterLabels.set(entry.id, entry.label);
+      }
+    }
+
+    const specs = docSearchSpecsFor(searchSurface, availableChapterIds);
+    const matches = searchDocSpecs(query, specs, { chapterLabels, translate: t });
+    const results: DocSearchResultView[] = matches.map((match) => ({
+      id: `spec:${match.spec.id}`,
+      chapterId: match.spec.chapterId,
+      protocol: match.spec.protocol,
+      label: match.spec.labelKey
+        ? t(match.spec.labelKey)
+        : chapterLabels.get(match.spec.chapterId) ?? match.spec.chapterId,
+      path: match.path,
+    }));
+    if (matches.some((match) => match.exactPath)) return results;
+
+    for (const group of allGroups) {
+      for (const page of group.pages) {
+        if (
+          page.title.toLowerCase().includes(needle) ||
+          page.body.toLowerCase().includes(needle)
+        ) {
+          results.push({
+            id: `page:${page.id}`,
+            chapterId: PARAMETERS_SECTION,
+            pageId: page.id,
+            label: page.title,
+          });
+        }
+      }
+    }
+    return results;
+  }, [allGroups, query, searchSurface, t]);
 
   useEffect(() => {
     try {
@@ -304,7 +419,7 @@ export function UserDocsApp({
 
   function scrollBody() {
     requestAnimationFrame(() => {
-      bodyRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+      toolsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     });
   }
 
@@ -326,6 +441,7 @@ export function UserDocsApp({
     setGuide(nextGuide);
     setChapter(nextChapter);
     setPageId(initialPage);
+    setProtocol(protocolFromSearch(new URLSearchParams(window.location.search)));
     setQuery("");
     setNavOpen(false);
     // The route props are the source of truth on refresh and client navigation.
@@ -338,7 +454,9 @@ export function UserDocsApp({
       const rootPath = basePath.replace(/\/+$/, "");
       const parts = window.location.pathname.split("/").filter(Boolean);
       const slug = parts.pop() ?? "";
-      const wanted = new URLSearchParams(window.location.search).get("p");
+      const searchParams = new URLSearchParams(window.location.search);
+      const wanted = searchParams.get("p");
+      setProtocol(protocolFromSearch(searchParams));
       if (slug === PARAMETERS_SECTION) {
         const ref = guides.find((item) => item.pages.length > 0) ?? guides[0];
         setGuide(ref.id);
@@ -374,13 +492,19 @@ export function UserDocsApp({
     return () => window.removeEventListener("popstate", sync);
   }, [guides, catalogue]);
 
-  function toIntegration(id: string) {
+  function toIntegration(id: string, requestedProtocol?: DocProtocol) {
     const owner = guides.find((item) => item.chapters.some((entry) => entry.id === id));
     if (owner) setGuide(owner.id);
+    const nextProtocol = id === "protocols" ? (requestedProtocol ?? "openai") : "openai";
+    setProtocol(nextProtocol);
     setChapter(id);
     setPageId(null);
     setQuery("");
-    updateUrl(`${basePath}/${id}`);
+    updateUrl(
+      id === "protocols"
+        ? `${basePath}/${id}?protocol=${encodeURIComponent(nextProtocol)}`
+        : `${basePath}/${id}`,
+    );
     setNavOpen(false);
     scrollBody();
   }
@@ -390,10 +514,26 @@ export function UserDocsApp({
     setGuide(ref.id);
     setChapter(PARAMETERS_SECTION);
     setPageId(id);
+    setProtocol("openai");
     setQuery("");
     updateUrl(`${basePath}/${PARAMETERS_SECTION}?p=${encodeURIComponent(id)}`);
     setNavOpen(false);
     scrollBody();
+  }
+
+  function selectProtocol(next: DocProtocol) {
+    setProtocol(next);
+    setQuery("");
+    updateUrl(`${basePath}/protocols?protocol=${encodeURIComponent(next)}`);
+  }
+
+  function selectSearchResult(result: DocSearchResultView) {
+    setQuery("");
+    if (result.pageId) {
+      toParameters(result.pageId);
+      return;
+    }
+    toIntegration(result.chapterId, result.protocol);
   }
 
   async function copyPage() {
@@ -413,7 +553,7 @@ export function UserDocsApp({
 
   const index = (
     <DocsIndex
-      groups={visibleGroups}
+      groups={allGroups}
       activeGuide={guide}
       chapter={chapter}
       activePageId={activePage?.id ?? null}
@@ -425,6 +565,11 @@ export function UserDocsApp({
       searchPlaceholder={searchPlaceholder}
       query={query}
       onQueryChange={setQuery}
+      searchResults={searchResults}
+      onSelectResult={selectSearchResult}
+      onClearSearch={() => setQuery("")}
+      searchClearLabel={t("docs.searchClear")}
+      searchNoResultsLabel={t("docs.searchNoResults")}
       outlineLabel={outlineLabel}
     />
   );
@@ -438,7 +583,10 @@ export function UserDocsApp({
           </aside>
 
           <div className="min-w-0">
-            <div className="mb-3 flex min-w-0 items-center gap-2">
+            <div
+              ref={toolsRef}
+              className="mb-3 scroll-mt-14 flex min-w-0 items-center gap-2 md:scroll-mt-16"
+            >
               <Sheet open={navOpen} onOpenChange={setNavOpen}>
                 <SheetTrigger asChild>
                   <Button
@@ -517,7 +665,7 @@ export function UserDocsApp({
               <CopyFeedback message={copyFailedLabel} className="mb-2" />
             )}
 
-            <div ref={bodyRef} role="tabpanel" className="scroll-mt-20 min-w-0">
+            <div ref={bodyRef} role="tabpanel" className="min-w-0">
               {onParameters ? (
                 <DocsParameters
                   pages={pages}
@@ -538,6 +686,8 @@ export function UserDocsApp({
                   baseUrl={base}
                   openaiBase={openaiBase}
                   anthropicBase={anthropicBase}
+                  protocol={protocol}
+                  onProtocolChange={selectProtocol}
                 />
               )}
             </div>

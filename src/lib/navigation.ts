@@ -144,15 +144,14 @@ export const SUBPAGES: Record<string, NavItem[]> = {
  */
 export const MORE_GROUPS: Record<WorkspaceSpace, Array<{ labelKey: string; hrefs: string[] }>> = {
   admin: [
-    { labelKey: "nav.group.overview", hrefs: ["/admin", "/admin/usage"] },
-    { labelKey: "nav.group.accounts", hrefs: ["/admin/accounts/users", "/admin/accounts/groups", "/admin/accounts/keys"] },
-    { labelKey: "nav.group.providers", hrefs: ["/admin/providers", "/admin/providers/media", "/admin/providers/search", "/admin/providers/other", "/admin/providers/plans"] },
+    { labelKey: "nav.group.primary", hrefs: ["/admin", "/admin/usage", "/admin/accounts/users", "/admin/providers"] },
+    { labelKey: "nav.group.accounts", hrefs: ["/admin/accounts/groups", "/admin/accounts/keys"] },
+    { labelKey: "nav.group.providers", hrefs: ["/admin/providers/media", "/admin/providers/search", "/admin/providers/other", "/admin/providers/plans"] },
     { labelKey: "nav.group.system", hrefs: ["/admin/model-notes", "/admin/announcements", "/admin/docs", "/admin/settings"] },
   ],
   personal: [
-    { labelKey: "nav.group.workbench", hrefs: ["/dashboard", "/dashboard/plans", "/dashboard/announcements"] },
-    { labelKey: "nav.group.dev", hrefs: ["/dashboard/models", "/dashboard/assistant"] },
-    { labelKey: "nav.group.help", hrefs: ["/dashboard/docs", "/dashboard/settings"] },
+    { labelKey: "nav.group.primary", hrefs: ["/dashboard", "/dashboard/models", "/dashboard/assistant", "/dashboard/docs"] },
+    { labelKey: "nav.group.account", hrefs: ["/dashboard/plans", "/dashboard/announcements", "/dashboard/settings"] },
   ],
 };
 
@@ -183,6 +182,140 @@ export function primaryItems(space: WorkspaceSpace): NavItem[] {
 /** Every navigable destination, used by the command palette and tests. */
 export function flattenNav(sections: NavSection[]): NavItem[] {
   return sections.flatMap((section) => section.items);
+}
+
+/** One searchable palette row with its resolved reader-visible labels. */
+export interface PaletteNavItem extends NavItem {
+  label: string;
+  sectionLabel: string;
+  /** The real hub label from SUBPAGES, including same-address first children. */
+  parentLabel: string;
+  search: string;
+}
+
+function normalizePaletteText(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** Enough English inflection handling for provider/provider(s), account(s), key(s). */
+function paletteWordVariants(token: string): string[] {
+  if (!/^[a-z]+$/.test(token) || token.length <= 2) return [token];
+  const variants = new Set([token]);
+  if (token.endsWith("ies") && token.length > 3) {
+    variants.add(`${token.slice(0, -3)}y`);
+  } else if (token.endsWith("s") && !token.endsWith("ss")) {
+    variants.add(token.slice(0, -1));
+  } else {
+    variants.add(`${token}s`);
+    if (token.endsWith("y") && !/[aeiou]y$/.test(token)) {
+      variants.add(`${token.slice(0, -1)}ies`);
+    }
+  }
+  return [...variants];
+}
+
+/**
+ * Build the command palette index from the expanded directory.
+ *
+ * Parent words come from SUBPAGES metadata and the original hub item, not from
+ * the first path prefix in the flat directory. That matters for the same-address
+ * first children (/admin/providers and /admin/accounts/users) and for every
+ * nested provider/account page. The meaningless primary group ("Frequent") is
+ * deliberately excluded from the haystack.
+ */
+export function paletteNavItems(
+  space: WorkspaceSpace,
+  t: (key: string) => string,
+): PaletteNavItem[] {
+  const hubsByHref = new Map(
+    flattenNav(sectionsForSpace(space)).map((item) => [item.href, item] as const),
+  );
+  const parentByHref = new Map<string, NavItem>();
+  for (const [hubHref, children] of Object.entries(SUBPAGES)) {
+    const hub = hubsByHref.get(hubHref);
+    if (!hub) continue;
+    for (const child of children) {
+      if (!parentByHref.has(child.href)) parentByHref.set(child.href, hub);
+    }
+  }
+
+  const seen = new Set<string>();
+  const items: PaletteNavItem[] = [];
+  for (const section of directorySections(space)) {
+    for (const item of section.items) {
+      if (seen.has(item.href)) continue;
+      seen.add(item.href);
+
+      const label = t(item.labelKey);
+      const sectionLabel = t(section.labelKey);
+      const parent = parentByHref.get(item.href);
+      const parentLabel = parent ? t(parent.labelKey) : "";
+      const groupLabels = MORE_GROUPS[space]
+        .filter(
+          (group) =>
+            group.labelKey !== "nav.group.primary" && group.hrefs.includes(item.href),
+        )
+        .map((group) => t(group.labelKey));
+      const combinations = parentLabel
+        ? [
+            `${parentLabel}${label}`,
+            `${label}${parentLabel}`,
+            `${parentLabel} ${label}`,
+            `${label} ${parentLabel}`,
+          ]
+        : [];
+      const search = normalizePaletteText(
+        [label, item.href, sectionLabel, ...groupLabels, parentLabel, ...combinations].join(" "),
+      );
+      items.push({ ...item, label, sectionLabel, parentLabel, search });
+    }
+  }
+  return items;
+}
+
+/** Filter palette rows, preferring one exact path and never repeating an href. */
+export function searchPaletteItems(
+  items: readonly PaletteNavItem[],
+  query: string,
+): PaletteNavItem[] {
+  const seen = new Set<string>();
+  const unique = items.filter((item) => {
+    if (seen.has(item.href)) return false;
+    seen.add(item.href);
+    return true;
+  });
+  const q = normalizePaletteText(query);
+  if (!q) return unique;
+
+  if (q.includes("/") && !q.includes(" ")) {
+    const path = (q.startsWith("/") ? q : `/${q}`).replace(/\/+$/, "");
+    const exact = unique.find(
+      (item) => normalizePaletteText(item.href).replace(/\/+$/, "") === path,
+    );
+    if (exact) return [exact];
+  }
+
+  const tokens = q.split(" ").filter(Boolean);
+  if (tokens.length === 0) return unique;
+  return unique.filter((item) =>
+    tokens.every((token) =>
+      paletteWordVariants(token).some((variant) => item.search.includes(variant)),
+    ),
+  );
+}
+
+/** Arrow-key stepping for the palette, clamped to the current result count. */
+export function stepPaletteIndex(current: number, delta: number, length: number): number {
+  if (length <= 0) return 0;
+  return Math.max(0, Math.min(length - 1, current + delta));
+}
+
+/** Ctrl/Cmd+K may close an open palette or open one when no other dialog is up. */
+export function quickJumpShortcutAllowed(
+  businessDialogCount: number,
+  paletteOpen: boolean,
+): boolean {
+  return paletteOpen || businessDialogCount === 0;
 }
 
 export function navTitleKey(sections: NavSection[], pathname: string, isActive: (href: string, item: NavItem) => boolean): string | null {

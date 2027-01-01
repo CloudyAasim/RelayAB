@@ -12,7 +12,7 @@
  * in each form sending only its own fields, which is what this makes obvious
  * and what the tests pin.
  */
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
@@ -29,17 +29,21 @@ export function useSettingsSave() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<SettingsSaveMessage | null>(null);
+  // Bumped on every edit so an in-flight save cannot report success for a
+  // value the operator has already changed.
+  const generation = useRef(0);
 
   /**
    * `payload` is the whole request body, and it must carry only this form's
    * fields. Anything omitted is left exactly as it is on the server.
    */
   async function save(payload: Record<string, unknown>): Promise<boolean> {
+    const gen = generation.current;
     setBusy(true);
     setMessage(null);
     try {
       await adminApi.settings.update(payload);
-      setMessage({ ok: true, text: t("common.success") });
+      if (generation.current === gen) setMessage({ ok: true, text: t("common.success") });
       router.refresh();
       return true;
     } catch (err) {
@@ -61,5 +65,10 @@ export function useSettingsSave() {
     }
   }
 
-  return { save, busy, message };
+  const reset = useCallback(() => {
+    generation.current += 1;
+    setMessage(null);
+  }, []);
+
+  return { save, busy, message, reset };
 }

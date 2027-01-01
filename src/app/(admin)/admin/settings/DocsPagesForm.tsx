@@ -13,7 +13,7 @@
  * It has one home now: `/admin/model-notes`, below the model list, folded shut
  * because the list is what that page is for.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
@@ -26,18 +26,23 @@ import { cn } from "@/lib/utils";
 /**
  * The editable shape of a page, before it is trimmed on the way to the API.
  *
- * `open` is editor state only — whether this row's fields are showing in the
- * list. It never reaches `pageFields`, so it cannot end up in a save payload.
+ * `open`, `rowKey` and `persistedId` are editor state only. They never reach
+ * `pageFields`, so they cannot end up in a save payload.
  */
-type DocPageInput = Partial<DocPage> & { open?: boolean };
+export type DocPageInput = Partial<DocPage> & { open?: boolean };
+
+export interface DocPageRow extends DocPageInput {
+  /** Stable React key; survives moves and collapses. Never sent to the API. */
+  rowKey: string;
+  /** The id already stored on the server, or null while this row is new. */
+  persistedId: string | null;
+}
 
 /**
  * The fields a page row is edited by; the rest of `DocPage` is not editable here.
  *
- * There is deliberately no chapter field. A version of this let each page name
- * a built-in chapter to be filed under, which scattered the operator's prose
- * through the document and made "where did I put the rate limit" a question
- * with no answer. All of it is one chapter now.
+ * There is deliberately no chapter field. All operator pages live in the one
+ * Reference guide, so a stale chapter value must never be written back.
  */
 const pageFields = (p: DocPageInput): DocPage => ({
   id: p.id ?? "",
@@ -47,8 +52,7 @@ const pageFields = (p: DocPageInput): DocPage => ({
   ...(p.order === undefined ? {} : { order: p.order }),
 });
 
-/**
- * A row somebody opened and never filled in. */
+/** A row somebody opened and never filled in. */
 function isBlank(p: DocPageInput): boolean {
   return !p.id?.trim() && !p.title?.trim() && !p.body?.trim();
 }
@@ -56,114 +60,176 @@ function isBlank(p: DocPageInput): boolean {
 /**
  * Whether this row's id is fixed.
  *
- * Fixed once the page has an id, because the id is the anchor readers link to
- * and changing it would break every link anybody ever shared. A row with no id
- * yet has no readers, which is the only moment it is safe to name.
- *
- * This was keyed on the hidden flag, negated — read-only unless hidden. That
- * flag means "not shown to readers" everywhere else (`docs/custom.ts`,
- * `docs/catalog.ts`), and `addPage` creates a published row without it, so
- * every new page came up with a read-only id box. The id could not be typed,
- * `docsPagesPayload` drops rows with no id, and the page saved and vanished:
- * zero pages, no error, and a save button that looked like it had worked.
+ * This follows the row's committed state, never the text currently in the
+ * input. A new row stays editable while it is typed, corrected, moved or
+ * folded. It locks only after that exact non-empty id has been saved.
  */
-function idLocked(p: DocPageInput): boolean {
-  return Boolean(p.id?.trim());
+export function idLocked(p: Pick<DocPageRow, "persistedId">): boolean {
+  return Boolean(p.persistedId);
+}
+
+/** Build editor rows from the server's stored pages. */
+export function docPageRows(initial: readonly DocPageInput[]): DocPageRow[] {
+  return initial.map((page, index) => ({
+    ...page,
+    rowKey: `page-${index}`,
+    persistedId: page.id?.trim() || null,
+  }));
+}
+
+/** Add one fresh, open row; blank rows are ignored by the payload builder. */
+export function addDocPageRow(pages: readonly DocPageRow[], rowKey: string): DocPageRow[] {
+  return [
+    ...pages,
+    {
+      rowKey,
+      persistedId: null,
+      id: "",
+      title: "",
+      body: "",
+      order: pages.length,
+      open: true,
+    },
+  ];
+}
+
+/** Patch one row by its stable key so an in-flight save cannot hit a moved row. */
+export function patchDocPageRow(
+  pages: readonly DocPageRow[],
+  rowKey: string,
+  next: Partial<DocPageInput>,
+): DocPageRow[] {
+  return pages.map((page) => (page.rowKey === rowKey ? { ...page, ...next } : page));
+}
+
+/** Move a row and renumber the stored order, keeping its editor identity. */
+export function moveDocPageRow(
+  pages: readonly DocPageRow[],
+  index: number,
+  delta: number,
+): DocPageRow[] {
+  const to = index + delta;
+  if (to < 0 || to >= pages.length) return [...pages];
+  const next = [...pages];
+  [next[index], next[to]] = [next[to], next[index]];
+  return next.map((page, order) => ({ ...page, order }));
+}
+
+/**
+ * Local validation, so an unusable page is refused before a round trip.
+ *
+ * A completely blank row is dropped on save rather than blocking the rows
+ * around it. Any row with content must have a valid unique id; duplicates are
+ * reported beside both rows.
+ */
+export function docPageProblems(
+  pages: readonly DocPageInput[],
+  t: (key: string) => string,
+): Array<string | null> {
+  return pages.map((page, index) => {
+    if (isBlank(page)) return null;
+    if (validatePage(pageFields(page))) return t("admin.docsSettings.pageInvalidId");
+    const id = (page.id ?? "").trim();
+    const duplicate = pages.some(
+      (other, otherIndex) => otherIndex !== index && (other.id ?? "").trim() === id,
+    );
+    return duplicate ? t("admin.docsSettings.pageDuplicate") : null;
+  });
+}
+
+function buildDocPages(
+  pages: readonly DocPageInput[],
+  submittedIds?: Map<string, string>,
+): unknown[] {
+  return (
+    pages
+      .map((page, index) => {
+        const fields = pageFields(page);
+        const id = fields.id.trim();
+        const title = fields.title.trim();
+        const rowKey = (page as Partial<DocPageRow>).rowKey;
+        if (submittedIds && rowKey && id && title) submittedIds.set(rowKey, id);
+        return {
+          id,
+          title,
+          body: fields.body,
+          ...(fields.hidden ? { hidden: true } : {}),
+          order: fields.order ?? index,
+        };
+      })
+      // A row nobody filled in is not published as an unlinkable entry.
+      .filter((page) => page.id && page.title)
+  );
 }
 
 /** The request body for this form, and nothing else. */
 export function docsPagesPayload(pages: readonly DocPageInput[]): { docPages: unknown[] } {
+  return { docPages: buildDocPages(pages) };
+}
+
+export interface DocPagesSavePlan {
+  payload: { docPages: unknown[] };
+  /** rowKey -> exact id sent to the server for rows included in this save. */
+  submittedIds: Map<string, string>;
+}
+
+/** Snapshot one save so late edits cannot make an old response lock a new id. */
+export function docPagesSavePlan(pages: readonly DocPageRow[]): DocPagesSavePlan {
+  const submittedIds = new Map<string, string>();
   return {
-    docPages: pages
-      .map((p, i) => {
-        const f = pageFields(p);
-        return {
-          id: f.id.trim(),
-          title: f.title.trim(),
-          body: f.body,
-          ...(f.hidden ? { hidden: true } : {}),
-          order: f.order ?? i,
-        };
-      })
-      // A row nobody filled in is not published as an unlinkable entry. See
-      // `isBlank`: these are dropped silently rather than blocking the save,
-      // because a blocked save looks exactly like a broken one.
-      .filter((p) => p.id && p.title),
+    payload: { docPages: buildDocPages(pages, submittedIds) },
+    submittedIds,
   };
+}
+
+/**
+ * Apply a save response to the latest rows.
+ *
+ * A failed save keeps every draft editable. A successful save locks only the
+ * rows whose id still matches the exact id sent in that save; blank rows and
+ * rows edited while the request was in flight stay writable.
+ */
+export function applyDocPagesSaveResult(
+  pages: readonly DocPageRow[],
+  plan: Pick<DocPagesSavePlan, "submittedIds">,
+  succeeded: boolean,
+): DocPageRow[] {
+  if (!succeeded) return [...pages];
+  return pages.map((page) => {
+    const submittedId = plan.submittedIds.get(page.rowKey);
+    if (!submittedId || page.persistedId || (page.id ?? "").trim() !== submittedId) return page;
+    return { ...page, persistedId: submittedId };
+  });
 }
 
 export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] }) {
   const t = useT();
   const { save, busy, message } = useSettingsSave();
-  const [pages, setPages] = useState<DocPageInput[]>([...initial]);
+  const [pages, setPages] = useState<DocPageRow[]>(() => docPageRows(initial));
+  const nextRowKey = useRef(initial.length);
 
-  /**
-   * A page's id is editable until it has one, and fixed from then on.
-   *
-   * The id is the anchor readers link to, so silently changing it would break
-   * every link somebody ever shared. A row with no id has no readers yet,
-   * which is why that is the moment it is safe to name.
-   */
-  const patchPage = (index: number, next: Partial<DocPageInput>) =>
-    setPages((prev) => prev.map((p, i) => (i === index ? { ...p, ...next } : p)));
+  const patchPage = (rowKey: string, next: Partial<DocPageInput>) =>
+    setPages((prev) => patchDocPageRow(prev, rowKey, next));
 
-  const addPage = () =>
-    setPages((prev) => [
-      ...prev,
-      // Published, not a draft. The previous default was `hidden: true`, on the
-      // theory that a half-written page should not be published — but the
-      // checkbox is small, the label is a line of small text, and the result was
-      // a page that saved correctly and was then invisible, which reads as "it
-      // disappeared" rather than "it is a draft". Drafting is now something you
-      // switch on deliberately.
-      //
-      // `open: true` because the row was just added to be typed into; every
-      // stored page starts folded, with its title and id as the header.
-      { id: "", title: "", body: "", order: prev.length, open: true },
-    ]);
+  const addPage = () => {
+    const rowKey = `page-${nextRowKey.current++}`;
+    setPages((prev) => addDocPageRow(prev, rowKey));
+  };
 
   const removePage = (index: number) =>
     setPages((prev) => prev.filter((_, i) => i !== index));
 
   const movePage = (index: number, delta: number) =>
-    setPages((prev) => {
-      const next = [...prev];
-      const to = index + delta;
-      if (to < 0 || to >= next.length) return prev;
-      [next[index], next[to]] = [next[to], next[index]];
-      // Renumber the whole list. The server sorts on the stored order, so a
-      // swap that does not renumber is not a move.
-      return next.map((p, i) => ({ ...p, order: i }));
-    });
+    setPages((prev) => moveDocPageRow(prev, index, delta));
 
-  /**
-   * Local, so an unusable page is refused here rather than by a round trip.
-   *
-   * A row nobody typed into is not a problem to report. `addPage` opens one, and
-   * someone who adds three pages and fills in one has left two blanks; blocking
-   * the whole save on those made every other page unsaveable, with the offending
-   * row scrolled off the top of a long list and the only symptom a save button
-   * that appears to do nothing. A blank is dropped on the way out; a row with
-   * *something* in it and something *wrong* is still refused, because that one is
-   * somebody's work.
-   */
-  const pageProblem = (p: DocPageInput, index: number): string | null => {
-    if (isBlank(p)) return null;
-    const reason = validatePage(pageFields(p));
-    if (reason) return reason;
-    const clash = pages.some(
-      (other, i) => i !== index && (other.id ?? "").trim() === (p.id ?? "").trim(),
-    );
-    return clash ? t("admin.docsSettings.pageDuplicate") : null;
-  };
-
-  const pageProblems = pages.map((p, i) => pageProblem(p, i));
-  const pagesOk = pageProblems.every((p) => p === null);
+  const pageProblems = docPageProblems(pages, t);
+  const pagesOk = pageProblems.every((problem) => problem === null);
 
   return (
     <CollapsibleCard
       title={t("admin.docsSettings.pagesTitle")}
       meta={t("admin.docsSettings.pageCount", { n: pages.length })}
+      defaultOpen
       keepMounted
     >
       {pages.length === 0 && (
@@ -174,21 +240,22 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
         {pages.map((p, i) => {
           const problem = pageProblems[i];
           const isOpen = p.open === true;
+          const locked = idLocked(p);
           return (
             <div
-              key={i}
+              key={p.rowKey}
               className={cn(
                 "rounded-lg border",
                 problem ? "border-destructive/50" : "border-border",
               )}
             >
-              <div className="flex items-start gap-2 px-3 py-2">
+              <div className="flex flex-wrap items-start gap-2 px-3 py-2">
                 <button
                   type="button"
-                  onClick={() => patchPage(i, { open: !isOpen })}
+                  onClick={() => patchPage(p.rowKey, { open: !isOpen })}
                   aria-expanded={isOpen}
                   aria-controls={isOpen ? `page-fields-${i}` : undefined}
-                  className="flex min-w-0 flex-1 items-start gap-2 py-1 text-left"
+                  className="flex min-w-0 flex-1 basis-40 items-start gap-2 rounded py-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <ChevronDown
                     className={cn(
@@ -210,7 +277,7 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
                     </Badge>
                   )}
                 </button>
-                <div className="flex shrink-0 items-center gap-1.5">
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
                   <Button
                     size="sm"
                     variant="outline"
@@ -244,40 +311,37 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
                   while it is shut, or the list looks healthy and the save
                   button refuses to work for no visible reason. */}
               {problem && (
-                <p className="px-3 pb-2 pl-9 text-xs text-destructive">
-                  {problem === t("admin.docsSettings.pageDuplicate")
-                    ? problem
-                    : t("admin.docsSettings.pageInvalidId")}
-                </p>
+                <p className="px-3 pb-2 text-xs text-destructive">{problem}</p>
               )}
 
               {isOpen && (
                 <div id={`page-fields-${i}`} className="space-y-3 border-t px-3 pb-3 pt-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="min-w-40 flex-1">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="min-w-0">
                       <label htmlFor={`page-id-${i}`} className="block text-xs font-medium text-foreground">
                         {t("admin.docsSettings.pageId")}
                       </label>
                       <input
                         id={`page-id-${i}`}
                         value={p.id ?? ""}
-                        readOnly={idLocked(p)}
-                        onChange={(e) => patchPage(i, { id: e.target.value })}
+                        readOnly={locked}
+                        aria-readonly={locked}
+                        onChange={(e) => patchPage(p.rowKey, { id: e.target.value })}
                         placeholder="rate-limits"
-                        className={`mt-1 h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm ${
-                          idLocked(p) ? "opacity-70" : ""
+                        className={`mt-1 h-9 w-full rounded-md border border-input bg-background px-3 font-mono text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          locked ? "opacity-70" : ""
                         }`}
                       />
                     </div>
-                    <div className="min-w-40 flex-1">
+                    <div className="min-w-0">
                       <label htmlFor={`page-title-${i}`} className="block text-xs font-medium text-foreground">
                         {t("admin.docsSettings.pageTitle")}
                       </label>
                       <input
                         id={`page-title-${i}`}
                         value={p.title ?? ""}
-                        onChange={(e) => patchPage(i, { title: e.target.value })}
-                        className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        onChange={(e) => patchPage(p.rowKey, { title: e.target.value })}
+                        className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </div>
                   </div>
@@ -289,9 +353,9 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
                     <textarea
                       id={`page-body-${i}`}
                       value={p.body ?? ""}
-                      onChange={(e) => patchPage(i, { body: e.target.value })}
+                      onChange={(e) => patchPage(p.rowKey, { body: e.target.value })}
                       rows={10}
-                      className="mt-1 w-full rounded-md border border-input bg-background p-3 font-mono text-xs leading-relaxed"
+                      className="mt-1 w-full rounded-md border border-input bg-background p-3 font-mono text-xs leading-relaxed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </div>
 
@@ -299,7 +363,7 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
                     <input
                       type="checkbox"
                       checked={p.hidden ?? false}
-                      onChange={(e) => patchPage(i, { hidden: e.target.checked })}
+                      onChange={(e) => patchPage(p.rowKey, { hidden: e.target.checked })}
                     />
                     {t("admin.docsSettings.pageHidden")}
                   </label>
@@ -316,16 +380,19 @@ export function DocsPagesForm({ initial }: { initial: readonly DocPageInput[] })
         </Button>
       </div>
 
-      <div className="mt-4 flex items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <Button
           onClick={async () => {
             // A page that cannot be published is not silently dropped on the way
             // past. The reason is already rendered beside this button, so there
             // is nothing to send.
-            if (!pagesOk) return;
-            await save(docsPagesPayload(pages));
+            if (busy || !pagesOk) return;
+            const plan = docPagesSavePlan(pages);
+            const succeeded = await save(plan.payload);
+            setPages((current) => applyDocPagesSaveResult(current, plan, succeeded));
           }}
           disabled={busy}
+          aria-busy={busy || undefined}
         >
           {busy ? t("admin.docsSettings.saving") : t("admin.docsSettings.save")}
         </Button>

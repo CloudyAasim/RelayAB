@@ -104,6 +104,7 @@ const SCENES = [
   }],
   ["assistant-history", "/dashboard/assistant", "user", clickButton(/历史对话/)],
   ["sidebar-panel", "/dashboard", "admin", openSidebarPanel],
+  ["nav-palette", "/dashboard", "admin", openNavPalette],
   ["dashboard-create-key", "/dashboard", "user", clickButton(/新建接口密钥/)],
   // Every row's ⋮ names its row now ("操作：<label>"), so the scene has to say
   // which row it means — /^操作$/ would match the assistant's row first.
@@ -197,6 +198,16 @@ async function openSidebarPanel(page) {
   if (!(await heading.isVisible())) {
     throw new Error("更多 directory did not open");
   }
+}
+
+async function openNavPalette(page) {
+  await page.keyboard.press("Control+k");
+  await page.waitForTimeout(400);
+  const list = page.locator('#nav-palette-list');
+  if (!(await list.isVisible())) throw new Error("palette did not open");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await page.waitForTimeout(200);
 }
 
 async function openFirstKeyGroup(page) {

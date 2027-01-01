@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useT } from "@/components/i18n/I18nProvider";
 import { apiErrorMessage } from "@/lib/i18n/api-errors";
@@ -28,9 +28,11 @@ export function SettingsForm({
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]> | null>(null);
   const [success, setSuccess] = useState(false);
+  const generation = useRef(0);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const gen = generation.current;
     setLoading(true);
     setError(null);
     setFieldErrors(null);
@@ -42,7 +44,7 @@ export function SettingsForm({
       // An empty string is explicit: clear the stored override so the
       // environment (or the default) can take over again.
       await adminApi.settings.update({ [field]: url.trim() });
-      setSuccess(true);
+      if (generation.current === gen) setSuccess(true);
       router.refresh();
     } catch (err) {
       if (err instanceof ApiClientError) {
@@ -60,9 +62,14 @@ export function SettingsForm({
     <form onSubmit={handleSubmit} className="space-y-4">
       <Input
         type="url"
+        label={field === "consoleUrl" ? t("admin.settings.consoleUrl") : t("admin.settings.publicUrl")}
         error={fieldErrors?.[field]?.[0]}
         value={url}
-        onChange={(e) => setUrl(e.target.value)}
+        onChange={(e) => {
+          setUrl(e.target.value);
+          setSuccess(false);
+          generation.current += 1;
+        }}
         placeholder={placeholder}
       />
 

@@ -19,7 +19,7 @@
  * The fields inside an open row are grouped — identity, gateway, pricing, docs —
  * so eleven inputs do not read as one undifferentiated wall.
  */
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -85,8 +85,13 @@ export function ModelConfigForm({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
 
-  const update = (index: number, next: Partial<ModelConfigRow>) =>
+  const generation = useRef(0);
+
+  const update = (index: number, next: Partial<ModelConfigRow>) => {
+    generation.current += 1;
+    setMessage(null);
     setList((prev) => prev.map((r, i) => (i === index ? { ...r, ...next } : r)));
+  };
 
   const toggle = (key: string) =>
     setOpen((prev) => {
@@ -137,11 +142,12 @@ export function ModelConfigForm({
    */
   async function save() {
     if (!ok) return;
+    const gen = generation.current;
     setBusy(true);
     setMessage(null);
     try {
       await adminApi.modelConfig.update(modelConfigPayload(list));
-      setMessage({ text: t("common.success"), ok: true });
+      if (generation.current === gen) setMessage({ text: t("common.success"), ok: true });
     } catch (err) {
       if (err instanceof ApiClientError) {
         const base = apiErrorMessage(t, err.code, err.message);
@@ -175,17 +181,21 @@ export function ModelConfigForm({
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={expandAll}
-          disabled={visible.length === 0 || allOpen}
-        >
-          {t("admin.modelConfig.expandAll")}
-        </Button>
-        <Button size="sm" variant="outline" onClick={collapseAll} disabled={open.size === 0}>
-          {t("admin.modelConfig.collapseAll")}
-        </Button>
+        {visible.length > 0 && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={expandAll}
+              disabled={allOpen}
+            >
+              {t("admin.modelConfig.expandAll")}
+            </Button>
+            <Button size="sm" variant="outline" onClick={collapseAll} disabled={open.size === 0}>
+              {t("admin.modelConfig.collapseAll")}
+            </Button>
+          </>
+        )}
       </div>
 
       <p className="mb-3 text-xs text-muted-foreground">
@@ -514,6 +524,7 @@ export function ModelConfigForm({
 
       {/* Pinned to the bottom of the viewport while the list scrolls, so the
           save button and its refusal message stay reachable on a long list. */}
+      {visible.length > 0 && (
       <div className="sticky bottom-0 z-10 mt-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-card px-3 py-2">
         <Button onClick={save} disabled={busy || !ok}>
           {busy ? t("admin.docsSettings.saving") : t("admin.docsSettings.save")}
@@ -529,6 +540,7 @@ export function ModelConfigForm({
           </span>
         )}
       </div>
+      )}
     </CollapsibleCard>
   );
 }

@@ -8,6 +8,7 @@ import { useT } from "@/components/i18n/I18nProvider";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import type { ProseUserDocId } from "@/lib/docs/sections";
 import type { DocsMode } from "@/lib/docs/mode";
+import type { DocProtocol } from "@/lib/docs/search";
 import { DocsContentConcise } from "./DocsContentConcise";
 import {
   Link2,
@@ -34,6 +35,8 @@ interface Props {
   baseUrl: string;
   openaiBase: string;
   anthropicBase: string;
+  protocol?: DocProtocol;
+  onProtocolChange?: (protocol: DocProtocol) => void;
   /**
    * The Responses chapter used to carry its own base, and it was the same
    * string. Both OpenAI-shaped endpoints live under one `/v1`, so a second prop
@@ -51,6 +54,8 @@ export function DocsContent({
   baseUrl,
   openaiBase,
   anthropicBase,
+  protocol = "openai",
+  onProtocolChange,
 }: Props) {
   const t = useT();
 
@@ -62,6 +67,8 @@ export function DocsContent({
         baseUrl={baseUrl}
         openaiBase={openaiBase}
         anthropicBase={anthropicBase}
+        protocol={protocol}
+        onProtocolChange={onProtocolChange}
       />
     );
   }

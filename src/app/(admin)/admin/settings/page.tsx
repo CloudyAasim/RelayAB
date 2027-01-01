@@ -76,10 +76,13 @@ export default async function SettingsPage() {
       {/* No description: the three cards below are the page's contents, and
           they are titled. */}
       <SectionPageLayout.Content>
-        <div className="grid items-start gap-4 lg:grid-cols-2">
+        <section aria-label={t("admin.settings.domains")} className="space-y-3">
+          <h2 className="text-sm font-semibold text-foreground">{t("admin.settings.domains")}</h2>
+          <div className="grid items-start gap-4 lg:grid-cols-2">
           <CollapsibleCard
             title={t("admin.settings.publicUrl")}
             meta={currentUrl || t("admin.settings.notSet")}
+            mobileMeta
             keepMounted
           >
             <SettingsForm currentUrl={currentUrl} />
@@ -88,6 +91,7 @@ export default async function SettingsPage() {
           <CollapsibleCard
             title={t("admin.settings.consoleUrl")}
             meta={currentConsoleUrl || t("admin.settings.consoleFollows")}
+            mobileMeta
             keepMounted
           >
             <SettingsForm
@@ -97,10 +101,12 @@ export default async function SettingsPage() {
             />
           </CollapsibleCard>
 
-          <div className="lg:col-span-2">
-            <DocsSiteForm initial={site} icons={icons} defaultOpen={false} />
           </div>
-        </div>
+        </section>
+        <section aria-label={t("admin.settings.site")} className="space-y-3">
+          <h2 className="text-sm font-semibold text-foreground">{t("admin.settings.site")}</h2>
+          <DocsSiteForm initial={site} icons={icons} defaultOpen={false} mobileMeta />
+        </section>
       </SectionPageLayout.Content>
     </SectionPageLayout>
   );

@@ -83,7 +83,9 @@ No type below 12px. No oversized or heavy display headings inside the app.
 
 ### Worktop navigation
 
-Personal primary: 工作台 / 测试 / 助手 / 文档; plans, announcements, settings group by frequency in 更多. Admin primary: 总览 / 账号 / 服务商 / 用量; model-notes, announcements, admin docs, system settings tuck into 更多. The directory (更多) and ⌘K are the single source of every destination; `src/lib/navigation.ts` remains the only nav source.
+Personal primary: 工作台 / 测试 / 助手 / 文档; admin primary: 总览 / 账号 / 服务商 / 用量. 更多 is a COMPACT functional directory of SECONDARY destinations only (it never repeats the pinned primaries): admin = 账号子页 / 服务商四类 / 内容与系统; personal = 套餐 / 公告 / 设置. Every destination incl. subpages stays reachable via 更多 and ⌘K; `src/lib/navigation.ts` is the only nav source.
+- Workspace: admins see the current space and switch in one step from the desktop bar; on phones the switch lives at the top of 更多. A current-page chip marks the active destination on tablet widths where primary links fold.
+- ⌘K / Ctrl+K palette: searches labels, parent group words and paths; ↑/↓ move, Enter opens, the highlight auto-scrolls; Esc closes only the focused layer; reopening clears the query; IME composition never triggers a jump; 更多 and the palette never stack (opening one closes the other). Focus returns to the trigger on close.
 
 ### Switchboard
 

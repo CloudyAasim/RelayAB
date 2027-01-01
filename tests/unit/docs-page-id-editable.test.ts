@@ -1,81 +1,186 @@
 /**
  * tests/unit/docs-page-id-editable.test.ts
  *
- * A page the operator named could not be named.
- *
- * Every custom page added from the admin settings vanished on save, with no
- * error, from the first version of this feature. The chain:
- *
- *   1. the id input was `readOnly={!p.hidden}`
- *   2. `addPage` creates `{ id: "", title: "", body: "", order }` — no `hidden`
- *   3. so `readOnly` was `true` on every row the moment it appeared
- *   4. `docsPagesPayload` drops rows with no id
- *   5. the page saved and was gone; the list stayed at zero
- *
- * The cause is that `hidden` means two different things. Everywhere else —
- * `docs/custom.ts`, `docs/catalog.ts`, the reader-side list — it means "not
- * shown to readers". In that one line it meant "this is a draft". `addPage` had
- * already been changed (an earlier commit) to create a *published* row, so the
- * meaning inverted and the line silently locked every id box.
- *
- * A source assertion would have passed: `readOnly={!p.hidden}` contains all the
- * right words. So the rule is exported and tested as behaviour — a row with no
- * id must be nameable, a row with one must not be renameable, and a full page
- * must survive the payload.
+ * The page id is editable only while the row is still unsaved. These tests
+ * exercise the production row/save helpers directly, including typing the first
+ * character, correction, moving, folding, failure, success, and an edit made
+ * while a save request is still in flight.
  */
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { docsPagesPayload } from "@/app/(admin)/admin/settings/DocsPagesForm";
+import { translate } from "@/lib/i18n/dict";
+import {
+  addDocPageRow,
+  applyDocPagesSaveResult,
+  docPageProblems,
+  docPageRows,
+  docsPagesPayload,
+  docPagesSavePlan,
+  idLocked,
+  moveDocPageRow,
+  patchDocPageRow,
+} from "@/app/(admin)/admin/settings/DocsPagesForm";
 
-const ROOT = process.cwd();
+const t = (key: string) => translate("zh-CN", key);
 const FORM = readFileSync(
-  join(ROOT, "src", "app", "(admin)", "admin", "settings", "DocsPagesForm.tsx"),
-  "utf-8",
+  join(process.cwd(), "src", "app", "(admin)", "admin", "settings", "DocsPagesForm.tsx"),
+  "utf8",
 );
 
-/** The rule, as the form applies it. Mirrors `idLocked` in the component. */
-const idLocked = (p: { id?: string }): boolean => Boolean(p.id?.trim());
+function editableDraft() {
+  const stored = docPageRows([
+    { id: "existing", title: "Existing", body: "Existing body", order: 0 },
+  ]);
+  let rows = addDocPageRow(stored, "page-1");
+  rows = patchDocPageRow(rows, "page-1", {
+    id: " rate-limits ",
+    title: " Limits ",
+    body: "Full body",
+    hidden: true,
+  });
+  rows = addDocPageRow(rows, "page-2");
+  return { rows, plan: docPagesSavePlan(rows) };
+}
 
-describe("a custom page can be named", () => {
-  it("a row with no id is editable — this is where a page gets its anchor", () => {
-    expect(idLocked({ id: "" })).toBe(false);
-    expect(idLocked({ id: "   " })).toBe(false);
-    expect(idLocked({})).toBe(false);
+describe("a custom page id stays editable until it is saved", () => {
+  it("keeps a new row editable through typing, correction, fold and move", () => {
+    const stored = docPageRows([
+      { id: "existing", title: "Existing", body: "Old body", order: 0 },
+    ]);
+    expect(idLocked(stored[0])).toBe(true);
+
+    let rows = addDocPageRow(stored, "page-1");
+    expect(idLocked(rows[1])).toBe(false);
+
+    rows = patchDocPageRow(rows, "page-1", { id: "r" });
+    expect(idLocked(rows[1])).toBe(false);
+
+    rows = patchDocPageRow(rows, "page-1", {
+      id: "rate-limits",
+      title: "Limits",
+      body: "Full body",
+    });
+    expect(idLocked(rows[1])).toBe(false);
+
+    rows = patchDocPageRow(rows, "page-1", { open: false });
+    expect(idLocked(rows[1])).toBe(false);
+
+    rows = moveDocPageRow(rows, 1, -1);
+    expect(rows[0].rowKey).toBe("page-1");
+    expect(rows[0].id).toBe("rate-limits");
+    expect(rows[0].body).toBe("Full body");
+    expect(idLocked(rows[0])).toBe(false);
+    expect(idLocked(rows[1])).toBe(true);
   });
 
-  it("a row that already has an id is fixed", () => {
-    // Changing it would break every link a reader ever shared.
-    expect(idLocked({ id: "rate-limits" })).toBe(true);
-  });
+  it("reads the lock from persisted state, never from the current input text", () => {
+    expect(idLocked({ persistedId: "rate-limits" })).toBe(true);
+    expect(idLocked({ persistedId: null })).toBe(false);
 
-  it("and that is what the input actually does", () => {
-    // The regression, restated against the component. `hidden` is *not* in
-    // this expression: it means "not shown to readers" everywhere else in this
-    // codebase, and keying the id box to it is what broke the feature.
-    expect(FORM).toMatch(/readOnly=\{idLocked\(p\)\}/);
-    expect(FORM).toMatch(/function idLocked\(p: DocPageInput\): boolean/);
-    expect(FORM).not.toMatch(/readOnly=\{!p\.hidden\}/);
+    const draft = patchDocPageRow(docPageRows([]), "missing", { id: "rate-limits" });
+    expect(draft).toEqual([]);
+
+    const typed = addDocPageRow(docPageRows([]), "page-0");
+    expect(idLocked(typed[0])).toBe(false);
+    expect(idLocked(patchDocPageRow(typed, "page-0", { id: "rate-limits" })[0])).toBe(false);
   });
 });
 
-describe("a named page survives the save", () => {
-  it("a filled row goes into the payload with its id", () => {
-    const body = docsPagesPayload([
-      { id: " rate-limits ", title: " 限流 ", body: "每秒 10 次", order: 0 },
-    ]);
-    expect(body.docPages).toEqual([
-      { id: "rate-limits", title: "限流", body: "每秒 10 次", order: 0 },
-    ]);
+describe("the editor layout and save guard stay usable", () => {
+  it("stacks id and title on narrow screens and blocks duplicate saves while pending", () => {
+    expect(FORM).toContain('className="grid gap-3 sm:grid-cols-2"');
+    expect(FORM).not.toContain("min-w-40");
+    expect(FORM).toContain("if (busy || !pagesOk) return;");
+    expect(FORM).toContain("aria-busy={busy || undefined}");
+    expect(FORM).toContain("defaultOpen");
+  });
+});
+
+describe("one save snapshots exactly what was submitted", () => {
+  it("sends API fields only, with body and order preserved", () => {
+    const { plan } = editableDraft();
+    expect(plan.payload).toEqual({
+      docPages: [
+        { id: "existing", title: "Existing", body: "Existing body", order: 0 },
+        { id: "rate-limits", title: "Limits", body: "Full body", hidden: true, order: 1 },
+      ],
+    });
+
+    const wire = JSON.stringify(plan.payload);
+    expect(wire).not.toContain("rowKey");
+    expect(wire).not.toContain("persistedId");
+    expect(wire).not.toContain('"open"');
+    expect(wire).not.toContain("page-1");
   });
 
-  it("a row with no id is still dropped, and that is why the bug was silent", () => {
-    // Dropping is right — an unlinkable entry is not a page. But combined with
-    // an un-typeable id box it meant the only outcome was zero pages.
-    expect(docsPagesPayload([{ id: "", title: "有标题", body: "有正文" }]).docPages).toEqual([]);
+  it("keeps drafts editable on failure and locks submitted rows on success", () => {
+    const { rows, plan } = editableDraft();
+
+    const failed = applyDocPagesSaveResult(rows, plan, false);
+    expect(idLocked(failed[1])).toBe(false);
+    expect(failed[1].id).toBe(" rate-limits ");
+
+    const saved = applyDocPagesSaveResult(rows, plan, true);
+    expect(idLocked(saved[0])).toBe(true);
+    expect(idLocked(saved[1])).toBe(true);
+    expect(saved[1].persistedId).toBe("rate-limits");
+    expect(idLocked(saved[2])).toBe(false);
+    expect(saved[2].id).toBe("");
   });
 
-  it("a blank row does not block the rows around it", () => {
+  it("does not lock a changed id or lose the row key when the row moves mid-save", () => {
+    const { rows, plan } = editableDraft();
+
+    const edited = patchDocPageRow(rows, "page-1", { id: "rate-limits-v2" });
+    const editedResult = applyDocPagesSaveResult(edited, plan, true).find(
+      (row) => row.rowKey === "page-1",
+    );
+    expect(editedResult?.id).toBe("rate-limits-v2");
+    expect(editedResult && idLocked(editedResult)).toBe(false);
+
+    const moved = moveDocPageRow(rows, 1, 1);
+    const movedResult = applyDocPagesSaveResult(moved, plan, true).find(
+      (row) => row.rowKey === "page-1",
+    );
+    expect(movedResult?.id).toBe(" rate-limits ");
+    expect(movedResult && idLocked(movedResult)).toBe(true);
+  });
+});
+
+describe("blank and duplicate rows are validated before saving", () => {
+  it("allows blank rows, reports duplicates and rejects invalid ids", () => {
+    const problems = docPageProblems(
+      [
+        { id: "ok", title: "OK", body: "" },
+        { id: "", title: "", body: "" },
+        { id: "ok", title: "Duplicate", body: "" },
+        { id: "Bad Id", title: "Bad", body: "" },
+        { id: "missing-title", title: "", body: "body" },
+      ],
+      t,
+    );
+
+    expect(problems[0]).toBe(t("admin.docsSettings.pageDuplicate"));
+    expect(problems[1]).toBeNull();
+    expect(problems[2]).toBe(t("admin.docsSettings.pageDuplicate"));
+    expect(problems[3]).toBe(t("admin.docsSettings.pageInvalidId"));
+    expect(problems[4]).toBe(t("admin.docsSettings.pageInvalidId"));
+  });
+});
+
+describe("a named page survives the payload builder", () => {
+  it("trims values and keeps hidden and order", () => {
+    expect(
+      docsPagesPayload([
+        { id: " rate-limits ", title: " Limits ", body: "Full body", hidden: true, order: 3 },
+      ]),
+    ).toEqual({
+      docPages: [{ id: "rate-limits", title: "Limits", body: "Full body", hidden: true, order: 3 }],
+    });
+  });
+
+  it("drops blank rows without blocking the rows around them", () => {
     expect(
       docsPagesPayload([
         { id: "a", title: "A", body: "" },

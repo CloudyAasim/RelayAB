@@ -95,10 +95,10 @@ describe("settings page layout", () => {
 });
 
 describe("DocsPagesForm folding", () => {
-  it("always starts folded, because it is a second list wherever it appears", () => {
-    // Its one home is `/admin/model-notes`, under the model list. No caller
-    // opens it, so there is no prop to pass — and none to forget.
-    expect(PAGES).not.toMatch(/defaultOpen/);
+  it("opens inside the parameter-guide tab, without a second card click", () => {
+    // The guide view is already an explicit choice; its one card must show the
+    // editor immediately while keeping its own independent save.
+    expect(PAGES).toMatch(/<CollapsibleCard[\s\S]*?defaultOpen[\s\S]*?keepMounted/);
   });
 
   it("keeps its own form state when folded", () => {
@@ -108,8 +108,8 @@ describe("DocsPagesForm folding", () => {
   it("only auto-opens the row that was just added", () => {
     // Every stored page starts folded; the added row is the only one created
     // open. The trailing comma keeps the prose comment out of the count.
-    expect(PAGES).toMatch(/order: prev\.length, open: true/);
-    expect((PAGES.match(/open: true \}/g) ?? []).length).toBe(1);
+    expect(PAGES).toMatch(/order: pages\.length,\s*open: true/);
+    expect((PAGES.match(/open: true\b/g) ?? []).length).toBe(1);
   });
 
   it("shows a refused row's reason while it is shut", () => {

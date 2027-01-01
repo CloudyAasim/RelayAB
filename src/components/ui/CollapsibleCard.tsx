@@ -19,6 +19,8 @@ interface CollapsibleCardProps {
    * when the body holds form state: collapsing must not throw away unsaved edits.
    */
   keepMounted?: boolean;
+  /** Opt-in: also show the meta line on phones (truncated, never overflowing). */
+  mobileMeta?: boolean;
   className?: string;
   contentClassName?: string;
   children: ReactNode;
@@ -38,6 +40,7 @@ export function CollapsibleCard({
   meta,
   defaultOpen = false,
   keepMounted = false,
+  mobileMeta = false,
   className,
   contentClassName,
   children,
@@ -80,7 +83,13 @@ export function CollapsibleCard({
           ) : null}
         </span>
         {meta ? (
-          <span className="hidden max-w-[40%] shrink-0 truncate text-xs text-muted-foreground sm:block">
+          <span
+            className={
+              mobileMeta
+                ? "min-w-0 flex-1 truncate text-xs text-muted-foreground sm:max-w-[40%] sm:flex-none"
+                : "hidden max-w-[40%] shrink-0 truncate text-xs text-muted-foreground sm:block"
+            }
+          >
             {meta}
           </span>
         ) : null}

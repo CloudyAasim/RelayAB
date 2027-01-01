@@ -6,6 +6,7 @@ import { listMediaProviders } from "@/lib/db/media-providers";
 import { cachedGetSettings } from "@/lib/db/data-cache";
 import { SectionPageLayout } from "@/components/layouts";
 import { ModelConfigForm } from "./ModelConfigForm";
+import { ModelNotesViews } from "./ModelNotesViews";
 import { DocsPagesForm } from "../settings/DocsPagesForm";
 import { buildModelRows, type ModelNoteInput } from "@/lib/admin/model-config";
 
@@ -62,10 +63,10 @@ export default async function ModelNotesPage() {
     <SectionPageLayout>
       <SectionPageLayout.Title>{t("admin.modelNotes.title")}</SectionPageLayout.Title>
       <SectionPageLayout.Content>
-        <div className="grid items-start gap-4">
-          <ModelConfigForm rows={rows} />
-          <DocsPagesForm initial={docPages} />
-        </div>
+        <ModelNotesViews
+          config={<ModelConfigForm rows={rows} />}
+          guide={<DocsPagesForm initial={docPages} />}
+        />
       </SectionPageLayout.Content>
     </SectionPageLayout>
   );

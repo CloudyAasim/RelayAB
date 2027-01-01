@@ -65,7 +65,7 @@ describe("one documentation reader for public, user and admin surfaces", () => {
   it("keeps URL history, refresh sync, deep links and chapter scroll behavior", () => {
     expect(APP).toContain("window.history.pushState(null, \"\", next)");
     expect(APP).toContain('window.addEventListener("popstate", sync)');
-    expect(APP).toContain("bodyRef.current?.scrollIntoView");
+    expect(APP).toContain("toolsRef.current?.scrollIntoView");
     expect(APP).toContain("cleanPath === rootPath");
     expect(APP).toContain("const chapterExists = (id: string): boolean =>");
     expect(APP).toContain("chapterExists(initial) ? initial");
@@ -75,7 +75,9 @@ describe("one documentation reader for public, user and admin surfaces", () => {
     expect(APP).toContain("cleanPath === rootPath");
     expect(APP).toContain("const fallback = chapterExists(initial)");
     expect((APP.match(/setQuery\(""\)/g) ?? []).length).toBeGreaterThanOrEqual(3);
-    expect(APP).toContain("scroll-mt-20");
+    expect(APP).toContain("scroll-mt-14");
+    expect(APP).toContain("md:scroll-mt-16");
+    expect(APP).not.toContain("bodyRef.current?.scrollIntoView");
   });
 
   it("keeps search, custom pages and copy failure recovery in the shared shell", () => {
@@ -123,7 +125,10 @@ describe("default quick start and protocol selection", () => {
       CONCISE.indexOf("function ProtocolPicker"),
       CONCISE.indexOf("export function DocsContentConcise"),
     );
-    expect(picker).toContain("useState<ProtocolId>(\"openai\")");
+    expect(picker).toContain("active: DocProtocol");
+    expect(picker).toContain("onProtocolChange: (protocol: DocProtocol) => void");
+    expect(picker).toContain("onClick={() => onProtocolChange(item.id)}");
+    expect(picker).not.toContain("useState<ProtocolId>(\"openai\")");
     expect(picker).toContain('role="tablist"');
     expect(picker).toContain("aria-selected={on}");
     expect(picker).toContain('role="tabpanel"');

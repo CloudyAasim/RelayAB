@@ -4,30 +4,32 @@
  * The concise user documentation: the task, the real endpoint and one
  * copyable example. Extended notes remain in full mode.
  */
-import { useState } from "react";
 import Link from "next/link";
 import { CopyButton } from "@/components/docs/CopyButton";
 import { DocDetails, DocTask, DocWarning } from "@/components/docs/DocBlocks";
 import { MarkdownText } from "@/components/i18n/MarkdownText";
 import { useT } from "@/components/i18n/I18nProvider";
 import type { ProseUserDocId } from "@/lib/docs/sections";
-
-type ProtocolId = "openai" | "responses" | "anthropic" | "gemini";
+import type { DocProtocol } from "@/lib/docs/search";
 
 function ProtocolPicker({
   baseUrl,
   openaiBase,
   anthropicBase,
+  active,
+  onProtocolChange,
 }: {
   baseUrl: string;
   openaiBase: string;
   anthropicBase: string;
+  active: DocProtocol;
+  onProtocolChange: (protocol: DocProtocol) => void;
 }) {
   const t = useT();
-  const [active, setActive] = useState<ProtocolId>("openai");
   const protocols: Array<{
-    id: ProtocolId;
+    id: DocProtocol;
     label: string;
+    shortLabel: string;
     baseLabel: string;
     endpoint: string;
     headerLabel: string;
@@ -38,6 +40,7 @@ function ProtocolPicker({
     {
       id: "openai",
       label: t("docs.openai.title"),
+      shortLabel: "OpenAI",
       baseLabel: t("docs.openai.baseUrl"),
       endpoint: openaiBase,
       headerLabel: t("docs.openai.header"),
@@ -51,6 +54,7 @@ function ProtocolPicker({
     {
       id: "responses",
       label: t("docs.responses.title"),
+      shortLabel: "Responses",
       baseLabel: t("docs.responses.baseUrl"),
       endpoint: openaiBase,
       headerLabel: t("docs.responses.header"),
@@ -64,6 +68,7 @@ function ProtocolPicker({
     {
       id: "anthropic",
       label: t("docs.anthropic.title"),
+      shortLabel: "Anthropic",
       baseLabel: t("docs.anthropic.baseUrl"),
       endpoint: anthropicBase,
       headerLabel: t("docs.anthropic.header"),
@@ -78,6 +83,7 @@ function ProtocolPicker({
     {
       id: "gemini",
       label: t("docs.gemini.title"),
+      shortLabel: "Gemini",
       baseLabel: t("docs.gemini.endpoint"),
       endpoint: `${baseUrl}/v1beta/models/YOUR_MODEL_ID:generateContent`,
       headerLabel: t("docs.gemini.key"),
@@ -96,7 +102,7 @@ function ProtocolPicker({
       <div
         role="tablist"
         aria-label={t("docs.nav.protocols")}
-        className="flex flex-wrap gap-1 rounded-md bg-muted p-1"
+        className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1 md:flex md:flex-wrap"
       >
         {protocols.map((item) => {
           const on = item.id === selected.id;
@@ -106,14 +112,17 @@ function ProtocolPicker({
               type="button"
               role="tab"
               aria-selected={on}
-              onClick={() => setActive(item.id)}
+              aria-label={item.label}
+              title={item.label}
+              onClick={() => onProtocolChange(item.id)}
               className={
                 on
-                  ? "rounded px-2.5 py-1.5 text-xs font-medium text-primary"
-                  : "rounded px-2.5 py-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  ? "inline-flex min-w-0 items-center justify-center rounded px-2.5 py-1.5 text-center text-xs font-medium text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  : "inline-flex min-w-0 items-center justify-center rounded px-2.5 py-1.5 text-center text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               }
             >
-              {item.label}
+              <span className="md:hidden">{item.shortLabel}</span>
+              <span className="hidden md:inline">{item.label}</span>
             </button>
           );
         })}
@@ -133,19 +142,23 @@ export function DocsContentConcise({
   baseUrl,
   openaiBase,
   anthropicBase,
+  protocol = "openai",
+  onProtocolChange,
 }: {
   section: ProseUserDocId;
   basePath: string;
   baseUrl: string;
   openaiBase: string;
   anthropicBase: string;
+  protocol?: DocProtocol;
+  onProtocolChange?: (protocol: DocProtocol) => void;
 }) {
   const t = useT();
 
   if (section === "start") {
     return (
       <DocTask title={t("docs.nav.start")}>
-        <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2">
           <EndpointLine label={t("docs.openai.baseUrl")} value={openaiBase} />
           <EndpointLine label={t("docs.openai.header")} value="Authorization: Bearer $RELAYAB_KEY" />
         </div>
@@ -232,7 +245,13 @@ export function DocsContentConcise({
   if (section === "protocols") {
     return (
       <DocTask title={t("docs.concise.protocols.title")}>
-        <ProtocolPicker baseUrl={baseUrl} openaiBase={openaiBase} anthropicBase={anthropicBase} />
+        <ProtocolPicker
+          baseUrl={baseUrl}
+          openaiBase={openaiBase}
+          anthropicBase={anthropicBase}
+          active={protocol}
+          onProtocolChange={onProtocolChange ?? (() => {})}
+        />
       </DocTask>
     );
   }

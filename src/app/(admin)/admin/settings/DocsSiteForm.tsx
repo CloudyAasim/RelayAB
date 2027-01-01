@@ -45,15 +45,17 @@ export function DocsSiteForm({
   initial,
   icons = [],
   defaultOpen = false,
+  mobileMeta = false,
 }: {
   initial: SiteDocsValues;
   /** Uploaded app/favicon icons; edited and saved separately from the text fields. */
   icons?: SiteIcon[];
   /** The settings page folds this card; elsewhere it may be the main content. */
   defaultOpen?: boolean;
+  mobileMeta?: boolean;
 }) {
   const t = useT();
-  const { save, busy, message } = useSettingsSave();
+  const { save, busy, message, reset } = useSettingsSave();
   const [siteName, setSiteName] = useState(initial.siteName ?? "");
   const [siteDescription, setSiteDescription] = useState(initial.siteDescription ?? "");
   const [supportContact, setSupportContact] = useState(initial.supportContact ?? "");
@@ -64,6 +66,7 @@ export function DocsSiteForm({
       title={t("admin.docsSettings.siteTitle")}
       meta={siteName.trim() || t("admin.docsSettings.siteUnset")}
       defaultOpen={defaultOpen}
+      mobileMeta={mobileMeta}
       keepMounted
     >
       <div className="grid gap-4 sm:grid-cols-2">
@@ -71,19 +74,28 @@ export function DocsSiteForm({
           label={t("admin.docsSettings.siteName")}
           labelHint={t("admin.docsSettings.siteNameHint")}
           value={siteName}
-          onChange={(e) => setSiteName(e.target.value)}
+          onChange={(e) => {
+            setSiteName(e.target.value);
+            reset();
+          }}
         />
         <Input
           label={t("admin.docsSettings.supportContact")}
           labelHint={t("admin.docsSettings.supportContactHint")}
           value={supportContact}
-          onChange={(e) => setSupportContact(e.target.value)}
+          onChange={(e) => {
+            setSupportContact(e.target.value);
+            reset();
+          }}
         />
         <div className="sm:col-span-2">
           <Input
             label={t("admin.docsSettings.siteDescription")}
             value={siteDescription}
-            onChange={(e) => setSiteDescription(e.target.value)}
+            onChange={(e) => {
+              setSiteDescription(e.target.value);
+              reset();
+            }}
           />
         </div>
         {/*
@@ -99,7 +111,10 @@ export function DocsSiteForm({
             label={t("admin.docsSettings.publicCatalog")}
             labelHint={t("admin.docsSettings.publicCatalogHint")}
             checked={publicCatalog}
-            onCheckedChange={setPublicCatalog}
+            onCheckedChange={(next) => {
+              setPublicCatalog(next);
+              reset();
+            }}
           />
         </div>
       </div>

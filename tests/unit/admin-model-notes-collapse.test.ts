@@ -101,14 +101,21 @@ describe("model-notes section folding", () => {
 });
 
 describe("model-notes page layout", () => {
-  it("stacks the two cards as a grid", () => {
-    expect(PAGE).toMatch(/grid items-start gap-4/);
+  it("renders two sibling keep-mounted views through the tab switch", () => {
+    expect(PAGE).toContain("<ModelNotesViews");
+    expect(PAGE).toContain("config={<ModelConfigForm rows={rows} />}");
+    expect(PAGE).toContain("guide={<DocsPagesForm initial={docPages} />}");
     expect(PAGE).not.toMatch(/space-y-6/);
   });
 
-  it("folds the custom pages, since the model list is the content", () => {
-    // No prop: the form folds itself, because this is its only home now.
-    expect(PAGE).toMatch(/<DocsPagesForm initial=\{docPages\} \/>/);
+  it("guide editor opens by default; the switch never clicks it programmatically", () => {
+    const views = read("src", "app", "(admin)", "admin", "model-notes", "ModelNotesViews.tsx");
+    const guide = read("src", "app", "(admin)", "admin", "settings", "DocsPagesForm.tsx");
+    expect(guide).toMatch(/defaultOpen/);
+    expect(views).not.toContain(".click()");
+    expect(views).not.toContain('button[aria-expanded="false"]');
+    expect(views).toContain('hidden={view !== "config"}');
+    expect(views).toContain('hidden={view !== "guide"}');
   });
 });
 

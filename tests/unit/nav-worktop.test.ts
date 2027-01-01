@@ -20,13 +20,20 @@ import {
   MORE_GROUPS,
   PERSONAL_PRIMARY_HREFS,
   ADMIN_PRIMARY_HREFS,
+  paletteNavItems,
+  searchPaletteItems,
+  stepPaletteIndex,
+  quickJumpShortcutAllowed,
 } from "@/lib/navigation";
-import { DICTS } from "@/lib/i18n/dict";
+import { DICTS, translate, type Locale } from "@/lib/i18n/dict";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf8");
 const SHELL = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
+const NAV = read("src", "lib", "navigation.ts");
 const HEADER = read("src", "components", "shared", "PageHeader.tsx");
+
+const tIn = (locale: Locale) => (key: string) => translate(locale, key);
 
 describe("worktop primary destinations", () => {
   it("pins four personal and four admin primaries in priority order", () => {
@@ -77,7 +84,7 @@ describe("space isolation and complete directory", () => {
 describe("the shell wires the worktop", () => {
   it("switches workspace only for admins", () => {
     expect(SHELL).toContain("const canSwitch = role === \"admin\";");
-    expect(SHELL).toContain("{canSwitch && (");
+    expect(SHELL).toContain("{canSwitch &&");
     expect(SHELL).toContain("nav.workspace.personal");
     expect(SHELL).toContain("nav.workspace.admin");
   });
@@ -139,7 +146,7 @@ describe("review round: subpages, single active, no duplicate more, legible mobi
   it("returns focus to the More trigger on close/Escape and sizes desktop targets", () => {
     expect(SHELL).toContain("moreTriggerRef");
     expect(SHELL).toContain("moreTriggerRef.current?.focus();");
-    expect(SHELL).toContain('if (event.key === "Escape") closeMore();');
+    expect(SHELL).toContain('if (event.key === "Escape" && moreOpenRef.current && !commandOpenRef.current) {');
     expect(SHELL).toContain("inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm");
     expect(SHELL).toContain("inline-flex h-10 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
   });
@@ -151,10 +158,12 @@ describe("review round: subpages, single active, no duplicate more, legible mobi
 });
 
 describe("QA round: grouped directory, 40px targets, no clipped labels", () => {
-  it("personal directory groups into workbench / dev / help", () => {
+  it("More keeps folded / immersive-hidden primaries reachable plus secondary groups", () => {
     const personal = MORE_GROUPS.personal;
-    expect(personal.map((g) => g.labelKey)).toEqual(["nav.group.workbench", "nav.group.dev", "nav.group.help"]);
+    expect(personal[0].labelKey).toBe("nav.group.primary");
+    expect(personal[0].hrefs).toEqual(["/dashboard", "/dashboard/models", "/dashboard/assistant", "/dashboard/docs"]);
     expect(personal.reduce((n, g) => n + g.hrefs.length, 0)).toBe(7);
+    expect(MORE_GROUPS.admin[0].hrefs).toContain("/admin/providers");
   });
   it("workspace switch and bar controls are >=40px on phones", () => {
     expect(SHELL).toContain("inline-flex h-10 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
@@ -169,9 +178,10 @@ describe("QA round: grouped directory, 40px targets, no clipped labels", () => {
 });
 
 describe("QA round 3: 320px bar fits, switch lives in More, labels never clip", () => {
-  it("the workspace switch is only in the More panel, not the crowded bar", () => {
-    expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(1);
-    expect(SHELL).toContain('<div className="flex items-center gap-2">{workspaceSwitch}</div>');
+  it("workspace switch: one-step on desktop bar, inside More on phones", () => {
+    expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(2);
+    expect(SHELL).toContain('<div className="hidden shrink-0 md:flex">{workspaceSwitch}</div>');
+    expect(SHELL).toContain('<div className="md:hidden">{workspaceSwitch}</div>');
   });
   it("bar controls stay >=40px and tab labels wrap rather than clip", () => {
     expect(SHELL).toContain("inline-flex h-10 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
@@ -179,5 +189,157 @@ describe("QA round 3: 320px bar fits, switch lives in More, labels never clip", 
     expect(SHELL).toContain("nav.mobile.home");
     expect(SHELL).toContain("nav.mobile.assistant");
     expect(SHELL).not.toMatch(/<span className="max-w-full truncate">/);
+  });
+});
+
+describe("nav round 2: compact directory, secondary active, usable palette", () => {
+  it("More is compact, secondary-only, switch on phones, active state kept", () => {
+    expect(SHELL).toContain('className="max-w-md"');
+    expect(SHELL).toContain('max-h-[70dvh] space-y-3 overflow-y-auto');
+    expect(SHELL).toContain('className="grid grid-cols-2 gap-1"');
+    expect(SHELL).toContain('{canSwitch && <div className="md:hidden">{workspaceSwitch}</div>}');
+    expect(SHELL).toContain('aria-current={active ? "page" : undefined}');
+    const secondary = MORE_GROUPS.admin.slice(1).flatMap((g) => g.hrefs);
+    for (const p of ["/admin", "/admin/usage", "/admin/accounts/users", "/admin/providers"]) {
+      expect(secondary).not.toContain(p);
+    }
+  });
+  it("admin desktop sees the workspace and switches in one step; tablet keeps a current-page mark", () => {
+    expect(SHELL).toContain('{canSwitch && <div className="hidden shrink-0 md:flex">{workspaceSwitch}</div>}');
+    expect(SHELL).toContain("const index = primary.findIndex(isActive);");
+    expect(SHELL).toContain("if (index < 2) return null;");
+    expect(SHELL).toContain("hidden md:inline-block lg:hidden");
+  });
+  it("palette: group/path search, arrows, Enter, auto-scroll, IME guard, clean reopen", () => {
+    expect(SHELL).toContain("searchPaletteItems(navItems, query)");
+    expect(SHELL).toContain("paletteNavItems(space, t)");
+    expect(SHELL).toContain("stepPaletteIndex(i, 1, paletteItems.length)");
+    expect(SHELL).toContain("stepPaletteIndex(i, -1, paletteItems.length)");
+    expect(SHELL).toContain("quickJumpShortcutAllowed(businessDialogCount, commandOpenRef.current)");
+    expect(SHELL).toContain('event.key === "ArrowDown"');
+    expect(SHELL).toContain('event.key === "ArrowUp"');
+    expect(SHELL).toContain('event.key === "Enter"');
+    expect(SHELL).toContain("event.nativeEvent.isComposing || event.keyCode === 229");
+    expect(SHELL).toContain('scrollIntoView({ block: "nearest" })');
+    expect(SHELL).toContain("aria-activedescendant");
+    expect(SHELL).toContain('role="listbox"');
+    expect(SHELL).toContain("if (commandOpen) {");
+    expect(SHELL).toContain("if (paletteItems.length === 0) return;");
+    expect(SHELL).not.toMatch(/setCommandOpen\(\(open\) => \{[\s\S]{0,80}?setMoreOpen/);
+  });
+  it("one layer at a time: opening either closes the other", () => {
+    expect(SHELL).toContain("setMoreOpen(false);\n    setCommandOpen(true);");
+    expect(SHELL).toContain("setCommandOpen(false);\n    setMoreOpen(true);");
+  });
+});
+
+describe("palette search resolves real hubs, exact paths and keyboard layers", () => {
+  const adminZh = paletteNavItems("admin", tIn("zh-CN"));
+  const adminEn = paletteNavItems("admin", tIn("en"));
+  const PROVIDER_HREFS = [
+    "/admin/providers",
+    "/admin/providers/media",
+    "/admin/providers/search",
+    "/admin/providers/other",
+    "/admin/providers/plans",
+  ];
+  const ACCOUNT_HREFS = [
+    "/admin/accounts/users",
+    "/admin/accounts/groups",
+    "/admin/accounts/keys",
+  ];
+
+  it("finds five provider rows and three account rows from their real hub words", () => {
+    expect(searchPaletteItems(adminZh, "\u670d\u52a1\u5546").map((item) => item.href)).toEqual(
+      PROVIDER_HREFS,
+    );
+    expect(searchPaletteItems(adminZh, "\u8d26\u53f7").map((item) => item.href)).toEqual(
+      ACCOUNT_HREFS,
+    );
+  });
+
+  it("matches Chinese and English word combinations and reasonable inflections", () => {
+    for (const query of ["\u5a92\u4f53\u670d\u52a1\u5546", "\u670d\u52a1\u5546 \u5a92\u4f53"]) {
+      expect(searchPaletteItems(adminZh, query).map((item) => item.href)).toEqual([
+        "/admin/providers/media",
+      ]);
+    }
+    for (const query of ["media providers", "providers media", "media provider", "provider media"]) {
+      expect(searchPaletteItems(adminEn, query).map((item) => item.href)).toEqual([
+        "/admin/providers/media",
+      ]);
+    }
+    expect(searchPaletteItems(adminEn, "provider").map((item) => item.href)).toEqual(PROVIDER_HREFS);
+    expect(searchPaletteItems(adminEn, "providers").map((item) => item.href)).toEqual(PROVIDER_HREFS);
+    expect(searchPaletteItems(adminEn, "account").map((item) => item.href)).toEqual(ACCOUNT_HREFS);
+    expect(searchPaletteItems(adminEn, "accounts").map((item) => item.href)).toEqual(ACCOUNT_HREFS);
+  });
+
+  it("uses the real SUBPAGES hub for children and same-address first items", () => {
+    const providerHub = adminZh.find((item) => item.href === "/admin/providers");
+    const media = adminZh.find((item) => item.href === "/admin/providers/media");
+    const accountHub = adminZh.find((item) => item.href === "/admin/accounts/users");
+    expect(providerHub?.parentLabel).toBe(translate("zh-CN", "nav.providers"));
+    expect(media?.parentLabel).toBe(translate("zh-CN", "nav.providers"));
+    expect(accountHub?.parentLabel).toBe(translate("zh-CN", "nav.accounts"));
+  });
+
+  it("prefers one exact full path and keeps every href unique", () => {
+    expect(searchPaletteItems(adminZh, "/admin/providers").map((item) => item.href)).toEqual([
+      "/admin/providers",
+    ]);
+    expect(searchPaletteItems(adminZh, "/admin/providers/").map((item) => item.href)).toEqual([
+      "/admin/providers",
+    ]);
+    expect(searchPaletteItems(adminEn, "/admin/providers/media").map((item) => item.href)).toEqual([
+      "/admin/providers/media",
+    ]);
+    expect(searchPaletteItems(adminEn, "admin/providers/media").map((item) => item.href)).toEqual([
+      "/admin/providers/media",
+    ]);
+    const duplicates = searchPaletteItems([...adminZh, ...adminZh], "").map((item) => item.href);
+    expect(new Set(duplicates).size).toBe(duplicates.length);
+  });
+
+  it("does not match the meaningless primary group word", () => {
+    expect(searchPaletteItems(adminZh, "\u5e38\u7528")).toEqual([]);
+    expect(searchPaletteItems(adminEn, "Frequent")).toEqual([]);
+  });
+
+  it("clamps arrow stepping and blocks Ctrl+K while a business dialog is open", () => {
+    expect(stepPaletteIndex(0, 1, 3)).toBe(1);
+    expect(stepPaletteIndex(2, 1, 3)).toBe(2);
+    expect(stepPaletteIndex(0, -1, 3)).toBe(0);
+    expect(stepPaletteIndex(0, 1, 0)).toBe(0);
+    expect(quickJumpShortcutAllowed(0, false)).toBe(true);
+    expect(quickJumpShortcutAllowed(1, false)).toBe(false);
+    expect(quickJumpShortcutAllowed(1, true)).toBe(true);
+    expect(SHELL).toContain('document.querySelectorAll(\'[role="dialog"]\')');
+    expect(SHELL).toContain('dialog.hasAttribute("data-nav-layer")');
+    expect(SHELL).toContain('data-nav-layer="more"');
+    expect(SHELL).toContain('data-nav-layer="palette"');
+    expect(SHELL).toContain("const item = paletteItems[activeIndex];");
+    expect(SHELL).toContain("router.push(item.href);");
+  });
+});
+
+describe("production QA: group/parent search, focus reconcile, group key coverage", () => {
+  it("palette haystack uses real SUBPAGES parents and ignores the primary group", () => {
+    expect(NAV).toContain("Object.entries(SUBPAGES)");
+    expect(NAV).toContain('group.labelKey !== "nav.group.primary"');
+    expect(NAV).toContain("parentLabel");
+    expect(SHELL).not.toContain("item.href.startsWith(candidate.href + \"/\")");
+  });
+  it("More reconciles focus to its trigger on close at every width", () => {
+    expect(SHELL).toContain("onCloseAutoFocus={(event) => {");
+    expect(SHELL).toContain("moreTriggerRef.current?.focus();");
+  });
+  it("every More group label is a confirmed bilingual key", () => {
+    const dict = read("src", "lib", "i18n", "dict.ts");
+    const keys = [...MORE_GROUPS.admin, ...MORE_GROUPS.personal].map((g) => g.labelKey);
+    for (const k of keys) {
+      expect(dict.split('"' + k + '":').length - 1, k).toBe(2);
+    }
+    expect(keys).toContain("nav.group.account");
   });
 });

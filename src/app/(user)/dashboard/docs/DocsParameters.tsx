@@ -48,7 +48,7 @@ export function DocsParameters({
 
   return (
     <DocTask title={page.title}>
-      <article id={page.id} className="min-w-0 scroll-mt-20">
+      <article id={page.id} className="min-w-0 scroll-mt-24">
         <div
           className={PROSE}
           dangerouslySetInnerHTML={{ __html: markdownToHtml(body) }}
