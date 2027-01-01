@@ -18,31 +18,33 @@ import { DICTS } from "@/lib/i18n/dict";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf8");
-const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+const panel = read("src", "app", "(user)", "dashboard", "page.tsx");
+const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
+const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
 const entry = read("src", "app", "(user)", "dashboard", "AssistantCreateEntry.tsx");
 const landing = read("src", "app", "page.tsx");
 
 describe("phone key list: status inline, action reachable, no sticky cover", () => {
   it("renders a vertical list on phones and the ledger table from md", () => {
-    expect(dashboard).toContain('className="divide-y divide-border rounded-lg border border-border bg-card md:hidden"');
-    expect(dashboard).toContain('className="hidden overflow-x-auto border-y border-border md:block"');
+    expect(keysPage).toContain('className="divide-y divide-border rounded-lg border border-border bg-card md:hidden"');
+    expect(keysPage).toContain('className="hidden overflow-x-auto border-y border-border md:block"');
   });
 
   it("puts the status badge inline in each phone row", () => {
-    const list = dashboard.match(/<ul className="divide-y[\s\S]*?<\/ul>/)?.[0] ?? "";
+    const list = keysPage.match(/<ul className="divide-y[\s\S]*?<\/ul>/)?.[0] ?? "";
     expect(list).toBeTruthy();
     expect((list.match(/<KeyStatusBadge/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(list).toContain("break-words");
   });
 
   it("does not hide status behind a sticky action column", () => {
-    expect(dashboard).not.toContain("sticky right-0");
+    expect(keysPage).not.toContain("sticky right-0");
   });
 });
 
 describe("uncreated assistant: independent entry, count matches entity rows", () => {
   it("shows one lightweight entry outside the list, not a blank row", () => {
-    expect(dashboard).toContain("{!assistantCredential && <AssistantCreateEntry />}");
+    expect(keysPage).toContain("{!assistantCredential && <AssistantCreateEntry />}");
     expect(entry).toContain("useCredentialStore()");
     expect(entry).not.toContain("MoreHorizontal");
     expect(entry).not.toContain("dismissPrompt");
@@ -56,9 +58,9 @@ describe("uncreated assistant: independent entry, count matches entity rows", ()
   });
 
   it("counts only real keys plus a created credential", () => {
-    expect(dashboard).toContain("keys.length + (assistantCredential ? 1 : 0)");
+    expect(keysPage).toContain("keys.length + (assistantCredential ? 1 : 0)");
     // The table/list assistant row exists only once the credential exists.
-    expect(dashboard).toContain("{assistantCredential && (");
+    expect(keysPage).toContain("{assistantCredential && (");
   });
 });
 
@@ -81,9 +83,9 @@ describe("zero balance next step depends on authorised plans", () => {
   });
 
   it("the dashboard passes the real grant, not a hardcoded link", () => {
-    expect(dashboard).toContain("hasPlans={hasPlans}");
-    expect(dashboard).toContain("!isLocalPlan(p) && (fullUser?.allowedPlans ?? []).includes(p.id)");
-    expect(dashboard).toContain("listPlans({ enabledOnly: true })");
+    expect(keysPage).toContain("hasPlans={hasPlans}");
+    expect(keysPage).toContain("!isLocalPlan(p) && (fullUser?.allowedPlans ?? []).includes(p.id)");
+    expect(keysPage).toContain("listPlans({ enabledOnly: true })");
   });
 });
 
@@ -93,34 +95,33 @@ describe("landing title does not strand a trailing orphan", () => {
   });
 });
 
-describe("workbench: single workspace, tabs, honest ordering", () => {
-  it("drops the greeting for a single-layer workspace title", () => {
-    expect(dashboard).toContain("{t(\"dashboard.title\")}");
-    expect(dashboard).not.toContain("dashboard.welcome");
+describe("workbench: separate routes and reachable links", () => {
+  it("keeps the dashboard panel as a concise link hub with the old assistant anchor", () => {
+    expect(panel).toContain('t("dashboard.title")');
+    expect(panel).not.toContain("dashboard.welcome");
+    expect(panel).toContain('href="/dashboard/keys"');
+    expect(panel).toContain('href="/dashboard/usage"');
+    expect(panel).toContain('id="assistant-key"');
   });
-  it("splits Key / Usage via route links and keeps filters when returning", () => {
-    expect(dashboard).toContain('first(sp.tab) === "usage" ? "usage" : "key"');
-    expect(dashboard).toContain('<nav aria-label={t("dashboard.tabs.label")}');
-    expect(dashboard).toContain('aria-current={tab === option.id ? "page" : undefined}');
-    expect(dashboard).not.toContain('role="tablist"');
-    expect(dashboard).not.toContain("aria-selected");
-    expect(dashboard).toContain("tabHref(option.id)");
-    expect(dashboard).toContain('{tab === "key" && (');
-    expect(dashboard).toContain('{tab === "usage" && (');
-    expect(dashboard).toContain('q.set("tab", target)');
-    expect(dashboard).toContain("const usageParamsPresent =");
-    expect(dashboard).toContain("if (usageParamsPresent)");
+
+  it("puts keys and usage on their own routes instead of in-page tabs", () => {
+    expect(keysPage).toContain("<SectionPageLayout headerInline>");
+    expect(usagePage).toContain('const BASE_PATH = "/dashboard/usage"');
+    expect(keysPage).not.toContain('tab === "key"');
+    expect(usagePage).not.toContain('tab === "usage"');
   });
+
   it("removes duplicate visible headings while keeping labelled sections", () => {
-    expect(dashboard).toContain('<h3 id="dashboard-keys-heading" className="sr-only">');
-    expect(dashboard).toContain('<h3 id="dashboard-usage-heading" className="sr-only">');
-    expect(dashboard).not.toContain('id="dashboard-keys-heading" className="text-2xl');
-    expect(dashboard).not.toContain('id="dashboard-usage-heading" className="text-2xl');
+    expect(keysPage).toContain('<h3 id="dashboard-keys-heading" className="sr-only">');
+    expect(usagePage).toContain('<h3 id="dashboard-usage-heading" className="sr-only">');
+    expect(keysPage).not.toContain('id="dashboard-keys-heading" className="text-2xl');
+    expect(usagePage).not.toContain('id="dashboard-usage-heading" className="text-2xl');
   });
+
   it("orders real keys by serviceability then recent use", () => {
-    expect(dashboard).toContain("const sortedKeys = [...keys].sort");
-    expect(dashboard).toContain('keyStatus(k) === "enabled" ? 0 : 1');
-    expect(dashboard).toContain("rows={sortedKeys.map((k) => (");
+    expect(keysPage).toContain("const sortedKeys = [...keys].sort");
+    expect(keysPage).toContain('keyStatus(k) === "enabled" ? 0 : 1');
+    expect(keysPage).toContain("rows={sortedKeys.map((k) => (");
   });
 
   it("defines the tab and compact workbench copy in both locales", () => {
@@ -136,7 +137,7 @@ describe("workbench: single workspace, tabs, honest ordering", () => {
         "dashboard.assistantKey.promptTitle",
         "dashboard.assistantKey.rowCreate",
       ]) {
-        expect(DICTS[locale][key], `${locale} is missing ${key}`).toBeTruthy();
+        expect(DICTS[locale][key], locale + " is missing " + key).toBeTruthy();
       }
     }
   });

@@ -20,7 +20,6 @@ import {
 } from "@/components/ui/Table";
 import { Badge } from "@/components/ui/Badge";
 import { CreateProviderButton } from "./CreateProviderButton";
-import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { ProviderActions } from "./ProviderActions";
 import { getT } from "@/lib/i18n/server";
 import type { Provider } from "@/lib/db/types";
@@ -179,6 +178,8 @@ function InterfaceCell({
   );
 }
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
+import { ProviderWorkspace } from "@/components/shared/ProviderWorkspace";
+import { ProviderTextDetail } from "./ProviderTextDetail";
 import { Server } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -194,109 +195,50 @@ export default async function ProvidersPage() {
   return (
     <ProvidersShell
       active="models"
-      actions={<CreateProviderButton />}
-    >
+          >
       {/* `padded={false}` like the users table: the header band is a surface
           of its own, and a gutter around it makes the list look like a box
           floating inside the card. The empty state carries its own padding. */}
-      <Card padded={false} className="overflow-hidden">
-        {providers.length === 0 ? (
-          <div className="p-4 sm:p-6">
-            <EmptyState
-              icon={<Server className="h-5 w-5" />}
-              title={t("admin.providers.empty.title")}
-              description={t("admin.providers.empty.description")}
-            />
-          </div>
-        ) : (
-          <Table bare className="admin-stack">
-            <THead>
-              <TR>
-                <TH>{t("admin.providers.create.name")}</TH>
-                <TH>{t("admin.providers.table.interfaces")}</TH>
-                {/* The address is the longest string in the row, and on a
-                    narrow screen it is the one the operator can read again in
-                    the edit form. The interfaces are what the list is for. */}
-                <TH className="hidden lg:table-cell">{t("admin.providers.create.baseUrl")}</TH>
-                <TH>{t("admin.providers.table.models")}</TH>
-                <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-56">{t("common.actions")}</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {providers.map((p) => (
-                <TR key={p.id}>
-                  <TD data-role="name">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-medium text-foreground">{p.name}</span>
-                      <Badge tone={isBetaProtocolMode(p.protocolMode) ? "warning" : "success"}>
-                        {isBetaProtocolMode(p.protocolMode)
-                          ? t("admin.providers.table.modeBeta")
-                          : t("admin.providers.table.modePassthrough")}
-                      </Badge>
-                    </div>
-                    <div className="font-mono text-xs text-muted-foreground">{p.id}</div>
-                  </TD>
-                  <TD data-secondary>
-                    {/*
-                      What this provider answers, not what it was typed as.
-                      */}
-                    <InterfaceCell
-                      routes={routesOf(p)}
-                      textSpecs={p.textSpecs ?? []}
-                      mode={p.protocolMode}
-                      labels={{
-                        none: t("admin.providers.table.noInterface"),
-                        hasRule: t("admin.providers.table.hasRule"),
-                        chat: t("admin.providers.format.short.chat"),
-                        responses: t("admin.providers.format.short.responses"),
-                        anthropic: t("admin.providers.format.short.anthropic"),
-                        gemini: t("admin.providers.format.short.gemini"),
-                        passthrough: t("admin.providers.table.passthrough"),
-                        routedTo: (dialect: string) =>
-                          t("admin.providers.table.routedTo", { dialect }),
-                      }}
-                    />
-                  </TD>
-                  {/*
-                    One line, truncated. A vendor URL is the longest string in
-                    the row and it was setting the table's width: an endpoint
-                    with a path and a version pushed every other column into
-                    the squeeze that broke the headers. The whole address is a
-                    hover away, and the edit form still shows it in full.
-                  */}
-                  <TD data-secondary className="hidden text-muted-foreground lg:table-cell">
-                    <code
-                      className="block max-w-[18rem] truncate text-xs"
-                      title={p.baseUrl || undefined}
-                    >
-                      {p.baseUrl || "—"}
-                    </code>
-                  </TD>
-                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground md:table-cell">
-                    {t("common.models", { count: Object.keys(p.modelMapping).length })}
-                  </TD>
-                  <TD data-role="status" className="whitespace-nowrap">
-                    <Badge tone={p.enabled ? "success" : "neutral"}>
-                      {p.enabled
-                        ? t("dashboard.status.enabled")
-                        : t("dashboard.status.disabled")}
-                    </Badge>
-                  </TD>
-                  <TD data-role="actions">
-                    <ProviderActions providerId={p.id} providerName={p.name} />
-                  </TD>
-                  <MobileRowDetail>
-                    <DetailItem label={t("admin.providers.table.interfaces")}><InterfaceCell routes={routesOf(p)} textSpecs={p.textSpecs ?? []} mode={p.protocolMode} labels={{ none: t("admin.providers.table.noInterface"), hasRule: t("admin.providers.table.hasRule"), chat: t("admin.providers.format.short.chat"), responses: t("admin.providers.format.short.responses"), anthropic: t("admin.providers.format.short.anthropic"), gemini: t("admin.providers.format.short.gemini"), passthrough: t("admin.providers.table.passthrough"), routedTo: (dialect: string) => t("admin.providers.table.routedTo", { dialect }) }} /></DetailItem>
-                    <DetailItem label={t("admin.providers.create.baseUrl")}>{p.baseUrl || "—"}</DetailItem>
-                    <DetailItem label={t("admin.providers.table.models")}>{t("common.models", { count: Object.keys(p.modelMapping).length })}</DetailItem>
-                  </MobileRowDetail>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
+      <ProviderWorkspace
+        items={providers.map((p) => ({
+          id: p.id,
+          name: p.name,
+          enabled: p.enabled,
+          meta: isBetaProtocolMode(p.protocolMode) ? t("admin.providers.table.modeBeta") : t("admin.providers.table.modePassthrough"),
+          icon: "server",
+        }))}
+        addSlot={<CreateProviderButton />}
+        empty={<EmptyState title={t("admin.providers.empty.title")} description={t("admin.providers.empty.description")} />}
+        labels={{
+          list: t("admin.providers.ws.list"),
+          search: t("admin.providers.ws.search"),
+          filter: t("admin.providers.ws.filter"),
+          all: t("admin.providers.ws.all"),
+          enabled: t("dashboard.status.enabled"),
+          disabled: t("dashboard.status.disabled"),
+          noMatch: t("admin.providers.ws.noMatch"),
+          empty: t("admin.providers.empty.title"),
+          back: t("admin.providers.ws.back"),
+        }}
+        details={Object.fromEntries(
+          providers.map((p) => [
+            p.id,
+            <ProviderTextDetail
+              key={p.id}
+              id={p.id}
+              name={p.name}
+              enabled={p.enabled}
+              baseUrl={p.baseUrl}
+              keyConfigured={Boolean(p.encryptedApiKey)}
+              mapping={p.modelMapping}
+              modelConfigs={p.modelConfigs ?? {}}
+              interfaces={
+                <InterfaceCell routes={routesOf(p)} textSpecs={p.textSpecs ?? []} mode={p.protocolMode} labels={{ none: t("admin.providers.table.noInterface"), hasRule: t("admin.providers.table.hasRule"), chat: t("admin.providers.format.short.chat"), responses: t("admin.providers.format.short.responses"), anthropic: t("admin.providers.format.short.anthropic"), gemini: t("admin.providers.format.short.gemini"), passthrough: t("admin.providers.table.passthrough"), routedTo: (dialect: string) => t("admin.providers.table.routedTo", { dialect }) }} />
+              }
+            />,
+          ]),
         )}
-      </Card>
+      />
     </ProvidersShell>
   );
 }

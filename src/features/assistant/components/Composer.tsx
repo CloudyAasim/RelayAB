@@ -76,7 +76,7 @@ export function Composer({
                             ? t("assistant.credential.enableNow")
                             : t("dashboard.assistantKey.promptAction")}
                     </Button>
-                    <a href="/dashboard#assistant-key" className="underline underline-offset-2">
+                    <a href="/dashboard/keys" className="underline underline-offset-2">
                       {t("assistant.credential.viewKeyList")}
                     </a>
                   </>

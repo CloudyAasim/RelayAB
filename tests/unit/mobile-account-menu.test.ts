@@ -33,7 +33,7 @@ describe("the console shell", () => {
   it("uses a compact worktop bar: 56px desktop, 48px mobile", () => {
     expect(GLOBALS).toContain("--topbar-height: 3.5rem;");
     expect(GLOBALS).toContain("--mobile-topbar-height: 3rem;");
-    expect(SHELL).toContain("sticky top-0 z-30 flex h-12");
+    expect(SHELL).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14");
     expect(SHELL).toContain("md:h-14");
   });
 

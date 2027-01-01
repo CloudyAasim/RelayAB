@@ -11,6 +11,7 @@ import { join } from "path";
 const ROOT = join(__dirname, "..", "..");
 const PAGE = readFileSync(join(ROOT, "src/app/(admin)/admin/page.tsx"), "utf-8");
 const USAGE = readFileSync(join(ROOT, "src/lib/db/usage.ts"), "utf-8");
+const USAGE_PAGE = readFileSync(join(ROOT, "src/app/(admin)/admin/usage/page.tsx"), "utf-8");
 const DICT = readFileSync(join(ROOT, "src/lib/i18n/dict.ts"), "utf-8");
 
 describe("admin overview: recent usage table", () => {
@@ -19,9 +20,11 @@ describe("admin overview: recent usage table", () => {
     expect(USAGE).toContain("export async function listRecentUsage");
   });
 
-  it("renders a billing-mode column", () => {
-    expect(PAGE).toContain('t("admin.overview.billingMode")');
-    expect(PAGE).toContain('t("admin.overview.recentUsage")');
+  it("renders billing state per recent request row", () => {
+    expect(PAGE).toContain('t("admin.overview.billingEstimated")');
+    expect(PAGE).toContain('t("admin.overview.billingMeasured")');
+    expect(PAGE).toContain('t("admin.overview.billingFailed")');
+    expect(PAGE).toContain("row.model");
   });
 
   it("distinguishes estimated from measured rows", () => {
@@ -53,22 +56,14 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE).toContain("lifetime.requests");
   });
 
-  it("puts both tables in one card, side by side from xl", () => {
-    // Two full-width cards stacked were a band of empty card on both sides of
-    // every short row. One card, two panes: the tables share the width and
-    // their reserved row counts make them end together. The pair only pairs
-    // from `xl` — at `lg` each pane is too narrow for a timestamp, a model
-    // name, a figure and a badge.
-    expect(PAGE.match(/<Card>/g)?.length).toBe(1);
-    expect(PAGE).toContain("xl:grid-cols-2");
-    expect(PAGE).toContain("xl:divide-x");
-    // The panes are divided by a rule, not stretched to match each other by
-    // the grid: `items-stretch` and a full-height column each reintroduce the
-    // blank card the merge removed.
-    expect(PAGE).not.toContain("lg:grid-cols-2");
-    expect(PAGE).not.toContain("items-stretch");
-    expect(PAGE).not.toContain("flex h-full flex-col");
-    expect(PAGE).not.toContain("items-start");
+  it("is a panel: data strip + grouped nav, no tables in cards", () => {
+    expect(PAGE).toContain("<PanelNavTile");
+    expect(PAGE).toContain("rounded-lg border border-border bg-card px-4 py-3");
+    expect(PAGE).toContain('href="/admin/accounts/users"');
+    expect(PAGE).toContain('href="/admin/providers"');
+    expect(PAGE).not.toContain("<Table");
+    expect(PAGE).not.toContain("<Card>");
+    expect(PAGE).toContain("max-w-[1200px]");
   });
 
   it("renders real rows, never placeholder blanks", () => {
@@ -77,7 +72,7 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE).not.toContain("const ROW");
     expect(PAGE).not.toContain("&nbsp;");
     expect(PAGE).not.toContain("hover:bg-transparent");
-    expect(PAGE).toContain("recentUsers.map");
+    expect(PAGE).toContain("newestUser");
     expect(PAGE).toContain("recentUsage.map");
   });
 
@@ -86,7 +81,7 @@ describe("admin overview: fixed-height panels", () => {
     expect(PAGE).toMatch(/const RECENT_REQUESTS = \d+;/);
     expect(PAGE).toContain("listRecentUsers(RECENT_USERS)");
     expect(PAGE).toContain("listRecentUsage(usageKeyIds, { limit })");
-    expect(PAGE).toContain("<EmptyState");
+    expect(PAGE).toContain("admin.overview.emptyUsage");
     expect(PAGE).not.toContain("Array.from({ length: RECENT_USERS }");
     expect(PAGE).not.toContain("Array.from({ length: RECENT_REQUESTS }");
   });
@@ -141,8 +136,6 @@ describe("admin overview: fixed-height panels", () => {
       "admin.overview.usageTotalCredits",
       "admin.overview.usageActiveKeys",
       "admin.overview.recentUsers",
-      "admin.overview.recentUsageModel",
-      "admin.overview.recentUsageCredits",
     ]) {
       const occurrences = DICT.split(`"${key}":`).length - 1;
       expect(occurrences, `${key} should exist in zh-CN and en`).toBe(2);
@@ -197,14 +190,35 @@ describe("admin overview: fixed-height panels", () => {
   });
 });
 
-describe("admin overview: switchboard task layout", () => {
-  it("names the task, states its scope, and puts tools above the work", () => {
-    expect(PAGE).toContain('className="switchboard"');
-    expect(PAGE).toContain('className="sb-title"');
-    expect(PAGE).toContain('className="sb-scope text-sm"');
-    expect(PAGE).toContain('className="sb-tools"');
-    expect(PAGE).toContain('className="sb-work"');
-    // One h1 names the task; the scope line carries the inventory status.
+describe("admin overview: panel task layout", () => {
+  it("names the task once and reaches every admin destination by link", () => {
     expect((PAGE.match(/<h1/g) ?? []).length).toBe(1);
+    for (const href of [
+      "/admin/accounts/users",
+      "/admin/accounts/groups",
+      "/admin/accounts/keys",
+      "/admin/providers",
+      "/admin/providers/media",
+      "/admin/providers/search",
+      "/admin/providers/other",
+      "/admin/providers/plans",
+      "/admin/model-notes",
+      "/admin/announcements",
+      "/admin/docs",
+      "/admin/settings",
+    ]) {
+      expect(PAGE, href).toContain('href: "' + href + '"');
+    }
+    // Usage is a data-strip cell: a genuine total that links to the report.
+    expect(PAGE).toContain('href="/admin/usage"');
+  });
+});
+
+describe("scope: overview keeps real stats, the usage view owns the report", () => {
+  it("admin/usage owns the report and filters; overview only summarises", () => {
+    expect(USAGE_PAGE).toContain("<UsageReportView");
+    expect(USAGE_PAGE).toContain("UsageFilterToggle");
+    expect(PAGE).toContain("recentUsers");
+    expect(PAGE).not.toContain("<UsageReportView");
   });
 });

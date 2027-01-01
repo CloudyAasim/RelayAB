@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";
 import { cachedGetSettings } from "@/lib/db/data-cache";
 import { loadConfig } from "@/lib/config";
-import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { SectionPageLayout } from "@/components/layouts";
 import { getT } from "@/lib/i18n/server";
 import { SettingsForm } from "./SettingsForm";
@@ -78,34 +77,30 @@ export default async function SettingsPage() {
       <SectionPageLayout.Content>
         <section aria-label={t("admin.settings.domains")} className="space-y-3">
           <h2 className="text-sm font-semibold text-foreground">{t("admin.settings.domains")}</h2>
-          <div className="grid items-start gap-4 lg:grid-cols-2">
-          <CollapsibleCard
-            title={t("admin.settings.publicUrl")}
-            meta={currentUrl || t("admin.settings.notSet")}
-            mobileMeta
-            keepMounted
-          >
-            <SettingsForm currentUrl={currentUrl} />
-          </CollapsibleCard>
-
-          <CollapsibleCard
-            title={t("admin.settings.consoleUrl")}
-            meta={currentConsoleUrl || t("admin.settings.consoleFollows")}
-            mobileMeta
-            keepMounted
-          >
-            <SettingsForm
-              currentUrl={currentConsoleUrl}
-              field="consoleUrl"
-              placeholder="https://platform.example.com"
-            />
-          </CollapsibleCard>
-
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <div className="min-w-0 space-y-2">
+              <h3 className="text-sm font-medium text-foreground">{t("admin.settings.publicUrl")}</h3>
+              <p className="break-all text-xs text-muted-foreground">
+                {currentUrl || t("admin.settings.notSet")}
+              </p>
+              <SettingsForm currentUrl={currentUrl} />
+            </div>
+            <div className="min-w-0 space-y-2">
+              <h3 className="text-sm font-medium text-foreground">{t("admin.settings.consoleUrl")}</h3>
+              <p className="break-all text-xs text-muted-foreground">
+                {currentConsoleUrl || t("admin.settings.consoleFollows")}
+              </p>
+              <SettingsForm
+                currentUrl={currentConsoleUrl}
+                field="consoleUrl"
+                placeholder="https://platform.example.com"
+              />
+            </div>
           </div>
         </section>
         <section aria-label={t("admin.settings.site")} className="space-y-3">
           <h2 className="text-sm font-semibold text-foreground">{t("admin.settings.site")}</h2>
-          <DocsSiteForm initial={site} icons={icons} defaultOpen={false} mobileMeta />
+          <DocsSiteForm initial={site} icons={icons} />
         </section>
       </SectionPageLayout.Content>
     </SectionPageLayout>

@@ -22,14 +22,15 @@ import { DICTS } from "@/lib/i18n/dict";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf8");
-const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
+const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
 const assistantActions = read("src", "app", "(user)", "dashboard", "AssistantKeyActions.tsx");
 const userActions = read("src", "app", "(user)", "dashboard", "UserKeyActions.tsx");
 const createKey = read("src", "app", "(user)", "dashboard", "CreateKeyButton.tsx");
 
 describe("one status, one action per key row", () => {
   it("a user row draws exactly one status badge and one actions component", () => {
-    const row = dashboard.match(/<TR key=\{k\.id\}>[\s\S]*?<\/TR>/)?.[0] ?? "";
+    const row = keysPage.match(/<TR key=\{k\.id\}>[\s\S]*?<\/TR>/)?.[0] ?? "";
     expect(row).toBeTruthy();
     expect((row.match(/<KeyStatusBadge/g) ?? []).length).toBe(1);
     expect((row.match(/<UserKeyActions/g) ?? []).length).toBe(1);
@@ -43,26 +44,26 @@ describe("one status, one action per key row", () => {
   it("keeps the row actions reachable on a phone without a sticky cover", () => {
     // Phones get a vertical list: the action sits at the row's edge and the
     // status inline; nothing scrolls sideways or covers the status.
-    expect(dashboard).toContain("md:hidden");
-    expect(dashboard).not.toContain("sticky right-0");
-    const list = dashboard.match(/<ul className="divide-y[\s\S]*?<\/ul>/)?.[0] ?? "";
+    expect(keysPage).toContain("md:hidden");
+    expect(keysPage).not.toContain("sticky right-0");
+    const list = keysPage.match(/<ul className="divide-y[\s\S]*?<\/ul>/)?.[0] ?? "";
     expect(list).toContain("<UserKeyActions");
   });
 });
 
 describe("uncreated assistant credential is not a key yet", () => {
   it("is excluded from the key count until it exists", () => {
-    expect(dashboard).toContain("keys.length + (assistantCredential ? 1 : 0)");
-    expect(dashboard).not.toContain("keys.length + 1");
+    expect(keysPage).toContain("keys.length + (assistantCredential ? 1 : 0)");
+    expect(keysPage).not.toContain("keys.length + 1");
   });
 
   it("draws no blank status when the credential is absent", () => {
-    expect(dashboard).toContain("{assistantCredential && (");
-    expect(dashboard).not.toContain("assistant.credential.status.none");
+    expect(keysPage).toContain("{assistantCredential && (");
+    expect(keysPage).not.toContain("assistant.credential.status.none");
   });
 
   it("offers a single create/enable entry in the row, not a duplicate top callout", () => {
-    expect(dashboard).not.toContain("<AssistantCredentialPrompt");
+    expect(keysPage).not.toContain("<AssistantCredentialPrompt");
     // The row button is gated only on need, not on the old prompt dismissal.
     expect(assistantActions).toContain("{needsCredential && (");
     expect(assistantActions).not.toContain("needsCredential && !promptSuppressed");
@@ -73,7 +74,7 @@ describe("uncreated assistant credential is not a key yet", () => {
   });
 
   it("does not tint the whole assistant row", () => {
-    expect(dashboard).not.toContain("bg-primary/[0.03]");
+    expect(keysPage).not.toContain("bg-primary/[0.03]");
   });
 });
 
@@ -149,10 +150,10 @@ describe("failed submit keeps the draft; filters survive navigation", () => {
   });
 
   it("usage pickers carry the current slice so a click never drops filters", () => {
-    expect(dashboard).toContain('params={{ tab: "usage", range: range.key, ...rangeParams, metric, group }}');
-    expect(dashboard).toContain('params={{ tab: "usage", ...scopeParams, metric, group }}');
-    expect(dashboard).toContain('params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, group }}');
-    expect(dashboard).toContain('params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, metric }}');
-    expect(dashboard).toContain('href={`${BASE_PATH}?tab=usage&reset=1`}');
+    expect(usagePage).toContain('params={{ range: range.key, ...rangeParams, metric, group }}');
+    expect(usagePage).toContain('params={{ ...scopeParams, metric, group }}');
+    expect(usagePage).toContain('params={{ ...scopeParams, range: range.key, ...rangeParams, group }}');
+    expect(usagePage).toContain('params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}');
+    expect(usagePage).toContain('href={`${BASE_PATH}?reset=1`}');
   });
 });

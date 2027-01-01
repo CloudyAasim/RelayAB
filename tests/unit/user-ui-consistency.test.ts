@@ -208,7 +208,7 @@ describe("usage statistics visuals", () => {
   const hero = read("src", "components", "usage", "UsageHeroPanel.tsx");
   const heat = read("src", "components", "usage", "UsageHeatmap.tsx");
   const reportView = read("src", "components", "usage", "UsageReportView.tsx");
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
   const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
   const plans = read("src", "app", "(user)", "dashboard", "plans", "page.tsx");
 
@@ -252,7 +252,7 @@ describe("usage statistics visuals", () => {
 
   it("uses the shared report view on the dashboard, admin usage and plan cards", () => {
     for (const [name, src] of [
-      ["dashboard", dashboard],
+      ["usage page", usagePage],
       ["admin usage", admin],
     ] as const) {
       expect(src, `${name} is missing the shared report view`).toContain("<UsageReportView");
@@ -282,7 +282,7 @@ describe("usage statistics visuals", () => {
 
 describe("assistant credential is discoverable and one click away", () => {
   const actions = read("src", "app", "(user)", "dashboard", "AssistantKeyActions.tsx");
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
   const prompt = read("src", "app", "(user)", "dashboard", "AssistantCredentialPrompt.tsx");
   const chat = [
     read("src", "features", "assistant", "components", "Composer.tsx"),
@@ -308,12 +308,12 @@ describe("assistant credential is discoverable and one click away", () => {
 
   it("keeps the single enable entry in the assistant row, not a duplicate top callout", () => {
     // The old top callout duplicated the row button; the row is now the one entry.
-    expect(dashboard).not.toContain("<AssistantCredentialPrompt");
-    expect(dashboard).toContain("assistantCredentialUsable");
+    expect(keysPage).not.toContain("<AssistantCredentialPrompt");
+    expect(keysPage).toContain("assistantCredentialUsable");
     expect(actions).toMatch(/credentialState\.created \? "enable" : "create"/);
     // The row says in words what to do under the key's name, for both states.
-    expect(dashboard).toContain("dashboard.assistantKey.rowHint");
-    expect(dashboard).toContain("<AssistantCreateEntry");
+    expect(keysPage).toContain("dashboard.assistantKey.rowHint");
+    expect(keysPage).toContain("<AssistantCreateEntry");
   });
 
   it("the dashboard key row shows a labeled, primary create/enable button instead of only ⋮", () => {
@@ -352,7 +352,7 @@ describe("assistant credential is discoverable and one click away", () => {
     expect(chat).toContain("<details");
     expect(chat).toMatch(/activateCredential\(\)/);
     expect(chat).toMatch(/credentialBusy === "create"/);
-    expect(chat).toContain('href="/dashboard#assistant-key"');
+    expect(chat).toContain('href="/dashboard/keys"');
   });
 
   it("the assistant settings and tester choice create or enable without leaving the page", () => {
@@ -371,20 +371,20 @@ describe("assistant credential is discoverable and one click away", () => {
   });
 
   it("marks the assistant row distinctly in the key list", () => {
-    expect(dashboard).toContain('<TR key="assistant" id="assistant-key"');
-    expect(dashboard).toMatch(/<Sparkles className="h-3 w-3" aria-hidden \/>/);
+    expect(keysPage).toContain('<TR key="assistant" id="assistant-key"');
+    expect(keysPage).toMatch(/<Sparkles className="h-3 w-3" aria-hidden \/>/);
     // A label chip marks the row; the whole row is not tinted.
-    expect(dashboard).not.toMatch(/bg-primary\/\[0\.03\]/);
-    expect(dashboard).toMatch(/rounded-sm bg-primary\/10 px-1\.5 py-0\.5/);
+    expect(keysPage).not.toMatch(/bg-primary\/\[0\.03\]/);
+    expect(keysPage).toMatch(/rounded-sm bg-primary\/10 px-1\.5 py-0\.5/);
   });
 
   it("testers and the assistant prompt point at the marked AI assistant key", () => {
     expect(panel).toContain("assistant.credential.testNeeds");
     expect(panel).toContain("assistant.credential.viewKeyList");
-    expect(panel).toContain('href="/dashboard#assistant-key"');
-    expect(chat).toContain('href="/dashboard#assistant-key"');
+    expect(panel).toContain('href="/dashboard/keys"');
+    expect(chat).toContain('href="/dashboard/keys"');
     expect(settings).toContain("<CredentialNotice");
-    expect(settingsNotice).toContain('href="/dashboard#assistant-key"');
+    expect(settingsNotice).toContain('href="/dashboard/keys"');
     for (const [locale, text] of [
       ["zh-CN", DICTS["zh-CN"]["assistant.credential.testNeeds"]],
       ["zh-CN", DICTS["zh-CN"]["assistant.credential.chatBannerMissing"]],
@@ -469,7 +469,7 @@ describe("其它服务商 is kept out of the plans interface", () => {
 
 describe("dashboard balance band", () => {
   const allocation = read("src", "app", "(user)", "dashboard", "AllocationSummary.tsx");
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
 
   it("labels the balance simply 余额 and drops the active-key row", () => {
     expect(DICTS["zh-CN"]["dashboard.pool.title"]).toBe("余额");
@@ -481,6 +481,6 @@ describe("dashboard balance band", () => {
     for (const locale of ["zh-CN", "en"] as const) {
       expect(DICTS[locale]).not.toHaveProperty("dashboard.allocation.activeKeys");
     }
-    expect(dashboard).not.toContain("activeKeyCount={keys.filter");
+    expect(keysPage).not.toContain("activeKeyCount={keys.filter");
   });
 });

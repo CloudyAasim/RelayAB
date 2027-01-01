@@ -46,7 +46,7 @@ describe("ledger primitives", () => {
 describe("app shell", () => {
   it("uses a compact horizontal worktop bar, not a sidebar", () => {
     const shell = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain("sticky top-0 z-30 flex h-12");
+    expect(shell).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14");
     expect(shell).toContain("md:h-14");
     expect(shell).not.toContain("w-[232px]");
     expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
@@ -62,25 +62,28 @@ describe("app shell", () => {
 });
 
 describe("dashboard ledger", () => {
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
+  const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
 
-  it("renders keys and usage as flat sections", () => {
-    expect(dashboard).toContain("dashboard-keys-heading");
-    expect(dashboard).toContain("dashboard-usage-heading");
-    expect(dashboard).not.toContain("<Card");
-    expect(dashboard).toContain("border-y border-border");
+  it("renders keys and usage as separate flat console sections", () => {
+    expect(keysPage).toContain("dashboard-keys-heading");
+    expect(usagePage).toContain("dashboard-usage-heading");
+    expect(keysPage).not.toContain("<Card");
+    expect(usagePage).not.toContain("<Card");
+    expect(keysPage).toContain("border-y border-border");
+    expect(usagePage).toContain("border-y border-border");
   });
 
   it("collapses the breakdown by default on both usage surfaces", () => {
     const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
-    expect(dashboard).toContain('<UsageCollapsiblePanel title={t("usage.breakdown.title")} meta={rangeLabel}>');
+    expect(usagePage).toContain('<UsageCollapsiblePanel title={t("usage.breakdown.title")} meta={rangeLabel}>');
     expect(admin).toContain('<UsageCollapsiblePanel title={t("usage.breakdown.title")} meta={rangeLabel}>');
   });
 
   it("shows the assistant row plus two keys, folding the rest", () => {
-    expect(dashboard).toContain("<ExpandableTableRows");
-    expect(dashboard).toContain("initial={2}");
-    expect(dashboard).toContain('moreLabel={t("dashboard.apiKeys.showMore"');
+    expect(keysPage).toContain("<ExpandableTableRows");
+    expect(keysPage).toContain("initial={2}");
+    expect(keysPage).toContain('moreLabel={t("dashboard.apiKeys.showMore"');
   });
 
   it("keeps the page title and action on one row on phones", () => {
@@ -88,7 +91,7 @@ describe("dashboard ledger", () => {
     const header = read("src", "components", "shared", "PageHeader.tsx");
     expect(layout).toContain("headerInline?: boolean");
     expect(header).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
-    expect(dashboard).toContain("<SectionPageLayout headerInline>");
+    expect(keysPage).toContain("<SectionPageLayout headerInline>");
   });
 });
 

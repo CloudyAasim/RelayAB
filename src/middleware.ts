@@ -150,7 +150,8 @@ export function middleware(request: NextRequest) {
   );
   if (viewCookieName) {
     // `?reset=1` is the escape hatch: forget the saved view and land on the
-    // clean usage URL, which renders the defaults (and keeps `tab=usage`).
+    // clean usage URL, which renders the defaults. A legacy `tab=usage` link
+    // keeps its tab until the page redirects it to /dashboard/usage.
     if (url.searchParams.has("reset")) {
       const target = url.clone();
       target.search = usageViewResetSearch(cleanPath, url.searchParams);

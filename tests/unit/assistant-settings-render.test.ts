@@ -545,7 +545,7 @@ describe("the account path says what it needs when the switch is off", () => {
       "需要先在仪表盘的接口密钥列表里创建并打开",
     );
     expect(html, "the warning has nowhere to send the reader").toContain(
-      'href="/dashboard#assistant-key"',
+      'href="/dashboard/keys"',
     );
   });
 
@@ -599,7 +599,7 @@ describe("the two credential notices are one notice", () => {
 
     // Both send the reader to the assistant key row, where it is fixed. The
     // search one used to have no link at all.
-    const links = html.match(/href="\/dashboard#assistant-key"/g) ?? [];
+    const links = html.match(/href="\/dashboard\/keys"/g) ?? [];
     expect(links.length, "one of the notices has nowhere to send the reader").toBe(3);
   });
 

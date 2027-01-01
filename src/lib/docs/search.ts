@@ -300,7 +300,7 @@ export const DOC_SEARCH_SPECS: readonly DocSearchSpec[] = [
     id: "admin:usage",
     surface: "admin",
     chapterId: "usage",
-    paths: ["/admin/usage", "/dashboard?tab=usage", "/v1/credits"],
+    paths: ["/admin/usage", "/dashboard/usage", "/v1/credits"],
     keywords: ["usage", "quota", "billing", "credits", "用量", "计费", "额度", "余额", "usage_buckets"],
   },
   {

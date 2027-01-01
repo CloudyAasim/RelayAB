@@ -143,6 +143,8 @@ describe("admin sidebar: personal area and docs groups", () => {
   it("the personal group follows 面板 → 套餐 → AI 助手 → 测试 → 公告 → 文档 → 设置", () => {
     const expected = [
       "/dashboard",
+      "/dashboard/keys",
+      "/dashboard/usage",
       "/dashboard/plans",
       "/dashboard/assistant",
       "/dashboard/models",

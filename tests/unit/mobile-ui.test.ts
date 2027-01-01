@@ -17,7 +17,7 @@ describe("mobile usage filters", () => {
   const controls = read("src", "components", "usage", "UsageFilterControls.tsx");
   const range = read("src", "components", "usage", "UsageRangePicker.tsx");
   const scope = read("src", "components", "usage", "UsageScopePicker.tsx");
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
   const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
 
   it("stacks each labelled row and enlarges the tap targets on phones", () => {
@@ -39,7 +39,7 @@ describe("mobile usage filters", () => {
 
   it("stacks the filter bar and moves the reset link below it on phones", () => {
     for (const [name, src] of [
-      ["dashboard", dashboard],
+      ["usage page", usagePage],
       ["admin usage", admin],
     ] as const) {
       expect(src, name).toContain('className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between sm:gap-3"');
@@ -137,7 +137,7 @@ describe("mobile app shell", () => {
 
 describe("mobile usage filter toggle", () => {
   const toggle = read("src", "components", "usage", "UsageFilterToggle.tsx");
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
   const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
   const dict = read("src", "lib", "i18n", "dict.ts");
 
@@ -155,7 +155,7 @@ describe("mobile usage filter toggle", () => {
 
   it("is used on both usage surfaces with the active slice as its summary", () => {
     for (const [name, src] of [
-      ["dashboard", dashboard],
+      ["usage page", usagePage],
       ["admin usage", admin],
     ] as const) {
       expect(src, name).toContain("<UsageFilterToggle");
@@ -181,7 +181,8 @@ describe("web search card stays side-by-side on phones", () => {
 
 
 describe("dashboard and usage density controls", () => {
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
+  const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
   const admin = read("src", "app", "(admin)", "admin", "usage", "page.tsx");
   const hero = read("src", "components", "usage", "UsageHeroPanel.tsx");
   const chart = read("src", "components", "usage", "UsageBarChart.tsx");
@@ -192,26 +193,26 @@ describe("dashboard and usage density controls", () => {
   it("collapses the breakdown by default on both usage surfaces", () => {
     expect(panel).toContain("defaultOpen = false");
     expect(panel).toContain("aria-expanded={open}");
-    expect(dashboard).toContain("<UsageCollapsiblePanel title={t(\"usage.breakdown.title\")} meta={rangeLabel}>");
+    expect(usagePage).toContain("<UsageCollapsiblePanel title={t(\"usage.breakdown.title\")} meta={rangeLabel}>");
     expect(admin).toContain("<UsageCollapsiblePanel title={t(\"usage.breakdown.title\")} meta={rangeLabel}>");
-    expect(dashboard).not.toContain("<CardHeader title={t(\"usage.breakdown.title\")}");
+    expect(usagePage).not.toContain("<CardHeader title={t(\"usage.breakdown.title\")}");
     expect(admin).not.toContain("<CardHeader title={t(\"usage.breakdown.title\")}");
   });
 
   it("shows the assistant row plus two keys, folding the rest", () => {
-    expect(dashboard).toContain("<ExpandableTableRows");
-    expect(dashboard).toContain("initial={2}");
-    expect(dashboard).toContain('moreLabel={t("dashboard.apiKeys.showMore"');
+    expect(keysPage).toContain("<ExpandableTableRows");
+    expect(keysPage).toContain("initial={2}");
+    expect(keysPage).toContain('moreLabel={t("dashboard.apiKeys.showMore"');
     expect(expandable).toContain("rows.slice(0, initial)");
     expect(expandable).toContain("aria-expanded={open}");
     expect(expandable).toContain("colSpan={colSpan}");
   });
 
   it("removes the lifetime stat tiles and simplifies the hero context", () => {
-    expect(dashboard).not.toContain("StatCard");
-    expect(dashboard).not.toContain("dashboard.stat.tokensUsed");
-    expect(dashboard).not.toContain("dashboard.stat.creditsUsed");
-    expect(dashboard).toContain('contextLabel={scope === "all" ? rangeLabel : `${scopeLabel} · ${rangeLabel}`}');
+    expect(usagePage).not.toContain("StatCard");
+    expect(usagePage).not.toContain("dashboard.stat.tokensUsed");
+    expect(usagePage).not.toContain("dashboard.stat.creditsUsed");
+    expect(usagePage).toContain('contextLabel={scope === "all" ? rangeLabel : `${scopeLabel} · ${rangeLabel}`}');
     expect(admin).toContain('contextLabel={scope === "all" ? rangeLabel : `${scopeLabel} · ${rangeLabel}`}');
     expect(hero).not.toContain("secondary");
   });
@@ -236,7 +237,7 @@ describe("dashboard and usage density controls", () => {
     expect(layout).toContain("headerInline?: boolean");
     expect(layout).toContain("headerInline");
     expect(header).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
-    expect(dashboard).toContain("<SectionPageLayout headerInline>");
+    expect(keysPage).toContain("<SectionPageLayout headerInline>");
     expect(read("src", "app", "(user)", "dashboard", "plans", "page.tsx")).toContain("<SectionPageLayout headerInline className=\"space-y-4\">");
   });
 
@@ -268,8 +269,8 @@ describe("mobile admin headers and assistant credential prompt", () => {
   });
 
   it("keeps the assistant key row labels on one line on phones", () => {
-    const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
-    expect(dashboard).toContain("whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5");
-    expect(dashboard).toContain("mt-1 break-words text-xs text-muted-foreground");
+    const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
+    expect(keysPage).toContain("whitespace-nowrap rounded-sm bg-primary/10 px-1.5 py-0.5");
+    expect(keysPage).toContain("mt-1 break-words text-xs text-muted-foreground");
   });
 });

@@ -83,9 +83,12 @@ describe("final review: real split, merged guidance, light contrast", () => {
     expect(badge).toContain("bg-warning/10 text-foreground dark:text-warning");
     expect(usage).toContain("bg-warning/15 text-foreground dark:text-warning");
   });
-  it("media name wraps and capability folds into details; actions stay on the row", () => {
-    expect(media).toContain("flex min-w-0 flex-wrap items-center gap-2 font-medium");
-    expect(media).toContain("<TD data-secondary>");
-    expect(media).toContain('data-role="actions"');
+  it("media uses the workspace; names truncate, capabilities live in the detail", () => {
+    expect(media).toContain("<ProviderWorkspace");
+    expect(media).toContain("servedCapabilities");
+    const ws = read("src", "components", "shared", "ProviderWorkspace.tsx");
+    expect(ws).toContain("min-w-0 flex-1 truncate");
+    const frame = read("src", "components", "shared", "ProviderDetailFrame.tsx");
+    expect(frame).toContain("flex flex-wrap items-center gap-2");
   });
 });

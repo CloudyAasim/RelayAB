@@ -162,8 +162,13 @@ describe("QA round: grouped directory, 40px targets, no clipped labels", () => {
     const personal = MORE_GROUPS.personal;
     expect(personal[0].labelKey).toBe("nav.group.primary");
     expect(personal[0].hrefs).toEqual(["/dashboard", "/dashboard/models", "/dashboard/assistant", "/dashboard/docs"]);
-    expect(personal.reduce((n, g) => n + g.hrefs.length, 0)).toBe(7);
+    expect(personal[1].hrefs).toContain("/dashboard/keys");
+    expect(personal[1].hrefs).toContain("/dashboard/usage");
+    expect(personal.reduce((n, g) => n + g.hrefs.length, 0)).toBe(9);
     expect(MORE_GROUPS.admin[0].hrefs).toContain("/admin/providers");
+    const zh = paletteNavItems("personal", tIn("zh-CN"));
+    expect(searchPaletteItems(zh, translate("zh-CN", "dashboard.tab.keys")).map((item) => item.href)).toContain("/dashboard/keys");
+    expect(searchPaletteItems(zh, translate("zh-CN", "dashboard.tab.usage")).map((item) => item.href)).toContain("/dashboard/usage");
   });
   it("workspace switch and bar controls are >=40px on phones", () => {
     expect(SHELL).toContain("inline-flex h-10 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");

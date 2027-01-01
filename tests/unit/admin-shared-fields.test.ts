@@ -82,10 +82,15 @@ describe("the admin lists and forms actually use the shared pieces", () => {
     ["src", "features", "admin", "providers", "search", "SearchProvidersPage.tsx"],
   ] as const;
 
-  it("lists render through DataTable bare with phone summary rows", () => {
-    for (const f of lists) {
+  it("account ledgers use DataTable bare; provider kinds use the workspace", () => {
+    for (const f of lists.slice(0, 2)) {
       const src = read(...f);
       expect(src, f.join("/")).toContain("<DataTable bare");
+      expect(src, f.join("/")).not.toContain("sticky right-0");
+    }
+    for (const f of lists.slice(2)) {
+      const src = read(...f);
+      expect(src, f.join("/")).toContain("<ProviderWorkspace");
       expect(src, f.join("/")).not.toContain("sticky right-0");
     }
   });

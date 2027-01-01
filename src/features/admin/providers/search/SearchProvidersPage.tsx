@@ -35,11 +35,11 @@ import { SEARCH_TEMPLATES } from "@/lib/search/templates";
 import { specDrift, type SpecDrift } from "@/lib/search/drift";
 import { Card } from "@/components/ui/Card";
 import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Table";
-import { DataTable } from "@/components/shared/DataTable";
-import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
+import { ProviderWorkspace } from "@/components/shared/ProviderWorkspace";
+import { ProviderDetailFrame } from "@/components/shared/ProviderDetailFrame";
 import { getT } from "@/lib/i18n/server";
 import { CreateSearchProviderButton } from "./CreateSearchProviderButton";
 import { SearchProviderActions } from "./SearchProviderActions";
@@ -133,8 +133,7 @@ export default async function SearchAdminPage() {
   return (
     <ProvidersShell
       active="search"
-      actions={<CreateSearchProviderButton templates={TEMPLATE_OPTIONS} />}
-    >
+          >
       {/*
         The one thing the table cannot say on its own.
 
@@ -152,154 +151,68 @@ export default async function SearchAdminPage() {
       {/* `padded={false}` like the users table: the header band is a surface
           of its own, and a gutter around it makes the list look like a box
           floating inside the card. The empty state carries its own padding. */}
-      <Card padded={false} className="mb-6 overflow-hidden">
-        {providers.length === 0 ? (
-          <div className="p-4 sm:p-6">
-            <EmptyState
-              icon={<Search className="h-5 w-5" />}
-              title={t("admin.searchProviders.empty")}
-              description={t("admin.searchProviders.emptyHint")}
-            />
-          </div>
-        ) : (
-          <DataTable bare className="admin-stack">
-            <THead>
-              <TR>
-                <TH className="whitespace-nowrap">{t("admin.searchProviders.name")}</TH>
-                <TH className="whitespace-nowrap">{t("admin.searchProviders.serviceId")}</TH>
-                <TH className="whitespace-nowrap">{t("admin.searchProviders.kind")}</TH>
-                {/* Nine columns is the widest table in the app, and at 1280px
-                    they did not fit: the browser squeezed the headers until
-                    「优先级」 was three characters stacked vertically and
-                    「每次调用积分」 was five — a header row 120 pixels tall
-                    with vertical words in it.
-
-                    So the endpoint (a long URL, and the edit form has it)
-                    and the priority (a tie-breaker number) wait for a
-                    genuinely wide window. The rest fits in 800 pixels, which
-                    is what a 1280px screen has left after the rail. */}
-                <TH className="hidden whitespace-nowrap 2xl:table-cell">
-                  {t("admin.searchProviders.baseUrl")}
-                </TH>
-                <TH className="hidden whitespace-nowrap text-right 2xl:table-cell">
-                  {t("admin.searchProviders.priority")}
-                </TH>
-                <TH className="whitespace-nowrap text-right">
-                  {t("admin.searchProviders.creditsPerCall")}
-                </TH>
-                <TH className="hidden whitespace-nowrap lg:table-cell">
-                  {t("admin.searchProviders.spec")}
-                </TH>
-                <TH className="whitespace-nowrap">{t("dashboard.table.status")}</TH>
-                <TH className="w-40 whitespace-nowrap">{t("common.actions")}</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {providers.map((p) => (
-                <TR
-                  key={p.id}
-                  className={
-                    defaultServiceId === p.serviceId ? "bg-primary/[0.04]" : undefined
-                  }
-                >
-                  <TD data-role="name" className="whitespace-nowrap">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <span className="font-medium text-foreground">{p.name}</span>
-                      {/*
-                        The one that answers when a caller names none.
-                        Marked on the row rather than left to be inferred
-                        from the order of the list — a default you have to
-                        guess at is not a default.
-                      */}
-                      {defaultServiceId === p.serviceId && (
-                        <Badge tone="primary">{t("admin.searchProviders.defaultBadge")}</Badge>
-                      )}
-                    </div>
-                    <div className="mt-0.5 font-mono text-xs leading-tight text-muted-foreground/70">
-                      {p.id}
-                    </div>
-                  </TD>
-                  <TD data-secondary className="whitespace-nowrap">
-                    {/* The name a client asks for. The one that answers is
-                        marked below, so the two can be told apart. */}
-                    {p.serviceId ? (
-                      <code className="rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-xs text-foreground/80">
-                        {p.serviceId}
-                      </code>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TD>
-                  <TD data-secondary className="whitespace-nowrap">
-                    <Badge tone="neutral">{kindLabel(t, p.kind)}</Badge>
-                  </TD>
-                  <TD data-secondary className="hidden whitespace-nowrap text-muted-foreground 2xl:table-cell">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="max-w-[22rem] truncate font-mono text-xs"
-                        title={p.baseUrl || t("admin.searchProviders.defaultEndpoint")}
-                      >
-                        {p.baseUrl || t("admin.searchProviders.defaultEndpoint")}
-                      </span>
-                      {p.hasApiKey && (
-                        <span className="text-xs">{t("admin.searchProviders.keySet")}</span>
-                      )}
-                    </div>
-                  </TD>
-                  <TD data-secondary className="hidden whitespace-nowrap text-right tabular-nums text-muted-foreground 2xl:table-cell">
-                    {p.priority}
-                  </TD>
-                  <TD data-secondary className="hidden whitespace-nowrap text-right tabular-nums text-muted-foreground md:table-cell">
-                    {p.creditsPerCall}
-                  </TD>
-                  <TD data-secondary className="hidden whitespace-nowrap lg:table-cell">
-                    {p.spec ? (
-                      <SpecBadge drift={specDrift(p.spec)} t={t} />
-                    ) : (
-                      <span title={t("admin.searchProviders.missingSpecHint")}>
-                        <Badge tone="danger">{t("admin.searchProviders.missingSpec")}</Badge>
-                      </span>
-                    )}
-                  </TD>
-                  <TD data-role="status" className="whitespace-nowrap">
-                    <div className="flex items-center gap-1.5">
-                      <StatusTag tone={p.enabled ? "success" : "neutral"}>
-                        {p.enabled
-                          ? t("dashboard.status.enabled")
-                          : t("dashboard.status.disabled")}
-                      </StatusTag>
-                      {unusable.get(p.id) && (
-                        <Badge tone="danger">{t("admin.searchProviders.unusable")}</Badge>
-                      )}
-                    </div>
-                    {unusable.get(p.id) && (
-                      <div
-                        className="mt-1 max-w-[16rem] truncate text-xs text-destructive"
-                        title={unusable.get(p.id) ?? ""}
-                      >
-                        {unusable.get(p.id)}
-                      </div>
-                    )}
-                  </TD>
-                  <TD className=" whitespace-nowrap" data-role="actions">
-                    <SearchProviderActions
+      <ProviderWorkspace
+        items={providers.map((p) => ({
+          id: p.id,
+          name: p.name,
+          enabled: p.enabled,
+          meta: kindLabel(t, p.kind),
+          icon: "search",
+        }))}
+        addSlot={<CreateSearchProviderButton templates={TEMPLATE_OPTIONS} />}
+        empty={<EmptyState title={t("admin.searchProviders.empty")} description={t("admin.searchProviders.emptyHint")} />}
+        labels={{
+          list: t("admin.providers.ws.list"),
+          search: t("admin.providers.ws.search"),
+          filter: t("admin.providers.ws.filter"),
+          all: t("admin.providers.ws.all"),
+          enabled: t("dashboard.status.enabled"),
+          disabled: t("dashboard.status.disabled"),
+          noMatch: t("admin.providers.ws.noMatch"),
+          empty: t("admin.searchProviders.empty"),
+          back: t("admin.providers.ws.back"),
+        }}
+        details={Object.fromEntries(
+          providers.map((p) => [
+            p.id,
+            <ProviderDetailFrame
+              key={p.id}
+              name={p.name}
+              status={
+                <StatusTag tone={p.enabled ? "success" : "neutral"}>
+                  {p.enabled ? t("dashboard.status.enabled") : t("dashboard.status.disabled")}
+                </StatusTag>
+              }
+              actions={<SearchProviderActions
                       provider={p}
                       templates={TEMPLATE_OPTIONS}
                       isDefault={defaultServiceId === p.serviceId}
-                    />
-                  </TD>
-                <MobileRowDetail>
-                  <DetailItem label={t("admin.searchProviders.serviceId")}>{p.serviceId || "—"}</DetailItem>
-                  <DetailItem label={t("admin.searchProviders.kind")}>{kindLabel(t, p.kind)}</DetailItem>
-                  <DetailItem label={t("admin.searchProviders.baseUrl")}>{p.baseUrl || t("admin.searchProviders.defaultEndpoint")}</DetailItem>
-                  <DetailItem label={t("admin.searchProviders.creditsPerCall")}>{p.creditsPerCall}</DetailItem>
-                </MobileRowDetail>
-                </TR>
-              ))}
-            </TBody>
-          </DataTable>
+                    />}
+              addressLabel={t("admin.searchProviders.baseUrl")}
+              address={p.baseUrl}
+              keyLabel={t("admin.providers.ws.key")}
+              keyConfigured={p.hasApiKey}
+              keyConfiguredText={t("admin.providers.ws.keyConfigured")}
+              keyMissingText={t("admin.providers.ws.keyMissing")}
+            >
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.serviceId")}</p>
+                <code className="block break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{p.serviceId || "—"}</code>
+                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.kind")}</p>
+                <Badge tone="neutral">{kindLabel(t, p.kind)}</Badge>
+                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.creditsPerCall")}</p>
+                <span className="font-mono text-xs tabular-nums text-foreground">{p.creditsPerCall}</span>
+                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.spec")}</p>
+                {p.spec ? (
+                  <SpecBadge drift={specDrift(p.spec)} t={t} />
+                ) : (
+                  <Badge tone="danger">{t("admin.searchProviders.missingSpec")}</Badge>
+                )}
+              </div>
+            </ProviderDetailFrame>,
+          ]),
         )}
-      </Card>
+      />
 
       {providers.length === 0 && (
         <EnvFallbackPrice

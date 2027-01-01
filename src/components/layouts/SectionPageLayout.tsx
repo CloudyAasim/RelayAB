@@ -99,7 +99,7 @@ export function SectionPageLayout({
       */}
       <div
         className={cn(
-          "mx-auto flex min-h-0 w-full max-w-[1440px] flex-1 flex-col space-y-5 sm:space-y-7",
+          "mx-auto flex min-h-0 w-full max-w-[1200px] flex-1 flex-col space-y-5 sm:space-y-7",
           className,
         )}
       >

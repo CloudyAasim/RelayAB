@@ -91,7 +91,7 @@ export function DocsContent({
             <DocWarning>{t("docs.basics.warning")}</DocWarning>
             <p className="text-xs leading-relaxed text-muted-foreground">
               {t("docs.start.replace")}{" "}
-              <Link href="/dashboard" className="font-medium text-primary underline underline-offset-2">
+              <Link href="/dashboard/keys" className="font-medium text-primary underline underline-offset-2">
                 {t("dashboard.createKey.button")}
               </Link>
               {" · "}

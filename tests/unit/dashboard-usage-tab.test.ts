@@ -1,10 +1,10 @@
 /**
- * Regression guards for the URL-tabbed dashboard.
+ * Regression guards for the split dashboard routes.
  *
- * Usage filters are route links/GET forms, so every one of them must carry
- * `tab=usage`. Middleware must keep that tab while resetting or replaying a
- * remembered view, and the retired /dashboard/usage route must land on the
- * usage tab rather than back on keys.
+ * Keys live at /dashboard/keys and usage at /dashboard/usage. The old
+ * /dashboard?tab=... bookmarks redirect to those routes with their filters,
+ * usage controls stay on the canonical path, and the cookie/prefetch rules
+ * follow the new path.
  */
 import { describe, it, expect } from "vitest";
 import { createElement as h } from "react";
@@ -14,18 +14,19 @@ import { join } from "node:path";
 import { UsageScopePicker } from "@/components/usage/UsageScopePicker";
 import { UsageRangePicker } from "@/components/usage/UsageRangePicker";
 import { UsageViewTabs } from "@/components/usage/UsageViewTabs";
+import { legacyDashboardDestination } from "@/lib/usage/view-prefs";
 
 const ROOT = process.cwd();
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), "utf8");
 
 const DASHBOARD = read("src", "app", "(user)", "dashboard", "page.tsx");
-const OLD_USAGE_PAGE = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
+const KEYS_PAGE = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
+const USAGE_PAGE = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
 const USAGE_CONTROLS = read("src", "components", "usage", "UsageFilterControls.tsx");
 const MIDDLEWARE = read("src", "middleware.ts");
 const NEXT_CONFIG = read("next.config.mjs");
 
 const params = {
-  tab: "usage",
   range: "30d",
   metric: "tokens",
   group: "model",
@@ -37,11 +38,11 @@ function markup(element: React.ReactElement): string {
   return renderToStaticMarkup(element);
 }
 
-describe("usage filters preserve the dashboard usage tab", () => {
-  it("keeps tab=usage in picker links and their GET forms", () => {
+describe("canonical usage route keeps every filter", () => {
+  it("writes scope links and GET forms to /dashboard/usage without a tab param", () => {
     const scope = markup(
       h(UsageScopePicker, {
-        basePath: "/dashboard",
+        basePath: "/dashboard/usage",
         params,
         scope: "key",
         keyId: "k1",
@@ -58,12 +59,13 @@ describe("usage filters preserve the dashboard usage tab", () => {
         },
       }),
     );
-    expect(scope).toContain("href=\"/dashboard?tab=usage&amp;");
-    expect(scope).toMatch(/<input[^>]*name="tab"[^>]*value="usage"/);
+    expect(scope).toContain('href="/dashboard/usage?');
+    expect(scope).toContain('action="/dashboard/usage"');
+    expect(scope).not.toContain("tab=usage");
 
     const range = markup(
       h(UsageRangePicker, {
-        basePath: "/dashboard",
+        basePath: "/dashboard/usage",
         params,
         active: "30d",
         labels: {
@@ -80,14 +82,14 @@ describe("usage filters preserve the dashboard usage tab", () => {
         },
       }),
     );
-    expect(range).toContain("href=\"/dashboard?tab=usage&amp;");
-    expect(range).toMatch(/<input[^>]*name="tab"[^>]*value="usage"/);
+    expect(range).toContain('href="/dashboard/usage?');
+    expect(range).not.toContain("tab=usage");
   });
 
-  it("keeps tab=usage in metric and group view tabs", () => {
+  it("keeps metric and group tabs on the canonical path", () => {
     const html = markup(
       h(UsageViewTabs, {
-        basePath: "/dashboard",
+        basePath: "/dashboard/usage",
         params,
         param: "group",
         active: "model",
@@ -98,54 +100,79 @@ describe("usage filters preserve the dashboard usage tab", () => {
         ],
       }),
     );
-    expect(html).toContain("href=\"/dashboard?tab=usage&amp;");
+    expect(html).toContain('href="/dashboard/usage?');
     expect(html).toContain("group=key");
     expect(html).toContain("group=model");
+    expect(html).not.toContain("tab=usage");
   });
 
-  it("wires tab=usage into every dashboard filter and reset link", () => {
+  it("wires every usage filter and reset link to /dashboard/usage", () => {
+    expect(USAGE_PAGE).toContain('const BASE_PATH = "/dashboard/usage";');
     for (const marker of [
-      'params={{ tab: "usage", range: range.key, ...rangeParams, metric, group }}',
-      'params={{ tab: "usage", ...scopeParams, metric, group }}',
-      'params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, group }}',
-      'params={{ tab: "usage", ...scopeParams, range: range.key, ...rangeParams, metric }}',
-      'href={`${BASE_PATH}?tab=usage&reset=1`}',
+      'params={{ range: range.key, ...rangeParams, metric, group }}',
+      'params={{ ...scopeParams, metric, group }}',
+      'params={{ ...scopeParams, range: range.key, ...rangeParams, group }}',
+      'params={{ ...scopeParams, range: range.key, ...rangeParams, metric }}',
+      'href={`${BASE_PATH}?reset=1`}',
     ]) {
-      expect(DASHBOARD, marker).toContain(marker);
+      expect(USAGE_PAGE, marker).toContain(marker);
     }
-  });
-});
-
-describe("dashboard tab state, cookie replay and legacy links", () => {
-  it("defaults bare /dashboard to keys and carries filters only for a usage view", () => {
-    expect(DASHBOARD).toContain('first(sp.tab) === "usage" ? "usage" : "key"');
-    expect(DASHBOARD).toContain("const usageParamsPresent =");
-    expect(DASHBOARD).toContain('tab === "usage" ||');
-    expect(DASHBOARD).toContain("if (usageParamsPresent)");
-    expect(DASHBOARD).toContain('q.set("tab", target)');
+    expect(USAGE_PAGE).not.toContain('tab: "usage"');
+    expect(USAGE_PAGE).not.toContain("?tab=usage");
+    expect(USAGE_PAGE).toContain("<UsageReportView");
   });
 
-  it("uses tab-aware middleware cookie helpers for persist/replay/reset", () => {
-    expect(MIDDLEWARE).toContain("usageViewCookieForRequest(");
-    expect(MIDDLEWARE).toContain("request.method");
-    expect(MIDDLEWARE).toContain("request.headers");
-    expect(MIDDLEWARE).toContain("usageViewResetSearch(cleanPath, url.searchParams)");
-    expect(MIDDLEWARE).toContain("usageViewReplaySearch(url.searchParams, stored ?? null)");
-  });
-
-  it("disables prefetch on usage navigation and keeps reset a full GET", () => {
-    expect(DASHBOARD).toContain("prefetch={false}");
+  it("keeps the reset a full GET and disables Link prefetch", () => {
     expect(USAGE_CONTROLS).toContain("prefetch={false}");
     const reset = USAGE_CONTROLS.slice(USAGE_CONTROLS.indexOf("export function UsageFilterReset"));
     expect(reset).toMatch(/<a\s/);
     expect(reset.slice(0, reset.indexOf("</a>") + 4)).not.toContain("<Link");
   });
+});
 
-  it("sends the legacy route and config redirect to the usage tab", () => {
-    expect(OLD_USAGE_PAGE).toContain('params.set("tab", "usage")');
-    expect(OLD_USAGE_PAGE).toContain("redirect(`/dashboard?${query}`)");
-    expect(NEXT_CONFIG).toContain(
-      '{ source: "/dashboard/usage", destination: "/dashboard?tab=usage", permanent: true }',
+describe("legacy dashboard links and auth", () => {
+  it("redirects old tab views to their real routes while keeping filters", () => {
+    expect(DASHBOARD).toContain("legacyDashboardDestination(sp)");
+    expect(DASHBOARD).toContain("redirect(destination)");
+    expect(DASHBOARD).toContain('id="assistant-key"');
+    expect(DASHBOARD).toContain('href="/dashboard/keys"');
+    expect(DASHBOARD).toContain('href="/dashboard/usage"');
+
+    expect(
+      legacyDashboardDestination({ tab: "usage", range: "7d", scope: "key", keyId: "k1" }),
+    ).toBe("/dashboard/usage?range=7d&scope=key&keyId=k1");
+    expect(legacyDashboardDestination({ tab: "key", reset: "1" })).toBe(
+      "/dashboard/keys?reset=1",
     );
+    expect(legacyDashboardDestination({ tab: "key", tag: ["a", "b"] })).toBe(
+      "/dashboard/keys?tag=a&tag=b",
+    );
+    expect(legacyDashboardDestination({ tab: "usage" })).toBe("/dashboard/usage");
+    expect(legacyDashboardDestination({})).toBeNull();
+    expect(legacyDashboardDestination({ tab: "other" })).toBeNull();
+  });
+
+  it("keeps every dashboard page behind the login gate", () => {
+    for (const [name, src] of [
+      ["dashboard", DASHBOARD],
+      ["keys", KEYS_PAGE],
+      ["usage", USAGE_PAGE],
+    ] as const) {
+      expect(src, name).toContain("getCurrentUser()");
+      expect(src, name).toContain('redirect("/login")');
+    }
+  });
+
+  it("removes the old next.config redirect", () => {
+    expect(NEXT_CONFIG).not.toContain('source: "/dashboard/usage"');
+    expect(NEXT_CONFIG).not.toContain('destination: "/dashboard?tab=usage"');
+  });
+
+  it("keeps middleware cookie hooks and prefetch protection", () => {
+    expect(MIDDLEWARE).toContain("usageViewCookieForRequest(");
+    expect(MIDDLEWARE).toContain("request.method");
+    expect(MIDDLEWARE).toContain("request.headers");
+    expect(MIDDLEWARE).toContain("usageViewResetSearch(cleanPath, url.searchParams)");
+    expect(MIDDLEWARE).toContain("usageViewReplaySearch(url.searchParams, stored ?? null)");
   });
 });

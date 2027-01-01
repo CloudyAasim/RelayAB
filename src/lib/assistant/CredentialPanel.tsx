@@ -364,7 +364,7 @@ export function CredentialChoice({
                 <>
                   <span>{t("assistant.credential.modeAccountLocked")}</span>
                   <CredentialEnableControl />
-                  <a href="/dashboard#assistant-key" className="text-primary underline underline-offset-2">
+                  <a href="/dashboard/keys" className="text-primary underline underline-offset-2">
                     {t("assistant.credential.viewKeyList")}
                   </a>
                 </>
@@ -399,7 +399,7 @@ export function CredentialChoice({
                      the radio looking broken rather than unavailable. */
                   <>
                     {t("assistant.credential.modeAccountLocked")}{" "}
-                    <a href="/dashboard#assistant-key" className="text-primary underline underline-offset-2">
+                    <a href="/dashboard/keys" className="text-primary underline underline-offset-2">
                       {t("assistant.credential.viewKeyList")}
                     </a>
                   </>
@@ -455,7 +455,7 @@ export function CredentialChoice({
           </span>
           <CredentialEnableControl />
           <a
-            href="/dashboard#assistant-key"
+            href="/dashboard/keys"
             className="shrink-0 text-primary underline underline-offset-2"
           >
             {t("assistant.credential.viewKeyList")}

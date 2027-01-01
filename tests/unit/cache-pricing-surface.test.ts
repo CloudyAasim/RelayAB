@@ -49,7 +49,7 @@ const MODEL_CONFIG_ROUTE = read("src", "app", "api", "admin", "model-config", "r
 const ADMIN_SCHEMAS = read("src", "lib", "api", "contracts", "admin.ts");
 const TOOLS = read("src", "lib", "assistant", "tools.ts");
 const OVERVIEW_PAGE = read("src", "app", "(admin)", "admin", "page.tsx");
-const DASHBOARD_PAGE = read("src", "app", "(user)", "dashboard", "page.tsx");
+const USAGE_PAGE = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");
 const USAGE_HERO = read("src", "components", "usage", "UsageHeroPanel.tsx");
 const USAGE_REPORT = read("src", "components", "usage", "UsageReportView.tsx");
 
@@ -127,7 +127,7 @@ describe("cache pricing: one rate list, typed in three places", () => {
     expect(OVERVIEW_PAGE).not.toContain("admin.overview.usageCache");
     expect(OVERVIEW_PAGE).not.toContain("lifetime.cachedPromptTokens");
     expect(OVERVIEW_PAGE).not.toContain("lifetime.cacheReportedPromptTokens");
-    expect(DASHBOARD_PAGE).toContain("<UsageReportView");
+    expect(USAGE_PAGE).toContain("<UsageReportView");
     expect(USAGE_REPORT).toContain("<UsageHeroPanel");
     expect(USAGE_HERO).toContain("cacheHitRate(summary)");
     expect(USAGE_HERO).toContain("usage.stat.cacheHit");

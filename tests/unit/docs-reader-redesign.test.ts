@@ -108,7 +108,7 @@ describe("default quick start and protocol selection", () => {
     expect(start).toContain('t("docs.start.replace")');
     expect(start).toContain('t("dashboard.createKey.button")');
     expect(start).toContain('t("docs.start.browseModels")');
-    expect(start).toContain("href=\"/dashboard\"");
+    expect(start).toContain("href=\"/dashboard/keys\"");
     expect(start).toContain("basePath}/models");
     expect(start).toContain('t("docs.basics.warning")');
     expect(start).not.toContain("docs.basics.line1");

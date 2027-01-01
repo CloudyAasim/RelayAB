@@ -14,7 +14,8 @@ describe("usage view prefs", () => {
     expect(usageViewCookieName("/admin/usage")).toBe("relay_usage_view_admin");
   });
 
-  it("remembers only the explicit dashboard usage tab, not the key landing", () => {
+  it("remembers the canonical dashboard usage route and keeps legacy tab support", () => {
+    expect(usageViewCookieName("/dashboard/usage")).toBe("relay_usage_view_user");
     expect(
       usageViewCookieName("/dashboard", new URLSearchParams("tab=usage")),
     ).toBe("relay_usage_view_user");
@@ -26,7 +27,7 @@ describe("usage view prefs", () => {
 
   it("returns null for paths that are not usage screens", () => {
     expect(usageViewCookieName("/admin/users")).toBeNull();
-    expect(usageViewCookieName("/dashboard/usage")).toBeNull();
+    expect(usageViewCookieName("/dashboard/keys")).toBeNull();
     expect(usageViewCookieName("/dashboard/usage/extra")).toBeNull();
   });
 
@@ -66,7 +67,10 @@ describe("usage view prefs", () => {
     ]);
   });
 
-  it("keeps the dashboard usage tab when resetting or replaying a view", () => {
+  it("uses the canonical usage route while keeping legacy reset and replay working", () => {
+    expect(
+      usageViewResetSearch("/dashboard/usage", new URLSearchParams("reset=1")),
+    ).toBe("");
     expect(
       usageViewResetSearch("/dashboard", new URLSearchParams("tab=usage&reset=1")),
     ).toBe("?tab=usage");
@@ -79,22 +83,31 @@ describe("usage view prefs", () => {
 
     expect(
       usageViewReplaySearch(
-        new URLSearchParams("tab=usage"),
+        new URLSearchParams(""),
         "range=30d&scope=key&metric=tokens&evil=drop",
       ),
-    ).toBe("?tab=usage&range=30d&scope=key&metric=tokens");
+    ).toBe("?range=30d&scope=key&metric=tokens");
     expect(
       usageViewReplaySearch(
-        new URLSearchParams("tab=usage&range=7d&_rsc=abc"),
+        new URLSearchParams("range=7d&_rsc=abc"),
         "range=30d&group=model",
       ),
-    ).toBe("?tab=usage&range=30d&_rsc=abc&group=model");
-    expect(usageViewReplaySearch(new URLSearchParams("tab=usage"), null)).toBeNull();
+    ).toBe("?range=30d&_rsc=abc&group=model");
+    expect(
+      usageViewReplaySearch(
+        new URLSearchParams("tab=usage"),
+        "range=30d",
+      ),
+    ).toBe("?tab=usage&range=30d");
+    expect(usageViewReplaySearch(new URLSearchParams(""), null)).toBeNull();
   });
 
   it("does not let prefetch requests write, replay or reset the stored view", () => {
     const params = new URLSearchParams("tab=usage");
     const normal = new Headers();
+    expect(usageViewCookieForRequest("GET", "/dashboard/usage", new URLSearchParams(), normal)).toBe(
+      "relay_usage_view_user",
+    );
     expect(usageViewCookieForRequest("GET", "/dashboard", params, normal)).toBe(
       "relay_usage_view_user",
     );
@@ -111,7 +124,7 @@ describe("usage view prefs", () => {
       const headers = new Headers(header);
       expect(isUsageViewPrefetch(headers), JSON.stringify(header)).toBe(true);
       expect(
-        usageViewCookieForRequest("GET", "/dashboard", params, headers),
+        usageViewCookieForRequest("GET", "/dashboard/usage", new URLSearchParams(), headers),
         JSON.stringify(header),
       ).toBeNull();
       expect(
@@ -120,6 +133,6 @@ describe("usage view prefs", () => {
       ).toBeNull();
     }
     expect(isUsageViewPrefetch(new Headers({ "next-router-prefetch": "0" }))).toBe(false);
-    expect(usageViewCookieForRequest("POST", "/dashboard", params, normal)).toBeNull();
+    expect(usageViewCookieForRequest("POST", "/dashboard/usage", new URLSearchParams(), normal)).toBeNull();
   });
 });

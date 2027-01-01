@@ -90,7 +90,7 @@ describe("the shell is shared and the rail keeps its groups", () => {
 
   it("uses a compact horizontal worktop bar, not a sidebar", () => {
     const shell = read("components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain("sticky top-0 z-30 flex h-12");
+    expect(shell).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14");
     expect(shell).toContain("md:h-14");
     expect(shell).not.toContain("w-[232px]");
     expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");

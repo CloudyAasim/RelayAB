@@ -21,18 +21,42 @@ export const USAGE_VIEW_KEYS = [
 ] as const;
 
 /**
+ * Destination for an old /dashboard?tab=... bookmark, preserving every other
+ * query parameter (including repeated values). A bare /dashboard is the panel,
+ * not a redirect.
+ */
+export function legacyDashboardDestination(
+  searchParams: Record<string, string | string[] | undefined>,
+): string | null {
+  const rawTab = searchParams.tab;
+  const tab = Array.isArray(rawTab) ? rawTab[0] : rawTab;
+  if (tab !== "usage" && tab !== "key") return null;
+
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (key === "tab") continue;
+    if (typeof value === "string") query.set(key, value);
+    else if (Array.isArray(value)) for (const item of value) query.append(key, item);
+  }
+  const serialized = query.toString();
+  const path = tab === "usage" ? "/dashboard/usage" : "/dashboard/keys";
+  return `${path}${serialized ? `?${serialized}` : ""}`;
+}
+
+/**
  * Cookie name for a usage-screen path, or null when the path is not one.
  *
- * The user view shares `/dashboard` with the key list. Bare `/dashboard` (or
- * `?tab=key`) must keep opening on its own defaults, so only the explicit
- * `?tab=usage` view remembers filters. The dashboard tab navigation keeps those
- * filters around while moving through keys and back.
+ * The canonical user view is `/dashboard/usage`. The old
+ * `/dashboard?tab=usage` URL stays recognized while the compatibility redirect
+ * runs, so an old bookmark still receives its saved filters. Bare `/dashboard`
+ * and `?tab=key` remain side-effect free.
  */
 export function usageViewCookieName(
   pathname: string,
   searchParams?: URLSearchParams,
 ): string | null {
   if (pathname === "/admin/usage") return "relay_usage_view_admin";
+  if (pathname === "/dashboard/usage") return "relay_usage_view_user";
   if (pathname === "/dashboard" && searchParams?.get("tab") === "usage") {
     return "relay_usage_view_user";
   }
@@ -79,7 +103,7 @@ export function usageViewFromParams(searchParams: URLSearchParams): string | nul
   return serialized || null;
 }
 
-/** Reset clears the view but keeps the dashboard on its usage tab. */
+/** Reset clears the view; the canonical usage path stays clean. */
 export function usageViewResetSearch(
   pathname: string,
   searchParams: URLSearchParams,
@@ -90,11 +114,12 @@ export function usageViewResetSearch(
 }
 
 /**
- * Replay a saved view without dropping the context that selected it.
+ * Replay a saved view without dropping unrelated current context.
  *
- * On `/dashboard?tab=usage`, replacing the whole search string would send the
- * reader back to the key tab. Merge the sanitized replay into the current query
- * so `tab=usage` survives, while the stored view still wins over stale values.
+ * On the canonical `/dashboard/usage` route the query is rebuilt from the
+ * sanitized stored view. The old `/dashboard?tab=usage` bookmark keeps its
+ * legacy tab while it is redirected, and stored view values win over stale
+ * ones in both cases.
  */
 export function usageViewReplaySearch(
   current: URLSearchParams,

@@ -44,7 +44,7 @@ export function CredentialNotice({
               {onCreate ? t("assistant.credential.create") : t("assistant.credential.enableNow")}
             </Button>
           )}
-          <Link href="/dashboard#assistant-key" className="underline underline-offset-2">
+          <Link href="/dashboard/keys" className="underline underline-offset-2">
             {t("assistant.settings.wayAccountGo")}
           </Link>
         </span>

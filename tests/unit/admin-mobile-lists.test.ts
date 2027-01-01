@@ -28,14 +28,21 @@ const LISTS = [
   ["src", "features", "admin", "providers", "plans", "PlansPage.tsx"],
 ] as const;
 
+/** Account ledgers keep the stacked table; provider kinds moved to the workspace. */
+const STACK_LISTS = LISTS.slice(0, 3);
+const PROVIDER_PAGES = [
+  ...LISTS.slice(3),
+  ["src", "app", "(admin)", "admin", "providers", "page.tsx"],
+] as const;
+
 describe("phone lists are summary rows, not cut desktop tables", () => {
   it("no sticky action column remains in admin lists", () => {
     for (const f of LISTS) expect(read(...f), f.join("/")).not.toContain("sticky right-0");
   });
 
   it("secondary columns fold away on phones; users/keys expand via details", () => {
-    for (const f of LISTS) expect(read(...f), f.join("/")).toMatch(/(md|lg|xl):table-cell/);
-    for (const f of LISTS) expect(read(...f), f.join("/")).toContain("<MobileRowDetail>");
+    for (const f of STACK_LISTS) expect(read(...f), f.join("/")).toMatch(/(md|lg|xl):table-cell/);
+    for (const f of STACK_LISTS) expect(read(...f), f.join("/")).toContain("<MobileRowDetail>");
   });
 
   it("MobileRowDetail is a single native details cell (one DOM, browser-owned focus)", () => {
@@ -64,7 +71,8 @@ describe("overview stays readable on a phone", () => {
     expect(page).toContain("grid grid-cols-3");
   });
   it("timestamps fold away on the narrowest screens", () => {
-    expect(page).toContain("hidden whitespace-nowrap sm:table-cell");
+    expect(page).toContain("formatDate(row.createdAt, timeZone)");
+    expect(page).toContain("truncate font-mono");
   });
 });
 
@@ -107,13 +115,18 @@ describe("blocked-round: unified stacked ledger, correct labels, reachable field
     expect(globals).toContain(".admin-stack td:not([data-role]) { display: none; }");
     expect(globals).toContain(".admin-stack td[data-secondary] { display: none; }");
   });
-  it("every admin entity list opts into the stack and tags name/status/actions", () => {
-    for (const f of LISTS) {
+  it("account ledgers opt into the stack; provider kinds use the workspace", () => {
+    for (const f of STACK_LISTS) {
       const src = read(...f);
       expect(src, f.join("/")).toContain("admin-stack");
       expect(src, f.join("/")).toContain('data-role="name"');
       expect(src, f.join("/")).toContain('data-role="actions"');
     }
+    for (const f of PROVIDER_PAGES) {
+      const src = read(...f);
+      expect(src, f.join("/")).toContain("<ProviderWorkspace");
+    }
+    expect(read("src", "app", "(admin)", "admin", "providers", "ProviderTextDetail.tsx")).toContain("<ProviderDetailFrame");
   });
   it("details span the row and secondary fields stay reachable, never widened", () => {
     const detail = read("src", "components", "shared", "MobileRowDetail.tsx");
@@ -131,12 +144,17 @@ describe("blocked-round: unified stacked ledger, correct labels, reachable field
       expect(dict, k).toContain('"' + k + '":');
     }
   });
-  it("text providers main list is stacked with details and reachable actions", () => {
+  it("provider workspace: searchable, filterable, keyboard, mobile back, key boolean only", () => {
+    const ws = read("src", "components", "shared", "ProviderWorkspace.tsx");
+    expect(ws).toContain("role=\"listbox\"");
+    expect(ws).toContain('event.key === "ArrowDown"');
+    expect(ws).toContain("md:w-[288px]");
+    expect(ws).toContain("hidden md:block");
+    expect(ws).toContain("labels.back");
     const prov = read("src", "app", "(admin)", "admin", "providers", "page.tsx");
-    expect(prov).toContain("admin-stack");
-    expect(prov).toContain('data-role="name"');
-    expect(prov).toContain('data-role="actions"');
-    expect(prov).toContain("<MobileRowDetail>");
+    expect(prov).toContain("keyConfigured={Boolean(p.encryptedApiKey)}");
+    expect(prov).not.toContain("keyConfigured={Boolean(p.apiKey)}");
+    expect(read("src", "app", "(admin)", "admin", "providers", "ProviderTextDetail.tsx")).toContain("<ProviderActions");
   });
   it("group header rows span the full stacked row", () => {
     const keys = read("src", "features", "admin", "keys", "KeysPage.tsx");

@@ -111,8 +111,18 @@ Use the Tailwind spacing scale; no arbitrary bracket spacing values.
 - Primary destinations fold into 更多 as the bar narrows (progressive breakpoints), never simply hidden: 更多 and ⌘K always list every destination of the current space, subpage hubs included, with accurate highlighting.
 - Mobile adds a fixed bottom tab bar with four labelled primaries + 更多, safe-area inset aware; immersive routes (the assistant) drop it so it never covers the composer. 更多 is a focus-managed grouped panel.
 - Spaces are isolated: a normal user sees only the personal space; the admin switch appears only for admins. Announcements, preferences, language, logout and ⌘K remain reachable from the bar/account.
-- Data pages: content up to 1440px; reading pages max 1200px.
+- Data pages and reading pages share the centred 1200px work surface (see "Unified width & work surface"); only the top bar background stays full-bleed.
 - Landing: 1280px grid; hero pairs a message with an interactive protocol terminal.
+
+### Unified width & work surface
+
+- Logged-in content and the top bar's INNER row share one centred container: `max-width: 1200px` with side gutters, so the reading body lands near 1144px. The top bar's background and hairline stay full-bleed; only its inner row is capped.
+- Mobile keeps the safe-area bottom padding and the 48px bar; the cap never introduces horizontal scroll at 320px.
+- Reading columns (`.prose`) stay narrower (75ch) than the work surface; long settings forms keep their own multi-column rhythm inside the cap.
+- The assistant keeps its viewport-height math (48px mobile / 56px desktop bar) and is never wrapped by the reading cap.
+- Provider workspaces are ONE white work surface split by a light vertical hairline: directory left (~260px), detail right. Selected rows are softly tinted and rounded; kind icons sit on distinguishing token-tinted chips; the add action lives at the list bottom; address / key-status read as light input-style full rows (the key itself is never recoverable).
+- Service panels: the personal dashboard features two large clickable tiles (keys / usage) with real small summaries plus a compact secondary nav; the admin overview is a top data strip of genuine totals — each cell a one-step link, a failed read draws an em dash titled "unavailable", never a forged zero — above a directory grouped by function (账号 / 服务商 / 内容与系统), with the compact usage preview kept at the bottom. Both share `ServicePanelTiles` and the 1200px cap.
+- No fancy shadows or oversized type: surfaces use the hairline border and `shadow-paper` at most; headings stay at the section scale.
 
 ## Depth & Shadow System
 

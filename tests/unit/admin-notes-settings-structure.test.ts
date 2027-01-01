@@ -51,8 +51,10 @@ describe("settings: domains and site grouped by task, honest feedback", () => {
   it("groups the two domains and the site profile under labelled sections", () => {
     expect(settingsPage).toContain('aria-label={t("admin.settings.domains")}');
     expect(settingsPage).toContain('aria-label={t("admin.settings.site")}');
-    expect(settingsPage).toContain('meta={currentUrl || t("admin.settings.notSet")}');
-    expect(settingsPage).toContain("keepMounted");
+    expect(settingsPage).toContain('{currentUrl || t("admin.settings.notSet")}');
+    expect(settingsPage).not.toContain("<CollapsibleCard");
+    expect((settingsPage.match(/<SettingsForm/g) ?? []).length).toBe(2);
+    expect(settingsPage).toContain("<DocsSiteForm");
   });
   it("URL inputs carry an accessible name and clear stale success on edit", () => {
     expect(urlForm).toContain('label={field === "consoleUrl" ? t("admin.settings.consoleUrl") : t("admin.settings.publicUrl")}');
@@ -78,8 +80,9 @@ describe("production QA: mobile meta readable, 40px tabs, guide opens on switch"
   it("CollapsibleCard meta is opt-in readable on phones without overflowing", () => {
     expect(card).toContain("mobileMeta?: boolean;");
     expect(card).toContain('"min-w-0 flex-1 truncate text-xs text-muted-foreground sm:max-w-[40%] sm:flex-none"');
-    expect(settingsPage).toContain("mobileMeta");
-    expect(siteForm).toContain("mobileMeta={mobileMeta}");
+    expect(card).toContain("mobileMeta?: boolean;");
+    expect(settingsPage).toContain("break-all text-xs text-muted-foreground");
+    expect(siteForm).not.toContain("<CollapsibleCard");
   });
   it("view tabs are >=40px, labelled panels, arrow-key switching, no auto-click", () => {
     expect(views).toContain("min-h-10 rounded-md px-3 py-1.5 text-sm");

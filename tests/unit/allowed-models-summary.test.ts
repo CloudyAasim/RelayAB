@@ -23,7 +23,7 @@ const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf-8")
 const SUMMARY = read("src", "components", "models", "AllowedModelsSummary.tsx");
 const ADMIN_PAGE = read("src", "features", "admin", "users", "UsersPage.tsx");
 const ADMIN_EDITOR = read("src", "features", "admin", "users", "UserConfig.tsx");
-const DASHBOARD_PAGE = read("src", "app", "(user)", "dashboard", "page.tsx");
+const KEYS_PAGE = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
 const ALLOCATION = read("src", "app", "(user)", "dashboard", "AllocationSummary.tsx");
 
 describe("the allowed-models summary", () => {
@@ -69,18 +69,18 @@ describe("the allowed-models summary", () => {
   });
 });
 
-describe("the dashboard's grouping", () => {
+describe("the keys page grouping", () => {
   it("comes from the catalogue, not from the account's own list", () => {
     // Without the catalogue every name would land in "other", which is the
     // flat list again with a heading on it.
-    expect(DASHBOARD_PAGE).toContain("groupModelsByKind(");
-    expect(DASHBOARD_PAGE).toContain("modelGroups={modelGroups}");
+    expect(KEYS_PAGE).toContain("groupModelsByKind(");
+    expect(KEYS_PAGE).toContain("modelGroups={modelGroups}");
   });
 
   it("is not computed for an unrestricted account", () => {
     // An account on "every model" (null) has nothing to group, and the two
     // provider reads are not free.
-    expect(DASHBOARD_PAGE).toMatch(
+    expect(KEYS_PAGE).toMatch(
       /if \(fullUser && fullUser\.allowedModels !== null && fullUser\.allowedModels\.length > 0\)/,
     );
   });

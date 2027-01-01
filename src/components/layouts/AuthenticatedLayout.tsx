@@ -248,7 +248,8 @@ export function AuthenticatedLayout({
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-2 border-b border-border bg-background px-3 md:h-14 md:gap-3 md:px-5">
+      <header className="sticky top-0 z-30 border-b border-border bg-background">
+        <div className="mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:gap-3 md:px-5">
         {brand}
         {canSwitch && <div className="hidden shrink-0 md:flex">{workspaceSwitch}</div>}
         <nav aria-label={t("nav.primary")} className="hidden min-w-0 items-center gap-1 md:flex">
@@ -303,6 +304,7 @@ export function AuthenticatedLayout({
           <kbd className="hidden font-mono text-xs text-muted-foreground xl:inline">⌘K</kbd>
         </button>
         <UserMenu username={username} displayName={displayName} role={role} />
+        </div>
       </header>
 
       <main

@@ -80,24 +80,24 @@ describe("credential UI: one key field, owned by the panel", () => {
   it("gives the assistant an entry before the credential exists and a row after", () => {
     // Uncreated: one independent lightweight entry above the key list (not a
     // blank row, not counted). Created: a real row above the user's own rows.
-    const dashboard = read("app/(user)/dashboard/page.tsx");
-    expect(dashboard).toContain("<AssistantKeyActions");
-    const entryAt = dashboard.indexOf("<AssistantCreateEntry");
+    const keysPage = read("app/(user)/dashboard/keys/page.tsx");
+    expect(keysPage).toContain("<AssistantKeyActions");
+    const entryAt = keysPage.indexOf("<AssistantCreateEntry");
     expect(entryAt, "the independent entry is missing").toBeGreaterThan(-1);
     expect(entryAt, "the entry is not above the key list").toBeLessThan(
-      dashboard.indexOf("{keys.map("),
+      keysPage.indexOf("{sortedKeys.map("),
     );
-    const table = dashboard.slice(dashboard.indexOf("hidden overflow-x-auto"));
+    const table = keysPage.slice(keysPage.indexOf("hidden overflow-x-auto"));
     const rowMatch = /<TR\s+key="assistant"[^>]*>/.exec(table);
     expect(rowMatch, "the created assistant row is missing").toBeTruthy();
     expect(rowMatch!.index, "the assistant row is not above the user's own rows").toBeLessThan(
-      table.indexOf("{keys.map("),
+      table.indexOf("{sortedKeys.map("),
     );
     // The row exists only once the credential does; the empty-state paragraph
     // is the only thing that may depend on `keys.length`.
-    expect(dashboard).toContain("{assistantCredential && (");
-    expect(dashboard).toMatch(/\{keys\.length === 0 && \(/);
-    expect(dashboard).not.toMatch(/keys\.length === 0 \? \(/);
+    expect(keysPage).toContain("{assistantCredential && (");
+    expect(keysPage).toMatch(/\{keys\.length === 0 && \(/);
+    expect(keysPage).not.toMatch(/keys\.length === 0 \? \(/);
   });
 
   it("puts every row's ⋮ in the same place in the action column", () => {
@@ -159,7 +159,7 @@ describe("credential UI: one key field, owned by the panel", () => {
     // settings screen, which no longer carries it.
     const choice = PANEL.slice(PANEL.indexOf("export function CredentialChoice"));
     expect(choice).toContain("assistant.credential.modeAccountLocked");
-    expect(choice).toContain('href="/dashboard#assistant-key"');
+    expect(choice).toContain('href="/dashboard/keys"');
   });
 
   it("lets every capability spend the account, transcription included", () => {

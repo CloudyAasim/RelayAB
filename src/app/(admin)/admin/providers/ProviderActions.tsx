@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { forwardRef, useImperativeHandle, useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
@@ -9,6 +9,7 @@ import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { ApiClientError } from "@/lib/client/api";
 import { adminApi } from "@/features/admin/api";
 import { RefreshCw, Pencil, Trash2, Zap } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/Tooltip";
 import { mergeFetchedModels } from "./model-rows";
 import { ModelPickerModal, type PickedEntry } from "./ModelPickerModal";
 import { toPickedEntries } from "./model-entries";
@@ -47,15 +48,40 @@ type TestResult =
   | { phase: "ok"; status: number; latencyMs: number }
   | { phase: "fail"; status: number; latencyMs: number; error: string };
 
-export function ProviderActions({ providerId, providerName }: Props) {
+export interface ProviderActionsHandle {
+  /** Opens the existing edit flow (where additive model sync lives). */
+  openEdit: () => void;
+  /** Runs the real connection test. */
+  runTest: () => void;
+  /** Opens the edit flow and enters the existing additive sync directly. */
+  openSync: () => void;
+}
+
+export const ProviderActions = forwardRef<ProviderActionsHandle, Props>(function ProviderActions(
+  { providerId, providerName }: Props,
+  ref,
+) {
   const t = useT();
   const router = useRouter();
   const { busy: running, error, setError, run } = useAdminMutation();
+  useImperativeHandle(ref, () => ({
+    openEdit: () => {
+      setRowError(null);
+      void openEdit();
+    },
+    runTest: () => void runTest(),
+    openSync: () => {
+      setRowError(null);
+      setAutoSync(true);
+      void openEdit();
+    },
+  }));
   const [rowError, setRowError] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [test, setTest] = useState<TestResult>({ phase: "idle" });
   const [busy, setBusy] = useState<"" | "test" | "fetch" | "delete" | "save">("");
   const [editOpen, setEditOpen] = useState(false);
+  const [autoSync, setAutoSync] = useState(false);
   const [provider, setProvider] = useState<Provider | null>(null);
 
   function describeFailure(err: unknown): string {
@@ -111,17 +137,55 @@ export function ProviderActions({ providerId, providerName }: Props) {
     <>
       {/* Left-aligned with the header: the action column is an ordinary text
           column (see `components/ui/Table.tsx`). */}
-      <div className="flex flex-row items-center gap-1">
-        <Button size="icon" variant="ghost" onClick={runTest} loading={busy === "test"} title={t("admin.providers.test")}>
-          <Zap className="h-4 w-4" />
-        </Button>
-        <Button size="icon" variant="ghost" onClick={() => { setRowError(null); void openEdit(); }} loading={busy === "fetch"} title={t("common.edit")}>
-          <Pencil className="h-4 w-4" />
-        </Button>
-        <Button size="icon" variant="ghost" onClick={() => { setError(null); setDeleteOpen(true); }} loading={busy === "delete"} title={t("common.delete")}>
-          <Trash2 className="h-4 w-4" />
-        </Button>
-      </div>
+      <TooltipProvider delayDuration={300}>
+        <div className="flex flex-row items-center gap-1">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-10 w-10 sm:h-10 sm:w-10"
+                onClick={runTest}
+                loading={busy === "test"}
+                aria-label={t("admin.providers.test")}
+              >
+                <Zap className="h-4 w-4" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("admin.providers.test")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-10 w-10 sm:h-10 sm:w-10"
+                onClick={() => { setRowError(null); void openEdit(); }}
+                loading={busy === "fetch"}
+                aria-label={t("common.edit")}
+              >
+                <Pencil className="h-4 w-4" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("common.edit")}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-10 w-10 sm:h-10 sm:w-10"
+                onClick={() => { setError(null); setDeleteOpen(true); }}
+                loading={busy === "delete"}
+                aria-label={t("common.delete")}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{t("common.delete")}</TooltipContent>
+          </Tooltip>
+        </div>
+      </TooltipProvider>
       <FormStatus error={rowError} />
       {test.phase === "ok" && (
         <span className="ml-2 text-xs font-mono text-success whitespace-nowrap">
@@ -140,7 +204,11 @@ export function ProviderActions({ providerId, providerName }: Props) {
       {provider && (
         <EditProviderModal
           open={editOpen}
-          onClose={() => setEditOpen(false)}
+          onClose={() => {
+            setEditOpen(false);
+            setAutoSync(false);
+          }}
+          autoSync={autoSync}
           provider={provider}
           onSaved={() => {
             setEditOpen(false);
@@ -163,7 +231,7 @@ export function ProviderActions({ providerId, providerName }: Props) {
       />
     </>
   );
-}
+});
 
 interface EditModalProps {
   open: boolean;
@@ -181,7 +249,8 @@ interface EditModalProps {
  * URL to PATCH, that the key is optional here, and that an empty protocol list
  * has to be sent (not omitted) so a saved list can be cleared.
  */
-function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps) {
+function EditProviderModal({ open, onClose, provider, onSaved, autoSync = false }: EditModalProps & { autoSync?: boolean }) {
+  const syncStarted = useRef(false);
   const t = useT();
   const [loading, setLoading] = useState(false);
 
@@ -215,6 +284,19 @@ function EditProviderModal({ open, onClose, provider, onSaved }: EditModalProps)
     // `load` is stable; `provider` is deliberately absent, hence `id`.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, provider.id, load]);
+
+  // "Sync models" enters the existing sync flow directly: fetch upstream, merge
+  // additively into the form, and let the operator confirm by saving.
+  useEffect(() => {
+    if (!open || !autoSync) {
+      syncStarted.current = false;
+      return;
+    }
+    if (syncStarted.current) return;
+    syncStarted.current = true;
+    void syncModels();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, autoSync, provider.id]);
 
   /**
    * Pull the upstream model list and merge it into the mapping being edited.

@@ -130,7 +130,12 @@ describe("long admin tables keep the action column reachable on a phone", () => 
     for (const file of tables) {
       const src = read(...file);
       expect(src, `${file.join("/")} still sticky`).not.toContain("sticky right-0");
-      expect(src, `${file.join("/")} no folded columns`).toMatch(/(md|lg|xl):table-cell/);
+    }
+    for (const file of tables.slice(0, 3)) {
+      expect(read(...file), `${file.join("/")} no folded columns`).toMatch(/(md|lg|xl):table-cell/);
+    }
+    for (const file of tables.slice(3)) {
+      expect(read(...file), `${file.join("/")} not a workspace`).toContain("<ProviderWorkspace");
     }
   });
 });

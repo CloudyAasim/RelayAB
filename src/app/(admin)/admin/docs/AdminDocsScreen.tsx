@@ -45,6 +45,7 @@ export async function AdminDocsScreen({
   });
 
   return (
+    <div className="mx-auto w-full max-w-[1200px]">
     <UserDocsApp
       guides={guides}
       initial={section}
@@ -64,5 +65,6 @@ export async function AdminDocsScreen({
       searchPlaceholder={t("docs.searchPlaceholder")}
       searchSurface="admin"
     />
+    </div>
   );
 }

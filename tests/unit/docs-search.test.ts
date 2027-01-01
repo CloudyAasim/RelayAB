@@ -125,6 +125,7 @@ describe("documentation search reaches chapters and protocol examples", () => {
     expect(adminSpecs.every((spec) => spec.surface === "admin")).toBe(true);
     expect(adminSpecs.some((spec) => spec.chapterId === "protocols")).toBe(false);
     expect(searchDocSpecs("/admin/providers/media", adminSpecs)[0].spec.chapterId).toBe("media");
+    expect(searchDocSpecs("/dashboard/usage", adminSpecs)[0].spec.chapterId).toBe("usage");
     expect(searchDocSpecs("/v1/images/generations", adminSpecs)[0].spec.chapterId).toBe("media");
     expect(searchDocSpecs("openai", adminSpecs)[0].spec.chapterId).toBe("providers");
     expect(docSearchSpecsFor("admin", new Set(["concepts"])).map((s) => s.chapterId)).toEqual([

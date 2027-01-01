@@ -119,25 +119,27 @@ describe("landing page invariants", () => {
 });
 
 describe("dashboard invariants", () => {
-  const dashboard = read("app/(user)/dashboard/page.tsx");
+  const keysPage = read("app/(user)/dashboard/keys/page.tsx");
+  const usagePage = read("app/(user)/dashboard/usage/page.tsx");
 
   it("has no lifetime stat tiles above the key list", () => {
-    expect(dashboard).not.toContain("StatCard");
-    expect(dashboard).not.toContain("dashboard.stat.tokensUsed");
+    expect(keysPage).not.toContain("StatCard");
+    expect(keysPage).not.toContain("dashboard.stat.tokensUsed");
   });
 
   it("hides low-priority table columns on small screens", () => {
-    expect(dashboard).toMatch(/hidden\s+[^"]*(md|lg|xl):table-cell/);
+    expect(keysPage).toMatch(/hidden\s+[^"]*(md|lg|xl):table-cell/);
   });
 
   it("table is wrapped in overflow-x-auto for narrow viewports", () => {
-    expect(dashboard).toContain("overflow-x-auto");
+    expect(keysPage).toContain("overflow-x-auto");
   });
 
   it("renders keys and usage as console sections instead of card stacks", () => {
-    expect(dashboard).toContain("dashboard-keys-heading");
-    expect(dashboard).toContain("dashboard-usage-heading");
-    expect(dashboard).not.toContain("<Card");
+    expect(keysPage).toContain("dashboard-keys-heading");
+    expect(usagePage).toContain("dashboard-usage-heading");
+    expect(keysPage).not.toContain("<Card");
+    expect(usagePage).not.toContain("<Card");
   });
 });
 
@@ -177,7 +179,7 @@ describe("app shell invariants", () => {
   const shell = read("components/layouts/AuthenticatedLayout.tsx");
 
   it("uses a compact worktop bar: 48px mobile, 56px desktop", () => {
-    expect(shell).toContain("sticky top-0 z-30 flex h-12");
+    expect(shell).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14");
     expect(shell).toContain("md:h-14");
     expect(shell).not.toContain("w-[232px]");
   });

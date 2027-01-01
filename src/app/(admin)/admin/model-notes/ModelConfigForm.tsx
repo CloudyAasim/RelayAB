@@ -173,8 +173,8 @@ export function ModelConfigForm({
       defaultOpen={defaultOpen}
       keepMounted
     >
-      <div className="mb-3 flex flex-wrap items-end gap-2">
-        <div className="min-w-48 flex-1">
+      <div className="mb-3 flex min-w-0 flex-wrap items-end gap-2">
+        <div className="min-w-0 flex-1 basis-40">
           <Input
             label={t("admin.docsSettings.filter")}
             value={query}

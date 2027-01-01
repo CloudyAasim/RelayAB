@@ -443,6 +443,11 @@ html {
   }
 }
 
+/* Reading columns stay narrower than the 1200px work surface. */
+.prose {
+  max-width: 75ch;
+}
+
 /* Respect the reader's motion preference. */
 @media (prefers-reduced-motion: reduce) {
   *,

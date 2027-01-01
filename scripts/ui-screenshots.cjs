@@ -65,9 +65,10 @@ const ROUTES = [
   // Plan usage is a scope of the usage page, not a route of its own; shoot it
   // there so the second ledger stays in the visual sweep.
   ["admin-usage-plan", "/admin/usage?billing=plan", "admin"],
-  // Usage is a section of the dashboard now, so it has no route of its own to
-  // capture: a second entry would only photograph the same page twice.
+  // Keys and usage are real dashboard routes now, so capture each independently.
   ["user-dashboard", "/dashboard", "user"],
+  ["user-keys", "/dashboard/keys", "user"],
+  ["user-usage", "/dashboard/usage", "user"],
   ["user-models", "/dashboard/models", "user"],
   ["user-announcements", "/dashboard/announcements", "user"],
   ["user-settings", "/dashboard/settings", "user"],
@@ -105,10 +106,10 @@ const SCENES = [
   ["assistant-history", "/dashboard/assistant", "user", clickButton(/历史对话/)],
   ["sidebar-panel", "/dashboard", "admin", openSidebarPanel],
   ["nav-palette", "/dashboard", "admin", openNavPalette],
-  ["dashboard-create-key", "/dashboard", "user", clickButton(/新建接口密钥/)],
+  ["dashboard-create-key", "/dashboard/keys", "user", clickButton(/新建接口密钥/)],
   // Every row's ⋮ names its row now ("操作：<label>"), so the scene has to say
   // which row it means — /^操作$/ would match the assistant's row first.
-  ["dashboard-key-menu", "/dashboard", "user", clickButton(/^操作：UI 审计密钥$/)],
+  ["dashboard-key-menu", "/dashboard/keys", "user", clickButton(/^操作：UI 审计密钥$/)],
   ["admin-create-user", "/admin/accounts/users", "admin", clickButton(/新建用户/)],
   ["admin-create-group", "/admin/accounts/groups", "admin", clickButton(/新建分组/)],
   ["admin-group-edit", "/admin/accounts/groups", "admin", clickTitle("编辑分组")],
@@ -117,7 +118,7 @@ const SCENES = [
   ["admin-create-media", "/admin/providers/media", "admin", clickButton(/添加服务商/)],
   ["admin-create-search", "/admin/providers/search", "admin", clickButton(/添加服务商/)],
   ["admin-create-other", "/admin/providers/other", "admin", clickButton(/添加服务商/)],
-  ["admin-other-edit", "/admin/providers/other", "admin", clickTitle("编辑")],
+  ["admin-other-edit", "/admin/providers/other", "admin", selectProviderThenTitle("编辑")],
   ["admin-create-key", "/admin/accounts/keys", "admin", clickButton(/新建接口密钥/)],
   ["admin-create-announcement", "/admin/announcements", "admin", clickButton(/发布公告/)],
   ["admin-announcement-menu", "/admin/announcements", "admin", clickTitle("编辑")],
@@ -140,17 +141,18 @@ const SCENES = [
     await clickTab("搜索")(page);
     await chooseOtherConfiguration(page);
   }],
-  ["admin-provider-edit", "/admin/providers", "admin", clickTitle("编辑")],
-  ["admin-media-edit", "/admin/providers/media", "admin", clickTitle("编辑")],
-  ["admin-search-edit", "/admin/providers/search", "admin", clickTitle("编辑")],
+  ["admin-provider-edit", "/admin/providers", "admin", selectProviderThenTitle("编辑")],
+  ["admin-provider-switch", "/admin/providers/media", "admin", selectSecondProvider],
+  ["admin-media-edit", "/admin/providers/media", "admin", selectProviderThenTitle("编辑")],
+  ["admin-search-edit", "/admin/providers/search", "admin", selectProviderThenTitle("编辑")],
   ["admin-model-expand", "/admin/model-notes", "admin", expandFirstModelRow],
   ["admin-key-rename", "/admin/accounts/keys", "admin", renameFirstKey],
-  ["user-key-edit", "/dashboard", "user", openMenuThen(/^操作：UI 审计密钥$/, /编辑/)],
+  ["user-key-edit", "/dashboard/keys", "user", openMenuThen(/^操作：UI 审计密钥$/, /编辑/)],
   // Plans: a create form, a row editor and the quota probe on the admin side;
   // the account's own plan card, its create-key dialog and its row menu.
   ["admin-create-plan", "/admin/providers/plans", "admin", clickButton(/添加服务商/)],
-  ["admin-plan-edit", "/admin/providers/plans", "admin", clickTitle("编辑")],
-  ["admin-plan-probe", "/admin/providers/plans", "admin", clickTitle("查询额度")],
+  ["admin-plan-edit", "/admin/providers/plans", "admin", selectProviderThenTitle("编辑")],
+  ["admin-plan-probe", "/admin/providers/plans", "admin", selectProviderThenTitle("查询额度")],
   ["dashboard-plan-create-key", "/dashboard/plans", "user", clickButton(/^创建密钥$/)],
   ["dashboard-plan-key-menu", "/dashboard/plans", "user", clickButton(/^操作：UI 审计套餐密钥$/)],
 ];
@@ -198,6 +200,38 @@ async function openSidebarPanel(page) {
   if (!(await heading.isVisible())) {
     throw new Error("更多 directory did not open");
   }
+}
+
+async function selectSecondProvider(page) {
+  // The workspace directory is a listbox; pick the second option and confirm
+  // the detail panel follows the selection (no cross-data). Two seeds are
+  // required, so a missing second row is a failure, not a silent skip.
+  const options = page.locator('[role="listbox"] [role="option"]');
+  const count = await options.count();
+  if (count < 2) throw new Error("admin-provider-switch needs two seeded providers");
+  const second = options.nth(1);
+  const name = (await second.innerText()).trim();
+  await second.click();
+  await page.waitForTimeout(300);
+  // The page title is an h2 too (PageHeader); assert the detail name hook.
+  const heading = page.locator("#provider-detail-name");
+  const shown = (await heading.innerText()).trim();
+  if (!shown.includes(name.split("\n")[0])) {
+    throw new Error("detail did not follow selection: " + shown + " != " + name);
+  }
+}
+
+/** On phones the detail is hidden until a list row is chosen; select first. */
+function selectProviderThenTitle(title) {
+  return async (page) => {
+    const vp = page.viewportSize();
+    const options = page.locator('[role="listbox"] [role="option"]');
+    if (vp && vp.width < 768 && (await options.count()) > 0) {
+      await options.first().click();
+      await page.waitForTimeout(200);
+    }
+    await page.locator(`button[title="${title}"]`).first().click();
+  };
 }
 
 async function openNavPalette(page) {
@@ -368,6 +402,15 @@ async function seed(contexts, problems) {
       mode: "preset",
       presetId: "openai-image",
     }, "media provider");
+  }
+  if (!(await exists(contexts.admin.request, "/api/admin/media-providers", "UI 审计媒体二"))) {
+    await post(contexts.admin.request, "/api/admin/media-providers", {
+      name: "UI 审计媒体二",
+      baseUrl: "https://api2.example.com",
+      apiKey: "sk-ui-audit-2",
+      mode: "preset",
+      presetId: "openai-image",
+    }, "media provider 2");
   }
   if (!(await exists(contexts.admin.request, "/api/admin/search-providers", "UI 审计搜索"))) {
     await post(contexts.admin.request, "/api/admin/search-providers", {

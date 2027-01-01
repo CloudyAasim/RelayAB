@@ -69,28 +69,23 @@ describe("CollapsibleCard primitive", () => {
 });
 
 describe("settings page layout", () => {
-  it("folds every card: nothing on this page opens by default", () => {
-    // No card here is somebody's main content, so none may be forced open.
-    expect(SETTINGS_PAGE).not.toMatch(/defaultOpen=\{?true\}?/);
+  it("presents each URL and the site profile as separate labelled tasks", () => {
+    for (const part of [
+      't("admin.settings.publicUrl")',
+      't("admin.settings.consoleUrl")',
+      't("admin.settings.site")',
+      '<SettingsForm currentUrl={currentUrl} />',
+      '<DocsSiteForm initial={site} icons={icons} />',
+    ]) {
+      expect(SETTINGS_PAGE).toContain(part);
+    }
+    expect(SETTINGS_PAGE).not.toContain("<CollapsibleCard");
   });
 
-  it("opens the documentation card shut, like everything else here", () => {
-    // One explicit opt-out left, for the site copy; the pages list that used to
-    // sit beside it is gone from this page.
-    const shut = SETTINGS_PAGE.match(/defaultOpen=\{false\}/g) ?? [];
-    expect(shut.length).toBe(1);
-  });
-
-  it("uses a responsive grid instead of a narrow single column", () => {
-    expect(SETTINGS_PAGE).toMatch(/lg:grid-cols-2/);
-    expect(SETTINGS_PAGE).not.toMatch(/max-w-2xl/);
-  });
-
-  it("keeps the form state of folded URL cards", () => {
-    // Both SettingsForm cards hold their own input state.
-    const cards = SETTINGS_PAGE.match(/<CollapsibleCard[\s\S]*?>/g) ?? [];
-    const urlCards = cards.filter((c) => c.includes("keepMounted"));
-    expect(urlCards.length).toBe(2);
+  it("shows current domain values without opening an accordion", () => {
+    expect(SETTINGS_PAGE).toContain('{currentUrl || t("admin.settings.notSet")}');
+    expect(SETTINGS_PAGE).toContain('{currentConsoleUrl || t("admin.settings.consoleFollows")}');
+    expect(SETTINGS_PAGE).toContain('aria-label={t("admin.settings.domains")}');
   });
 });
 
@@ -127,9 +122,12 @@ describe("DocsPagesForm folding", () => {
 });
 
 describe("DocsSiteForm folding", () => {
-  it("starts shut when embedded, and keeps its form state", () => {
-    expect(SITE).toMatch(/defaultOpen = false/);
-    expect(SITE).toMatch(/<CollapsibleCard[\s\S]*?keepMounted/);
+  it("keeps site fields and publishing controls in the settings surface", () => {
+    expect(SITE).toContain("admin.docsSettings.siteName");
+    expect(SITE).toContain("admin.docsSettings.siteDescription");
+    expect(SITE).toContain("admin.docsSettings.publicCatalog");
+    expect(SITE).toContain("<SiteIconsForm");
+    expect(SITE).not.toContain("<CollapsibleCard");
   });
 });
 

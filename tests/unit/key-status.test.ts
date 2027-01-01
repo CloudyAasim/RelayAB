@@ -81,7 +81,7 @@ describe("the state a key is in", () => {
 });
 
 describe("the status is drawn once", () => {
-  const dashboard = read("app/(user)/dashboard/page.tsx");
+  const dashboard = read("app/(user)/dashboard/keys/page.tsx");
   const actions = read("app/(user)/dashboard/UserKeyActions.tsx");
   const adminKeys = read("features/admin/keys/KeysPage.tsx");
   const badge = read("components/keys/KeyStatusBadge.tsx");

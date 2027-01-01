@@ -33,7 +33,7 @@ describe("pages give the heatmap its own wider series", () => {
 
   it("passes heatmapPoints on dashboard, admin usage and plan cards", () => {
     for (const parts of [
-      ["src", "app", "(user)", "dashboard", "page.tsx"],
+      ["src", "app", "(user)", "dashboard", "usage", "page.tsx"],
       ["src", "app", "(admin)", "admin", "usage", "page.tsx"],
       ["src", "app", "(user)", "dashboard", "plans", "page.tsx"],
     ] as const) {

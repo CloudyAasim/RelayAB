@@ -44,6 +44,7 @@ export async function UserDocsScreen({
   });
 
   return (
+    <div className="mx-auto w-full max-w-[1200px]">
     <IntegrationDocs
       basePath={basePath}
       section={section}
@@ -60,5 +61,6 @@ export async function UserDocsScreen({
         />
       }
     />
+    </div>
   );
 }

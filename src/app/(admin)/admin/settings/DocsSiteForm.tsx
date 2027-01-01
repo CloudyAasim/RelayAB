@@ -15,7 +15,6 @@
  * could not express one. It lives at `/admin/announcements` now.
  */
 import { useState } from "react";
-import { CollapsibleCard } from "@/components/ui/CollapsibleCard";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { SwitchField } from "@/components/ui/Switch";
@@ -62,13 +61,7 @@ export function DocsSiteForm({
   const [publicCatalog, setPublicCatalog] = useState(initial.publicCatalog ?? false);
 
   return (
-    <CollapsibleCard
-      title={t("admin.docsSettings.siteTitle")}
-      meta={siteName.trim() || t("admin.docsSettings.siteUnset")}
-      defaultOpen={defaultOpen}
-      mobileMeta={mobileMeta}
-      keepMounted
-    >
+    <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <Input
           label={t("admin.docsSettings.siteName")}
@@ -143,6 +136,6 @@ export function DocsSiteForm({
       </div>
 
       <SiteIconsForm initial={icons} />
-    </CollapsibleCard>
+    </div>
   );
 }

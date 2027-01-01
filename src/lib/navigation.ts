@@ -38,6 +38,8 @@ export const USER_NAV: NavSection[] = [
     labelKey: "nav.sidebar.personal",
     items: [
       { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: LayoutDashboard, exact: true },
+      { href: "/dashboard/keys", labelKey: "dashboard.tab.keys", titleKey: "dashboard.apiKeys.title", icon: KeyRound },
+      { href: "/dashboard/usage", labelKey: "dashboard.tab.usage", titleKey: "usage.title", icon: BarChart3 },
       { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
       { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
       { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
@@ -83,6 +85,8 @@ export const ADMIN_NAV: NavSection[] = [
     labelKey: "nav.sidebar.personal",
     items: [
       { href: "/dashboard", labelKey: "nav.dashboard", titleKey: "dashboard.title", icon: Wallet, exact: true },
+      { href: "/dashboard/keys", labelKey: "dashboard.tab.keys", titleKey: "dashboard.apiKeys.title", icon: KeyRound },
+      { href: "/dashboard/usage", labelKey: "dashboard.tab.usage", titleKey: "usage.title", icon: BarChart3 },
       { href: "/dashboard/plans", labelKey: "nav.plans", titleKey: "dashboard.plans.title", icon: Package },
       { href: "/dashboard/assistant", labelKey: "nav.assistant", titleKey: "assistant.title", icon: Sparkles },
       { href: "/dashboard/models", labelKey: "nav.models", titleKey: "dashboard.models.title", icon: FlaskConical },
@@ -151,7 +155,7 @@ export const MORE_GROUPS: Record<WorkspaceSpace, Array<{ labelKey: string; hrefs
   ],
   personal: [
     { labelKey: "nav.group.primary", hrefs: ["/dashboard", "/dashboard/models", "/dashboard/assistant", "/dashboard/docs"] },
-    { labelKey: "nav.group.account", hrefs: ["/dashboard/plans", "/dashboard/announcements", "/dashboard/settings"] },
+    { labelKey: "nav.group.account", hrefs: ["/dashboard/keys", "/dashboard/usage", "/dashboard/plans", "/dashboard/announcements", "/dashboard/settings"] },
   ],
 };
 

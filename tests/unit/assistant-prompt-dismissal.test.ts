@@ -72,7 +72,7 @@ describe("assistant prompt dismissal preferences", () => {
 
 describe("the prompt surfaces both dismiss actions", () => {
   const prompt = read("src", "app", "(user)", "dashboard", "AssistantCredentialPrompt.tsx");
-  const dashboard = read("src", "app", "(user)", "dashboard", "page.tsx");
+  const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
   const route = read("src", "app", "api", "assistant", "credentials", "route.ts");
   const store = read("src", "lib", "assistant", "credential-store.ts");
   const dict = read("src", "lib", "i18n", "dict.ts");
@@ -98,16 +98,16 @@ describe("the prompt surfaces both dismiss actions", () => {
   });
 
   it("the dashboard keeps the saved dismissal state for the row hint", () => {
-    expect(dashboard).toContain("getAssistantPromptPrefs(sessionUser.id)");
-    expect(dashboard).toContain("assistantPromptSuppressed");
-    expect(dashboard).toContain("!assistantCredentialUsable && !assistantPromptSuppressed");
+    expect(keysPage).toContain("getAssistantPromptPrefs(sessionUser.id)");
+    expect(keysPage).toContain("assistantPromptSuppressed");
+    expect(keysPage).toContain("!assistantCredentialUsable && !assistantPromptSuppressed");
   });
 
   it("keeps a single row action even when the hint is suppressed", () => {
     // Dismissal quietens the hint, never the one create/enable entry in the row.
     expect(actions).toContain("needsCredential && (");
     expect(actions).not.toContain("needsCredential && !promptSuppressed");
-    expect(dashboard).not.toContain("<AssistantCredentialPrompt");
+    expect(keysPage).not.toContain("<AssistantCredentialPrompt");
   });
 
   it("has labels in both languages", () => {

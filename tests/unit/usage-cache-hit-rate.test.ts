@@ -207,7 +207,7 @@ describe("the two views of the same deployment agree", () => {
 
 describe("the page", () => {
   const page = () =>
-    readFileSync(`${process.cwd()}/src/app/(user)/dashboard/page.tsx`, "utf-8");
+    readFileSync(`${process.cwd()}/src/app/(user)/dashboard/usage/page.tsx`, "utf-8");
   const hero = () =>
     readFileSync(`${process.cwd()}/src/components/usage/UsageHeroPanel.tsx`, "utf-8");
   const reportView = () =>

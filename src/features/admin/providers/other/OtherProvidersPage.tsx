@@ -25,11 +25,11 @@ import {
   TD,
   EmptyState,
 } from "@/components/ui/Table";
-import { DataTable } from "@/components/shared/DataTable";
-import { MobileRowDetail, DetailItem } from "@/components/shared/MobileRowDetail";
 import { StatusTag } from "@/components/shared/StatusTag";
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
+import { ProviderWorkspace } from "@/components/shared/ProviderWorkspace";
+import { ProviderDetailFrame } from "@/components/shared/ProviderDetailFrame";
 import { getT } from "@/lib/i18n/server";
 import { isLocalPlan, localPlanTypeOf, type PlanProviderOption } from "@/lib/plans/types";
 import { CreateOtherProviderButton } from "./CreateOtherProviderButton";
@@ -44,7 +44,9 @@ export default async function OtherProvidersPage() {
   if (user.role !== "admin") redirect("/dashboard");
 
   const { t } = await getT();
-  const services = (await listPlans())
+  const rawPlans = await listPlans();
+  const configured = new Set(rawPlans.filter((r) => Boolean(r.encryptedApiKey)).map((r) => r.id));
+  const services = rawPlans
     .map(toPublicPlan)
     .filter(isLocalPlan);
   const providerOptions: PlanProviderOption[] = (await listProvidersFresh()).map((p) => ({
@@ -58,105 +60,71 @@ export default async function OtherProvidersPage() {
   return (
     <ProvidersShell
       active="others"
-      actions={<CreateOtherProviderButton providers={providerOptions} />}
-    >
-      <Card padded={false} className="overflow-hidden">
-        {services.length === 0 ? (
-          <div className="p-4 sm:p-6">
-            <EmptyState
-              icon={<Languages className="h-5 w-5" />}
-              title={t("admin.otherProviders.empty.title")}
-              description={t("admin.otherProviders.empty.description")}
-            />
-          </div>
-        ) : (
-          <DataTable bare className="admin-stack">
-            <THead>
-              <TR>
-                <TH>{t("admin.plans.name")}</TH>
-                <TH>{t("admin.plans.localType")}</TH>
-                <TH>{t("admin.plans.localModel")}</TH>
-                <TH>{t("admin.plans.pool")}</TH>
-                <TH>{t("dashboard.table.status")}</TH>
-                <TH className="w-40">{t("common.actions")}</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {services.map((service) => (
-                <TR key={service.id}>
-                  <TD data-role="name">
-                    <Link
-                      href="/admin/usage?billing=plan"
-                      className="flex items-center gap-2 font-medium text-foreground hover:underline"
-                    >
-                      {service.name}
-                    </Link>
-                    <div className="font-mono text-xs text-muted-foreground">{service.id}</div>
-                  </TD>
-                  <TD data-secondary>
-                    <Badge tone="neutral">
-                      {t(`admin.plans.localType.${localPlanTypeOf(service.localType)}`)}
-                    </Badge>
-                  </TD>
-                  <TD data-secondary className="hidden text-muted-foreground md:table-cell">
-                    <div
-                      className="max-w-[18rem] truncate font-mono text-xs"
-                      title={service.localModel ?? ""}
-                    >
-                      {service.localModel}
+          >
+      <ProviderWorkspace
+        items={services.map((service) => ({
+          id: service.id,
+          name: service.name,
+          enabled: service.enabled,
+          meta: t(`admin.plans.localType.${localPlanTypeOf(service.localType)}`),
+          icon: "boxes",
+        }))}
+        addSlot={<CreateOtherProviderButton providers={providerOptions} />}
+        empty={<EmptyState title={t("admin.otherProviders.empty.title")} />}
+        labels={{
+          list: t("admin.providers.ws.list"),
+          search: t("admin.providers.ws.search"),
+          filter: t("admin.providers.ws.filter"),
+          all: t("admin.providers.ws.all"),
+          enabled: t("dashboard.status.enabled"),
+          disabled: t("dashboard.status.disabled"),
+          noMatch: t("admin.providers.ws.noMatch"),
+          empty: t("admin.otherProviders.empty.title"),
+          back: t("admin.providers.ws.back"),
+        }}
+        details={Object.fromEntries(
+          services.map((service) => [
+            service.id,
+            <ProviderDetailFrame
+              key={service.id}
+              name={service.name}
+              status={
+                <StatusTag tone={service.enabled ? "success" : "neutral"}>
+                  {service.enabled ? t("dashboard.status.enabled") : t("dashboard.status.disabled")}
+                </StatusTag>
+              }
+              actions={<OtherProviderActions plan={service} providers={providerOptions} />}
+              addressLabel={t("admin.plans.localModel")}
+              address={service.localModel}
+              keyLabel={t("admin.providers.ws.key")}
+              keyConfigured={configured.has(service.id)}
+              keyConfiguredText={t("admin.providers.ws.keyConfigured")}
+              keyMissingText={t("admin.providers.ws.keyMissing")}
+            >
+              <div className="space-y-2">
+                <p className="text-xs font-medium text-muted-foreground">{t("admin.plans.localType")}</p>
+                <Badge tone="neutral">{t(`admin.plans.localType.${localPlanTypeOf(service.localType)}`)}</Badge>
+                <p className="text-xs font-medium text-muted-foreground">{t("admin.plans.pool")}</p>
+                {(() => {
+                  const lines = (service.pool ?? []).map((entry) => {
+                    const provider = providerNames.get(entry.providerId) ?? entry.providerId;
+                    return `${provider} · ${entry.model}${entry.weight !== 1 ? ` ×${entry.weight}` : ""}`;
+                  });
+                  if (lines.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
+                  return (
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="min-w-0 flex-1 truncate font-mono text-xs" title={lines.join("\n")}>{lines[0]}</span>
+                      {lines.length > 1 && (
+                        <Badge tone="neutral" className="shrink-0" title={lines.join("\n")}>+{lines.length - 1}</Badge>
+                      )}
                     </div>
-                  </TD>
-                  <TD data-secondary className="hidden text-muted-foreground md:table-cell">
-                    {(() => {
-                      const lines = (service.pool ?? []).map((entry) => {
-                        const provider = providerNames.get(entry.providerId) ?? entry.providerId;
-                        return `${provider} · ${entry.model}${
-                          entry.weight !== 1 ? ` ×${entry.weight}` : ""
-                        }`;
-                      });
-                      if (lines.length === 0) return <span className="text-xs">—</span>;
-                      // One line, however many models the pool holds: a table
-                      // row must not grow with the pool. The rest stay in the
-                      // badge's tooltip and the editor.
-                      const full = lines.join("\n");
-                      return (
-                        <div className="flex max-w-[16rem] items-center gap-1.5">
-                          <span
-                            className="min-w-0 flex-1 truncate font-mono text-xs"
-                            title={full}
-                          >
-                            {lines[0]}
-                          </span>
-                          {lines.length > 1 && (
-                            <Badge tone="neutral" className="shrink-0" title={full}>
-                              +{lines.length - 1}
-                            </Badge>
-                          )}
-                        </div>
-                      );
-                    })()}
-                  </TD>
-                  <TD data-role="status">
-                    <StatusTag tone={service.enabled ? "success" : "neutral"}>
-                      {service.enabled
-                        ? t("dashboard.status.enabled")
-                        : t("dashboard.status.disabled")}
-                    </StatusTag>
-                  </TD>
-                  <TD className="" data-role="actions">
-                    <OtherProviderActions plan={service} providers={providerOptions} />
-                  </TD>
-                <MobileRowDetail>
-                  <DetailItem label={t("admin.plans.localType")}>{t(`admin.plans.localType.${localPlanTypeOf(service.localType)}`)}</DetailItem>
-                  <DetailItem label={t("admin.plans.localModel")}>{service.localModel || "—"}</DetailItem>
-                  <DetailItem label={t("admin.plans.pool")}>{(service.pool ?? []).length === 0 ? "—" : t("admin.groups.countSelected", { count: (service.pool ?? []).length })}</DetailItem>
-                </MobileRowDetail>
-                </TR>
-              ))}
-            </TBody>
-          </DataTable>
+                  );
+                })()}
+              </div>
+            </ProviderDetailFrame>,
+          ]),
         )}
-      </Card>
+      />
     </ProvidersShell>
   );
 }
