@@ -68,3 +68,6 @@ node_modules/.tmp-relayab-test/
 
 # ui audit screenshots (scripts/ui-screenshots.cjs)
 artifacts/
+
+# agent scratch files
+.tmp-*
