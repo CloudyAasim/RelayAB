@@ -243,9 +243,9 @@ describe("app shell invariants", () => {
     expect(shell).toContain("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar md:flex");
     expect(shell).toContain('collapsed ? "w-16" : "w-16 lg:w-[232px]"');
     expect(shell).toContain("COLLAPSE_KEY");
-    expect(shell).toContain('h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md border border-border bg-card px-2.5 text-sm text-muted-foreground');
-    expect(shell).toContain('<PanelLeftClose className="h-5 w-5" aria-hidden />');
-    expect(shell).toContain('<PanelLeft className="h-5 w-5" aria-hidden />');
+    expect(shell).toContain('h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md bg-muted px-2.5 text-sm text-muted-foreground');
+    expect(shell).toContain('<PanelLeftClose className="h-5 w-5 shrink-0" aria-hidden />');
+    expect(shell).toContain('<PanelLeft className="h-5 w-5 shrink-0" aria-hidden />');
     expect(shell).toContain('aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}');
   });
 

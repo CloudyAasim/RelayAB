@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeftRight, Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isNavItemActive } from "@/lib/nav";
 import {
@@ -204,7 +204,7 @@ export function AuthenticatedLayout({
         ? t("nav.mobile.assistant")
         : t(item.labelKey);
 
-  const brand = (
+  const makeBrand = (fullLabel: boolean) => (
     <Link href="/" className="flex min-w-0 items-center gap-2">
       {appIconUrl ? (
         <img src={appIconUrl} alt="" className="h-6 w-6 shrink-0 rounded-sm object-contain" />
@@ -213,14 +213,18 @@ export function AuthenticatedLayout({
           <Server className="h-3.5 w-3.5" aria-hidden />
         </span>
       )}
-      <span className={cn("truncate text-sm font-semibold tracking-tight transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>
-        {siteName}
-      </span>
+      {fullLabel ? (
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">{siteName}</span>
+      ) : (
+        <span className={cn("truncate text-sm font-semibold tracking-tight", collapsed ? "w-0 overflow-hidden opacity-0" : "w-0 overflow-hidden opacity-0 lg:w-auto lg:flex-1 lg:opacity-100")}>
+          {siteName}
+        </span>
+      )}
     </Link>
   );
+  const brand = makeBrand(false);
+  const fullBrand = makeBrand(true);
 
-  const nextSpaceHref = space === "admin" ? "/dashboard" : "/admin";
-  const nextSpaceLabel = space === "admin" ? t("nav.workspace.personal") : t("nav.workspace.admin");
   const workspaceSwitch = canSwitch ? (
     <div
       role="group"
@@ -250,16 +254,6 @@ export function AuthenticatedLayout({
     </div>
   ) : null;
 
-  const collapsedWorkspaceButton = canSwitch ? (
-    <Link
-      href={nextSpaceHref}
-      aria-label={nextSpaceLabel}
-      title={nextSpaceLabel}
-      className="flex h-9 w-full items-center justify-start overflow-hidden rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-    >
-      <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden />
-    </Link>
-  ) : null;
 
   const sidebarLink = (item: NavItem) => {
     const Icon = item.icon;
@@ -278,7 +272,7 @@ export function AuthenticatedLayout({
           )}
         >
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
-          <span className={cn("min-w-0 flex-1 truncate transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>{t(item.labelKey)}</span>
+          <span className={cn("truncate transition-opacity", collapsed ? "w-0 flex-none overflow-hidden opacity-0" : "w-0 flex-none overflow-hidden opacity-0 lg:w-auto lg:flex-1 lg:opacity-100")}>{t(item.labelKey)}</span>
         </Link>
       </li>
     );
@@ -288,9 +282,15 @@ export function AuthenticatedLayout({
     <nav aria-label={t("nav.primary")} className="flex-1 overflow-y-auto px-3 py-3">
       {sidebarSections.map((section) => (
         <div key={section.labelKey} className="mb-4 last:mb-0">
-          <p className={cn("mb-1 overflow-hidden whitespace-nowrap px-2.5 text-xs font-medium leading-4 text-muted-foreground transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>
-            {t(section.labelKey)}
-          </p>
+          <div className="relative mb-1 h-4 px-2.5">
+            <p className={cn("h-4 whitespace-nowrap text-xs font-medium leading-4 text-muted-foreground", collapsed ? "hidden" : "hidden lg:block")}>
+              {t(section.labelKey)}
+            </p>
+            <span
+              aria-hidden
+              className={cn("absolute left-1/2 top-1/2 h-0.5 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border", collapsed ? "block" : "block lg:hidden")}
+            />
+          </div>
           <ul className="space-y-1">{section.items.map(sidebarLink)}</ul>
         </div>
       ))}
@@ -298,17 +298,17 @@ export function AuthenticatedLayout({
   );
 
   const sidebarFooter = (
-    <div className="border-t border-border p-2.5">
+    <div className="border-t border-border p-3">
       <button
         type="button"
         onClick={toggleCollapsed}
         aria-expanded={!collapsed}
         aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
         title={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
-        className="hidden h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md border border-border bg-card px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex"
+        className="hidden h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md bg-muted px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex"
       >
-        {collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />}
-        <span className={cn("truncate transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>{t("nav.sidebar.collapse")}</span>
+        {collapsed ? <PanelLeft className="h-5 w-5 shrink-0" aria-hidden /> : <PanelLeftClose className="h-5 w-5 shrink-0" aria-hidden />}
+        <span className={cn("truncate", collapsed ? "w-0 flex-none overflow-hidden opacity-0" : "w-0 flex-none overflow-hidden opacity-0 lg:w-auto lg:flex-1 lg:opacity-100")}>{t("nav.sidebar.collapse")}</span>
       </button>
     </div>
   );
@@ -326,13 +326,14 @@ export function AuthenticatedLayout({
           {brand}
         </div>
         {canSwitch && (
-          <div className="relative h-12 shrink-0 px-3">
-            <div className={cn("flex h-12 items-center", collapsed ? "invisible" : "hidden lg:flex")}>
+          <div className="relative flex h-12 shrink-0 items-center justify-center px-3">
+            <div className={cn("items-center", collapsed ? "hidden" : "hidden lg:flex")}>
               {workspaceSwitch}
             </div>
-            <div className={cn("absolute inset-x-3 top-0 flex h-12 items-center", collapsed ? "flex" : "flex lg:hidden")}>
-              {collapsedWorkspaceButton}
-            </div>
+            <span
+              aria-hidden
+              className={cn("h-0.5 w-4 rounded-full bg-border", collapsed ? "block" : "block lg:hidden")}
+            />
           </div>
         )}
         {sidebarNav}
@@ -428,7 +429,7 @@ export function AuthenticatedLayout({
       <Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>
         <SheetContent side="left" className="flex w-[280px] flex-col bg-sidebar p-0" onCloseAutoFocus={(event) => { event.preventDefault(); drawerTriggerRef.current?.focus(); }}>
           <SheetHeader className="border-b border-border px-4 py-3">
-            <SheetTitle className="text-left">{brand}</SheetTitle>
+            <SheetTitle className="text-left">{fullBrand}</SheetTitle>
           </SheetHeader>
           {canSwitch && <div className="px-3 pt-3">{workspaceSwitch}</div>}
           {sidebarNav}

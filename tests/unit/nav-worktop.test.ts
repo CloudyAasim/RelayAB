@@ -93,7 +93,8 @@ describe("the shell wires the sidebar worktop", () => {
   it("collapsed rail keeps Y height and icon X/size fixed (opacity labels, never justify-center/px-0/hidden)", () => {
     expect(SHELL).toContain('title={t(item.labelKey)}');
     expect(SHELL).toContain("flex items-center justify-start gap-2.5 overflow-hidden rounded-md px-2.5 py-2 text-sm");
-    expect(SHELL).toContain('collapsed ? "md:opacity-0" : "md:opacity-100"');
+    expect(SHELL).toContain("w-0 flex-none overflow-hidden opacity-0");
+    expect(SHELL).toContain('collapsed ? "block" : "block lg:hidden"');
     expect(SHELL).not.toContain("md:justify-center");
     expect(SHELL).not.toContain("md:px-0");
     expect(SHELL).not.toContain('mb-1 px-2.5 text-xs font-medium text-muted-foreground", collapsed ? "md:hidden');
@@ -104,9 +105,7 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain("sidebarSections.map((section) => (");
     expect(SHELL).toContain("{sidebarNav}");
     expect(SHELL).toContain("{sidebarFooter}");
-    expect(SHELL).toContain("collapsedWorkspaceButton");
-    expect(SHELL).toContain('href={nextSpaceHref}');
-    expect(SHELL).toContain('space === "admin" ? "/dashboard" : "/admin"');
+    expect(SHELL).not.toContain("collapsedWorkspaceButton");
     const footerStart = SHELL.indexOf("const sidebarFooter = (");
     const shellReturn = SHELL.indexOf("return (", footerStart);
     const footer = SHELL.slice(footerStart, shellReturn);
@@ -178,7 +177,7 @@ describe("the shell wires the sidebar worktop", () => {
     const sheetStart = SHELL.indexOf("<Sheet open={drawerOpen}");
     const sheetEnd = SHELL.indexOf("</Sheet>", sheetStart);
     const sheet = SHELL.slice(sheetStart, sheetEnd);
-    expect(sheet).toContain("{brand}");
+    expect(sheet).toContain("{fullBrand}");
     expect(sheet).toContain("{workspaceSwitch}");
     expect(sheet).toContain("{sidebarNav}");
     expect(SHELL).toContain("<Modal open={moreOpen} onOpenChange={(o) => (o ? setMoreOpen(true) : closeMore())}>");
@@ -223,7 +222,7 @@ describe("the shell wires the sidebar worktop", () => {
   it("admin workspace switch lives in sidebar, drawer and More Modal; users never see it", () => {
     expect(SHELL).toContain('const canSwitch = role === "admin";');
     expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(3);
-    expect(SHELL).toContain("collapsedWorkspaceButton");
+    expect(SHELL).not.toContain("collapsedWorkspaceButton");
     expect(SHELL).toContain('{canSwitch && <div className="px-3 pt-3">{workspaceSwitch}</div>}');
     expect(SHELL).toContain('{canSwitch && <div className="md:hidden">{workspaceSwitch}</div>}');
     expect(SHELL).toContain("nav.workspace.personal");
@@ -235,8 +234,8 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs");
     expect(SHELL).toContain("inline-flex h-11 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
     expect(SHELL).toContain("inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
-    expect(SHELL).toContain('h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md border border-border bg-card px-2.5 text-sm text-muted-foreground');
-    expect(SHELL).toContain('collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />');
+    expect(SHELL).toContain('h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md bg-muted px-2.5 text-sm text-muted-foreground');
+    expect(SHELL).toContain('collapsed ? <PanelLeft className="h-5 w-5 shrink-0" aria-hidden /> : <PanelLeftClose className="h-5 w-5 shrink-0" aria-hidden />');
     expect(SHELL).toContain('className="space-y-1"');
     expect(SHELL).not.toContain("space-y-0.5");
     expect(SHELL).not.toContain("text-[11px]");
