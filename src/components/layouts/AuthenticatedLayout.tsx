@@ -273,18 +273,21 @@ export function AuthenticatedLayout({
   );
 
   const sidebarFooter = (
-    <div className="border-t border-border p-3">
-      <div className="flex items-center justify-center">
-        <button
-          type="button"
-          onClick={toggleCollapsed}
-          aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
-          title={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
-          className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
-        >
-          {collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />}
-        </button>
-      </div>
+    <div className="border-t border-border p-2.5">
+      <button
+        type="button"
+        onClick={toggleCollapsed}
+        aria-expanded={!collapsed}
+        aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
+        title={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
+        className={cn(
+          "hidden h-10 w-full items-center gap-2.5 rounded-md border border-border bg-card px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        {collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />}
+        {!collapsed && <span className="truncate">{t("nav.sidebar.collapse")}</span>}
+      </button>
     </div>
   );
 

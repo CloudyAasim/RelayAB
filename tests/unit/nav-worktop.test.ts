@@ -225,7 +225,7 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs");
     expect(SHELL).toContain("inline-flex h-11 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
     expect(SHELL).toContain("inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
-    expect(SHELL).toContain("hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex");
+    expect(SHELL).toContain('h-10 w-full items-center gap-2.5 rounded-md border border-border bg-card px-3 text-sm text-muted-foreground');
     expect(SHELL).toContain('collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />');
     expect(SHELL).toContain('className="space-y-1"');
     expect(SHELL).not.toContain("space-y-0.5");
