@@ -5,7 +5,7 @@ import { resolvePublicUrl } from "@/lib/public-url";
 import { getSiteBrand } from "@/lib/site";
 import { buttonVariants } from "@/components/ui/Button";
 import { ThemeToggle } from "@/components/layouts/ThemeToggle";
-import { ArrowRight, BookOpen, LayoutDashboard, Server } from "lucide-react";
+import { ArrowRight, BookOpen, LayoutDashboard, LogIn, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ProtocolTerminal } from "./ProtocolTerminal";
 
@@ -54,23 +54,30 @@ export default async function WelcomePage() {
           </Link>
           <nav className="flex shrink-0 items-center gap-1 sm:gap-2">
             <Link
-              href="/docs"
+              href={user ? consoleHref : "/login"}
+              aria-label={user ? t("welcome.enterConsole") : t("welcome.signIn")}
+              title={user ? t("welcome.enterConsole") : t("welcome.signIn")}
               className={cn(
-                "hidden h-9 items-center gap-1.5 px-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:inline-flex",
-                FOCUS_RING,
+                "inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-9 sm:w-9",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+              )}
+            >
+              {user ? (
+                <LayoutDashboard className="h-4 w-4" aria-hidden />
+              ) : (
+                <LogIn className="h-4 w-4" aria-hidden />
+              )}
+            </Link>
+            <Link
+              href="/docs"
+              aria-label={t("welcome.readDocs")}
+              title={t("welcome.readDocs")}
+              className={cn(
+                "inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:h-9 sm:w-9",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
               )}
             >
               <BookOpen className="h-4 w-4" aria-hidden />
-              {t("welcome.readDocs")}
-            </Link>
-            <Link
-              href={user ? consoleHref : "/login"}
-              className={cn(
-                "inline-flex h-11 items-center px-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:h-9",
-                FOCUS_RING,
-              )}
-            >
-              {user ? t("welcome.enterConsole") : t("welcome.signIn")}
             </Link>
             <ThemeToggle />
           </nav>

@@ -57,7 +57,7 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
 
   return (
     <div className="max-w-full overflow-hidden rounded-lg border border-border bg-card shadow-paper">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2">
+      <div className="flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2">
         <div
           role="tablist"
           aria-label="Protocol"
@@ -73,7 +73,7 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
                 aria-selected={activeTab}
                 onClick={() => setTab(item.id)}
                 className={cn(
-                  "h-8 shrink-0 cursor-pointer rounded px-2.5 font-mono text-xs transition-colors",
+                  "h-11 shrink-0 cursor-pointer rounded px-2.5 font-mono text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:h-8",
                   activeTab
                     ? "bg-card font-medium text-foreground shadow-sm"
                     : "text-muted-foreground hover:text-foreground",
@@ -88,7 +88,7 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
           type="button"
           onClick={() => void copy(active.code)}
           aria-busy={status === "copying" || undefined}
-          className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border px-2.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-sm border border-border px-2.5 font-mono text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8"
         >
           {copied ? <Check className="h-3.5 w-3.5" aria-hidden /> : <Copy className="h-3.5 w-3.5" aria-hidden />}
           {copied ? t("docs.copy.copied") : t("common.copy")}

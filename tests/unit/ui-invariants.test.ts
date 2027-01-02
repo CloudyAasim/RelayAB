@@ -130,6 +130,24 @@ describe("landing page invariants", () => {
       expect(DICTS[locale]["welcome.terminalHint"], `${locale} is missing welcome.terminalHint`).toBeTruthy();
     }
   });
+
+  it("terminal tabs and copy meet the 44px mobile touch target with a focus ring", () => {
+    expect(terminal).toContain("h-11 shrink-0 cursor-pointer rounded px-2.5 font-mono text-xs");
+    expect(terminal).toContain("focus-visible:ring-inset");
+    expect(terminal).toContain("inline-flex h-11 shrink-0 cursor-pointer items-center gap-1.5");
+    expect(terminal).toContain("flex items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2");
+  });
+
+  it("header nav is icon-only, labelled, and ordered like the hero (way in before docs)", () => {
+    expect(landing).toContain('aria-label={user ? t("welcome.enterConsole") : t("welcome.signIn")}');
+    expect(landing).toContain('aria-label={t("welcome.readDocs")}');
+    expect(landing).toContain("<LogIn");
+    const navStart = landing.indexOf("<nav");
+    const wayIn = landing.indexOf('href={user ? consoleHref : "/login"}', navStart);
+    const docs = landing.indexOf('href="/docs"', navStart);
+    expect(wayIn).toBeGreaterThan(-1);
+    expect(docs).toBeGreaterThan(wayIn);
+  });
 });
 
 describe("dashboard invariants", () => {
