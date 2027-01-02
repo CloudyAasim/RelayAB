@@ -1,20 +1,18 @@
 "use client";
 
-import { useRef } from "react";
-import { Pencil } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
 import { ProviderDetailFrame } from "@/components/shared/ProviderDetailFrame";
 import { ProviderEnableSwitch } from "@/components/shared/ProviderEnableSwitch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { localPlanTypeOf, type PlanProviderOption, type PublicPlan } from "@/lib/plans/types";
-import { OtherProviderActions, type OtherProviderActionsHandle } from "./OtherProviderActions";
+import { OtherProviderActions } from "./OtherProviderActions";
 
 /**
- * A local pool's detail: the real enable switch, edit/delete actions, the local
- * model name, and every weighted provider/model entry in the pool. A local plan
- * holds no credential and has no single upstream address, so the frame's key
- * row stays hidden and the summary row names the local service type instead.
+ * A local pool's read-only preview: the real enable switch, the unified
+ * edit/delete actions on top, the local model name, and every weighted
+ * provider/model entry in the pool. A local plan holds no credential and has
+ * no single upstream address, so the frame's key row stays hidden and the
+ * summary row explains the pool's routing instead.
  */
 export function OtherProviderDetail({
   plan,
@@ -24,8 +22,6 @@ export function OtherProviderDetail({
   providers: PlanProviderOption[];
 }) {
   const t = useT();
-  const actions = useRef<OtherProviderActionsHandle>(null);
-  const openEdit = () => actions.current?.openEdit();
 
   const pool = plan.pool ?? [];
   const localModel = plan.localModel?.trim() ?? "";
@@ -36,22 +32,9 @@ export function OtherProviderDetail({
     <ProviderDetailFrame
       name={plan.name}
       status={<ProviderEnableSwitch kind="other" id={plan.id} enabled={plan.enabled} />}
-      actions={<OtherProviderActions ref={actions} plan={plan} providers={providers} />}
+      actions={<OtherProviderActions plan={plan} providers={providers} />}
       addressLabel={t("admin.plans.pool")}
       address={t("admin.plans.pool.hint")}
-      addressAction={
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-11 w-11 shrink-0"
-          title={t("common.edit")}
-          aria-label={t("common.edit")}
-          onClick={openEdit}
-        >
-          <Pencil className="h-4 w-4" aria-hidden />
-        </Button>
-      }
     >
       <div className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-2">
@@ -68,25 +51,11 @@ export function OtherProviderDetail({
         </div>
 
         <section className="rounded-md border border-border" aria-label={t("admin.plans.pool")}>
-          <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-3 py-3">
-            <div className="min-w-0 space-y-1">
-              <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
-                {t("admin.plans.pool")}
-                <Badge tone="neutral">{pool.length}</Badge>
-              </p>
-            </div>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="min-h-11 shrink-0"
-              title={t("common.edit")}
-              aria-label={t("common.edit")}
-              onClick={openEdit}
-            >
-              <Pencil className="mr-1.5 h-4 w-4" aria-hidden />
-              {t("common.edit")}
-            </Button>
+          <div className="border-b border-border px-3 py-3">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-foreground">
+              {t("admin.plans.pool")}
+              <Badge tone="neutral">{pool.length}</Badge>
+            </p>
           </div>
 
           {pool.length === 0 ? (

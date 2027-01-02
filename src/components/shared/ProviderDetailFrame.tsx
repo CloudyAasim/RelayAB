@@ -1,10 +1,12 @@
-﻿import type { ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Badge } from "@/components/ui/Badge";
 
 /**
- * One provider's detail panel: identity + status + real actions on top, the
- * API address and whether a key is configured (never the key itself), then the
- * kind-specific models / capabilities / endpoints below.
+ * One provider's read-only preview: identity + status + the unified action
+ * cluster on top, then the API address and whether a key is configured (never
+ * the key itself), then the kind-specific models / capabilities / endpoints.
+ * Every edit/test/delete happens through the top actions; the body is a
+ * preview and carries no controls of its own.
  */
 export function ProviderDetailFrame({
   name,
@@ -16,8 +18,6 @@ export function ProviderDetailFrame({
   keyConfigured,
   keyConfiguredText,
   keyMissingText,
-  addressAction,
-  keyAction,
   children,
 }: {
   name: string;
@@ -30,9 +30,6 @@ export function ProviderDetailFrame({
   keyConfigured?: boolean;
   keyConfiguredText?: string;
   keyMissingText?: string;
-  /** Real trailing controls for the address / key rows (never placeholders). */
-  addressAction?: ReactNode;
-  keyAction?: ReactNode;
   children?: ReactNode;
 }) {
   return (
@@ -49,7 +46,6 @@ export function ProviderDetailFrame({
           <dt className="text-xs text-muted-foreground">{addressLabel}</dt>
           <dd className="flex items-center gap-2 rounded-md bg-muted/40 px-3 py-2">
             <span className="min-w-0 flex-1 break-all font-mono text-xs text-foreground">{address || "—"}</span>
-            {addressAction}
           </dd>
         </div>
         {keyLabel != null && (
@@ -59,7 +55,6 @@ export function ProviderDetailFrame({
               <Badge tone={keyConfigured ? "success" : "neutral"}>
                 {keyConfigured ? keyConfiguredText : keyMissingText}
               </Badge>
-              {keyAction}
             </dd>
           </div>
         )}

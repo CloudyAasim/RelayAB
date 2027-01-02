@@ -93,6 +93,6 @@ describe("controls and feedback", () => {
 
   it("page titles use the headline scale", () => {
     const layout = read("src", "components", "shared", "PageHeader.tsx");
-    expect(layout).toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground sm:text-2xl");
+    expect(layout).toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground");
   });
 });

@@ -45,8 +45,8 @@ describe("add / edit / test / delete / sync remain real", () => {
     expect(actions).toContain("async function openEdit");
     expect(actions).toContain("async function confirmRemove");
     expect(actions).toContain("syncModels");
-    expect(detail).toContain("<ConfirmDialog");
-    expect(models).toContain("onRemove(client)");
+    expect(detail).toContain("readOnly");
+    expect(models).toContain("onRemove?.(client)");
     expect(models).toContain("onSync");
   });
   it("key stays a boolean; mapping rows show real values and provider status", () => {
@@ -85,17 +85,19 @@ const detailFrame = read("src", "components", "shared", "ProviderDetailFrame.tsx
   it("switch follows refreshed props, not just first paint", () => {
     expect(sw).toContain("useEffect(() => setOn(enabled), [enabled]);");
   });
-  it("model remove cleans modelConfigs like the edit form, protects the rest", () => {
-    expect(detail).toContain("const nextConfigs = { ...modelConfigs };");
-    expect(detail).toContain("delete nextConfigs[removeTarget];");
-    expect(detail).toContain("modelMapping: next, modelConfigs: nextConfigs");
+  it("the text detail is a read-only preview; model editing lives in the top edit flow", () => {
+    expect(detail).toContain("readOnly");
+    expect(detail).not.toContain("ConfirmDialog");
+    expect(detail).not.toContain("removeTarget");
+    expect(actions).toContain("async function confirmRemove");
+    expect(actions).toContain("syncModels");
   });
   it("sync enters the existing sync flow directly with user confirmation", () => {
     expect(actions).toContain("openSync: () => {");
     expect(actions).toContain("setAutoSync(true);");
     expect(actions).toContain("if (!open || !autoSync) {");
     expect(actions).toContain("void syncModels();");
-    expect(detail).toContain("actions.current?.openSync()");
+    expect(detail).toContain("readOnly");
   });
   it("screenshots seed two providers, assert detail follows, select before mobile actions", () => {
     expect(shots).toContain("UI 审计媒体二");

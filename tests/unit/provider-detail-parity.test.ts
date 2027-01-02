@@ -51,7 +51,7 @@ describe("provider detail parity: one real switch, real trailing controls, hones
     expect(actions).toContain("openEdit: () => setEditOpen(true)");
   });
 
-  it("search detail uses the real switch, says the unusable reason, and keeps the confirmed test", () => {
+  it("search detail is a read-only preview with the unified top actions", () => {
     const detail = read("src", "features", "admin", "providers", "search", "SearchProviderDetail.tsx");
     const page = read("src", "features", "admin", "providers", "search", "SearchProvidersPage.tsx");
     const actions = read("src", "features", "admin", "providers", "search", "SearchProviderActions.tsx");
@@ -59,25 +59,24 @@ describe("provider detail parity: one real switch, real trailing controls, hones
     expect(page).toContain("unusableReason={unusable.get(p.id) ?? null}");
     expect(detail).toContain('kind="search"');
     expect(detail).toContain("{unusableReason && (");
-    expect(detail).toContain("actions.current?.runTest()");
+    expect(detail).toContain("<SearchProviderActions");
+    expect(detail).not.toContain("addressAction");
+    expect(detail).not.toContain("keyAction");
+    expect(detail).not.toContain("openEditWithTemplate");
     expect(actions).toContain("<SearchProviderTestModal");
     expect(actions).not.toContain("PowerOff");
-    // A drifted spec offers a one-click fix that opens the editor on the template.
-    expect(actions).toContain("openEditWithTemplate");
-    expect(detail).toContain('drift?.kind === "differs"');
-    expect(detail).toContain("openEditWithTemplate(drift.templateId)");
   });
 
-  it("media detail uses the real switch and a model list that preserves pricing on remove", () => {
+  it("media detail is a read-only preview showing the model mapping with pricing", () => {
     const detail = read("src", "features", "admin", "providers", "media", "MediaProviderDetail.tsx");
     const page = read("src", "features", "admin", "providers", "media", "MediaProvidersPage.tsx");
     const actions = read("src", "features", "admin", "providers", "media", "MediaProviderActions.tsx");
     expect(page).toContain("<MediaProviderDetail");
     expect(detail).toContain('kind="media"');
     expect(detail).toContain("<ProviderModelList");
-    expect(detail).toContain("const next = { ...provider.models };");
-    expect(detail).toContain("delete next[removeTarget];");
-    expect(detail).toContain("{ models: next }");
+    expect(detail).toContain("readOnly");
+    expect(detail).toContain("meta");
+    expect(detail).not.toContain("onRemove");
     expect(actions).not.toContain("PowerOff");
   });
 

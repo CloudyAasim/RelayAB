@@ -1,63 +1,31 @@
 "use client";
 
-import { useRef } from "react";
-import { KeyRound, Settings } from "lucide-react";
-import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { ProviderDetailFrame } from "@/components/shared/ProviderDetailFrame";
 import { ProviderEnableSwitch } from "@/components/shared/ProviderEnableSwitch";
 import { useT } from "@/components/i18n/I18nProvider";
-import { PlanActions, type PlanActionsHandle } from "./PlanActions";
+import { PlanActions } from "./PlanActions";
 import type { PublicPlan } from "@/lib/plans/types";
 
 /**
- * A plan's detail: the real enable switch in the frame, edit/probe/delete
- * actions, the primary upstream address (the mirrored `baseUrl` the probe
- * actually reads — not whichever upstream happens to be first), and every
- * Host→address binding including the catch-all. The key is write-only.
+ * A plan's read-only preview: the real enable switch and unified edit/probe/
+ * delete actions sit on top, followed by the primary upstream address, every
+ * Host→address binding, and the plan kind. The key is write-only.
  */
 export function PlanProviderDetail({ plan, keyConfigured }: { plan: PublicPlan; keyConfigured: boolean }) {
   const t = useT();
-  const actions = useRef<PlanActionsHandle>(null);
-  const openEdit = () => actions.current?.openEdit();
 
   return (
     <ProviderDetailFrame
       name={plan.name}
       status={<ProviderEnableSwitch kind="plans" id={plan.id} enabled={plan.enabled} />}
-      actions={<PlanActions ref={actions} plan={plan} />}
+      actions={<PlanActions plan={plan} />}
       addressLabel={t("admin.plans.baseUrl")}
       address={plan.baseUrl}
-      addressAction={
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-10 w-10 shrink-0"
-          title={t("common.edit")}
-          aria-label={t("common.edit")}
-          onClick={openEdit}
-        >
-          <Settings className="h-4 w-4" aria-hidden />
-        </Button>
-      }
       keyLabel={t("admin.providers.ws.key")}
       keyConfigured={keyConfigured}
       keyConfiguredText={t("admin.providers.ws.keyConfigured")}
       keyMissingText={t("admin.providers.ws.keyMissing")}
-      keyAction={
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-10 w-10"
-          title={t("admin.providers.ws.key")}
-          aria-label={t("admin.providers.ws.key")}
-          onClick={openEdit}
-        >
-          <KeyRound className="h-4 w-4" aria-hidden />
-        </Button>
-      }
     >
       <div className="space-y-2">
         <p className="text-xs font-medium text-muted-foreground">{t("admin.plans.kind")}</p>

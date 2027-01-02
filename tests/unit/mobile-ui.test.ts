@@ -127,11 +127,11 @@ describe("mobile app shell", () => {
     expect(header).toContain("truncate text-sm font-semibold tracking-tight");
   });
 
-  it("tightens the page rhythm on phones", () => {
+  it("keeps the page rhythm compact", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
     const header = read("src", "components", "shared", "PageHeader.tsx");
-    expect(layout).toContain("space-y-5 sm:space-y-7");
-    expect(header).toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground sm:text-2xl");
+    expect(layout).toContain("space-y-3 sm:space-y-4");
+    expect(header).toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground");
   });
 });
 

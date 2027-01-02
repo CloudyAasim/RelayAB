@@ -219,7 +219,6 @@ export default async function ProvidersPage() {
               baseUrl={p.baseUrl}
               keyConfigured={Boolean(p.encryptedApiKey)}
               mapping={p.modelMapping}
-              modelConfigs={p.modelConfigs ?? {}}
               interfaces={
                 <InterfaceCell routes={routesOf(p)} textSpecs={p.textSpecs ?? []} mode={p.protocolMode} labels={{ none: t("admin.providers.table.noInterface"), hasRule: t("admin.providers.table.hasRule"), chat: t("admin.providers.format.short.chat"), responses: t("admin.providers.format.short.responses"), anthropic: t("admin.providers.format.short.anthropic"), gemini: t("admin.providers.format.short.gemini"), passthrough: t("admin.providers.table.passthrough"), routedTo: (dialect: string) => t("admin.providers.table.routedTo", { dialect }) }} />
               }

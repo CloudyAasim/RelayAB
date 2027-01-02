@@ -1,9 +1,10 @@
-﻿"use client";
+"use client";
 
 /**
- * The provider's real model mapping: one row per client id -> upstream model,
- * collapsible and searchable. Read-only facts; editing and the additive sync
- * live in the provider edit flow, never a direct overwrite from here.
+ * The provider's model mapping: one row per client id -> upstream model,
+ * collapsible and searchable. In edit mode it carries sync / add / per-row
+ * edit / confirmed remove; in readOnly (preview) mode it shows the same facts
+ * with no controls — editing lives in the unified top action's edit flow.
  */
 import { useMemo, useState, type ReactNode } from "react";
 import { ChevronDown, Minus, Plus, RefreshCw, Settings } from "lucide-react";
@@ -18,18 +19,20 @@ export function ProviderModelList({
   onSync,
   onEdit,
   onRemove,
+  readOnly = false,
 }: {
   mapping: Record<string, string>;
   status?: ReactNode;
   /** Optional per-row extra facts (price, enabled, capability) keyed by client id. */
   meta?: Record<string, ReactNode>;
-  /** Opens the existing edit flow, where sync merges additively and the user saves.
-   *  Omitted for kinds with no upstream sync contract — the button then hides. */
+  /** Opens the existing edit flow, where sync merges additively and the user saves. */
   onSync?: () => void;
   /** Opens the edit flow to add / adjust a mapping. */
-  onEdit: () => void;
+  onEdit?: () => void;
   /** Asks to remove one mapping (confirmed by the caller). */
-  onRemove: (clientId: string) => void;
+  onRemove?: (clientId: string) => void;
+  /** Preview mode: show the mapping, hide every editing control. */
+  readOnly?: boolean;
 }) {
   const t = useT();
   const [query, setQuery] = useState("");
@@ -50,33 +53,39 @@ export function ProviderModelList({
         <span className="font-mono text-xs text-muted-foreground">{Object.keys(mapping).length}</span>
         {status}
         <span className="flex-1" />
-        {onSync && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={(event) => {
-              event.preventDefault();
-              onSync();
-            }}
-          >
-            <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-            {t("admin.providers.syncModels")}
-          </Button>
+        {!readOnly && (
+          <>
+            {onSync && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={(event) => {
+                  event.preventDefault();
+                  onSync();
+                }}
+              >
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+                {t("admin.providers.syncModels")}
+              </Button>
+            )}
+            {onEdit && (
+              <Button
+                type="button"
+                size="icon"
+                variant="outline"
+                title={t("common.edit")}
+                aria-label={t("common.edit")}
+                onClick={(event) => {
+                  event.preventDefault();
+                  onEdit();
+                }}
+              >
+                <Plus className="h-4 w-4" aria-hidden />
+              </Button>
+            )}
+          </>
         )}
-        <Button
-          type="button"
-          size="icon"
-          variant="outline"
-          title={t("common.edit")}
-          aria-label={t("common.edit")}
-          onClick={(event) => {
-            event.preventDefault();
-            onEdit();
-          }}
-        >
-          <Plus className="h-4 w-4" aria-hidden />
-        </Button>
       </summary>
       <div className="space-y-2 border-t border-border px-3 py-2">
         <Input
@@ -92,28 +101,32 @@ export function ProviderModelList({
               <code className="min-w-0 truncate font-mono text-muted-foreground">{upstream}</code>
               {meta?.[client]}
               <span className="flex-1" />
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-10 w-10"
-                title={t("common.edit")}
-                aria-label={t("common.edit")}
-                onClick={() => onEdit()}
-              >
-                <Settings className="h-3.5 w-3.5" aria-hidden />
-              </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-10 w-10 text-muted-foreground hover:text-destructive"
-                title={t("common.delete")}
-                aria-label={t("common.delete")}
-                onClick={() => onRemove(client)}
-              >
-                <Minus className="h-3.5 w-3.5" aria-hidden />
-              </Button>
+              {!readOnly && (
+                <>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-10 w-10"
+                    title={t("common.edit")}
+                    aria-label={t("common.edit")}
+                    onClick={() => onEdit?.()}
+                  >
+                    <Settings className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="h-10 w-10 text-muted-foreground hover:text-destructive"
+                    title={t("common.delete")}
+                    aria-label={t("common.delete")}
+                    onClick={() => onRemove?.(client)}
+                  >
+                    <Minus className="h-3.5 w-3.5" aria-hidden />
+                  </Button>
+                </>
+              )}
             </li>
           ))}
           {rows.length === 0 && (

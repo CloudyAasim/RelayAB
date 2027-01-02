@@ -93,7 +93,7 @@ describe("width reaches non-SectionPageLayout surfaces; real provider controls",
     expect(models).toContain("<details open");
     expect(models).toContain("Object.entries(mapping)");
     expect(models).toContain("onSync");
-    expect(textDetail).toContain("actions.current?.openEdit()");
+    expect(textDetail).toContain("readOnly");
     expect(actions).toContain("export interface ProviderActionsHandle");
     expect(actions).toContain("useImperativeHandle");
   });
@@ -106,26 +106,25 @@ describe("width reaches non-SectionPageLayout surfaces; real provider controls",
   });
 });
 
-describe("right-side controls are real, not visual placeholders", () => {
+describe("the detail body is a read-only preview; the top actions are the unified entry", () => {
   const textDetail = read("src", "app", "(admin)", "admin", "providers", "ProviderTextDetail.tsx");
   const models = read("src", "components", "shared", "ProviderModelList.tsx");
   const frame = read("src", "components", "shared", "ProviderDetailFrame.tsx");
   const actions = read("src", "app", "(admin)", "admin", "providers", "ProviderActions.tsx");
-  it("key row carries real edit-key + test controls; address row a real edit gear", () => {
-    expect(frame).toContain("addressAction");
-    expect(frame).toContain("keyAction");
-    expect(textDetail).toContain("actions.current?.runTest()");
-    expect(textDetail).toContain("<KeyRound");
-    expect(textDetail).toContain('t("admin.providers.test")');
-  });
-  it("model rows carry real edit + confirmed remove; header add opens the edit flow", () => {
-    expect(models).toContain("onRemove(client)");
-    expect(models).toContain("<Plus");
-    expect(textDetail).toContain("<ConfirmDialog");
-    expect(textDetail).toContain("delete next[removeTarget];");
-    expect(textDetail).toContain("adminApi.providers.update(id, { modelMapping: next, modelConfigs: nextConfigs })");
-    expect(textDetail).toContain("delete nextConfigs[removeTarget];");
+  it("frame carries no scattered body controls; the top cluster holds test/edit/delete", () => {
+    expect(frame).not.toContain("addressAction");
+    expect(frame).not.toContain("keyAction");
+    expect(textDetail).toContain("<ProviderActions");
+    expect(textDetail).toContain("readOnly");
+    expect(textDetail).not.toContain("<KeyRound");
     expect(actions).toContain("runTest: () => void runTest()");
+  });
+  it("model list keeps edit-mode controls but renders read-only in the preview", () => {
+    expect(models).toContain("readOnly");
+    expect(models).toContain("onRemove?.(client)");
+    expect(models).toContain("<Plus");
+    expect(models).toContain("onSync");
+    expect(textDetail).not.toContain("ConfirmDialog");
   });
 });
 
