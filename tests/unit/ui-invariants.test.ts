@@ -116,6 +116,20 @@ describe("landing page invariants", () => {
   it("uses the sans display scale for the opening", () => {
     expect(landing).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-4xl");
   });
+
+  it("centers the door in free space and lifts the terminal as one work panel", () => {
+    expect(landing).toContain("my-auto");
+    expect(landing).toContain("flex w-full max-w-[880px] flex-1 flex-col");
+    expect(terminal).toContain("rounded-lg border border-border bg-card shadow-paper");
+    expect(terminal).toContain("bg-primary/10");
+    expect(terminal).toContain('t("welcome.terminalHint")');
+  });
+
+  it("defines the terminal hint in both locales", () => {
+    for (const locale of ["zh-CN", "en"] as const) {
+      expect(DICTS[locale]["welcome.terminalHint"], `${locale} is missing welcome.terminalHint`).toBeTruthy();
+    }
+  });
 });
 
 describe("dashboard invariants", () => {

@@ -77,8 +77,8 @@ export default async function WelcomePage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[880px] flex-1 px-4 sm:px-8">
-        <section className="flex flex-col gap-4 py-8 sm:gap-5 sm:py-12">
+      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col px-4 sm:px-8">
+        <section className="my-auto flex w-full flex-col gap-5 py-10 sm:gap-6 sm:py-14">
           <h1 className="max-w-xl text-3xl font-semibold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-4xl">
             {t("welcome.title")}
           </h1>

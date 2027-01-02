@@ -52,9 +52,11 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
     },
   };
   const active = snippets[tab];
+  const [method = "POST", ...pathParts] = active.path.split(" ");
+  const routePath = pathParts.join(" ");
 
   return (
-    <div className="max-w-full overflow-hidden rounded-md border border-border bg-card">
+    <div className="max-w-full overflow-hidden rounded-lg border border-border bg-card shadow-paper">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/50 px-3 py-2">
         <div
           role="tablist"
@@ -95,13 +97,18 @@ export function ProtocolTerminal({ origin, openaiBase }: { origin: string; opena
       {failed && (
         <CopyFeedback message={t("docs.copy.failed")} className="border-b border-border px-4 py-2" />
       )}
-      <div className="flex min-w-0 items-start gap-2 border-b border-border px-4 py-3 font-mono text-xs text-muted-foreground">
-        <span className="mt-1 inline-block h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />
-        <span className="min-w-0 break-all text-foreground">{active.path}</span>
+      <div className="flex min-w-0 items-center gap-2.5 border-b border-border px-4 py-3 font-mono text-xs">
+        <span className="shrink-0 rounded-sm bg-primary/10 px-1.5 py-0.5 font-semibold text-primary">
+          {method}
+        </span>
+        <span className="min-w-0 break-all text-foreground">{routePath}</span>
       </div>
-      <pre className="max-w-full overflow-x-auto overscroll-x-contain px-4 py-5 font-mono text-xs leading-relaxed text-foreground sm:text-[13px]">
+      <pre className="max-w-full overflow-x-auto overscroll-x-contain bg-muted/30 px-4 py-4 font-mono text-xs leading-relaxed text-foreground sm:px-5 sm:py-5 sm:text-[13px]">
         <code>{active.code}</code>
       </pre>
+      <p className="border-t border-border px-4 py-2.5 text-xs leading-relaxed text-muted-foreground sm:px-5">
+        {t("welcome.terminalHint")}
+      </p>
     </div>
   );
 }
