@@ -121,10 +121,12 @@ describe("mobile app shell", () => {
     expect(modal).toContain("w-[calc(100%-1.5rem)]");
   });
 
-  it("truncates long site names in the narrow header", () => {
+  it("truncates long site names in the sidebar and narrow topbar", () => {
     const header = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
-    expect(header).toContain("max-w-[9rem] truncate text-sm font-semibold");
+    expect(header).toContain('<Link href="/" className="flex min-w-0 items-center gap-2">');
     expect(header).toContain("truncate text-sm font-semibold tracking-tight");
+    expect(header).toContain('<div className="min-w-0 lg:hidden">{brand}</div>');
+    expect(header).toContain('className={cn("flex h-14 items-center border-b border-border", collapsed ? "justify-center px-0" : "justify-center px-0 lg:justify-start lg:px-4")}');
   });
 
   it("keeps the page rhythm compact", () => {

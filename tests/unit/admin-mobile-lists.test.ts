@@ -87,8 +87,9 @@ describe("worktop 更多 grouped, safe-area, immersive desktop entry", () => {
     expect(SHELL).not.toContain("space-y-0.5");
     expect(SHELL).toContain("pb-[calc(4rem+env(safe-area-inset-bottom))]");
   });
-  it("immersive routes keep a 更多 entry on desktop too", () => {
-    expect(SHELL).toContain('immersive ? "inline-flex" : "hidden md:inline-flex"');
+  it("immersive routes keep the hamburger and an explicit More action", () => {
+    expect(SHELL).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+    expect(SHELL).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
   });
 });
 

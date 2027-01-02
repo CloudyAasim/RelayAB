@@ -44,23 +44,30 @@ describe("ledger primitives", () => {
 });
 
 describe("app shell", () => {
-  it("uses a compact horizontal worktop bar, not a sidebar", () => {
-    const shell = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14");
+  const shell = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
+
+  it("uses an icon/full sidebar and a slim tools-only top bar", () => {
+    expect(shell).toContain("<aside");
+    expect(shell).toContain("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar md:flex");
+    expect(shell).toContain('collapsed ? "w-16" : "w-16 lg:w-[232px]"');
+    expect(shell).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:px-5");
     expect(shell).toContain("md:h-14");
-    expect(shell).not.toContain("w-[232px]");
+    expect(shell).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
+    expect((shell.match(/min-h-14/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
     expect(shell).not.toContain("SidebarInset");
+    expect(shell).not.toContain("text-[11px]");
   });
 
   it("keeps the quick jump palette keyboard accessible", () => {
-    const shell = read("src", "components", "layouts", "AuthenticatedLayout.tsx");
     expect(shell).toContain("⌘K");
     expect(shell).toContain("autoFocus");
     expect(shell).toContain("nav.quickJump");
+    expect(shell).toContain("onKeyDown={onPaletteKey}");
+    expect(shell).toContain("aria-activedescendant={paletteItems[activeIndex]");
+    expect(shell).toContain("focus-visible:ring-2 focus-visible:ring-ring");
   });
 });
-
 describe("dashboard ledger", () => {
   const keysPage = read("src", "app", "(user)", "dashboard", "keys", "page.tsx");
   const usagePage = read("src", "app", "(user)", "dashboard", "usage", "page.tsx");

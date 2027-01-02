@@ -81,10 +81,10 @@ No type below 12px. No oversized or heavy display headings inside the app.
 
 ## Layout & Spacing
 
-### Worktop navigation
+### Console navigation
 
-Personal primary: 工作台 / 测试 / 助手 / 文档; admin primary: 总览 / 账号 / 服务商 / 用量. 更多 is a COMPACT functional directory of SECONDARY destinations only (it never repeats the pinned primaries): admin = 账号子页 / 服务商四类 / 内容与系统; personal = 套餐 / 公告 / 设置. Every destination incl. subpages stays reachable via 更多 and ⌘K; `src/lib/navigation.ts` is the only nav source.
-- Workspace: admins see the current space and switch in one step from the desktop bar; on phones the switch lives at the top of 更多. A current-page chip marks the active destination on tablet widths where primary links fold.
+A persistent left sidebar carries the whole destination set, grouped by space (personal / admin), because the page count outgrew a horizontal bar. Personal primary: 工作台 / 测试 / 助手 / 文档; admin primary: 总览 / 账号 / 服务商 / 用量. 更多 remains a COMPACT functional directory of SECONDARY destinations (admin = 账号子页 / 服务商四类 / 内容与系统; personal = 套餐 / 公告 / 设置) and ⌘K searches every destination incl. subpages; `src/lib/navigation.ts` is the only nav source.
+- Workspace: admins see the current space and switch in one step from the sidebar (and the mobile drawer); a normal user only ever has the personal space.
 - ⌘K / Ctrl+K palette: searches labels, parent group words and paths; ↑/↓ move, Enter opens, the highlight auto-scrolls; Esc closes only the focused layer; reopening clears the query; IME composition never triggers a jump; 更多 and the palette never stack (opening one closes the other). Focus returns to the trigger on close.
 
 ### Switchboard
@@ -107,9 +107,9 @@ Use the Tailwind spacing scale; no arbitrary bracket spacing values.
 
 ### Grid
 
-- Worktop shell: one compact horizontal top bar, sticky, 56px on desktop and 48px on mobile; no sidebar. It carries the brand, an admin-only personal↔admin workspace switch, the current space's four high-frequency destinations, then 更多 / search (⌘K) / account.
-- Primary destinations fold into 更多 as the bar narrows (progressive breakpoints), never simply hidden: 更多 and ⌘K always list every destination of the current space, subpage hubs included, with accurate highlighting.
-- Mobile adds a fixed bottom tab bar with four labelled primaries + 更多, safe-area inset aware; immersive routes (the assistant) drop it so it never covers the composer. 更多 is a focus-managed grouped panel.
+- Console shell: a left sidebar (sticky, full height) holds the brand, the admin-only workspace switch, the grouped navigation with the current page highlighted, and a collapse control; at lg+ it is 232px expanded (64px icon rail when collapsed), at md it defaults to the 64px rail and expands through the overlay drawer so the work surface keeps its width. A slim utility top bar (56px desktop / 48px mobile) over the content carries only 更多 / search (⌘K) / announcements / account — no page navigation.
+- Every destination stays reachable: the sidebar lists the space's sections, 更多 and ⌘K list every destination incl. subpage hubs with accurate highlighting; collapsing the sidebar never hides a destination (the drawer / 更多 / ⌘K still reach it).
+- Mobile adds a fixed bottom tab bar with four labelled primaries + 更多, safe-area inset aware; the hamburger and 更多 open one left drawer (the full sidebar). Immersive routes (the assistant) drop the bottom tab bar so it never covers the composer but keep the hamburger. The drawer is focus-managed and returns focus to its trigger.
 - Spaces are isolated: a normal user sees only the personal space; the admin switch appears only for admins. Announcements, preferences, language, logout and ⌘K remain reachable from the bar/account.
 - Data pages and reading pages share the centred 1200px work surface (see "Unified width & work surface"); only the top bar background stays full-bleed.
 - Landing: 1200px grid (same cap as the work surface); hero pairs a message (headline, subtitle, way in) with the interactive protocol terminal, then a hairline-led how-it-works flow and a two-column user/admin capability guide. Real guidance only — no invented figures or marketing bands.
@@ -170,7 +170,7 @@ No gradients, glows, glass blur, or decorative shadows. Chart bars are a solid s
 
 - **base**: `< 640px` — phones; single column, 44px targets, drawer nav, sticky table actions.
 - **sm**: `≥ 640px` — tablets; action rows and grids go horizontal.
-- **md**: `≥ 768px` — secondary table columns appear.
+- **md**: `≥ 768px` — secondary table columns appear; the console sidebar shows as a 64px icon rail (expand via the drawer).
 - **lg**: `≥ 1024px` — persistent 232px console sidebar.
 - **xl**: `≥ 1280px` — dense tables show remaining columns; overview panes pair.
 

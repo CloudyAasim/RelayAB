@@ -218,12 +218,16 @@ describe("the level's look lives in exactly one place", () => {
 
 describe("the shell puts the strip in the right place", () => {
   it("sits in the content column below the work, never taking the first screen", () => {
-    const column = SHELL.indexOf("flex min-h-screen w-full flex-col");
+    const column = SHELL.indexOf("flex min-w-0 flex-1 flex-col");
+    const header = SHELL.indexOf("<header", column);
     const main = SHELL.indexOf("<main", column);
+    const mainClose = SHELL.indexOf("</main>", main);
     const banner = SHELL.indexOf("<AnnouncementBanner", main);
     expect(column).toBeGreaterThan(-1);
-    expect(main).toBeGreaterThan(column);
-    expect(banner).toBeGreaterThan(main);
+    expect(header).toBeGreaterThan(column);
+    expect(header).toBeLessThan(main);
+    expect(mainClose).toBeGreaterThan(main);
+    expect(banner).toBeGreaterThan(mainClose);
     // A compact top-bar indicator keeps the notice discoverable without the strip.
     expect(SHELL).toContain('href={space === "admin" ? "/admin/announcements" : "/dashboard/announcements"}');
   });

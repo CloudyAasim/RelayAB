@@ -1,10 +1,10 @@
 ﻿/**
  * tests/unit/nav-worktop.test.ts
  *
- * Phase-1 worktop navigation: one compact horizontal bar + labelled mobile tab
- * bar replace the sidebar; the current space's four primaries are pinned, every
- * other destination lives in the 更多 directory and ⌘K; spaces are isolated so a
- * normal user never sees admin; immersive routes drop the mobile tab bar.
+ * The console shell: a sticky left sidebar (64px icon rail, 232px expanded)
+ * on desktop, a slim utility top bar, and a mobile drawer plus five-column
+ * bottom tab bar. Spaces stay isolated; immersive routes drop bottom tabs;
+ * More and the command palette still expose every destination.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -81,142 +81,149 @@ describe("space isolation and complete directory", () => {
   });
 });
 
-describe("the shell wires the worktop", () => {
-  it("switches workspace only for admins", () => {
-    expect(SHELL).toContain("const canSwitch = role === \"admin\";");
-    expect(SHELL).toContain("{canSwitch &&");
+describe("the shell wires the sidebar worktop", () => {
+  it("renders a sticky desktop sidebar: 64px rail, 232px expanded, persisted collapse", () => {
+    expect(SHELL).toContain("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar md:flex");
+    expect(SHELL).toContain('collapsed ? "w-16" : "w-16 lg:w-[232px]"');
+    expect(SHELL).toContain('const COLLAPSE_KEY = "relayab-sidebar-collapsed";');
+    expect(SHELL).toContain("localStorage.getItem(COLLAPSE_KEY)");
+    expect(SHELL).toContain('localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0")');
+  });
+
+  it("collapsed rail keeps labels hidden with titles; expanded lg reveals them", () => {
+    expect(SHELL).toContain('title={collapsed ? t(item.labelKey) : undefined}');
+    expect(SHELL).toContain('collapsed ? "md:justify-center md:px-0" : "md:justify-center md:px-0 lg:justify-start lg:px-2.5"');
+    expect(SHELL).toContain('collapsed ? "md:hidden" : "hidden lg:inline"');
+  });
+
+  it("sidebar carries brand, admin workspace switch, grouped navigation and one collapse button", () => {
+    expect(SHELL).toContain("const sidebarSections = sectionsForSpace(space);");
+    expect(SHELL).toContain("sidebarSections.map((section) => (");
+    expect(SHELL).toContain("{sidebarNav}");
+    expect(SHELL).toContain("{sidebarFooter}");
+    expect(SHELL).toContain('{canSwitch && <div className={cn("px-3 pt-3", collapsed ? "md:hidden" : "hidden lg:block")}>{workspaceSwitch}</div>}');
+    const footerStart = SHELL.indexOf("const sidebarFooter = (");
+    const shellReturn = SHELL.indexOf("return (", footerStart);
+    const footer = SHELL.slice(footerStart, shellReturn);
+    expect(footer).toContain("onClick={toggleCollapsed}");
+    expect(footer).toContain("nav.sidebar.expand");
+    expect(footer).toContain("nav.sidebar.collapse");
+    expect((footer.match(/<button/g) ?? []).length).toBe(1);
+    expect(footer).not.toContain("UserMenu");
+  });
+
+  it("slim topbar is tools only: hamburger, mobile brand, announcements, More, palette, one UserMenu", () => {
+    const headerStart = SHELL.indexOf("<header");
+    const headerEnd = SHELL.indexOf("</header>", headerStart);
+    const header = SHELL.slice(headerStart, headerEnd);
+    expect(header).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:px-5");
+    expect(header).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
+    expect(header).toContain('<div className="min-w-0 lg:hidden">{brand}</div>');
+    expect(header).toContain("Megaphone");
+    expect(header).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+    expect(header).toContain('<span className="hidden lg:inline">{t("nav.more")}</span>');
+    expect(header).toContain('className="hidden font-mono text-xs text-muted-foreground xl:inline">\u2318K');
+    expect((header.match(/<UserMenu/g) ?? []).length).toBe(1);
+    expect(header).not.toContain("primary.map");
+    expect(header).not.toContain("sidebarNav");
+    expect(header).not.toContain("ADMIN_NAV");
+    expect(header).not.toContain("USER_NAV");
+  });
+
+  it("mobile bottom tab bar pins four labelled primaries plus More on a safe-area 5-column grid", () => {
+    expect(SHELL).toContain("fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden");
+    expect(SHELL).toContain("{primary.map((item) => {");
+    expect(SHELL).toContain("const mobileLabel = (item: NavItem) =>");
+    expect(SHELL).toContain('t("nav.mobile.home")');
+    expect(SHELL).toContain('t("nav.mobile.assistant")');
+    expect(SHELL).toContain("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs");
+    expect(SHELL).toContain('<span className="max-w-full truncate">{t("nav.more")}</span>');
+    expect(SHELL).not.toContain("text-[11px]");
+  });
+
+  it("immersive routes drop bottom tabs but keep the hamburger and an explicit More action", () => {
+    expect(SHELL).toContain("const immersive = EDGE_TO_EDGE_ROUTES.has(pathname);");
+    expect(SHELL).toContain("{!immersive && (");
+    expect(SHELL).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+    const headerStart = SHELL.indexOf("<header");
+    const headerEnd = SHELL.indexOf("</header>", headerStart);
+    const header = SHELL.slice(headerStart, headerEnd);
+    expect(header).toContain("Menu");
+    expect(header).toContain('aria-label={t("nav.more")}');
+    expect(header).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+    expect(header).toContain("setDrawerOpen(true)");
+  });
+
+  it("hamburger and bottom More open one left Sheet and return focus to their trigger", () => {
+    expect(SHELL).toContain("const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);");
+    expect(SHELL).toContain("drawerTriggerRef.current = e.currentTarget;");
+    expect(SHELL).toContain("setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true);");
+    expect(SHELL).toContain("setCommandOpen(false); setDrawerOpen(true);");
+    expect(SHELL).toContain("<Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>");
+    expect(SHELL).toContain('<SheetContent side="left" className="flex w-[280px] flex-col bg-sidebar p-0"');
+    expect(SHELL).toContain("onCloseAutoFocus={(event) => { event.preventDefault(); drawerTriggerRef.current?.focus(); }}");
+    const sheetStart = SHELL.indexOf("<Sheet open={drawerOpen}");
+    const sheetEnd = SHELL.indexOf("</Sheet>", sheetStart);
+    const sheet = SHELL.slice(sheetStart, sheetEnd);
+    expect(sheet).toContain("{brand}");
+    expect(sheet).toContain("{workspaceSwitch}");
+    expect(sheet).toContain("{sidebarNav}");
+  });
+
+  it("More remains a compact functional directory of secondary groups", () => {
+    expect(SHELL).toContain("max-h-[70dvh] space-y-3 overflow-y-auto");
+    expect(SHELL).toContain('className="grid grid-cols-2 gap-1"');
+    const secondary = MORE_GROUPS.admin.slice(1).flatMap((g) => g.hrefs);
+    for (const primary of ["/admin", "/admin/usage", "/admin/accounts/users", "/admin/providers"]) {
+      expect(secondary).not.toContain(primary);
+    }
+  });
+
+  it("desktop More remains a focus-returning grouped Modal with Escape support", () => {
+    expect(SHELL).toContain("<Modal open={moreOpen} onOpenChange={(o) => (o ? setMoreOpen(true) : closeMore())}>");
+    expect(SHELL).toContain('data-nav-layer="more"');
+    expect(SHELL).toContain('className="max-w-md"');
+    expect(SHELL).toContain("MORE_GROUPS[space].map");
+    expect(SHELL).toContain("moreTriggerRef.current?.focus();");
+    expect(SHELL).toContain('if (event.key === "Escape" && moreOpenRef.current && !commandOpenRef.current) {');
+    expect(SHELL).toContain("closeMore();");
+    expect(SHELL).toContain("nav.moreTitle");
+  });
+
+  it("sidebar navigation uses one active resolver with altHrefs for subroute highlighting", () => {
+    const activeStart = SHELL.indexOf("const isActive = (item: NavItem) =>");
+    const paletteStart = SHELL.indexOf("const paletteItems = useMemo(", activeStart);
+    const active = SHELL.slice(activeStart, paletteStart);
+    expect(active).toContain("isNavItemActive(pathname, item.href, { exact: item.exact })");
+    expect(active).toContain("(item.altHrefs ?? []).some((href) => isNavItemActive(pathname, href))");
+    expect(SHELL).toContain("const active = isActive(item);");
+    expect(SHELL).toContain('aria-current={active ? "page" : undefined}');
+    expect(SHELL).not.toContain("primary.findIndex(isActive)");
+  });
+
+  it("admin workspace switch lives in sidebar, drawer and compact More; users never see it", () => {
+    expect(SHELL).toContain('const canSwitch = role === "admin";');
+    expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(3);
+    expect(SHELL).toContain('{canSwitch && <div className={cn("px-3 pt-3", collapsed ? "md:hidden" : "hidden lg:block")}>{workspaceSwitch}</div>}');
+    expect(SHELL).toContain('{canSwitch && <div className="px-3 pt-3">{workspaceSwitch}</div>}');
+    expect(SHELL).toContain('{canSwitch && <div className="md:hidden">{workspaceSwitch}</div>}');
     expect(SHELL).toContain("nav.workspace.personal");
     expect(SHELL).toContain("nav.workspace.admin");
   });
 
-  it("mobile tab bar shows four labelled primaries plus more, safe-area aware", () => {
-    expect(SHELL).toContain("grid grid-cols-5");
-    expect(SHELL).toContain("pb-[env(safe-area-inset-bottom)]");
-    expect(SHELL).toContain("md:hidden");
-    expect(SHELL).toContain("nav.more");
-  });
-
-  it("immersive routes drop the tab bar; more is a focus-managed panel", () => {
-    expect(SHELL).toContain("const immersive = EDGE_TO_EDGE_ROUTES.has(pathname);");
-    expect(SHELL).toContain("{!immersive && (");
-    expect(SHELL).toContain("<Modal open={moreOpen} onOpenChange={(o) => (o ? setMoreOpen(true) : closeMore())}>");
-    expect(SHELL).toContain("nav.moreTitle");
-  });
-
-  it("keeps quick jump, account and the announcement indicator", () => {
-    expect(SHELL).toContain("⌘K");
-    expect(SHELL).toContain("<UserMenu");
-    expect(SHELL).toContain("Megaphone");
-  });
-
-  it("page header is a single layer of title + actions", () => {
-    expect(HEADER).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
-    expect(HEADER).not.toContain("max-w-2xl text-sm leading-relaxed");
-  });
-
-  it("nav copy exists in both locales", () => {
-    for (const key of ["nav.workspace.label", "nav.workspace.personal", "nav.workspace.admin", "nav.primary", "nav.more", "nav.moreTitle"]) {
-      expect(DICTS["zh-CN"][key], key).toBeTruthy();
-      expect(DICTS.en[key], key).toBeTruthy();
-    }
-  });
-});
-
-describe("review round: subpages, single active, no duplicate more, legible mobile", () => {
-  it("directory and palette reach subpages directly, each href once", () => {
-    const admin = flattenNav(directorySections("admin")).map((i) => i.href);
-    for (const h of ["/admin/accounts/groups", "/admin/accounts/keys", "/admin/providers/media", "/admin/providers/search", "/admin/providers/other", "/admin/providers/plans"]) {
-      expect(admin, h).toContain(h);
-    }
-    expect(new Set(admin).size).toBe(admin.length);
-  });
-
-  it("subpage entries are exact so a hub never double-highlights", () => {
-    const items = flattenNav(directorySections("admin"));
-    for (const h of ["/admin/providers", "/admin/providers/media", "/admin/accounts/users", "/admin/accounts/groups"]) {
-      expect(items.find((i) => i.href === h)?.exact, h).toBe(true);
-    }
-  });
-
-  it("mobile has one more entry; immersive keeps a labelled top-bar entry", () => {
-    expect(SHELL).toContain('aria-label={t("nav.more")}');
-    expect(SHELL).toContain('immersive ? "inline-flex" : "hidden md:inline-flex"');
-  });
-
-  it("returns focus to the More trigger on close/Escape and sizes desktop targets", () => {
-    expect(SHELL).toContain("moreTriggerRef");
-    expect(SHELL).toContain("moreTriggerRef.current?.focus();");
-    expect(SHELL).toContain('if (event.key === "Escape" && moreOpenRef.current && !commandOpenRef.current) {');
-    expect(SHELL).toContain("inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-sm");
-    expect(SHELL).toContain("inline-flex h-10 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
-  });
-
-  it("mobile tab labels are at least 12px and bottom padding survives sm", () => {
+  it("keeps mobile 44px and topbar 40px targets, 4px vertical rhythm and 12px labels", () => {
+    expect(SHELL).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
+    expect(SHELL).toContain("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs");
+    expect(SHELL).toContain("inline-flex h-11 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
+    expect(SHELL).toContain("inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
+    expect(SHELL).toContain("h-10 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
+    expect(SHELL).toContain('className="space-y-1"');
+    expect(SHELL).not.toContain("space-y-0.5");
     expect(SHELL).not.toContain("text-[11px]");
-    expect(SHELL).toContain("sm:pb-[calc(4rem+env(safe-area-inset-bottom))]");
   });
-});
 
-describe("QA round: grouped directory, 40px targets, no clipped labels", () => {
-  it("More keeps folded / immersive-hidden primaries reachable plus secondary groups", () => {
-    const personal = MORE_GROUPS.personal;
-    expect(personal[0].labelKey).toBe("nav.group.primary");
-    expect(personal[0].hrefs).toEqual(["/dashboard", "/dashboard/models", "/dashboard/assistant", "/dashboard/docs"]);
-    expect(personal[1].hrefs).toContain("/dashboard/keys");
-    expect(personal[1].hrefs).toContain("/dashboard/usage");
-    expect(personal.reduce((n, g) => n + g.hrefs.length, 0)).toBe(9);
-    expect(MORE_GROUPS.admin[0].hrefs).toContain("/admin/providers");
-    const zh = paletteNavItems("personal", tIn("zh-CN"));
-    expect(searchPaletteItems(zh, translate("zh-CN", "dashboard.tab.keys")).map((item) => item.href)).toContain("/dashboard/keys");
-    expect(searchPaletteItems(zh, translate("zh-CN", "dashboard.tab.usage")).map((item) => item.href)).toContain("/dashboard/usage");
-  });
-  it("workspace switch and bar controls are >=40px on phones", () => {
-    expect(SHELL).toContain("inline-flex h-10 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
-  });
-  it("tab labels wrap instead of clipping; primary text yields to icons until xl", () => {
-    expect(SHELL).toContain("max-w-full whitespace-nowrap text-center");
-    expect(SHELL).toContain("nav.mobile.home");
-    expect(SHELL).toContain("nav.mobile.assistant");
-    expect(SHELL).toContain("hidden whitespace-nowrap md:inline");
-    expect(SHELL).toContain('xl:inline">⌘K');
-  });
-});
-
-describe("QA round 3: 320px bar fits, switch lives in More, labels never clip", () => {
-  it("workspace switch: one-step on desktop bar, inside More on phones", () => {
-    expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(2);
-    expect(SHELL).toContain('<div className="hidden shrink-0 md:flex">{workspaceSwitch}</div>');
-    expect(SHELL).toContain('<div className="md:hidden">{workspaceSwitch}</div>');
-  });
-  it("bar controls stay >=40px and tab labels wrap rather than clip", () => {
-    expect(SHELL).toContain("inline-flex h-10 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
-    expect(SHELL).toContain("max-w-full whitespace-nowrap text-center");
-    expect(SHELL).toContain("nav.mobile.home");
-    expect(SHELL).toContain("nav.mobile.assistant");
-    expect(SHELL).not.toMatch(/<span className="max-w-full truncate">/);
-  });
-});
-
-describe("nav round 2: compact directory, secondary active, usable palette", () => {
-  it("More is compact, secondary-only, switch on phones, active state kept", () => {
-    expect(SHELL).toContain('className="max-w-md"');
-    expect(SHELL).toContain('max-h-[70dvh] space-y-3 overflow-y-auto');
-    expect(SHELL).toContain('className="grid grid-cols-2 gap-1"');
-    expect(SHELL).toContain('{canSwitch && <div className="md:hidden">{workspaceSwitch}</div>}');
-    expect(SHELL).toContain('aria-current={active ? "page" : undefined}');
-    const secondary = MORE_GROUPS.admin.slice(1).flatMap((g) => g.hrefs);
-    for (const p of ["/admin", "/admin/usage", "/admin/accounts/users", "/admin/providers"]) {
-      expect(secondary).not.toContain(p);
-    }
-  });
-  it("admin desktop sees the workspace and switches in one step; tablet keeps a current-page mark", () => {
-    expect(SHELL).toContain('{canSwitch && <div className="hidden shrink-0 md:flex">{workspaceSwitch}</div>}');
-    expect(SHELL).toContain("const index = primary.findIndex(isActive);");
-    expect(SHELL).toContain("if (index < 2) return null;");
-    expect(SHELL).toContain("hidden md:inline-block lg:hidden");
-  });
-  it("palette: group/path search, arrows, Enter, auto-scroll, IME guard, clean reopen", () => {
-    expect(SHELL).toContain("searchPaletteItems(navItems, query)");
+  it("palette keeps space isolation, group search, arrows, Enter, IME guard and auto-scroll", () => {
+    expect(SHELL).toContain("searchPaletteItems(paletteNavItems(space, t), query)");
     expect(SHELL).toContain("paletteNavItems(space, t)");
     expect(SHELL).toContain("stepPaletteIndex(i, 1, paletteItems.length)");
     expect(SHELL).toContain("stepPaletteIndex(i, -1, paletteItems.length)");
@@ -227,14 +234,35 @@ describe("nav round 2: compact directory, secondary active, usable palette", () 
     expect(SHELL).toContain("event.nativeEvent.isComposing || event.keyCode === 229");
     expect(SHELL).toContain('scrollIntoView({ block: "nearest" })');
     expect(SHELL).toContain("aria-activedescendant");
+    expect(SHELL).toContain("autoFocus");
     expect(SHELL).toContain('role="listbox"');
-    expect(SHELL).toContain("if (commandOpen) {");
     expect(SHELL).toContain("if (paletteItems.length === 0) return;");
     expect(SHELL).not.toMatch(/setCommandOpen\(\(open\) => \{[\s\S]{0,80}?setMoreOpen/);
   });
-  it("one layer at a time: opening either closes the other", () => {
-    expect(SHELL).toContain("setMoreOpen(false);\n    setCommandOpen(true);");
+
+  it("one layer at a time: More, drawer and palette close each other", () => {
+    expect(SHELL).toContain("setMoreOpen(false);\n    setDrawerOpen(false);\n    setCommandOpen(true);");
     expect(SHELL).toContain("setCommandOpen(false);\n    setMoreOpen(true);");
+    expect(SHELL).toContain("setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true);");
+    expect(SHELL).toContain("setMoreOpen(false);\n    setCommandOpen(false);\n    setDrawerOpen(false);");
+  });
+
+  it("keeps quick jump, account and the announcement indicator", () => {
+    expect(SHELL).toContain("xl:inline\">\u2318K");
+    expect(SHELL).toContain("<UserMenu");
+    expect(SHELL).toContain("Megaphone");
+  });
+
+  it("page header is a single layer of title + actions", () => {
+    expect(HEADER).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
+    expect(HEADER).not.toContain("max-w-2xl text-sm leading-relaxed");
+  });
+
+  it("nav copy exists in both locales", () => {
+    for (const key of ["nav.workspace.label", "nav.workspace.personal", "nav.workspace.admin", "nav.primary", "nav.more", "nav.moreTitle", "nav.sidebar.collapse", "nav.sidebar.expand"]) {
+      expect(DICTS["zh-CN"][key], key).toBeTruthy();
+      expect(DICTS.en[key], key).toBeTruthy();
+    }
   });
 });
 

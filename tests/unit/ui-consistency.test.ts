@@ -88,14 +88,21 @@ describe("the shell is shared and the rail keeps its groups", () => {
     expect(read("app", "(admin)", "admin", "docs", "AdminDocsScreen.tsx")).toContain('searchLabel={t("docs.search")}');
   });
 
-  it("uses a compact horizontal worktop bar, not a sidebar", () => {
+  it("uses the shared left-sidebar shell and a tools-only top bar", () => {
     const shell = read("components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14");
-    expect(shell).toContain("md:h-14");
-    expect(shell).not.toContain("w-[232px]");
+    const header = shell.slice(shell.indexOf("<header"), shell.indexOf("</header>"));
+    expect(shell).toContain("<aside");
+    expect(shell).toContain("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar md:flex");
+    expect(shell).toContain('collapsed ? "w-16" : "w-16 lg:w-[232px]"');
+    expect(shell).toContain("sidebarSections.map");
     expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
+    expect(header.length).toBeGreaterThan(0);
+    expect(header).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:px-5");
+    expect(header).toContain('aria-label={t("nav.quickJump")}');
+    expect(header).toContain("<UserMenu");
+    expect(header).not.toContain("sidebarSections.map");
+    expect(header).not.toContain("primary.map");
   });
-
   it("the assistant's call modes are three native options", () => {
     const panel = read("app", "(user)", "dashboard", "assistant", "AssistantSettingsPanel.tsx");
     expect(panel).toContain("<Select");

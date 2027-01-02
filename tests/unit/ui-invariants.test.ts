@@ -229,21 +229,60 @@ describe("docs page invariants", () => {
 
 describe("app shell invariants", () => {
   const shell = read("components/layouts/AuthenticatedLayout.tsx");
+  const header = shell.slice(shell.indexOf("<header"), shell.indexOf("</header>"));
+  const sidebarChrome = shell.slice(shell.indexOf("const sidebarLink"), shell.indexOf("const sidebarFooter"));
 
-  it("uses a compact worktop bar: 48px mobile, 56px desktop", () => {
-    expect(shell).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14");
-    expect(shell).toContain("md:h-14");
-    expect(shell).not.toContain("w-[232px]");
+  it("desktop uses a persistent sticky sidebar with an icon rail and full-width collapse state", () => {
+    expect(shell).toContain("<aside");
+    expect(shell).toContain("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar md:flex");
+    expect(shell).toContain('collapsed ? "w-16" : "w-16 lg:w-[232px]"');
+    expect(shell).toContain("COLLAPSE_KEY");
+    expect(shell).toContain("PanelLeftClose");
+    expect(shell).toContain("<PanelLeft");
+    expect(shell).toContain('aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}');
   });
 
-  it("mobile uses a labelled bottom tab bar that immersive routes drop", () => {
-    expect(shell).toContain("fixed inset-x-0 bottom-0");
-    expect(shell).toContain("md:hidden");
+  it("sidebar groups navigation and highlights the active item", () => {
+    expect(sidebarChrome).toContain("sidebarSections.map((section) => (");
+    expect(sidebarChrome).toContain("section.items.map(sidebarLink)");
+    expect(sidebarChrome).toContain('aria-current={active ? "page" : undefined}');
+    expect(sidebarChrome).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
+  });
+
+  it("top bar is a slim tools-only strip with no page navigation", () => {
+    expect(header.length).toBeGreaterThan(0);
+    expect(header).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:px-5");
+    expect(header).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
+    expect(header).toContain('aria-label={t("announcements.title")}');
+    expect(header).toContain("onClick={(e) => openMore(e.currentTarget)}");
+    expect(header).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+    expect(header).toContain('aria-label={t("nav.quickJump")}');
+    expect(header).toContain("⌘K");
+    expect((header.match(/<UserMenu/g) ?? []).length).toBe(1);
+    expect(header).not.toContain("sidebarSections.map");
+    expect(header).not.toContain("primary.map");
+    expect(header).not.toContain("sidebarLink");
+  });
+
+  it("mobile bottom bar and shared drawer remain reachable; immersive routes drop only the bar", () => {
+    expect(shell).toContain('className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"');
+    expect(shell).toContain("primary.map((item) => {");
+    expect(shell).toContain("{mobileLabel(item)}");
+    expect((shell.match(/min-h-14/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((shell.match(/setDrawerOpen\(true\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect(shell).toContain("<Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>");
+    expect(shell).toContain('side="left"');
+    expect(shell).toContain("w-[280px] flex-col bg-sidebar p-0");
+    expect(shell).toContain("drawerTriggerRef.current?.focus()");
+    expect(shell).toContain("<Modal open={moreOpen}");
+    expect(shell).toContain('data-nav-layer="more"');
+    expect(shell).toContain("moreTriggerRef.current?.focus()");
     expect(shell).toContain("const immersive = EDGE_TO_EDGE_ROUTES.has(pathname);");
-    expect(shell).toContain("{!immersive && (");
+    expect(shell).toMatch(/\{!immersive && \(\s*<nav[\s\S]{0,240}grid-cols-5[\s\S]{0,240}md:hidden/);
+    expect(shell).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
   });
 
-  it("main content padding scales with viewport", () => {
-    expect(shell).toMatch(/p-4[\s\S]{0,120}?sm:p-6[\s\S]{0,120}?lg:p-7/);
+  it("main content padding scales with viewport and keeps mobile safe-area clearance", () => {
+    expect(shell).toContain("flex-1 p-4 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-6 lg:p-7");
   });
 });

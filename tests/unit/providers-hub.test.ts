@@ -8,8 +8,8 @@
  * What has to stay true:
  *  - every route still exists and is still reachable (docs and old links point
  *    at them), each rendering its own table inside the shared shell,
- *  - the sidebar has exactly one provider entry, and it lights up on all of
- *    them,
+ *  - the sidebar has one provider parent and one account parent, and their
+ *    altHrefs light up every child route,
  *  - and the tab bar's labels exist in both dictionaries.
  */
 import { describe, it, expect } from "vitest";
@@ -17,6 +17,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 import { translate } from "@/lib/i18n/dict";
+import { SUBPAGES, sectionsForSpace } from "@/lib/navigation";
 
 const SRC = join(__dirname, "..", "..", "src");
 const read = (...parts: string[]) => readFileSync(join(SRC, ...parts), "utf-8");
@@ -72,19 +73,53 @@ describe("provider hub", () => {
     }
   });
 
-  it("sidebar has one entry that stands for every provider route", () => {
+  it("sidebar has one provider parent and one account parent; altHrefs cover every child", () => {
+    const adminItems = sectionsForSpace("admin").flatMap((section) => section.items);
+    const personalItems = sectionsForSpace("personal").flatMap((section) => section.items);
+    expect(new Set(adminItems.map((item) => item.href)).size).toBe(adminItems.length);
+    expect(new Set(personalItems.map((item) => item.href)).size).toBe(personalItems.length);
+
+    const providerParents = adminItems.filter((item) =>
+      item.href === "/admin/providers" || item.href.startsWith("/admin/providers/"),
+    );
+    expect(providerParents).toHaveLength(1);
+    expect(providerParents[0].href).toBe("/admin/providers");
+    const providerChildren = SUBPAGES["/admin/providers"]
+      .map((item) => item.href)
+      .filter((href) => href !== "/admin/providers");
+    expect([...(providerParents[0].altHrefs ?? [])].sort()).toEqual([...providerChildren].sort());
+    expect(adminItems.some((item) => item.href === "/admin/providers/media")).toBe(false);
+
+    const accountParents = adminItems.filter((item) =>
+      item.href === "/admin/accounts/users" || item.href.startsWith("/admin/accounts/"),
+    );
+    expect(accountParents).toHaveLength(1);
+    expect(accountParents[0].href).toBe("/admin/accounts/users");
+    const accountChildren = SUBPAGES["/admin/accounts/users"]
+      .map((item) => item.href)
+      .filter((href) => href !== "/admin/accounts/users");
+    expect([...(accountParents[0].altHrefs ?? [])].sort()).toEqual([...accountChildren].sort());
+    expect(
+      adminItems.some(
+        (item) => item.href === "/admin/accounts/groups" || item.href === "/admin/accounts/keys",
+      ),
+    ).toBe(false);
+
+    expect(
+      personalItems.some(
+        (item) =>
+          item.href.startsWith("/admin/providers") || item.href.startsWith("/admin/accounts"),
+      ),
+    ).toBe(false);
+
     const layout = read("lib", "navigation.ts");
-    expect(layout).toContain('href: "/admin/providers"');
-    expect(layout).toContain('"/admin/providers/media"');
-    expect(layout).toContain('"/admin/providers/search"');
-    expect(layout).toContain('"/admin/providers/other"');
-    expect(layout).toContain('"/admin/providers/plans"');
     expect(layout).not.toContain('href: "/admin/media-providers", labelKey');
     expect(layout).not.toContain('href: "/admin/search", labelKey');
-    // The active check must consult altHrefs, or the media and search tabs
-    // would look like leaving the section.
     const shell = read("components", "layouts", "AuthenticatedLayout.tsx");
-    expect(shell).toContain("item.altHrefs?.some");
+    expect(shell).toContain("<aside");
+    expect(shell).toContain("section.items.map(sidebarLink)");
+    expect(shell).toContain("(item.altHrefs ?? []).some((href) => isNavItemActive(pathname, href))");
+    expect(shell).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
   });
 
   it("serves the four provider tabs from real routes and keeps their 308 redirects", () => {
