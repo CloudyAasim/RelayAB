@@ -22,9 +22,20 @@ export const dynamic = "force-dynamic";
 const FOCUS_RING =
   "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
+const HOW_STEPS = [
+  "welcome.how.step1",
+  "welcome.how.step2",
+  "welcome.how.step3",
+  "welcome.how.step4",
+] as const;
+
+const USER_LINES = ["welcome.users.line1", "welcome.users.line2", "welcome.users.line3"] as const;
+const ADMIN_LINES = ["welcome.admins.line1", "welcome.admins.line2", "welcome.admins.line3"] as const;
+
 /**
- * A protocol-use entry, not a marketing page: brand, one headline, the way in
- * (sign in or console), docs and the live terminal for this deployment.
+ * The public entry: a message paired with the live protocol terminal, then a
+ * short how-it-works flow and a user/admin capability guide. Real guidance
+ * only — no invented figures or marketing bands.
  */
 export default async function WelcomePage() {
   const [{ t }, brand] = await Promise.all([getT(), getSiteBrand()]);
@@ -41,7 +52,7 @@ export default async function WelcomePage() {
   return (
     <div className="flex flex-1 flex-col bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b border-border bg-background">
-        <div className="mx-auto flex h-14 w-full max-w-[880px] items-center justify-between gap-4 px-4 sm:px-8">
+        <div className="mx-auto flex h-14 w-full max-w-[1200px] items-center justify-between gap-4 px-4 sm:px-8">
           <Link href="/" className={cn("flex h-11 min-w-0 items-center gap-2.5", FOCUS_RING)}>
             {brand.appIconUrl ? (
               <img src={brand.appIconUrl} alt="" className="h-7 w-7 shrink-0 rounded-sm object-contain" />
@@ -84,38 +95,83 @@ export default async function WelcomePage() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[880px] flex-1 flex-col px-4 sm:px-8">
-        <section className="my-auto flex w-full flex-col gap-5 py-10 sm:gap-6 sm:py-14">
-          <h1 className="max-w-xl text-3xl font-semibold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-4xl">
-            {t("welcome.title")}
-          </h1>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-            {user ? (
+      <main className="mx-auto w-full max-w-[1200px] flex-1 px-4 sm:px-8">
+        <section className="grid gap-8 py-10 sm:py-14 lg:grid-cols-12 lg:items-center lg:gap-10">
+          <div className="flex min-w-0 flex-col gap-5 lg:col-span-5">
+            <h1 className="max-w-xl text-3xl font-semibold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-4xl">
+              {t("welcome.title")}
+            </h1>
+            <p className="max-w-md text-sm leading-relaxed text-muted-foreground sm:text-base">
+              {t("welcome.subtitle")}
+            </p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {user ? (
+                <Link
+                  href={consoleHref}
+                  className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+                >
+                  <LayoutDashboard className="mr-2 h-4 w-4" aria-hidden />
+                  {t("welcome.enterConsole")}
+                </Link>
+              ) : (
+                <Link
+                  href="/login"
+                  className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+                >
+                  {t("welcome.signIn")}
+                  <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
+                </Link>
+              )}
               <Link
-                href={consoleHref}
-                className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
+                href="/docs"
+                className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full sm:w-auto")}
               >
-                <LayoutDashboard className="mr-2 h-4 w-4" aria-hidden />
-                {t("welcome.enterConsole")}
+                <BookOpen className="mr-2 h-4 w-4" aria-hidden />
+                {t("welcome.readDocs")}
               </Link>
-            ) : (
-              <Link
-                href="/login"
-                className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-auto")}
-              >
-                {t("welcome.signIn")}
-                <ArrowRight className="ml-2 h-4 w-4" aria-hidden />
-              </Link>
-            )}
-            <Link
-              href="/docs"
-              className={cn(buttonVariants({ variant: "outline", size: "lg" }), "w-full sm:w-auto")}
-            >
-              <BookOpen className="mr-2 h-4 w-4" aria-hidden />
-              {t("welcome.readDocs")}
-            </Link>
+            </div>
           </div>
-          <ProtocolTerminal origin={origin} openaiBase={openaiBase} />
+          <div className="min-w-0 lg:col-span-7">
+            <ProtocolTerminal origin={origin} openaiBase={openaiBase} />
+          </div>
+        </section>
+
+        <section className="border-t border-border py-10 sm:py-12">
+          <h2 className="text-xl font-semibold tracking-[-0.01em]">{t("welcome.how.title")}</h2>
+          <ol className="mt-6 grid grid-cols-1 gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-4">
+            {HOW_STEPS.map((step, index) => (
+              <li key={step} className="min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs font-semibold text-primary">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  <h3 className="text-sm font-semibold">{t(`${step}.title`)}</h3>
+                </div>
+                <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t(`${step}.body`)}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="border-t border-border py-10 sm:py-12">
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2 sm:gap-0">
+            <div className="min-w-0 sm:pr-8">
+              <h2 className="text-xl font-semibold tracking-[-0.01em]">{t("welcome.users.title")}</h2>
+              <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+                {USER_LINES.map((line) => (
+                  <li key={line}>{t(line)}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="min-w-0 border-t border-border pt-8 sm:border-l sm:border-t-0 sm:pl-8 sm:pt-0">
+              <h2 className="text-xl font-semibold tracking-[-0.01em]">{t("welcome.admins.title")}</h2>
+              <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-muted-foreground">
+                {ADMIN_LINES.map((line) => (
+                  <li key={line}>{t(line)}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
         </section>
       </main>
     </div>

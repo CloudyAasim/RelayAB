@@ -88,19 +88,21 @@ describe("landing page invariants", () => {
     expect(terminal).toContain("x-goog-api-key");
   });
 
-  it("is a lean protocol door: no marketing facts/flow/bands", () => {
+  it("is an informative protocol entry: real guidance, no invented facts", () => {
     expect(landing).not.toContain("PROTOCOL_ROWS");
     expect(landing).not.toContain("brand.description");
-    expect(landing).not.toContain("welcome.subtitle");
     expect(landing).not.toContain("landing.fact.");
-    expect(landing).not.toContain("welcome.how.step");
     expect(landing).not.toContain("landing.cta.title");
     expect(landing).not.toContain("landing.matrix.title");
     expect(landing).not.toContain("landing.control.title");
     expect(landing).not.toContain("landing.assistant.title");
-    // One meaningful headline and the live terminal carry the page.
+    // One headline; real guidance (subtitle, flow, roles) and the live terminal.
     expect((landing.match(/<h1/g) ?? []).length).toBe(1);
     expect(landing).toContain("<ProtocolTerminal");
+    expect(landing).toContain('t("welcome.subtitle")');
+    expect(landing).toContain('t("welcome.how.title")');
+    expect(landing).toContain('t("welcome.users.title")');
+    expect(landing).toContain('t("welcome.admins.title")');
   });
 
   it("uses real link buttons and a visible keyboard focus ring", () => {
@@ -117,12 +119,30 @@ describe("landing page invariants", () => {
     expect(landing).toContain("text-3xl font-semibold leading-[1.1] tracking-[-0.02em] [text-wrap:balance] sm:text-4xl");
   });
 
-  it("centers the door in free space and lifts the terminal as one work panel", () => {
-    expect(landing).toContain("my-auto");
-    expect(landing).toContain("flex w-full max-w-[880px] flex-1 flex-col");
+  it("pairs the message with the terminal on the 1200 work surface; terminal is one panel", () => {
+    expect(landing).toContain("max-w-[1200px]");
+    expect(landing).toContain("lg:grid-cols-12");
+    expect(landing).toContain("lg:col-span-5");
+    expect(landing).toContain("lg:col-span-7");
     expect(terminal).toContain("rounded-lg border border-border bg-card shadow-paper");
     expect(terminal).toContain("bg-primary/10");
     expect(terminal).toContain('t("welcome.terminalHint")');
+  });
+
+  it("how-it-works lists four steps and each role three capabilities, in both locales", () => {
+    expect(landing).toContain("welcome.how.step");
+    for (const locale of ["zh-CN", "en"] as const) {
+      const d = DICTS[locale];
+      expect(d["welcome.subtitle"], locale + " subtitle").toBeTruthy();
+      for (let i = 1; i <= 4; i++) {
+        expect(d["welcome.how.step" + i + ".title"], locale + " step" + i + " title").toBeTruthy();
+        expect(d["welcome.how.step" + i + ".body"], locale + " step" + i + " body").toBeTruthy();
+      }
+      for (let i = 1; i <= 3; i++) {
+        expect(d["welcome.users.line" + i], locale + " users line" + i).toBeTruthy();
+        expect(d["welcome.admins.line" + i], locale + " admins line" + i).toBeTruthy();
+      }
+    }
   });
 
   it("defines the terminal hint in both locales", () => {

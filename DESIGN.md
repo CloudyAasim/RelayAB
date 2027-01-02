@@ -112,7 +112,7 @@ Use the Tailwind spacing scale; no arbitrary bracket spacing values.
 - Mobile adds a fixed bottom tab bar with four labelled primaries + 更多, safe-area inset aware; immersive routes (the assistant) drop it so it never covers the composer. 更多 is a focus-managed grouped panel.
 - Spaces are isolated: a normal user sees only the personal space; the admin switch appears only for admins. Announcements, preferences, language, logout and ⌘K remain reachable from the bar/account.
 - Data pages and reading pages share the centred 1200px work surface (see "Unified width & work surface"); only the top bar background stays full-bleed.
-- Landing: 1280px grid; hero pairs a message with an interactive protocol terminal.
+- Landing: 1200px grid (same cap as the work surface); hero pairs a message (headline, subtitle, way in) with the interactive protocol terminal, then a hairline-led how-it-works flow and a two-column user/admin capability guide. Real guidance only — no invented figures or marketing bands.
 
 ### Unified width & work surface
 

@@ -36,10 +36,10 @@ describe("unified 1200px work surface", () => {
     expect(shell).toContain("h-12");
     expect(shell).toContain("md:h-14");
   });
-  it("reading stays narrower; assistant height and home/footer caps unchanged", () => {
+  it("reading stays narrower; assistant height kept; home shares the 1200 cap; footer cap unchanged", () => {
     expect(globals).toContain(".prose {\n  max-width: 75ch;\n}");
     expect(chat).toContain("md:h-[calc(100dvh-3.5rem)]");
-    expect(home).toContain("max-w-[880px]");
+    expect(home).toContain("max-w-[1200px]");
     expect(footer).toContain("max-w-6xl");
   });
 });

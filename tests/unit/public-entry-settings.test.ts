@@ -33,20 +33,21 @@ describe("public entry is a lean protocol door", () => {
     expect(landing).toContain("<ThemeToggle");
   });
 
-  it("drops marketing modules, subtitles and invented facts", () => {
+  it("drops invented facts and marketing bands, keeps real guidance", () => {
     for (const gone of [
       "PROTOCOL_ROWS",
       "brand.description",
-      "welcome.subtitle",
       "landing.fact.",
-      "welcome.how.step",
       "landing.cta.title",
       "landing.matrix.title",
-      "welcome.users.title",
       "landing.control.title",
     ]) {
       expect(landing, gone).not.toContain(gone);
     }
+    expect(landing).toContain('t("welcome.subtitle")');
+    expect(landing).toContain('t("welcome.how.title")');
+    expect(landing).toContain('t("welcome.users.title")');
+    expect(landing).toContain('t("welcome.admins.title")');
   });
 
   it("renders valid link buttons with visible keyboard focus", () => {
@@ -55,8 +56,8 @@ describe("public entry is a lean protocol door", () => {
     expect(landing).not.toMatch(/<Link[^>]*>\s*<Button/);
   });
 
-  it("is responsive and narrow-column, buttons stack on phones", () => {
-    expect(landing).toContain("max-w-[880px]");
+  it("is responsive on the centred work surface, buttons stack on phones", () => {
+    expect(landing).toContain("max-w-[1200px]");
     expect(landing).toMatch(/flex flex-col gap-3 sm:flex-row/);
     expect(landing).toContain("px-4");
   });
