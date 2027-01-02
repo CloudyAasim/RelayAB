@@ -19,6 +19,10 @@ const CHAT = [
   join(SRC, "features", "assistant", "hooks", "useAssistantSession.ts"),
   join(SRC, "features", "assistant", "components", "AssistantDrawers.tsx"),
 ].map((file) => readFileSync(file, "utf-8")).join("\n");
+const HISTORY = readFileSync(
+  join(SRC, "features", "assistant", "components", "AssistantHistoryPane.tsx"),
+  "utf-8",
+);
 const BODY = readFileSync(
   join(SRC, "app", "(user)", "dashboard", "assistant", "MediaArtifacts.tsx"),
   "utf-8",
@@ -194,13 +198,14 @@ describe("assistant: the tool row", () => {
   });
 });
 
-describe("assistant: the history drawer", () => {
+describe("assistant: the shared history list", () => {
   it("separates the new-chat action from the list below it", () => {
-    // space-y-1 made a 28px button and the first row read as one block.
-    expect(CHAT).toMatch(/<Button\s+variant="outline"\s+className="mb-2 w-full justify-start"/);
+    expect(HISTORY).toContain('className="mb-2 flex h-10 w-full items-center justify-start rounded-md border border-border bg-background px-3 text-sm text-foreground transition-colors hover:bg-accent disabled:opacity-50"');
+    expect(HISTORY).toContain("newThread();");
+    expect(HISTORY).toContain("onPicked?.();");
   });
 
   it("gives each row a tappable height", () => {
-    expect(CHAT).toContain("px-2 py-2 text-left text-sm leading-snug");
+    expect(HISTORY).toContain("px-2 py-2 text-left text-sm leading-snug");
   });
 });

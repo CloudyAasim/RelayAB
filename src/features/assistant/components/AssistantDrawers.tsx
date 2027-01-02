@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useT } from "@/components/i18n/I18nProvider";
 import { PendingErrorProvider } from "@/app/(user)/dashboard/assistant/PendingActions";
+import { AssistantThreadList } from "./AssistantHistoryPane";
 import { writePretty } from "@/lib/assistant/pretty";
 import type { AssistantChatSession } from "@/features/assistant/hooks/useAssistantSession";
 
@@ -93,139 +94,21 @@ export function AssistantDrawers({
   return (
     <>
       {/* ---- drawers ---- */}
+      {/*
+        History drawer for <lg only. On lg+ the inline AssistantHistoryPane
+        handles expansion/collapse, so we never stack a drawer on top of it.
+      */}
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
-        <SheetContent side="left" className="overflow-y-auto">
+        <SheetContent side="left" className="overflow-y-auto lg:hidden" onCloseAutoFocus={(e) => { e.preventDefault(); }}>
           <SheetHeader>
             <SheetTitle>{t("assistant.history")}</SheetTitle>
           </SheetHeader>
-          {/* The new-chat button is an action, the rows below it are a list.
-              At space-y-1 they read as one block, and a 28px row with a 4px gap
-              is below the comfortable target for a tappable row. */}
-          <div className="mt-4 space-y-1.5">
-            <Button
-              variant="outline"
-              className="mb-2 w-full justify-start"
-              onClick={newThread}
-              disabled={busy}
-            >
-              <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-              {t("assistant.newThread")}
-            </Button>
-            {historyError && (
-              <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
-                {historyError}
-              </p>
-            )}
-            {threads.length > 0 && (
-              <input
-                type="search"
-                value={threadQuery}
-                onChange={(e) => setThreadQuery(e.target.value)}
-                placeholder={t("assistant.searchThreadsPlaceholder")}
-                aria-label={t("assistant.searchThreads")}
-                className="mb-2 h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-              />
-            )}
-            {(threadQuery.trim()
-                ? threads.filter((th) =>
-                    th.title.toLowerCase().includes(threadQuery.trim().toLowerCase()),
-                  )
-                : threads
-              ).length === 0 && (
-                <p className="px-1 py-3 text-sm text-muted-foreground">{t("assistant.noHistory")}</p>
-              )}
-            <div className="space-y-1">
-            {(threadQuery.trim()
-              ? threads.filter((th) =>
-                  th.title.toLowerCase().includes(threadQuery.trim().toLowerCase()),
-                )
-              : threads
-            ).map((th) => {
-              const renaming = renamingId === th.id;
-              return (
-                <div
-                  key={th.id}
-                  className={`group flex items-center rounded-md pr-1 focus-within:bg-accent ${
-                    th.id === threadId ? "bg-accent font-medium" : "hover:bg-accent"
-                  }`}
-                >
-                  {renaming ? (
-                    <input
-                      value={renameDraft}
-                      // eslint-disable-next-line jsx-a11y/no-autofocus -- the row it
-                      // replaces is one click away and the caret belongs in the title.
-                      autoFocus
-                      maxLength={120}
-                      aria-label={t("assistant.renameThread")}
-                      title={t("assistant.renameThreadHint")}
-                      onChange={(e) => setRenameDraft(e.target.value)}
-                      onBlur={() => void commitRename(th.id)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          void commitRename(th.id);
-                        } else if (e.key === "Escape") {
-                          // Escape means "cancel here", so it must not also close
-                          // the drawer the input lives in.
-                          e.preventDefault();
-                          e.stopPropagation();
-                          cancelRename();
-                        }
-                      }}
-                      className="min-w-0 flex-1 rounded bg-background px-2 py-1.5 text-sm outline-none ring-1 ring-ring"
-                    />
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={busy && th.id !== threadId}
-                      onClick={() => {
-                        // Switching away mid-turn would show one thread while
-                        // the stream writes into another; wait for the turn or
-                        // stop it first.
-                        if (busy && th.id !== threadId) return;
-                        writeLastThread(th.id);
-                        setThreadId(th.id);
-                        setHistoryOpen(false);
-                        // The clear `newThread` and `removeThread` both do.
-                        setError(null);
-                        // Show the conversation's own choice immediately; the
-                        // transcript read that follows confirms it.
-                        setWebSearch(th.webSearch ?? webSearchDefault);
-                      }}
-                      title={th.title}
-                      className="min-w-0 flex-1 truncate rounded-md px-2 py-2 text-left text-sm leading-snug disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {th.title}
-                    </button>
-                  )}
-
-                  {!renaming && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => startRename(th)}
-                        aria-label={t("assistant.renameThread")}
-                        title={t("assistant.renameThreadHint")}
-                        className="shrink-0 rounded p-2 text-muted-foreground transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => requestRemoveThread(th)}
-                        disabled={deletingId === th.id}
-                        aria-label={t("assistant.deleteThread")}
-                        title={t("assistant.deleteThread")}
-                        className="shrink-0 rounded p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </>
-                  )}
-                </div>
-              );
-            })}
-            </div>
+          <div className="mt-4">
+            <AssistantThreadList
+              session={session}
+              webSearchDefault={webSearchDefault}
+              onPicked={() => setHistoryOpen(false)}
+            />
           </div>
         </SheetContent>
       </Sheet>

@@ -28,7 +28,7 @@ describe("unified 1200px work surface", () => {
     expect(section).not.toContain('max-w-[1440px]');
   });
   it("bar background stays full-bleed while the inner row is capped", () => {
-    expect(shell).toContain('<header className="sticky top-0 z-30 border-b border-border bg-background">');
+    expect(shell).toContain('<header className="sticky top-0 z-30 shrink-0 border-b border-border bg-background">');
     expect(shell).toContain('mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14');
   });
   it("mobile keeps safe-area padding and the 48px bar; no 320 truncation", () => {
@@ -38,7 +38,7 @@ describe("unified 1200px work surface", () => {
   });
   it("reading stays narrower; assistant height kept; home shares the 1200 cap; footer cap unchanged", () => {
     expect(globals).toContain(".prose {\n  max-width: 75ch;\n}");
-    expect(chat).toContain("md:h-[calc(100dvh-3.5rem)]");
+    expect(chat).toContain("flex h-full min-h-0 w-full flex-col");
     expect(home).toContain("max-w-[1200px]");
     expect(footer).toContain("max-w-6xl");
   });
@@ -76,8 +76,7 @@ describe("width reaches non-SectionPageLayout surfaces; real provider controls",
   it("overview, assistant and both docs readers share the 1200 cap", () => {
     expect(overview).toContain('mx-auto w-full max-w-[1200px]');
     expect(overview).not.toContain('switchboard');
-    expect(chat).toContain('mx-auto flex h-[calc(100vh-3rem)]');
-    expect(chat).toContain('max-w-[1200px]');
+    expect(chat).toContain("flex h-full min-h-0 w-full flex-col");
     expect(userDocs).toContain('mx-auto w-full max-w-[1200px]');
     expect(adminDocs).toContain('mx-auto w-full max-w-[1200px]');
   });

@@ -85,7 +85,7 @@ export function Composer({
                   <button
                     type="button"
                     className="underline underline-offset-2"
-                    onClick={openDrawer(setSettingsOpen)}
+                    onClick={() => setSettingsOpen(true)}
                   >
                     {t("assistant.openSettings")}
                   </button>

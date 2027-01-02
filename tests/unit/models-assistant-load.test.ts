@@ -18,6 +18,7 @@ const model = read("src", "app", "(user)", "dashboard", "models", "ModelTester.t
 const media = read("src", "app", "(user)", "dashboard", "models", "MediaTester.tsx");
 const search = read("src", "app", "(user)", "dashboard", "models", "SearchTester.tsx");
 const chat = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
+const shellSource = readFileSync(join(process.cwd(), "src", "components", "layouts", "AuthenticatedLayout.tsx"), "utf8");
 const composer = read("src", "features", "assistant", "components", "Composer.tsx");
 const conversation = read("src", "features", "assistant", "components", "Conversation.tsx");
 
@@ -47,8 +48,8 @@ describe("assistant: focus, safe area, reachable controls", () => {
     expect(composer).toContain("pb-[calc(0.5rem+env(safe-area-inset-bottom))]");
   });
   it("chat fits the 48px mobile and 56px desktop worktop bar", () => {
-    expect(chat).toContain("h-[calc(100dvh-3rem)]");
-    expect(chat).toContain("md:h-[calc(100dvh-3.5rem)]");
+    expect(chat).toContain("flex h-full min-h-0 w-full flex-col");
+    expect(shellSource).toContain('"min-h-0 flex-1 overflow-hidden p-0"');
   });
   it("history / settings / pending / stop remain reachable", () => {
     expect(chat).toContain("setHistoryOpen");
@@ -73,7 +74,7 @@ describe("final review: real split, merged guidance, light contrast", () => {
   it("composer shows a single compact guidance, buttons/links preserved", () => {
     expect(composer).toContain("{(accountCredentialBlocked || missingUpstream) && (");
     expect(composer).toContain("activateCredential()");
-    expect(composer).toContain("openDrawer(setSettingsOpen)");
+    expect(composer).toContain("setSettingsOpen(true)");
     expect(composer).not.toContain("assistant.credential.chatBannerMissing");
   });
   it("pale warning backgrounds use readable foreground in light, keep dark", () => {

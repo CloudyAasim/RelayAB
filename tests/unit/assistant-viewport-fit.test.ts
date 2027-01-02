@@ -35,18 +35,11 @@ function classListAfter(marker: string): string {
 }
 
 describe("assistant: the chat fits the viewport", () => {
-  it("declares a vh height before the dvh one, so an older browser still gets a height", () => {
-    // `dvh` is the right unit on a phone - it follows the collapsing address bar
-    // and the keyboard - but a browser that does not parse it discards the whole
-    // declaration, and a height-less flex column collapses to its content, which
-    // reads as a page that failed to render rather than as a missing unit.
-    const vh = CHAT.match(/h-\[calc\(100vh[^\]]*\]/);
-    const dvh = CHAT.match(/h-\[calc\(100dvh[^\]]*\]/);
-    expect(vh, "no 100vh fallback: a browser without dvh gets no height at all").not.toBeNull();
-    expect(dvh, "no 100dvh: the chat does not follow the mobile viewport").not.toBeNull();
-    // Tailwind emits classes in source order, so the second one wins where it
-    // is understood and the first stands in where it is not.
-    expect(vh!.index!).toBeLessThan(dvh!.index!);
+  it("fills the shell height chain (shell h-dvh -> main flex-1 min-h-0 -> chat h-full min-h-0)", () => {
+    const shell = readFileSync(join(process.cwd(), "src", "components", "layouts", "AuthenticatedLayout.tsx"), "utf8");
+    expect(shell).toContain('immersive ? "h-dvh min-h-0 overflow-hidden" : "min-h-screen"');
+    expect(shell).toContain('"min-h-0 flex-1 overflow-hidden p-0"');
+    expect(CHAT).toContain("flex h-full min-h-0 w-full flex-col");
   });
 
   it("has no minimum height", () => {
@@ -94,7 +87,7 @@ describe("assistant: the chat fits the viewport", () => {
     // thing on the two screens, and both of them looked wrong: on a phone the
     // 「新对话 / 历史对话」 row was welded to the header above it, on a desktop
     // it was welded to the top of the window.
-    const topBar = classListAfter("---- top bar:");
+    const topBar = classListAfter("---- toolbar:");
     const composer = classListWith("shrink-0 bg-background");
 
     // Normalize both edges to rem: the top bar uses the spacing scale (pt-2 =

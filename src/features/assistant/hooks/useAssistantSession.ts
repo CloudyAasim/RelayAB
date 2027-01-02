@@ -357,9 +357,21 @@ export function useAssistantSession({
   const [liveArtifacts, setLiveArtifacts] = useState<ArtifactRef[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
 
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [pendingOpen, setPendingOpen] = useState(false);
+  const [historyOpen, setHistoryOpenRaw] = useState(false);
+  const setHistoryOpen = (open: boolean) => {
+    if (open) { setSettingsOpenRaw(false); setPendingOpenRaw(false); }
+    setHistoryOpenRaw(open);
+  };
+  const [settingsOpen, setSettingsOpenRaw] = useState(false);
+  const [pendingOpen, setPendingOpenRaw] = useState(false);
+  const setSettingsOpen = (open: boolean) => {
+    if (open) { setHistoryOpen(false); setPendingOpenRaw(false); }
+    setSettingsOpenRaw(open);
+  };
+  const setPendingOpen = (open: boolean) => {
+    if (open) { setHistoryOpen(false); setSettingsOpenRaw(false); }
+    setPendingOpenRaw(open);
+  };
   /** Voice input is a transcription request in flight, not a separate chat mode. */
   const [voiceBusy, setVoiceBusy] = useState<"transcribing" | null>(null);
   const voiceAnswerRef = useRef("");
@@ -401,7 +413,7 @@ export function useAssistantSession({
    * through here because the exposure is identical for all three.
    */
   const openDrawer = (setter: (open: boolean) => void) => () => {
-    setTimeout(() => setter(true), 0);
+    setter(true);
   };
 
   function copyMessage(id: string, text: string): void {

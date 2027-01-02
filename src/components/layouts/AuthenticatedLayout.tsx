@@ -314,7 +314,7 @@ export function AuthenticatedLayout({
   );
 
   return (
-    <div className="flex min-h-screen w-full bg-background">
+    <div className={cn("flex w-full bg-background", immersive ? "h-dvh min-h-0 overflow-hidden" : "min-h-screen")}>
       {/* Desktop sidebar */}
       <aside
         className={cn(
@@ -340,8 +340,8 @@ export function AuthenticatedLayout({
       </aside>
 
       {/* Main column */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 border-b border-border bg-background">
+      <div className="flex min-w-0 min-h-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 shrink-0 border-b border-border bg-background">
           <div className="mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:px-5">
             <button
               type="button"
@@ -352,8 +352,8 @@ export function AuthenticatedLayout({
               <Menu className="h-4 w-4" aria-hidden />
             </button>
             <div className="min-w-0 lg:hidden">{brand}</div>
-            {pageTitle && (
-              <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+            {pageTitle && !immersive && (
+              <span className="min-w-0 truncate text-sm font-normal text-foreground">
                 {pageTitle}
               </span>
             )}
@@ -375,7 +375,7 @@ export function AuthenticatedLayout({
           ref={mainRef}
           className={
             immersive
-              ? "flex-1"
+              ? "min-h-0 flex-1 overflow-hidden p-0"
               : isDocsRoute(pathname)
                 ? "flex-1 p-4 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:p-5 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-5 lg:p-6"
                 : "flex-1 p-4 pb-[calc(4rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-[calc(4rem+env(safe-area-inset-bottom))] md:pb-6 lg:p-7"

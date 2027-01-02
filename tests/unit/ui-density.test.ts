@@ -140,26 +140,35 @@ describe("docs and admin index", () => {
   });
 });
 
-describe("assistant three-pane workbench", () => {
+describe("assistant collapsible workbench", () => {
   const chat = read("src", "app", "(user)", "dashboard", "assistant", "AssistantChat.tsx");
   const history = read("src", "features", "assistant", "components", "AssistantHistoryPane.tsx");
-  const context = read("src", "features", "assistant", "components", "AssistantContextPane.tsx");
+  const drawers = read("src", "features", "assistant", "components", "AssistantDrawers.tsx");
+  const session = read("src", "features", "assistant", "hooks", "useAssistantSession.ts");
 
-  it("renders desktop history and context panes", () => {
-    expect(chat).toContain("AssistantHistoryPane");
-    expect(chat).toContain("AssistantContextPane");
+  it("renders the collapsible inline history pane and no permanent context pane", () => {
+    expect(chat).toContain("<AssistantHistoryPane");
+    expect(chat).toContain("<AssistantDrawers");
+    expect(chat).not.toContain("AssistantContextPane");
+    expect(history).toContain('id="assistant-history-pane"');
     expect(history).toContain("hidden w-60 shrink-0 flex-col border-r border-border bg-sidebar lg:flex");
-    expect(context).toContain("hidden w-64 shrink-0 flex-col border-l border-border bg-sidebar/60 p-3 lg:flex");
   });
 
-  it("wires the context-pane buttons to the delayed drawer openers", () => {
-    const session = read("src", "features", "assistant", "hooks", "useAssistantSession.ts");
-    expect(chat).toContain("onOpenPending={openDrawer(setPendingOpen)}");
-    expect(chat).toContain("onOpenSettings={openDrawer(setSettingsOpen)}");
-    expect(chat).not.toContain("onOpenPending={() => openDrawer(");
-    expect(chat).not.toContain("onOpenSettings={() => openDrawer(");
-    // The delayed opener is what keeps the click from re-targeting the sheet.
-    expect(session).toMatch(/setTimeout\(\(\) => setter\(true\), 0\)/);
+  it("wires the history toggle and mutually exclusive history/settings/pending drawers", () => {
+    expect(chat).toContain('window.matchMedia("(min-width: 1024px)")');
+    expect(chat).toContain("setHistoryOpen(true);");
+    expect(chat).toContain("onClick={() => setPendingOpen(true)}");
+    expect(chat).toContain("onClick={() => setSettingsOpen(true)}");
+    expect(chat).not.toContain("openDrawer(");
+    expect(session).toContain("if (open) { setHistoryOpen(false); setPendingOpenRaw(false); }");
+    expect(session).toContain("if (open) { setHistoryOpen(false); setSettingsOpenRaw(false); }");
+    expect(session).toContain("if (open) { setSettingsOpenRaw(false); setPendingOpenRaw(false); }");
+    expect(drawers).toContain("<Sheet open={historyOpen} onOpenChange={setHistoryOpen}>");
+    expect(drawers).toContain('side="left"');
+    expect(drawers).toContain("lg:hidden");
+    expect(drawers).toContain("<AssistantThreadList");
+    expect(drawers).toContain("<Sheet open={settingsOpen} onOpenChange={setSettingsOpen}>");
+    expect(drawers).toContain("<Sheet open={pendingOpen} onOpenChange={setPendingOpen}>");
   });
 
   it("uses the shared Lucide icon set", () => {

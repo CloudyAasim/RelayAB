@@ -41,6 +41,7 @@ const PANEL = [
   read("src/features/assistant/hooks/useAssistantSession.ts"),
   read("src/app/(user)/dashboard/assistant/AssistantChat.tsx"),
 ].join("\n");
+const HISTORY_UI = read("src/features/assistant/components/AssistantHistoryPane.tsx");
 const API = read("src/features/assistant/api.ts");
 const PENDING = read("src/app/(user)/dashboard/assistant/PendingActions.tsx");
 
@@ -160,8 +161,8 @@ describe("the approval handler never carries a key draft", () => {
 
 describe("an unrelated conversation does not inherit another's error", () => {
   it("switching threads clears the banner", () => {
-    // Whatever the distance, they belong to the same handler: `th.id` only
-    // appears here.
-    expect(PANEL).toMatch(/setThreadId\(th\.id\);[\s\S]{0,400}setError\(null\)/);
+    // The shared thread list owns selection, so its handler must clear the
+    // previous thread's banner in the same click.
+    expect(HISTORY_UI).toMatch(/setThreadId\(th\.id\);[\s\S]{0,400}setError\(null\)/);
   });
 });

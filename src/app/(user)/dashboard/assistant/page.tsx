@@ -25,7 +25,6 @@ import { getAssistantCredential } from "@/lib/db/assistant-keys";
 import { DEFAULT_WEB_SEARCH_LIMIT } from "@/lib/search/usage";
 import { MAX_SEARCH_RESULTS } from "@/lib/assistant/web-search";
 import { getT } from "@/lib/i18n/server";
-import { SectionPageLayout } from "@/components/layouts";
 import { AssistantChat } from "./AssistantChat";
 import { resolvePublicUrl } from "@/lib/public-url";
 import { getSiteBrand } from "@/lib/site";
@@ -178,8 +177,7 @@ export default async function AssistantPage() {
   return (
     // No page title: the app header already says "AI 助手", and a chat screen
     // that greets you with its own name twice reads as two different screens.
-    <SectionPageLayout scrollContent={false}>
-      <SectionPageLayout.Content>
+    <div className="flex h-full min-h-0 flex-col">
         <AssistantChat
           config={config}
           webSearchAvailable={webSearchAvailable}
@@ -222,7 +220,6 @@ export default async function AssistantPage() {
           }
           pendingPanel={isAdmin ? <PendingActions isAdmin={isAdmin} /> : null}
         />
-      </SectionPageLayout.Content>
-    </SectionPageLayout>
+    </div>
   );
 }

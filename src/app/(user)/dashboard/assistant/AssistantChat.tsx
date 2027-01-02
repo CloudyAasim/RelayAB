@@ -1,18 +1,20 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 /**
  * app/(user)/dashboard/assistant/AssistantChat.tsx
  *
- * The assistant workbench shell. Session, streaming, upload and voice logic
- * live in `features/assistant/hooks/useAssistantSession`; the reading column,
- * composer and drawers are separate feature components so the screen keeps its
- * familiar layout while each part can evolve without growing this file again.
+ * The assistant workbench shell. One state per surface:
+ * - History: an inline collapsible pane on lg+ (toggle in the toolbar, and a
+ *   close button inside the pane), or the left sheet drawer below lg. Never both.
+ * - Settings and pending changes: right-hand sheet drawers, mutually exclusive.
+ * - No permanent right context pane repeating the toolbar buttons.
  */
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
-import { Plus, Settings } from "lucide-react";
+import { PanelLeft, Plus, Settings } from "lucide-react";
 import { AssistantHistoryPane } from "@/features/assistant/components/AssistantHistoryPane";
-import { AssistantContextPane } from "@/features/assistant/components/AssistantContextPane";
 import { Conversation } from "@/features/assistant/components/Conversation";
 import { Composer } from "@/features/assistant/components/Composer";
 import { AssistantDrawers } from "@/features/assistant/components/AssistantDrawers";
@@ -20,6 +22,8 @@ import {
   useAssistantSession,
   type AssistantChatProps,
 } from "@/features/assistant/hooks/useAssistantSession";
+
+const HISTORY_COLLAPSE_KEY = "relayab-assistant-history-collapsed";
 
 export function AssistantChat(props: AssistantChatProps) {
   const session = useAssistantSession(props);
@@ -29,46 +33,75 @@ export function AssistantChat(props: AssistantChatProps) {
     busy,
     newThread,
     historyCount,
-    openDrawer,
     setHistoryOpen,
     pendingCount,
     setPendingOpen,
     setSettingsOpen,
-    threads,
-    threadId,
-    writeLastThread,
-    setThreadId,
-    setError,
-    setWebSearch,
     effectiveModelLabel,
   } = session;
 
+  // Desktop inline history visibility. Default: open on wide screens (>=1280),
+  // closed on narrower laptops so the conversation keeps room.
+  const [historyOpenDesktop, setHistoryOpenDesktop] = useState<boolean>(() => {
+    if (typeof window === "undefined") return true;
+    return window.innerWidth >= 1280;
+  });
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(HISTORY_COLLAPSE_KEY);
+      if (saved === "1") setHistoryOpenDesktop(false);
+      else if (saved === "0") setHistoryOpenDesktop(true);
+      else setHistoryOpenDesktop(window.innerWidth >= 1280);
+    } catch {
+      setHistoryOpenDesktop(window.innerWidth >= 1280);
+    }
+  }, []);
+
+  const setDesktopOpen = (open: boolean) => {
+    setHistoryOpenDesktop(open);
+    try {
+      localStorage.setItem(HISTORY_COLLAPSE_KEY, open ? "0" : "1");
+    } catch { /* private mode */ }
+  };
+
+  const toggleHistory = () => {
+    const isDesktopWide = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
+    if (isDesktopWide) {
+      setDesktopOpen(!historyOpenDesktop);
+    } else {
+      setHistoryOpen(true);
+    }
+  };
+
   return (
-    <div className="mx-auto flex h-[calc(100vh-3rem)] h-[calc(100dvh-3rem)] w-full max-w-[1200px] flex-col md:h-[calc(100vh-3.5rem)] md:h-[calc(100dvh-3.5rem)]">
-      {/* ---- top bar: a new chat on the left, what is answering on the right ---- */}
-      <div className="mx-auto flex w-full max-w-4xl shrink-0 items-center gap-2 border-b pt-2 pb-2">
+    <div className="flex h-full min-h-0 w-full flex-col">
+      {/* ---- toolbar: history toggle on the left, settings / model on the right ---- */}
+      <div className="mx-auto flex w-full max-w-4xl shrink-0 items-center gap-1.5 border-b border-border px-2 pt-2 pb-2">
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          onClick={newThread}
-          disabled={busy}
-          title={t("assistant.newThread")}
+          onClick={toggleHistory}
+          title={t("assistant.history")}
+          aria-label={t("assistant.history")}
         >
-          <Plus className="mr-1.5 h-4 w-4" aria-hidden />
-          <span className="hidden sm:inline">{t("assistant.newThread")}</span>
+          <PanelLeft className="h-4 w-4" aria-hidden />
+          <span className="ml-1.5 hidden sm:inline">{t("assistant.history")}</span>
+          {historyCount > 0 && (
+            <span className="ml-1 text-xs text-muted-foreground">{historyCount}</span>
+          )}
         </Button>
 
         <Button
           type="button"
           variant="ghost"
           size="sm"
-          onClick={openDrawer(setHistoryOpen)}
+          onClick={() => newThread()}
+          disabled={busy}
+          title={t("assistant.newThread")}
         >
-          {t("assistant.history")}
-          {historyCount > 0 && (
-            <span className="ml-1 text-xs text-muted-foreground">{historyCount}</span>
-          )}
+          <Plus className="h-4 w-4" aria-hidden />
+          <span className="ml-1.5 hidden sm:inline">{t("assistant.newThread")}</span>
         </Button>
 
         <div className="flex-1" />
@@ -78,7 +111,7 @@ export function AssistantChat(props: AssistantChatProps) {
             type="button"
             variant="ghost"
             size="sm"
-            onClick={openDrawer(setPendingOpen)}
+            onClick={() => setPendingOpen(true)}
           >
             {t("actions.titleShort")}
             {pendingCount > 0 && (
@@ -90,53 +123,41 @@ export function AssistantChat(props: AssistantChatProps) {
         )}
 
         {config.model && (
-          <span
-            className="hidden max-w-[14rem] truncate rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground sm:inline-block"
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            className="hidden max-w-[14rem] truncate rounded-full bg-muted px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground sm:inline-block"
             title={effectiveModelLabel}
           >
             {effectiveModelLabel}
-          </span>
+          </button>
         )}
 
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          onClick={openDrawer(setSettingsOpen)}
+          onClick={() => setSettingsOpen(true)}
           title={t("assistant.settings.title")}
+          aria-label={t("assistant.settings.title")}
         >
           <Settings className="h-4 w-4" aria-hidden />
         </Button>
       </div>
 
-      {/* ---- three-pane workbench: history / conversation / context ---- */}
+      {/* ---- body: optional inline history + conversation/composer ---- */}
       <div className="flex min-h-0 flex-1">
         <AssistantHistoryPane
-          threads={threads}
-          activeId={threadId}
-          busy={busy}
-          onNew={newThread}
-          onSelect={(th) => {
-            if (busy && th.id !== threadId) return;
-            writeLastThread(th.id);
-            setThreadId(th.id);
-            setError(null);
-            setWebSearch(th.webSearch ?? props.webSearchDefault);
-          }}
+          session={session}
+          webSearchDefault={props.webSearchDefault}
+          open={historyOpenDesktop}
+          onToggle={() => setDesktopOpen(false)}
         />
 
         <div className="flex min-w-0 flex-1 flex-col">
           <Conversation session={session} />
           <Composer session={session} webSearchAvailable={props.webSearchAvailable} />
         </div>
-
-        <AssistantContextPane
-          modelLabel={effectiveModelLabel}
-          hasPending={Boolean(props.pendingPanel)}
-          pendingCount={pendingCount}
-          onOpenPending={openDrawer(setPendingOpen)}
-          onOpenSettings={openDrawer(setSettingsOpen)}
-        />
       </div>
 
       <AssistantDrawers

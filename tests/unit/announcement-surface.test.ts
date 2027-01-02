@@ -219,7 +219,7 @@ describe("the level's look lives in exactly one place", () => {
 
 describe("the shell puts the strip in the right place", () => {
   it("sits in the content column below the work, never taking the first screen", () => {
-    const column = SHELL.indexOf("flex min-w-0 flex-1 flex-col");
+    const column = SHELL.indexOf("flex min-w-0 min-h-0 flex-1 flex-col");
     const header = SHELL.indexOf("<header", column);
     const main = SHELL.indexOf("<main", column);
     const mainClose = SHELL.indexOf("</main>", main);
@@ -234,6 +234,7 @@ describe("the shell puts the strip in the right place", () => {
     expect(SHELL).toContain("const sidebarSections = sectionsForSpace(space);");
     expect(SHELL).toContain("{sidebarNav}");
     expect(SHELL).toContain("<AnnouncementBanner announcements={announcements} />");
+    expect(SHELL).toContain("announcements.length > 0 && !immersive");
     expect(NAV).toContain("/admin/announcements");
     expect(NAV).toContain("/dashboard/announcements");
   });

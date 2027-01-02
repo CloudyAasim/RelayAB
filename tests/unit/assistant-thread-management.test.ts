@@ -36,8 +36,13 @@ import {
 import { PATCH, DELETE } from "@/app/api/assistant/threads/[id]/route";
 
 const SRC = join(__dirname, "..", "..", "src");
+const HISTORY = readFileSync(
+  join(SRC, "features", "assistant", "components", "AssistantHistoryPane.tsx"),
+  "utf-8",
+);
 const CHAT_UI = [
   join(SRC, "features", "assistant", "hooks", "useAssistantSession.ts"),
+  join(SRC, "features", "assistant", "components", "AssistantHistoryPane.tsx"),
   join(SRC, "features", "assistant", "components", "AssistantDrawers.tsx"),
 ].map((file) => readFileSync(file, "utf-8")).join("\n");
 const API = readFileSync(join(SRC, "features", "assistant", "api.ts"), "utf-8");
@@ -210,7 +215,7 @@ describe("assistant history: delete", () => {
   });
 });
 
-describe("assistant history: the drawer reaches those endpoints", () => {
+describe("assistant history: the shared list reaches those endpoints", () => {
   it("renames through PATCH and deletes through DELETE", () => {
     const threads = API.slice(API.indexOf("threads: {"), API.indexOf("attachments: {"));
     expect(threads).toMatch(/update:[\s\S]{0,220}?method: "PATCH"/);
@@ -222,16 +227,16 @@ describe("assistant history: the drawer reaches those endpoints", () => {
   it("offers both actions on every conversation, with accessible names", () => {
     // Revealing the buttons on hover alone would hide them from touch screens
     // and from anyone tabbing through the drawer.
-    expect(CHAT_UI).not.toMatch(/opacity-0[^\n]*group-hover:opacity-100/);
-    expect(CHAT_UI).toContain('aria-label={t("assistant.renameThread")}');
-    expect(CHAT_UI).toContain('aria-label={t("assistant.deleteThread")}');
-    expect(CHAT_UI).toContain("<Pencil");
-    expect(CHAT_UI).toContain("<Trash2");
+    expect(HISTORY).not.toMatch(/opacity-0[^\n]*group-hover:opacity-100/);
+    expect(HISTORY).toContain('aria-label={t("assistant.renameThread")}');
+    expect(HISTORY).toContain('aria-label={t("assistant.deleteThread")}');
+    expect(HISTORY).toContain("<Pencil");
+    expect(HISTORY).toContain("<Trash2");
   });
 
   it("renames in an input rather than a blocking prompt()", () => {
-    expect(CHAT_UI).not.toContain("window.prompt");
-    expect(CHAT_UI).not.toMatch(/[^.\w]prompt\(/);
+    expect(HISTORY).not.toContain("window.prompt");
+    expect(HISTORY).not.toMatch(/[^.\w]prompt\(/);
   });
 
   it("clears the open conversation when it is the one deleted", () => {
@@ -242,12 +247,12 @@ describe("assistant history: the drawer reaches those endpoints", () => {
   it("confirms deletion in the shared dialog and keeps failures in place", () => {
     expect(CHAT_UI).not.toMatch(/\bconfirm\(/);
     expect(CHAT_UI).toContain("<ConfirmDialog");
-    expect(CHAT_UI).toContain("onClick={() => requestRemoveThread(th)}");
+    expect(HISTORY).toContain("onClick={() => requestRemoveThread(th)}");
     expect(CHAT_UI).toContain("onConfirm={removeThread}");
     expect(CHAT_UI).toContain("error={historyError}");
     expect(CHAT_UI).toContain("busy={deletingId !== null}");
     expect(CHAT_UI).toContain('t("assistant.confirmDeleteThread"');
-    expect(CHAT_UI).toContain("{historyError && (");
+    expect(HISTORY).toContain("{historyError && (");
     expect(CHAT_UI).toMatch(/catch \(err\) \{[\s\S]{0,220}?setHistoryError\(/);
   });
 });

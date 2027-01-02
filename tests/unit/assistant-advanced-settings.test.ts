@@ -32,6 +32,7 @@ const UI = [
   read("src", "features", "assistant", "hooks", "useAssistantSession.ts"),
   read("src", "features", "assistant", "components", "Conversation.tsx"),
   read("src", "features", "assistant", "components", "AssistantDrawers.tsx"),
+  read("src", "features", "assistant", "components", "AssistantHistoryPane.tsx"),
 ].join("\n");
 const DICT = read("src", "lib", "i18n", "dict.ts");
 
