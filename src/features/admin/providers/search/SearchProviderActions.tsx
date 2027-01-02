@@ -16,6 +16,8 @@ import { SearchProviderTestModal } from "./SearchProviderTestModal";
 
 export interface SearchProviderActionsHandle {
   openEdit: () => void;
+  /** Opens the edit flow prefilled with a template (the drift fix). */
+  openEditWithTemplate: (templateId: string) => void;
   /** Opens the test modal — a real billed request the operator confirms by typing a query. */
   runTest: () => void;
 }
@@ -30,9 +32,17 @@ export const SearchProviderActions = forwardRef<
   const [editOpen, setEditOpen] = useState(false);
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [applyTemplateId, setApplyTemplateId] = useState<string | undefined>(undefined);
 
   useImperativeHandle(ref, () => ({
-    openEdit: () => setEditOpen(true),
+    openEdit: () => {
+      setApplyTemplateId(undefined);
+      setEditOpen(true);
+    },
+    openEditWithTemplate: (templateId: string) => {
+      setApplyTemplateId(templateId);
+      setEditOpen(true);
+    },
     runTest: () => setTestOpen(true),
   }));
 
@@ -98,6 +108,8 @@ export const SearchProviderActions = forwardRef<
           </ModalHeader>
           <ModalBody>
             <SearchProviderForm
+              key={applyTemplateId ?? "base"}
+              initialTemplateId={applyTemplateId}
               provider={provider}
               templates={templates}
               onSaved={() => {

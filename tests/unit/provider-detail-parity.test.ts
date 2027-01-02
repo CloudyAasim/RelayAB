@@ -62,6 +62,10 @@ describe("provider detail parity: one real switch, real trailing controls, hones
     expect(detail).toContain("actions.current?.runTest()");
     expect(actions).toContain("<SearchProviderTestModal");
     expect(actions).not.toContain("PowerOff");
+    // A drifted spec offers a one-click fix that opens the editor on the template.
+    expect(actions).toContain("openEditWithTemplate");
+    expect(detail).toContain('drift?.kind === "differs"');
+    expect(detail).toContain("openEditWithTemplate(drift.templateId)");
   });
 
   it("media detail uses the real switch and a model list that preserves pricing on remove", () => {

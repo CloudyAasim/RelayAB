@@ -135,6 +135,7 @@ export default async function SearchAdminPage() {
                 )
               }
               kindText={kindLabel(t, p.kind)}
+              drift={p.spec ? specDrift(p.spec) : null}
             />,
           ]),
         )}

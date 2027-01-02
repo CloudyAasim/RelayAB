@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { useT } from "@/components/i18n/I18nProvider";
@@ -50,6 +50,8 @@ interface Props {
   /** Starting points shown as buttons. */
   templates?: SearchTemplateOption[];
   onSaved?: () => void;
+  /** Open straight onto one template (the detail apply-latest-template action). */
+  initialTemplateId?: string;
 }
 
 /**
@@ -78,7 +80,7 @@ function initialSpecText(provider: SearchProviderRow | undefined): string {
  * endpoint is shown under the field, so "where does this actually go" is
  * something the operator reads rather than infers.
  */
-export function SearchProviderForm({ provider, templates, onSaved }: Props) {
+export function SearchProviderForm({ provider, templates, onSaved, initialTemplateId }: Props) {
   const t = useT();
   const router = useRouter();
   const editing = Boolean(provider);
@@ -159,6 +161,17 @@ export function SearchProviderForm({ provider, templates, onSaved }: Props) {
     // must keep the operator's address instead of clearing it.
     if (templateBase || !baseUrl.trim()) setBaseUrl(templateBase);
   }
+
+  // Open straight onto a template when the caller asked for one, once per mount.
+  const appliedInitial = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialTemplateId || appliedInitial.current === initialTemplateId) return;
+    const template = templates?.find((candidate) => candidate.id === initialTemplateId);
+    if (!template) return;
+    appliedInitial.current = initialTemplateId;
+    loadTemplate(template);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTemplateId, templates]);
 
   function fieldError(field: string): string | undefined {
     return fieldErrors?.[field]?.[0];

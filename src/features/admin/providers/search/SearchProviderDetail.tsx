@@ -9,6 +9,7 @@ import { ProviderEnableSwitch } from "@/components/shared/ProviderEnableSwitch";
 import { useT } from "@/components/i18n/I18nProvider";
 import { SearchProviderActions, type SearchProviderActionsHandle } from "./SearchProviderActions";
 import type { SearchProviderRow, SearchTemplateOption } from "./SearchProviderForm";
+import type { SpecDrift } from "@/lib/search/drift";
 
 /**
  * A search backend's detail: the real enable switch in the frame, edit/test/
@@ -23,6 +24,7 @@ export function SearchProviderDetail({
   unusableReason,
   specBadge,
   kindText,
+  drift,
 }: {
   provider: SearchProviderRow;
   templates?: SearchTemplateOption[];
@@ -30,6 +32,8 @@ export function SearchProviderDetail({
   unusableReason: string | null;
   specBadge: ReactNode;
   kindText: string;
+  /** The stored spec against its template; a drift offers a one-click fix. */
+  drift: SpecDrift | null;
 }) {
   const t = useT();
   const actions = useRef<SearchProviderActionsHandle>(null);
@@ -104,6 +108,16 @@ export function SearchProviderDetail({
         <span className="font-mono text-xs tabular-nums text-foreground">{provider.creditsPerCall}</span>
         <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.spec")}</p>
         {specBadge}
+        {drift?.kind === "differs" && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => actions.current?.openEditWithTemplate(drift.templateId)}
+          >
+            {t("admin.searchProviders.drift.applyTemplate")}
+          </Button>
+        )}
       </div>
     </ProviderDetailFrame>
   );
