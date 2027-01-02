@@ -1,12 +1,12 @@
 /**
- * ProvidersShell — the shared frame for the three provider screens.
+ * ProvidersShell — the shared frame for the five provider screens.
  *
- * Text providers, media providers and search providers are three views of
- * one thing — "what this deployment can serve, and what it costs" — so they
- * live behind a single heading and one tab bar instead of three separate
- * sidebar entries. Each view keeps its own route (and therefore its own data
- * loading and table), which is what the source-level tests and the docs links
- * already point at; this shell only supplies the frame and the switch.
+ * Text, media, search, other and plan providers are five views of one thing —
+ * "what this deployment can serve, and what it costs" — so they live behind a
+ * single heading and one tab bar instead of separate sidebar entries. Each
+ * view keeps its own route (and therefore its own data loading and workspace),
+ * which is what the source-level tests and the docs links already point at;
+ * this shell only supplies the frame and the switch.
  *
  * The switch is plain links, the same idiom as `UsageViewTabs`: a tab is a
  * navigation, not client state, so it prefetches and works without JS.

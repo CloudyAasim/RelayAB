@@ -1,5 +1,5 @@
 /**
- * app/(admin)/admin/other-providers/page.tsx
+ * app/(admin)/admin/providers/other/page.tsx
  *
  * The other-provider tab: high-concurrency local services that expose a model
  * name of their own and spread calls over this deployment's providers. The

@@ -1,8 +1,9 @@
 /**
- * app/(admin)/admin/media-providers/page.tsx
+ * app/(admin)/admin/providers/media/page.tsx
  *
- * Media providers, listed the same way as chat providers: one collapsed row
- * each, with the full editor (base URL, models, specs) behind the row actions.
+ * Media providers in the shared workspace: a searchable directory plus each
+ * provider's detail (enable switch, edit/delete, capabilities and the model
+ * list), with the full editor (base URL, models, specs) behind the actions.
  */
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth/session";

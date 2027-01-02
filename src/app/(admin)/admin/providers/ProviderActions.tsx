@@ -135,8 +135,8 @@ export const ProviderActions = forwardRef<ProviderActionsHandle, Props>(function
 
   return (
     <>
-      {/* Left-aligned with the header: the action column is an ordinary text
-          column (see `components/ui/Table.tsx`). */}
+      {/* The detail frame's action cluster: test / edit / sync / delete,
+          beside the enable switch. */}
       <TooltipProvider delayDuration={300}>
         <div className="flex flex-row items-center gap-1">
           <Tooltip>
