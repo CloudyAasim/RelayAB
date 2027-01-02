@@ -203,8 +203,14 @@ describe("SectionPageLayout invariants", () => {
     expect(section).not.toContain("sm:flex-row");
   });
 
-  it("uses the sans headline scale", () => {
-    expect(section).toContain("text-xl font-semibold");
+  it("keeps the title in the accessibility tree while actions and breadcrumb remain visible", () => {
+    expect((section.match(/<h2\b/g) ?? []).length).toBe(1);
+    expect(section).toContain('<h2 className="sr-only">');
+    expect(section).toContain("{title}");
+    expect(section).not.toContain("text-xl font-semibold");
+    expect(section).toContain("data-page-header");
+    expect(section).toContain('className="mb-2 text-sm text-muted-foreground"');
+    expect(section).toContain('className="flex shrink-0 flex-wrap items-center gap-2"');
   });
 });
 
@@ -237,8 +243,9 @@ describe("app shell invariants", () => {
     expect(shell).toContain("sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-border bg-sidebar md:flex");
     expect(shell).toContain('collapsed ? "w-16" : "w-16 lg:w-[232px]"');
     expect(shell).toContain("COLLAPSE_KEY");
-    expect(shell).toContain("PanelLeftClose");
-    expect(shell).toContain("<PanelLeft");
+    expect(shell).toContain("hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex");
+    expect(shell).toContain('<PanelLeftClose className="h-5 w-5" aria-hidden />');
+    expect(shell).toContain('<PanelLeft className="h-5 w-5" aria-hidden />');
     expect(shell).toContain('aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}');
   });
 
@@ -249,27 +256,34 @@ describe("app shell invariants", () => {
     expect(sidebarChrome).toContain("bg-sidebar-accent font-medium text-sidebar-foreground");
   });
 
-  it("top bar is a slim tools-only strip with no page navigation", () => {
+  it("top bar is a slim tools-only strip with no announcements, More trigger, or page navigation", () => {
     expect(header.length).toBeGreaterThan(0);
     expect(header).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:px-5");
     expect(header).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
-    expect(header).toContain('aria-label={t("announcements.title")}');
-    expect(header).toContain("onClick={(e) => openMore(e.currentTarget)}");
-    expect(header).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+    expect(header).toContain('<div className="min-w-0 lg:hidden">{brand}</div>');
+    expect(header).toContain("onClick={(e) => { drawerTriggerRef.current = e.currentTarget; setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true); }}");
+    expect((header.match(/aria-label=\{t\("nav\.more"\)\}/g) ?? []).length).toBe(1);
+    expect(header).toContain("onClick={openPalette}");
     expect(header).toContain('aria-label={t("nav.quickJump")}');
     expect(header).toContain("⌘K");
     expect((header.match(/<UserMenu/g) ?? []).length).toBe(1);
+    expect((header.match(/<button/g) ?? []).length).toBe(2);
+    expect(header).not.toContain("announcements");
+    expect(header).not.toContain("openMore(");
+    expect(header).not.toContain("hidden lg:inline-flex");
     expect(header).not.toContain("sidebarSections.map");
     expect(header).not.toContain("primary.map");
     expect(header).not.toContain("sidebarLink");
+    expect(shell).toContain("<AnnouncementBanner announcements={announcements} />");
   });
 
-  it("mobile bottom bar and shared drawer remain reachable; immersive routes drop only the bar", () => {
+  it("mobile bottom bar, More modal, drawer, exclusivity, and immersive behavior stay wired", () => {
     expect(shell).toContain('className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden"');
     expect(shell).toContain("primary.map((item) => {");
     expect(shell).toContain("{mobileLabel(item)}");
     expect((shell.match(/min-h-14/g) ?? []).length).toBeGreaterThanOrEqual(2);
-    expect((shell.match(/setDrawerOpen\(true\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    expect((shell.match(/setDrawerOpen\(true\)/g) ?? []).length).toBe(1);
+    expect(shell).toContain("onClick={(e) => openMore(e.currentTarget)}");
     expect(shell).toContain("<Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>");
     expect(shell).toContain('side="left"');
     expect(shell).toContain("w-[280px] flex-col bg-sidebar p-0");
@@ -277,6 +291,9 @@ describe("app shell invariants", () => {
     expect(shell).toContain("<Modal open={moreOpen}");
     expect(shell).toContain('data-nav-layer="more"');
     expect(shell).toContain("moreTriggerRef.current?.focus()");
+    expect(shell).toMatch(/const openMore[\s\S]{0,180}setDrawerOpen\(false\)[\s\S]{0,120}setMoreOpen\(true\)/);
+    expect(shell).toMatch(/const openPalette[\s\S]{0,180}setMoreOpen\(false\)[\s\S]{0,120}setDrawerOpen\(false\)/);
+    expect(shell).toContain("onClick={(e) => { drawerTriggerRef.current = e.currentTarget; setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true); }}");
     expect(shell).toContain("const immersive = EDGE_TO_EDGE_ROUTES.has(pathname);");
     expect(shell).toMatch(/\{!immersive && \(\s*<nav[\s\S]{0,240}grid-cols-5[\s\S]{0,240}md:hidden/);
     expect(shell).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");

@@ -91,8 +91,12 @@ describe("controls and feedback", () => {
     expect(source).toContain("sm:after:hidden");
   });
 
-  it("page titles use the headline scale", () => {
+  it("page titles stay in the accessibility tree without a visible headline", () => {
     const layout = read("src", "components", "shared", "PageHeader.tsx");
-    expect(layout).toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground");
+    expect(layout).toContain('<h2 className="sr-only">');
+    expect(layout).toContain("{title}");
+    expect(layout).not.toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground");
+    expect(layout).toContain('className="mb-2 text-sm text-muted-foreground"');
+    expect(layout).toContain('className="flex shrink-0 flex-wrap items-center gap-2"');
   });
 });

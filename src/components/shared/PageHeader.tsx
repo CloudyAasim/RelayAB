@@ -21,7 +21,7 @@ export function PageHeader({
       {breadcrumb && <div className="mb-2 text-sm text-muted-foreground">{breadcrumb}</div>}
       <div className="flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="min-w-0">
-          <h2 className="text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground">
+          <h2 className="sr-only">
             {title}
           </h2>
         </div>

@@ -26,6 +26,7 @@ const BANNER = read("components", "announcements", "AnnouncementBanner.tsx");
 const LEVEL = read("components", "announcements", "level.tsx");
 const MARKDOWN = read("components", "announcements", "AnnouncementMarkdown.tsx");
 const SHELL = read("components", "layouts", "AuthenticatedLayout.tsx");
+const NAV = read("lib", "navigation.ts");
 const READER_PAGE = read("app", "(user)", "dashboard", "announcements", "page.tsx");
 const DETAIL_PAGE = read("app", "(user)", "dashboard", "announcements", "[id]", "page.tsx");
 const DETAIL_NOT_FOUND = read(
@@ -228,8 +229,13 @@ describe("the shell puts the strip in the right place", () => {
     expect(header).toBeLessThan(main);
     expect(mainClose).toBeGreaterThan(main);
     expect(banner).toBeGreaterThan(mainClose);
-    // A compact top-bar indicator keeps the notice discoverable without the strip.
-    expect(SHELL).toContain('href={space === "admin" ? "/admin/announcements" : "/dashboard/announcements"}');
+    // The top bar no longer carries a Megaphone indicator; the sidebar and content banner carry reachability.
+    expect(SHELL).not.toContain("Megaphone");
+    expect(SHELL).toContain("const sidebarSections = sectionsForSpace(space);");
+    expect(SHELL).toContain("{sidebarNav}");
+    expect(SHELL).toContain("<AnnouncementBanner announcements={announcements} />");
+    expect(NAV).toContain("/admin/announcements");
+    expect(NAV).toContain("/dashboard/announcements");
   });
 
   it("is skipped on the assistant, whose height is exact", () => {

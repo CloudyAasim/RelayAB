@@ -112,18 +112,20 @@ describe("the shell wires the sidebar worktop", () => {
     expect(footer).not.toContain("UserMenu");
   });
 
-  it("slim topbar is tools only: hamburger, mobile brand, announcements, More, palette, one UserMenu", () => {
+  it("slim topbar carries only hamburger, mobile brand, palette and one UserMenu", () => {
     const headerStart = SHELL.indexOf("<header");
     const headerEnd = SHELL.indexOf("</header>", headerStart);
     const header = SHELL.slice(headerStart, headerEnd);
     expect(header).toContain("mx-auto flex h-12 w-full max-w-[1200px] items-center gap-2 px-3 md:h-14 md:px-5");
     expect(header).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
     expect(header).toContain('<div className="min-w-0 lg:hidden">{brand}</div>');
-    expect(header).toContain("Megaphone");
-    expect(header).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
-    expect(header).toContain('<span className="hidden lg:inline">{t("nav.more")}</span>');
+    expect(header).toContain("onClick={openPalette}");
+    expect(header).toContain('aria-label={t("nav.quickJump")}');
     expect(header).toContain('className="hidden font-mono text-xs text-muted-foreground xl:inline">\u2318K');
     expect((header.match(/<UserMenu/g) ?? []).length).toBe(1);
+    expect(header).not.toContain("Megaphone");
+    expect(header).not.toContain("openMore");
+    expect(header).not.toContain("hidden lg:inline-flex");
     expect(header).not.toContain("primary.map");
     expect(header).not.toContain("sidebarNav");
     expect(header).not.toContain("ADMIN_NAV");
@@ -141,24 +143,25 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).not.toContain("text-[11px]");
   });
 
-  it("immersive routes drop bottom tabs but keep the hamburger and an explicit More action", () => {
+  it("immersive routes hide bottom tabs but keep the 44px hamburger drawer", () => {
     expect(SHELL).toContain("const immersive = EDGE_TO_EDGE_ROUTES.has(pathname);");
     expect(SHELL).toContain("{!immersive && (");
-    expect(SHELL).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
     const headerStart = SHELL.indexOf("<header");
     const headerEnd = SHELL.indexOf("</header>", headerStart);
     const header = SHELL.slice(headerStart, headerEnd);
     expect(header).toContain("Menu");
     expect(header).toContain('aria-label={t("nav.more")}');
-    expect(header).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+    expect(header).toContain("lg:hidden");
     expect(header).toContain("setDrawerOpen(true)");
+    expect(SHELL).not.toContain('immersive ? "inline-flex"');
+    expect(SHELL).toContain("onClick={(e) => openMore(e.currentTarget)}");
   });
 
-  it("hamburger and bottom More open one left Sheet and return focus to their trigger", () => {
+  it("hamburger opens the left Sheet drawer; bottom More opens the focus-managed Modal", () => {
     expect(SHELL).toContain("const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);");
-    expect(SHELL).toContain("drawerTriggerRef.current = e.currentTarget;");
-    expect(SHELL).toContain("setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true);");
-    expect(SHELL).toContain("setCommandOpen(false); setDrawerOpen(true);");
+    expect(SHELL).toContain("drawerTriggerRef.current = e.currentTarget; setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true);");
+    expect(SHELL).toContain("onClick={(e) => openMore(e.currentTarget)}");
+    expect(SHELL).toContain("moreTriggerRef.current = trigger;");
     expect(SHELL).toContain("<Sheet open={drawerOpen} onOpenChange={setDrawerOpen}>");
     expect(SHELL).toContain('<SheetContent side="left" className="flex w-[280px] flex-col bg-sidebar p-0"');
     expect(SHELL).toContain("onCloseAutoFocus={(event) => { event.preventDefault(); drawerTriggerRef.current?.focus(); }}");
@@ -168,6 +171,8 @@ describe("the shell wires the sidebar worktop", () => {
     expect(sheet).toContain("{brand}");
     expect(sheet).toContain("{workspaceSwitch}");
     expect(sheet).toContain("{sidebarNav}");
+    expect(SHELL).toContain("<Modal open={moreOpen} onOpenChange={(o) => (o ? setMoreOpen(true) : closeMore())}>");
+    expect(SHELL).toContain("moreTriggerRef.current?.focus();");
   });
 
   it("More remains a compact functional directory of secondary groups", () => {
@@ -179,15 +184,19 @@ describe("the shell wires the sidebar worktop", () => {
     }
   });
 
-  it("desktop More remains a focus-returning grouped Modal with Escape support", () => {
-    expect(SHELL).toContain("<Modal open={moreOpen} onOpenChange={(o) => (o ? setMoreOpen(true) : closeMore())}>");
-    expect(SHELL).toContain('data-nav-layer="more"');
-    expect(SHELL).toContain('className="max-w-md"');
-    expect(SHELL).toContain("MORE_GROUPS[space].map");
-    expect(SHELL).toContain("moreTriggerRef.current?.focus();");
+  it("More Modal remains a focus-returning grouped directory with Escape support", () => {
+    const modalStart = SHELL.indexOf("<Modal open={moreOpen}");
+    const modalEnd = SHELL.indexOf("</Modal>", modalStart);
+    const moreModal = SHELL.slice(modalStart, modalEnd);
+    expect(moreModal).toContain("onOpenChange={(o) => (o ? setMoreOpen(true) : closeMore())}");
+    expect(moreModal).toContain('data-nav-layer="more"');
+    expect(moreModal).toContain('className="max-w-md"');
+    expect(moreModal).toContain("MORE_GROUPS[space].map");
+    expect(moreModal).toContain("onCloseAutoFocus={(event) => {");
+    expect(moreModal).toContain("moreTriggerRef.current?.focus();");
     expect(SHELL).toContain('if (event.key === "Escape" && moreOpenRef.current && !commandOpenRef.current) {');
     expect(SHELL).toContain("closeMore();");
-    expect(SHELL).toContain("nav.moreTitle");
+    expect(moreModal).toContain("nav.moreTitle");
   });
 
   it("sidebar navigation uses one active resolver with altHrefs for subroute highlighting", () => {
@@ -201,7 +210,7 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).not.toContain("primary.findIndex(isActive)");
   });
 
-  it("admin workspace switch lives in sidebar, drawer and compact More; users never see it", () => {
+  it("admin workspace switch lives in sidebar, drawer and More Modal; users never see it", () => {
     expect(SHELL).toContain('const canSwitch = role === "admin";');
     expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(3);
     expect(SHELL).toContain('{canSwitch && <div className={cn("px-3 pt-3", collapsed ? "md:hidden" : "hidden lg:block")}>{workspaceSwitch}</div>}');
@@ -211,12 +220,13 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain("nav.workspace.admin");
   });
 
-  it("keeps mobile 44px and topbar 40px targets, 4px vertical rhythm and 12px labels", () => {
+  it("keeps 44px mobile controls, 40px topbar controls, 4px rhythm and 12px labels", () => {
     expect(SHELL).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
     expect(SHELL).toContain("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs");
     expect(SHELL).toContain("inline-flex h-11 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
     expect(SHELL).toContain("inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
-    expect(SHELL).toContain("h-10 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
+    expect(SHELL).toContain("hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex");
+    expect(SHELL).toContain('collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />');
     expect(SHELL).toContain('className="space-y-1"');
     expect(SHELL).not.toContain("space-y-0.5");
     expect(SHELL).not.toContain("text-[11px]");
@@ -241,21 +251,25 @@ describe("the shell wires the sidebar worktop", () => {
   });
 
   it("one layer at a time: More, drawer and palette close each other", () => {
+    expect(SHELL).toContain("setCommandOpen(false);\n    setDrawerOpen(false);\n    setMoreOpen(true);");
     expect(SHELL).toContain("setMoreOpen(false);\n    setDrawerOpen(false);\n    setCommandOpen(true);");
-    expect(SHELL).toContain("setCommandOpen(false);\n    setMoreOpen(true);");
     expect(SHELL).toContain("setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true);");
     expect(SHELL).toContain("setMoreOpen(false);\n    setCommandOpen(false);\n    setDrawerOpen(false);");
   });
 
-  it("keeps quick jump, account and the announcement indicator", () => {
+  it("keeps quick jump, account and content-column announcements without a topbar indicator", () => {
     expect(SHELL).toContain("xl:inline\">\u2318K");
     expect(SHELL).toContain("<UserMenu");
-    expect(SHELL).toContain("Megaphone");
+    expect(SHELL).not.toContain("Megaphone");
+    expect(SHELL).toContain("<AnnouncementBanner announcements={announcements} />");
   });
 
-  it("page header is a single layer of title + actions", () => {
-    expect(HEADER).toContain("flex flex-row flex-wrap items-center justify-between gap-x-3 gap-y-2");
-    expect(HEADER).not.toContain("max-w-2xl text-sm leading-relaxed");
+  it("page header keeps the title screen-reader-only with action and breadcrumb slots visible", () => {
+    expect(HEADER).toContain('<h2 className="sr-only">');
+    expect(HEADER).not.toContain("text-xl font-semibold leading-[1.2]");
+    expect(HEADER).toContain("{actions != null && (");
+    expect(HEADER).toContain("{breadcrumb &&");
+    expect(HEADER).toContain("description,");
   });
 
   it("nav copy exists in both locales", () => {

@@ -87,9 +87,12 @@ describe("worktop 更多 grouped, safe-area, immersive desktop entry", () => {
     expect(SHELL).not.toContain("space-y-0.5");
     expect(SHELL).toContain("pb-[calc(4rem+env(safe-area-inset-bottom))]");
   });
-  it("immersive routes keep the hamburger and an explicit More action", () => {
-    expect(SHELL).toContain('immersive ? "inline-flex" : "hidden lg:inline-flex"');
+  it("immersive routes hide bottom tabs but keep the 44px hamburger drawer", () => {
+    expect(SHELL).toContain("{!immersive && (");
+    expect(SHELL).not.toContain('immersive ? "inline-flex"');
     expect(SHELL).toContain("inline-flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground lg:hidden");
+    expect(SHELL).toContain("drawerTriggerRef.current = e.currentTarget; setCommandOpen(false); setMoreOpen(false); setDrawerOpen(true);");
+    expect(SHELL).toContain("onClick={(e) => openMore(e.currentTarget)}");
   });
 });
 

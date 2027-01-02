@@ -129,13 +129,16 @@ describe("mobile app shell", () => {
     expect(header).toContain('className={cn("flex h-14 items-center border-b border-border", collapsed ? "justify-center px-0" : "justify-center px-0 lg:justify-start lg:px-4")}');
   });
 
-  it("keeps the page rhythm compact", () => {
+  it("keeps the page rhythm compact and the title screen-reader-only", () => {
     const layout = read("src", "components", "layouts", "SectionPageLayout.tsx");
     const header = read("src", "components", "shared", "PageHeader.tsx");
     expect(layout).toContain("space-y-3 sm:space-y-4");
-    expect(header).toContain("text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground");
-  });
-});
+    expect(header).toContain('<h2 className="sr-only">');
+    expect(header).not.toContain("text-xl font-semibold leading-[1.2]");
+    expect(header).toContain("{actions != null && (");
+    expect(header).toContain("{breadcrumb &&");
+    expect(header).toContain("description,");
+  });});
 
 describe("mobile usage filter toggle", () => {
   const toggle = read("src", "components", "usage", "UsageFilterToggle.tsx");

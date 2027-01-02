@@ -135,9 +135,7 @@ export default async function AdminOverviewPage() {
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-4">
-      <h1 className="text-xl font-semibold leading-[1.2] tracking-[-0.01em] text-foreground sm:text-2xl">
-        {t("admin.overview.title")}
-      </h1>
+      <h1 className="sr-only">{t("admin.overview.title")}</h1>
 
       {/* Top data strip: genuine totals, each cell a one-step link. A failed
           read draws an em dash titled "unavailable", never a forged zero. */}

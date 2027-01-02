@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Megaphone, Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
+import { Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isNavItemActive } from "@/lib/nav";
 import {
@@ -77,6 +77,7 @@ export function AuthenticatedLayout({
   const openMore = (trigger: HTMLButtonElement | null) => {
     moreTriggerRef.current = trigger;
     setCommandOpen(false);
+    setDrawerOpen(false);
     setMoreOpen(true);
   };
   const closeMore = () => {
@@ -279,9 +280,9 @@ export function AuthenticatedLayout({
           onClick={toggleCollapsed}
           aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
           title={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
-          className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
+          className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:inline-flex"
         >
-          {collapsed ? <PanelLeft className="h-4 w-4" aria-hidden /> : <PanelLeftClose className="h-4 w-4" aria-hidden />}
+          {collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />}
         </button>
       </div>
     </div>
@@ -318,29 +319,6 @@ export function AuthenticatedLayout({
             </button>
             <div className="min-w-0 lg:hidden">{brand}</div>
             <div className="flex-1" />
-            {announcements.length > 0 && (
-              <Link
-                href={space === "admin" ? "/admin/announcements" : "/dashboard/announcements"}
-                aria-label={t("announcements.title")}
-                title={t("announcements.title")}
-                className="relative inline-flex h-10 w-10 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                <Megaphone className="h-4 w-4" aria-hidden />
-                <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-primary" aria-hidden />
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={(e) => openMore(e.currentTarget)}
-              aria-label={t("nav.more")}
-              className={cn(
-                "h-10 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
-                immersive ? "inline-flex" : "hidden lg:inline-flex",
-              )}
-            >
-              <Menu className="h-4 w-4" aria-hidden />
-              <span className="hidden lg:inline">{t("nav.more")}</span>
-            </button>
             <button
               type="button"
               onClick={openPalette}
@@ -395,7 +373,7 @@ export function AuthenticatedLayout({
             })}
             <button
               type="button"
-              onClick={(e) => { drawerTriggerRef.current = e.currentTarget; setCommandOpen(false); setDrawerOpen(true); }}
+              onClick={(e) => openMore(e.currentTarget)}
               aria-label={t("nav.more")}
               className="flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs text-muted-foreground"
             >
