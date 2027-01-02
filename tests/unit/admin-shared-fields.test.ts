@@ -95,10 +95,17 @@ describe("the admin lists and forms actually use the shared pieces", () => {
     }
   });
 
-  it("provider enabled state goes through StatusTag", () => {
-    for (const f of lists.slice(2)) {
-      const src = read(...f);
-      expect(src, f.join("/")).toMatch(/<StatusTag tone=\{(p|service)\.enabled \? "success" : "neutral"\}>/);
+  it("provider enabled state goes through the shared real switch", () => {
+    const details: Array<[string[], string]> = [
+      [["src", "features", "admin", "providers", "media", "MediaProviderDetail.tsx"], "media"],
+      [["src", "features", "admin", "providers", "other", "OtherProviderDetail.tsx"], "other"],
+      [["src", "features", "admin", "providers", "plans", "PlanProviderDetail.tsx"], "plans"],
+      [["src", "features", "admin", "providers", "search", "SearchProviderDetail.tsx"], "search"],
+    ];
+    for (const [parts, kind] of details) {
+      const src = read(...parts);
+      expect(src, parts.join("/")).toContain("<ProviderEnableSwitch");
+      expect(src, parts.join("/")).toContain(`kind="${kind}"`);
     }
   });
 

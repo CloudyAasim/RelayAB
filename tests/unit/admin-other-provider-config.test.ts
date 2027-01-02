@@ -16,6 +16,7 @@ describe("其它服务商 configuration", () => {
     "features", "admin", "providers", "other", "OtherProviderForm.tsx",
   );
   const other = read("src", "features", "admin", "providers", "other", "OtherProvidersPage.tsx");
+  const otherDetail = read("src", "features", "admin", "providers", "other", "OtherProviderDetail.tsx");
   const createRoute = read("src", "app", "api", "admin", "plans", "route.ts");
   const patchRoute = read("src", "app", "api", "admin", "plans", "[id]", "route.ts");
 
@@ -23,12 +24,12 @@ describe("其它服务商 configuration", () => {
     expect(form).toContain('id="plan-local-type"');
     expect(form).toContain("LOCAL_PLAN_TYPES");
     expect(form).toContain("admin.plans.localType");
-    expect(other).toContain("admin.plans.localType");
-    expect(other).toContain("localPlanTypeOf");
+    expect(otherDetail).toContain("admin.plans.localType");
+    expect(otherDetail).toContain("localPlanTypeOf");
     // The pool column stays one line however many models are configured.
-    expect(other).toContain("lines.length > 1");
-    expect(other).toContain("+{lines.length - 1}");
-    expect(other).toContain("lines.join(");
+    expect(otherDetail).toContain("pool.map");
+    expect(otherDetail).toContain("entry.weight");
+    expect(otherDetail).toContain("admin.plans.pool.weight");
     expect(DICTS["zh-CN"]["admin.plans.localType.translation"]).toBe("快速高并发翻译");
     expect(DICTS.en["admin.plans.localType.translation"]).toMatch(/Fast high-concurrency translation/);
     expect(DICTS["zh-CN"]["admin.plans.localType.general"]).toBeTruthy();

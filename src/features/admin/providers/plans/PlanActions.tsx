@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useState } from "react";
+import { forwardRef, useImperativeHandle, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
@@ -9,18 +9,29 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useT } from "@/components/i18n/I18nProvider";
 import { adminApi } from "@/features/admin/api";
 import { useAdminMutation } from "@/components/admin/useAdminMutation";
-import { Activity, Pencil, Power, PowerOff, Trash2 } from "lucide-react";
+import { Activity, Pencil, Trash2 } from "lucide-react";
 import { PlanForm } from "./PlanForm";
 import { ProbeFailureText, ProbeResult } from "./ProbeResult";
 import { runProbe, type ProbeFailure, type ProbeResultData } from "./probe-client";
 import type { PublicPlan } from "@/lib/plans/types";
 
+export interface PlanActionsHandle {
+  /** Opens the existing edit flow. */
+  openEdit: () => void;
+  /** Probes the primary upstream's quota (the address the probe actually uses). */
+  runProbe: () => void;
+}
+
 /**
- * Row actions for the plan table: probe the account's quota, edit, toggle,
- * delete. Toggle/delete failures render in place; delete asks through a danger
- * confirm; success soft-refreshes.
+ * Row actions for a plan: probe the primary upstream's quota, edit, delete.
+ * Enable/disable lives in the detail frame's real switch, not a duplicate
+ * toggle here. Failures render in place; delete asks through a danger confirm;
+ * success soft-refreshes.
  */
-export function PlanActions({ plan }: { plan: PublicPlan }) {
+export const PlanActions = forwardRef<PlanActionsHandle, { plan: PublicPlan }>(function PlanActions(
+  { plan },
+  ref,
+) {
   const t = useT();
   const router = useRouter();
   const { busy: running, error, setError, run } = useAdminMutation();
@@ -29,7 +40,12 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
   const [probeOpen, setProbeOpen] = useState(false);
   const [probe, setProbe] = useState<ProbeResultData | null>(null);
   const [probeError, setProbeError] = useState<ProbeFailure | null>(null);
-  const [busy, setBusy] = useState<"probe" | "toggle" | "delete" | "">("");
+  const [busy, setBusy] = useState<"probe" | "delete" | "">("");
+
+  useImperativeHandle(ref, () => ({
+    openEdit: () => setEditOpen(true),
+    runProbe: () => void probeQuota(),
+  }));
 
   async function probeQuota() {
     setProbeOpen(true);
@@ -46,12 +62,6 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
     } finally {
       setBusy("");
     }
-  }
-
-  async function toggle() {
-    setBusy("toggle");
-    await run(() => adminApi.plans.update(plan.id, { enabled: !plan.enabled }));
-    setBusy("");
   }
 
   async function confirmRemove() {
@@ -76,20 +86,8 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
           >
             <Activity className="h-4 w-4" />
           </Button>
-          <Button size="icon" variant="ghost" onClick={() => setEditOpen(true)} title={t("common.edit")} disabled={running}>
+          <Button size="icon" variant="ghost" onClick={() => setEditOpen(true)} title={t("common.edit")} disabled={running} aria-label={t("common.edit")}>
             <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => void toggle()}
-            loading={busy === "toggle"}
-            disabled={running}
-            title={plan.enabled ? t("admin.plans.disable") : t("admin.plans.enable")}
-            aria-label={plan.enabled ? t("admin.plans.disable") : t("admin.plans.enable")}
-            className={plan.enabled ? "text-muted-foreground hover:text-destructive" : "text-foreground"}
-          >
-            {plan.enabled ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
           </Button>
           <Button
             size="icon"
@@ -98,6 +96,7 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
             loading={busy === "delete"}
             disabled={running}
             title={t("common.delete")}
+            aria-label={t("common.delete")}
           >
             <Trash2 className="h-4 w-4" />
           </Button>
@@ -152,4 +151,4 @@ export function PlanActions({ plan }: { plan: PublicPlan }) {
       </Modal>
     </>
   );
-}
+});

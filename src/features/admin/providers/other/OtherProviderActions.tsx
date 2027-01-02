@@ -1,6 +1,6 @@
-﻿"use client";
+"use client";
 
-import { useState } from "react";
+import { forwardRef, useImperativeHandle, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
@@ -9,35 +9,44 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { useT } from "@/components/i18n/I18nProvider";
 import { adminApi } from "@/features/admin/api";
 import { useAdminMutation } from "@/components/admin/useAdminMutation";
-import { Pencil, Power, PowerOff, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { OtherProviderForm } from "./OtherProviderForm";
 import type { PlanProviderOption, PublicPlan } from "@/lib/plans/types";
 
-/** Row actions for one 其它服务商: edit, toggle, delete, with in-place failure. */
-export function OtherProviderActions({
-  plan,
-  providers,
-}: {
+export interface OtherProviderActionsHandle {
+  /** Opens the existing local-model and pool editor. */
+  openEdit: () => void;
+}
+
+interface Props {
   plan: PublicPlan;
   providers: PlanProviderOption[];
-}) {
+}
+
+/**
+ * Row actions for one other provider: edit and delete with in-place failure.
+ * Enable/disable owns the detail frame's real switch, so there is no second
+ * toggle button here.
+ */
+export const OtherProviderActions = forwardRef<OtherProviderActionsHandle, Props>(function OtherProviderActions(
+  { plan, providers },
+  ref,
+) {
   const t = useT();
   const router = useRouter();
   const { busy: running, error, setError, run } = useAdminMutation();
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [busy, setBusy] = useState<"toggle" | "delete" | "">("");
 
-  async function toggle() {
-    setBusy("toggle");
-    await run(() => adminApi.otherProviders.update(plan.id, { enabled: !plan.enabled }));
-    setBusy("");
-  }
+  useImperativeHandle(ref, () => ({
+    openEdit: () => {
+      setError(null);
+      setEditOpen(true);
+    },
+  }));
 
   async function confirmRemove() {
-    setBusy("delete");
     const ok = await run(() => adminApi.otherProviders.remove(plan.id));
-    setBusy("");
     if (ok) setDeleteOpen(false);
   }
 
@@ -45,30 +54,34 @@ export function OtherProviderActions({
     <>
       <div className={`flex flex-col gap-1 ${running ? "opacity-60" : ""}`}>
         <div className="flex flex-row items-center gap-1">
-          <Button size="icon" variant="ghost" onClick={() => setEditOpen(true)} title={t("common.edit")} disabled={running}>
-            <Pencil className="h-4 w-4" />
-          </Button>
           <Button
             size="icon"
             variant="ghost"
-            onClick={() => void toggle()}
-            loading={busy === "toggle"}
+            className="h-11 w-11"
+            onClick={() => {
+              setError(null);
+              setEditOpen(true);
+            }}
+            title={t("common.edit")}
+            aria-label={t("common.edit")}
             disabled={running}
-            title={plan.enabled ? t("admin.plans.disable") : t("admin.plans.enable")}
-            aria-label={plan.enabled ? t("admin.plans.disable") : t("admin.plans.enable")}
-            className={plan.enabled ? "text-muted-foreground hover:text-destructive" : "text-foreground"}
           >
-            {plan.enabled ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
+            <Pencil className="h-4 w-4" aria-hidden />
           </Button>
           <Button
             size="icon"
             variant="ghost"
-            onClick={() => { setError(null); setDeleteOpen(true); }}
-            loading={busy === "delete"}
+            className="h-11 w-11"
+            onClick={() => {
+              setError(null);
+              setDeleteOpen(true);
+            }}
+            loading={running}
             disabled={running}
             title={t("common.delete")}
+            aria-label={t("common.delete")}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 className="h-4 w-4" aria-hidden />
           </Button>
         </div>
         <FormStatus error={error} />
@@ -106,4 +119,4 @@ export function OtherProviderActions({
       </Modal>
     </>
   );
-}
+});

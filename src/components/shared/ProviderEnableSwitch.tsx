@@ -14,7 +14,23 @@ import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { ApiClientError } from "@/lib/client/api";
 import { adminApi } from "@/features/admin/api";
 
-export function ProviderEnableSwitch({ id, enabled }: { id: string; enabled: boolean }) {
+/** The five provider kinds, each with its own admin update endpoint. */
+export type ProviderKind = "text" | "media" | "search" | "other" | "plans";
+
+/**
+ * One switch, five kinds. The kind is a serializable string so a server page
+ * can pass it across the boundary (a function it cannot). Each kind PATCHes
+ * only { enabled } through its own endpoint; the switch never touches keys.
+ */
+const ENABLE_UPDATERS: Record<ProviderKind, (id: string, input: { enabled: boolean }) => Promise<unknown>> = {
+  text: (id, input) => adminApi.providers.update(id, input),
+  media: (id, input) => adminApi.mediaProviders.update(id, input),
+  search: (id, input) => adminApi.searchProviders.update(id, input),
+  other: (id, input) => adminApi.otherProviders.update(id, input),
+  plans: (id, input) => adminApi.plans.update(id, input),
+};
+
+export function ProviderEnableSwitch({ kind = "text", id, enabled }: { kind?: ProviderKind; id: string; enabled: boolean }) {
   const t = useT();
   const router = useRouter();
   const [on, setOn] = useState(enabled);
@@ -28,7 +44,7 @@ export function ProviderEnableSwitch({ id, enabled }: { id: string; enabled: boo
     setBusy(true);
     setError(null);
     try {
-      await adminApi.providers.update(id, { enabled: next });
+      await ENABLE_UPDATERS[kind](id, { enabled: next });
       setOn(next);
       router.refresh();
     } catch (err) {

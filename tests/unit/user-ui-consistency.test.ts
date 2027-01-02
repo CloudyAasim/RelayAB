@@ -428,7 +428,7 @@ describe("其它服务商 is kept out of the plans interface", () => {
     expect(layout).toContain('"/admin/providers/other"');
     expect(other).toContain('active="others"');
     expect(other).toContain("<CreateOtherProviderButton providers={providerOptions} />");
-    expect(other).toContain("<OtherProviderActions plan={service} providers={providerOptions} />");
+    expect(other).toContain("<OtherProviderDetail");
     expect(other).toContain(".filter(isLocalPlan)");
     expect(otherForm).toContain('kind: "local"');
     expect(otherForm).toContain("admin.plans.localType");

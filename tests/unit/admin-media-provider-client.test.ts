@@ -78,7 +78,7 @@ describe("the media provider editor calls the internal API through the feature c
 describe("the media provider row actions call the same client", () => {
   it("toggles and deletes through the feature client", () => {
     expect(ACTIONS).toContain('import { adminApi } from "@/features/admin/api"');
-    expect(ACTIONS).toContain("adminApi.mediaProviders.update(provider.id, { enabled: !provider.enabled })");
+    expect(read("features", "admin", "providers", "media", "MediaProviderDetail.tsx")).toContain('kind="media"');
     expect(ACTIONS).toContain("adminApi.mediaProviders.remove(provider.id)");
     expect(ACTIONS).not.toMatch(/await fetch\(/);
     expect(ACTIONS).not.toContain("data.ok");

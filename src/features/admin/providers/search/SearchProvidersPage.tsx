@@ -1,27 +1,16 @@
 /**
- * app/(admin)/admin/search/page.tsx
+ * app/(admin)/admin/providers/search/page.tsx
  *
- * The search backends, one row each.
+ * The search backends in the shared provider workspace: a searchable directory
+ * plus each backend's real detail (enable switch, edit/test/default/delete).
  *
- * ## The list is the whole page
- *
- * There used to be a "运行状态" card below it: whether search was on, which
- * backend served it, what it cost, and a feature-wide switch. Every one of
- * those facts is already in the list — the row that is serving says so, the
- * row says what it costs, and a row that is switched off is not serving — and
- * the switch beside the list was a second source of truth for the same fact.
- * Two sources of truth for one state is how a panel comes to say "on" while
- * the endpoint refuses.
- *
- * So: **the rows are the switch.** Search is on when at least one enabled row
- * can answer, and off when they are all disabled. The only thing that is not
- * a row is the environment fallback — the `SEARXNG_URL` / `TAVILY_API_KEY` /
- * `BRAVE_SEARCH_API_KEY` path a deployment uses before it has any row — and
- * its price is editable in the empty state, because that is the only moment
- * the fallback is the thing being used.
+ * The rows are the switch: search is on when at least one enabled row can
+ * answer, off when they are all disabled. A row that is enabled but cannot
+ * answer says why in its detail, so "enabled" is never mistaken for "usable".
+ * The environment fallback (SEARXNG_URL / TAVILY_API_KEY / BRAVE_SEARCH_API_KEY)
+ * is editable only in the empty state, the one moment it is what serves.
  */
 import { redirect } from "next/navigation";
-import { Search } from "lucide-react";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import {
@@ -33,26 +22,18 @@ import { getSettings } from "@/lib/db/settings";
 import { activeSearchBackendInfo, searchServiceUsability, searchServices } from "@/lib/search/resolve";
 import { SEARCH_TEMPLATES } from "@/lib/search/templates";
 import { specDrift, type SpecDrift } from "@/lib/search/drift";
-import { Card } from "@/components/ui/Card";
-import { Table, THead, TBody, TR, TH, TD, EmptyState } from "@/components/ui/Table";
-import { StatusTag } from "@/components/shared/StatusTag";
+import { EmptyState } from "@/components/ui/Table";
 import { Badge } from "@/components/ui/Badge";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { ProviderWorkspace } from "@/components/shared/ProviderWorkspace";
-import { ProviderDetailFrame } from "@/components/shared/ProviderDetailFrame";
 import { getT } from "@/lib/i18n/server";
 import { CreateSearchProviderButton } from "./CreateSearchProviderButton";
-import { SearchProviderActions } from "./SearchProviderActions";
+import { SearchProviderDetail } from "./SearchProviderDetail";
 import { EnvFallbackPrice } from "./EnvFallbackPrice";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The built-in templates, as the form needs them.
- *
- * Plain documents, not code: the form can import one, edit it and save it
- * back, and a deployment can then carry a vendor this build has never heard of.
- */
+/** The built-in templates, as the form needs them: plain documents it can import, edit and save back. */
 const TEMPLATE_OPTIONS = SEARCH_TEMPLATES.map((template) => ({
   id: template.id,
   name: template.name,
@@ -64,13 +45,7 @@ function kindLabel(t: (key: string) => string, kind: PublicSearchProvider["kind"
   return t(`admin.searchProviders.kinds.${kind}`);
 }
 
-/**
- * How a stored spec compares to the template it came from.
- *
- * The interesting case is "differs": the template moved and the stored copy did
- * not. The paths are in the tooltip, because a badge that says "3 differences"
- * without saying where is a badge nobody acts on.
- */
+/** How a stored spec compares to the template it came from; the differing paths live in the tooltip. */
 function SpecBadge({
   drift,
   t,
@@ -100,57 +75,28 @@ export default async function SearchAdminPage() {
 
   const { t } = await getT();
   const [settings, records] = await Promise.all([getSettings(), listSearchProviders()]);
-  // The resolver's own answer, computed from the rows this page already read:
-  // two reads of the same table can disagree, and a badge that points at a
-  // different row than the one in the list is worse than no badge.
+  // The resolver's own answer, computed from the rows this page already read.
   const backend = await activeSearchBackendInfo(process.env, records);
   const providers = records.map(toPublicSearchProvider);
 
-  /**
-   * Why each row cannot answer, when it cannot.
-   *
-   * The panel used to show every enabled row in green, including the ones
-   * that could never answer — a row with no key, or one whose key no longer
-   * decrypts. They were skipped in silence, so the row the operator was
-   * looking at was not the row that served, and nothing on the page said so.
-   */
-  const usability = new Map(providers.map((p) => [p.id, searchServiceUsability(records.find((r) => r.id === p.id)!)]));
+  // Why each row cannot answer, when it cannot — said in its detail, not skipped in silence.
   const unusable = new Map(
     providers
-      .map((p) => [p.id, usability.get(p.id)?.reason ?? null] as const)
+      .map((p) => [p.id, searchServiceUsability(records.find((r) => r.id === p.id)!).reason] as const)
       .filter(([, reason]) => Boolean(reason)),
   );
-  /** The services that can answer, which is what a client can ask for. */
   const services = searchServices(records);
-  /**
-   * The service the operator marked as the default.
-   *
-   * Read from the settings rather than from the resolver, because the settings
-   * are what the mark *is* — the resolver only answers with it.
-   */
+  // The default is what the operator marked in settings, not what the resolver happens to answer.
   const defaultServiceId = settings.searchDefaultServiceId ?? null;
 
   return (
-    <ProvidersShell
-      active="search"
-          >
-      {/*
-        The one thing the table cannot say on its own.
-
-        A deployment whose service cannot answer looks, in the list, like a
-        deployment with several healthy services — every row green, one of
-        them marked as the one that answers. And the requests are failing.
-        So the failure is said out loud, here, above the list.
-      */}
+    <ProvidersShell active="search">
       {backend.unusableReason && services.length === 0 && (
         <div className="mb-4 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           {t("admin.searchProviders.notWorking", { reason: backend.unusableReason })}
         </div>
       )}
 
-      {/* `padded={false}` like the users table: the header band is a surface
-          of its own, and a gutter around it makes the list look like a box
-          floating inside the card. The empty state carries its own padding. */}
       <ProviderWorkspace
         items={providers.map((p) => ({
           id: p.id,
@@ -175,41 +121,21 @@ export default async function SearchAdminPage() {
         details={Object.fromEntries(
           providers.map((p) => [
             p.id,
-            <ProviderDetailFrame
+            <SearchProviderDetail
               key={p.id}
-              name={p.name}
-              status={
-                <StatusTag tone={p.enabled ? "success" : "neutral"}>
-                  {p.enabled ? t("dashboard.status.enabled") : t("dashboard.status.disabled")}
-                </StatusTag>
-              }
-              actions={<SearchProviderActions
-                      provider={p}
-                      templates={TEMPLATE_OPTIONS}
-                      isDefault={defaultServiceId === p.serviceId}
-                    />}
-              addressLabel={t("admin.searchProviders.baseUrl")}
-              address={p.baseUrl}
-              keyLabel={t("admin.providers.ws.key")}
-              keyConfigured={p.hasApiKey}
-              keyConfiguredText={t("admin.providers.ws.keyConfigured")}
-              keyMissingText={t("admin.providers.ws.keyMissing")}
-            >
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.serviceId")}</p>
-                <code className="block break-all rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{p.serviceId || "—"}</code>
-                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.kind")}</p>
-                <Badge tone="neutral">{kindLabel(t, p.kind)}</Badge>
-                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.creditsPerCall")}</p>
-                <span className="font-mono text-xs tabular-nums text-foreground">{p.creditsPerCall}</span>
-                <p className="text-xs font-medium text-muted-foreground">{t("admin.searchProviders.spec")}</p>
-                {p.spec ? (
+              provider={p}
+              templates={TEMPLATE_OPTIONS}
+              isDefault={defaultServiceId === p.serviceId}
+              unusableReason={unusable.get(p.id) ?? null}
+              specBadge={
+                p.spec ? (
                   <SpecBadge drift={specDrift(p.spec)} t={t} />
                 ) : (
                   <Badge tone="danger">{t("admin.searchProviders.missingSpec")}</Badge>
-                )}
-              </div>
-            </ProviderDetailFrame>,
+                )
+              }
+              kindText={kindLabel(t, p.kind)}
+            />,
           ]),
         )}
       />
@@ -217,8 +143,6 @@ export default async function SearchAdminPage() {
       {providers.length === 0 && (
         <EnvFallbackPrice
           creditsPerCall={settings.searchCreditsPerCall ?? null}
-          // The resolver's own answer, not a re-read of the environment: the
-          // fallback is in use exactly when it says so.
           envConfigured={backend.source === "env"}
         />
       )}

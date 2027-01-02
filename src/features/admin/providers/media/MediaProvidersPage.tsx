@@ -9,14 +9,10 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { listMediaProviders, toPublicMediaProvider } from "@/lib/db/media-providers";
 import { MEDIA_TEMPLATES } from "@/lib/media/seeds";
 import { isPassthroughMode, servedCapabilities } from "@/lib/media/spec";
-import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/Table";
 import { ProviderWorkspace } from "@/components/shared/ProviderWorkspace";
-import { ProviderDetailFrame } from "@/components/shared/ProviderDetailFrame";
-import { StatusTag } from "@/components/shared/StatusTag";
-import { Badge } from "@/components/ui/Badge";
 import { CreateMediaProviderButton } from "./CreateMediaProviderButton";
-import { MediaProviderActions } from "./MediaProviderActions";
+import { MediaProviderDetail } from "./MediaProviderDetail";
 import { getT } from "@/lib/i18n/server";
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { Image as ImageIcon } from "lucide-react";
@@ -42,12 +38,7 @@ export default async function MediaProvidersPage() {
   }));
 
   return (
-    <ProvidersShell
-      active="media"
-    >
-      {/* `padded={false}` like the users table: the header band is a surface
-          of its own, and a gutter around it makes the list look like a box
-          floating inside the card. The empty state carries its own padding. */}
+    <ProvidersShell active="media">
       <ProviderWorkspace
         items={providers.map((p) => ({
           id: p.id,
@@ -80,41 +71,12 @@ export default async function MediaProvidersPage() {
         details={Object.fromEntries(
           providers.map((p) => [
             p.id,
-            <ProviderDetailFrame
+            <MediaProviderDetail
               key={p.id}
-              name={p.name}
-              status={
-                <StatusTag tone={p.enabled ? "success" : "neutral"}>
-                  {p.enabled ? t("dashboard.status.enabled") : t("dashboard.status.disabled")}
-                </StatusTag>
-              }
-              actions={<MediaProviderActions provider={p} templates={templates} />}
-              addressLabel={t("admin.mediaProviders.baseUrl")}
-              address={p.baseUrl}
-              keyLabel={t("admin.providers.ws.key")}
+              provider={p}
+              templates={templates}
               keyConfigured={configured.has(p.id)}
-              keyConfiguredText={t("admin.providers.ws.keyConfigured")}
-              keyMissingText={t("admin.providers.ws.keyMissing")}
-            >
-              <div className="space-y-2">
-                <p className="text-xs font-medium text-muted-foreground">{t("admin.mediaProviders.capabilities")}</p>
-                <div className="flex flex-wrap gap-1">
-                  {isPassthroughMode(p.mode) ? (
-                    <Badge tone="neutral">{t("admin.mediaProviders.mode.passthrough")}</Badge>
-                  ) : (
-                    servedCapabilities(p.specs).map((served) => (
-                      <Badge key={served.capability} tone="primary">{served.capability}</Badge>
-                    ))
-                  )}
-                </div>
-                <p className="text-xs font-medium text-muted-foreground">{t("admin.providers.table.models")}</p>
-                <div className="flex flex-wrap gap-1">
-                  {Object.keys(p.models).map((id) => (
-                    <code key={id} className="max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{id}</code>
-                  ))}
-                </div>
-              </div>
-            </ProviderDetailFrame>,
+            />,
           ]),
         )}
       />

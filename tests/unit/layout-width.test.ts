@@ -83,7 +83,8 @@ describe("width reaches non-SectionPageLayout surfaces; real provider controls",
   });
   it("text provider has a real switch: busy-guarded, honest failure, refresh on success", () => {
     expect(textDetail).toContain("<ProviderEnableSwitch");
-    expect(switchC).toContain("adminApi.providers.update(id, { enabled: next })");
+    expect(switchC).toContain("text: (id, input) => adminApi.providers.update(id, input)");
+    expect(switchC).toContain("ENABLE_UPDATERS[kind](id, { enabled: next })");
     expect(switchC).toContain("if (busy) return;");
     expect(switchC).toContain("router.refresh();");
     expect(switchC).toContain("setError(");

@@ -1,8 +1,8 @@
-﻿"use client";
+"use client";
 
-import { useState } from "react";
+import { forwardRef, useImperativeHandle, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Power, PowerOff, Search, Star, Trash2 } from "lucide-react";
+import { Pencil, Search, Star, Trash2 } from "lucide-react";
 
 import { useT } from "@/components/i18n/I18nProvider";
 import { adminApi } from "@/features/admin/api";
@@ -14,15 +14,16 @@ import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 import { SearchProviderForm, type SearchProviderRow, type SearchTemplateOption } from "./SearchProviderForm";
 import { SearchProviderTestModal } from "./SearchProviderTestModal";
 
-export function SearchProviderActions({
-  provider,
-  templates,
-  isDefault = false,
-}: {
-  provider: SearchProviderRow;
-  templates?: SearchTemplateOption[];
-  isDefault?: boolean;
-}) {
+export interface SearchProviderActionsHandle {
+  openEdit: () => void;
+  /** Opens the test modal — a real billed request the operator confirms by typing a query. */
+  runTest: () => void;
+}
+
+export const SearchProviderActions = forwardRef<
+  SearchProviderActionsHandle,
+  { provider: SearchProviderRow; templates?: SearchTemplateOption[]; isDefault?: boolean }
+>(function SearchProviderActions({ provider, templates, isDefault = false }, ref) {
   const t = useT();
   const router = useRouter();
   const { busy: running, error, setError, run } = useAdminMutation();
@@ -30,12 +31,13 @@ export function SearchProviderActions({
   const [testOpen, setTestOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
+  useImperativeHandle(ref, () => ({
+    openEdit: () => setEditOpen(true),
+    runTest: () => setTestOpen(true),
+  }));
+
   async function markDefault(): Promise<void> {
     await run(() => adminApi.searchSettings.update({ defaultServiceId: isDefault ? null : provider.serviceId }));
-  }
-
-  async function toggle(): Promise<void> {
-    await run(() => adminApi.searchProviders.update(provider.id, { enabled: !provider.enabled }));
   }
 
   async function confirmRemove(): Promise<void> {
@@ -46,19 +48,8 @@ export function SearchProviderActions({
   return (
     <div className={`flex flex-col gap-1 ${running ? "opacity-60" : ""}`}>
       <div className="flex items-center gap-1">
-        <Button size="icon" variant="ghost" title={t("admin.searchProviders.test")} onClick={() => setTestOpen(true)} disabled={running}>
+        <Button size="icon" variant="ghost" title={t("admin.searchProviders.test")} aria-label={t("admin.searchProviders.test")} onClick={() => setTestOpen(true)} disabled={running}>
           <Search className="h-4 w-4" />
-        </Button>
-        <Button
-          size="icon"
-          variant="ghost"
-          title={provider.enabled ? t("admin.searchProviders.disable") : t("admin.searchProviders.enable")}
-          aria-label={provider.enabled ? t("admin.searchProviders.disable") : t("admin.searchProviders.enable")}
-          onClick={() => void toggle()}
-          disabled={running}
-          className={provider.enabled ? "text-muted-foreground hover:text-destructive" : "text-foreground"}
-        >
-          {provider.enabled ? <PowerOff className="h-4 w-4" /> : <Power className="h-4 w-4" />}
         </Button>
         <Button
           size="icon"
@@ -71,13 +62,14 @@ export function SearchProviderActions({
         >
           <Star className="h-4 w-4" fill={isDefault ? "currentColor" : "none"} />
         </Button>
-        <Button size="icon" variant="ghost" title={t("common.edit")} onClick={() => setEditOpen(true)} disabled={running}>
+        <Button size="icon" variant="ghost" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setEditOpen(true)} disabled={running}>
           <Pencil className="h-4 w-4" />
         </Button>
         <Button
           size="icon"
           variant="ghost"
           title={t("common.delete")}
+          aria-label={t("common.delete")}
           onClick={() => { setError(null); setDeleteOpen(true); }}
           disabled={running}
         >
@@ -125,4 +117,4 @@ export function SearchProviderActions({
       />
     </div>
   );
-}
+});

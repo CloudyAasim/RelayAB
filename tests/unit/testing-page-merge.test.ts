@@ -28,6 +28,7 @@ const WORKSPACE = read("app", "(user)", "dashboard", "models", "ModelsWorkspace.
 const PAGE = read("app", "(user)", "dashboard", "models", "page.tsx");
 const SEARCH_TESTER = read("app", "(user)", "dashboard", "models", "SearchTester.tsx");
 const SEARCH_PAGE = read("features", "admin", "providers", "search", "SearchProvidersPage.tsx");
+const SEARCH_DETAIL = read("features", "admin", "providers", "search", "SearchProviderDetail.tsx");
 
 describe("one testing page", () => {
   it("is labelled '测试', not '模型测试'", () => {
@@ -81,7 +82,7 @@ describe("the search settings page is the list, and nothing else", () => {
   });
 
   it("takes its state from the provider rows", () => {
-    expect(SEARCH_PAGE).toContain("admin.searchProviders.spec");
+    expect(SEARCH_DETAIL).toContain("admin.searchProviders.spec");
     expect(SEARCH_PAGE).toContain("admin.searchProviders.missingSpec");
   });
 });
@@ -92,7 +93,7 @@ describe("price lives on the provider", () => {
 
   it("is edited on the provider form and shown in the list", () => {
     expect(FORM).toContain("creditsPerCall");
-    expect(SEARCH_PAGE).toContain('t("admin.searchProviders.creditsPerCall")');
+    expect(SEARCH_DETAIL).toContain('t("admin.searchProviders.creditsPerCall")');
   });
 
   it("keeps the environment fallback's price for the case it is the one in use", () => {

@@ -14,14 +14,18 @@ import { useT } from "@/components/i18n/I18nProvider";
 export function ProviderModelList({
   mapping,
   status,
+  meta,
   onSync,
   onEdit,
   onRemove,
 }: {
   mapping: Record<string, string>;
   status?: ReactNode;
-  /** Opens the existing edit flow, where sync merges additively and the user saves. */
-  onSync: () => void;
+  /** Optional per-row extra facts (price, enabled, capability) keyed by client id. */
+  meta?: Record<string, ReactNode>;
+  /** Opens the existing edit flow, where sync merges additively and the user saves.
+   *  Omitted for kinds with no upstream sync contract — the button then hides. */
+  onSync?: () => void;
   /** Opens the edit flow to add / adjust a mapping. */
   onEdit: () => void;
   /** Asks to remove one mapping (confirmed by the caller). */
@@ -46,18 +50,20 @@ export function ProviderModelList({
         <span className="font-mono text-xs text-muted-foreground">{Object.keys(mapping).length}</span>
         {status}
         <span className="flex-1" />
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={(event) => {
-            event.preventDefault();
-            onSync();
-          }}
-        >
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-          {t("admin.providers.syncModels")}
-        </Button>
+        {onSync && (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={(event) => {
+              event.preventDefault();
+              onSync();
+            }}
+          >
+            <RefreshCw className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+            {t("admin.providers.syncModels")}
+          </Button>
+        )}
         <Button
           type="button"
           size="icon"
@@ -84,6 +90,7 @@ export function ProviderModelList({
               <code className="min-w-0 truncate font-mono text-foreground">{client}</code>
               <span className="text-muted-foreground" aria-hidden>→</span>
               <code className="min-w-0 truncate font-mono text-muted-foreground">{upstream}</code>
+              {meta?.[client]}
               <span className="flex-1" />
               <Button
                 type="button"

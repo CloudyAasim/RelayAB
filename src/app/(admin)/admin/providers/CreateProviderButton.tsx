@@ -12,7 +12,7 @@
  * modal uses, which is the point: the two used to be separate hand-written
  * forms and they drifted apart in ways only one of them noticed.
  */
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -22,7 +22,7 @@ import { apiErrorMessage } from "@/lib/i18n/api-errors";
 import { ApiClientError } from "@/lib/client/api";
 import { adminApi } from "@/features/admin/api";
 import { PROVIDER_TEMPLATES, templateValues } from "@/lib/providers/templates";
-import { keyCarrierOfRoutes, presetRoutes } from "@/lib/protocol/surface-routes";
+import { keyCarrierOfRoutes } from "@/lib/protocol/surface-routes";
 import {
   DEFAULT_CONTEXT_LENGTH,
   DEFAULT_MAX_OUTPUT_TOKENS,
@@ -43,7 +43,6 @@ interface Props {
 export function CreateProviderButton({ onCreated }: Props) {
   const t = useT();
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
 
   const [templateId, setTemplateId] = useState("openai");
@@ -283,7 +282,7 @@ export function CreateProviderButton({ onCreated }: Props) {
                 <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
                   {t("common.cancel")}
                 </Button>
-                <Button type="submit" loading={loading || isPending}>
+                <Button type="submit" loading={loading}>
                   {t("admin.providers.create.submit")}
                 </Button>
               </FormFooter>

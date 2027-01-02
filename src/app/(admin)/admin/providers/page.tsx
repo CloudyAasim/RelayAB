@@ -8,21 +8,10 @@ import {
   type SurfaceRoute,
   type SurfaceRoutes,
 } from "@/lib/protocol/surface-routes";
-import { Card } from "@/components/ui/Card";
-import {
-  Table,
-  THead,
-  TBody,
-  TR,
-  TH,
-  TD,
-  EmptyState,
-} from "@/components/ui/Table";
+import { EmptyState } from "@/components/ui/Table";
 import { Badge } from "@/components/ui/Badge";
 import { CreateProviderButton } from "./CreateProviderButton";
-import { ProviderActions } from "./ProviderActions";
 import { getT } from "@/lib/i18n/server";
-import type { Provider } from "@/lib/db/types";
 
 /**
  * What this provider answers, in one column.
@@ -180,7 +169,6 @@ function InterfaceCell({
 import { ProvidersShell } from "@/components/admin/ProvidersShell";
 import { ProviderWorkspace } from "@/components/shared/ProviderWorkspace";
 import { ProviderTextDetail } from "./ProviderTextDetail";
-import { Server } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 

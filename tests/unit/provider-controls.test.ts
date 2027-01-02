@@ -38,7 +38,8 @@ describe("add / edit / test / delete / sync remain real", () => {
   });
   it("health switch is busy-guarded, honest and refreshes; test/edit/delete/sync intact", () => {
     expect(sw).toContain("if (busy) return;");
-    expect(sw).toContain("adminApi.providers.update(id, { enabled: next })");
+    expect(sw).toContain("text: (id, input) => adminApi.providers.update(id, input)");
+    expect(sw).toContain("ENABLE_UPDATERS[kind](id, { enabled: next })");
     expect(sw).toContain("router.refresh();");
     expect(actions).toContain("async function runTest");
     expect(actions).toContain("async function openEdit");
