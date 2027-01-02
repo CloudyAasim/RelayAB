@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
+import { ArrowLeftRight, Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isNavItemActive } from "@/lib/nav";
 import {
@@ -88,6 +88,15 @@ export function AuthenticatedLayout({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [collapsed, setCollapsed] = useState(false);
+  const [belowLg, setBelowLg] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setBelowLg(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const isCompactSidebar = collapsed || belowLg;
   const moreOpenRef = useRef(false);
   const commandOpenRef = useRef(false);
   moreOpenRef.current = moreOpen;
@@ -216,9 +225,7 @@ export function AuthenticatedLayout({
       {fullLabel ? (
         <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">{siteName}</span>
       ) : (
-        <span className={cn("truncate text-sm font-semibold tracking-tight", collapsed ? "w-0 overflow-hidden opacity-0" : "w-0 overflow-hidden opacity-0 lg:w-auto lg:flex-1 lg:opacity-100")}>
-          {siteName}
-        </span>
+        !isCompactSidebar && <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-tight">{siteName}</span>
       )}
     </Link>
   );
@@ -265,14 +272,16 @@ export function AuthenticatedLayout({
           aria-current={active ? "page" : undefined}
           title={t(item.labelKey)}
           className={cn(
-            "flex items-center justify-start gap-2.5 overflow-hidden rounded-md px-2.5 py-2 text-sm transition-colors",
+            isCompactSidebar
+              ? "flex items-center justify-center overflow-hidden rounded-md px-0 py-2 text-sm transition-colors"
+              : "flex items-center justify-start gap-2.5 overflow-hidden rounded-md px-2.5 py-2 text-sm transition-colors",
             active
               ? "bg-sidebar-accent font-medium text-sidebar-foreground"
               : "text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
-          <span className={cn("truncate transition-opacity", collapsed ? "w-0 flex-none overflow-hidden opacity-0" : "w-0 flex-none overflow-hidden opacity-0 lg:w-auto lg:flex-1 lg:opacity-100")}>{t(item.labelKey)}</span>
+          {!isCompactSidebar && <span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>}
         </Link>
       </li>
     );
@@ -282,13 +291,13 @@ export function AuthenticatedLayout({
     <nav aria-label={t("nav.primary")} className="flex-1 overflow-y-auto px-3 py-3">
       {sidebarSections.map((section) => (
         <div key={section.labelKey} className="mb-4 last:mb-0">
-          <div className="relative mb-1 h-4 px-2.5">
-            <p className={cn("h-4 whitespace-nowrap text-xs font-medium leading-4 text-muted-foreground", collapsed ? "hidden" : "hidden lg:block")}>
+          <div className="mb-1 flex h-4 items-center justify-center">
+            <p className={cn("whitespace-nowrap text-xs font-medium leading-4 text-muted-foreground", isCompactSidebar ? "hidden" : "hidden lg:block")}>
               {t(section.labelKey)}
             </p>
             <span
               aria-hidden
-              className={cn("absolute left-1/2 top-1/2 h-0.5 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-border", collapsed ? "block" : "block lg:hidden")}
+              className={cn("h-0.5 w-4 rounded-full bg-border", isCompactSidebar ? "block" : "block lg:hidden")}
             />
           </div>
           <ul className="space-y-1">{section.items.map(sidebarLink)}</ul>
@@ -305,10 +314,10 @@ export function AuthenticatedLayout({
         aria-expanded={!collapsed}
         aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
         title={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
-        className="hidden h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md bg-muted px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex"
+        className={cn("hidden h-10 w-full items-center overflow-hidden rounded-md bg-muted text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex", isCompactSidebar ? "justify-center px-0" : "justify-start gap-2.5 px-2.5")}
       >
         {collapsed ? <PanelLeft className="h-5 w-5 shrink-0" aria-hidden /> : <PanelLeftClose className="h-5 w-5 shrink-0" aria-hidden />}
-        <span className={cn("truncate", collapsed ? "w-0 flex-none overflow-hidden opacity-0" : "w-0 flex-none overflow-hidden opacity-0 lg:w-auto lg:flex-1 lg:opacity-100")}>{t("nav.sidebar.collapse")}</span>
+        {!isCompactSidebar && <span className="min-w-0 flex-1 truncate">{t("nav.sidebar.collapse")}</span>}
       </button>
     </div>
   );
@@ -322,18 +331,23 @@ export function AuthenticatedLayout({
           collapsed ? "w-16" : "w-16 lg:w-[232px]",
         )}
       >
-        <div className="flex h-14 items-center justify-start overflow-hidden border-b border-border px-3">
+        <div className={cn("flex h-14 items-center overflow-hidden border-b border-border", isCompactSidebar ? "justify-center px-0" : "justify-center px-0 lg:justify-start lg:px-3")}>
           {brand}
         </div>
         {canSwitch && (
-          <div className="relative flex h-12 shrink-0 items-center justify-center px-3">
-            <div className={cn("items-center", collapsed ? "hidden" : "hidden lg:flex")}>
-              {workspaceSwitch}
-            </div>
-            <span
-              aria-hidden
-              className={cn("h-0.5 w-4 rounded-full bg-border", collapsed ? "block" : "block lg:hidden")}
-            />
+          <div className="flex h-12 shrink-0 items-center justify-center px-3">
+            {isCompactSidebar ? (
+              <Link
+                href={space === "admin" ? "/dashboard" : "/admin"}
+                aria-label={space === "admin" ? t("nav.workspace.personal") : t("nav.workspace.admin")}
+                title={space === "admin" ? t("nav.workspace.personal") : t("nav.workspace.admin")}
+                className="flex h-9 w-10 items-center justify-center rounded-md bg-muted text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              >
+                <ArrowLeftRight className="h-4 w-4" aria-hidden />
+              </Link>
+            ) : (
+              workspaceSwitch
+            )}
           </div>
         )}
         {sidebarNav}

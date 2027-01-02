@@ -90,11 +90,11 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain('localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0")');
   });
 
-  it("collapsed rail keeps Y height and icon X/size fixed (opacity labels, never justify-center/px-0/hidden)", () => {
+  it("collapsed rail centers icons on one axis with group dash separators", () => {
     expect(SHELL).toContain('title={t(item.labelKey)}');
-    expect(SHELL).toContain("flex items-center justify-start gap-2.5 overflow-hidden rounded-md px-2.5 py-2 text-sm");
-    expect(SHELL).toContain("w-0 flex-none overflow-hidden opacity-0");
-    expect(SHELL).toContain('collapsed ? "block" : "block lg:hidden"');
+    expect(SHELL).toContain("flex items-center justify-center overflow-hidden rounded-md px-0 py-2 text-sm transition-colors");
+    expect(SHELL).toContain("{!isCompactSidebar &&");
+    expect(SHELL).toContain('isCompactSidebar ? "block" : "block lg:hidden"');
     expect(SHELL).not.toContain("md:justify-center");
     expect(SHELL).not.toContain("md:px-0");
     expect(SHELL).not.toContain('mb-1 px-2.5 text-xs font-medium text-muted-foreground", collapsed ? "md:hidden');
@@ -221,8 +221,8 @@ describe("the shell wires the sidebar worktop", () => {
 
   it("admin workspace switch lives in sidebar, drawer and More Modal; users never see it", () => {
     expect(SHELL).toContain('const canSwitch = role === "admin";');
-    expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(3);
-    expect(SHELL).not.toContain("collapsedWorkspaceButton");
+    expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(2);
+    expect(SHELL).toContain("              workspaceSwitch");
     expect(SHELL).toContain('{canSwitch && <div className="px-3 pt-3">{workspaceSwitch}</div>}');
     expect(SHELL).toContain('{canSwitch && <div className="md:hidden">{workspaceSwitch}</div>}');
     expect(SHELL).toContain("nav.workspace.personal");
@@ -234,7 +234,7 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs");
     expect(SHELL).toContain("inline-flex h-11 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
     expect(SHELL).toContain("inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
-    expect(SHELL).toContain('h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md bg-muted px-2.5 text-sm text-muted-foreground');
+    expect(SHELL).toContain('h-10 w-full items-center overflow-hidden rounded-md bg-muted text-sm text-muted-foreground');
     expect(SHELL).toContain('collapsed ? <PanelLeft className="h-5 w-5 shrink-0" aria-hidden /> : <PanelLeftClose className="h-5 w-5 shrink-0" aria-hidden />');
     expect(SHELL).toContain('className="space-y-1"');
     expect(SHELL).not.toContain("space-y-0.5");

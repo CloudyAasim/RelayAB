@@ -126,7 +126,7 @@ describe("mobile app shell", () => {
     expect(header).toContain('<Link href="/" className="flex min-w-0 items-center gap-2">');
     expect(header).toContain("truncate text-sm font-semibold tracking-tight");
     expect(header).toContain('<div className="min-w-0 lg:hidden">{brand}</div>');
-    expect(header).toContain('className="flex h-14 items-center justify-start overflow-hidden border-b border-border px-3"');
+    expect(header).toContain("isCompactSidebar ?");
   });
 
   it("keeps the page rhythm compact and the title screen-reader-only", () => {
