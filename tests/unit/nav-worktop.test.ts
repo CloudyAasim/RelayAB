@@ -90,10 +90,13 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain('localStorage.setItem(COLLAPSE_KEY, next ? "1" : "0")');
   });
 
-  it("collapsed rail keeps labels hidden with titles; expanded lg reveals them", () => {
-    expect(SHELL).toContain('title={collapsed ? t(item.labelKey) : undefined}');
-    expect(SHELL).toContain('collapsed ? "md:justify-center md:px-0" : "md:justify-center md:px-0 lg:justify-start lg:px-2.5"');
-    expect(SHELL).toContain('collapsed ? "md:hidden" : "hidden lg:inline"');
+  it("collapsed rail keeps Y height and icon X/size fixed (opacity labels, never justify-center/px-0/hidden)", () => {
+    expect(SHELL).toContain('title={t(item.labelKey)}');
+    expect(SHELL).toContain("flex items-center justify-start gap-2.5 overflow-hidden rounded-md px-2.5 py-2 text-sm");
+    expect(SHELL).toContain('collapsed ? "md:opacity-0" : "md:opacity-100"');
+    expect(SHELL).not.toContain("md:justify-center");
+    expect(SHELL).not.toContain("md:px-0");
+    expect(SHELL).not.toContain('mb-1 px-2.5 text-xs font-medium text-muted-foreground", collapsed ? "md:hidden');
   });
 
   it("sidebar carries brand, admin workspace switch, grouped navigation and one collapse button", () => {
@@ -101,7 +104,9 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain("sidebarSections.map((section) => (");
     expect(SHELL).toContain("{sidebarNav}");
     expect(SHELL).toContain("{sidebarFooter}");
-    expect(SHELL).toContain('{canSwitch && <div className={cn("px-3 pt-3", collapsed ? "md:hidden" : "hidden lg:block")}>{workspaceSwitch}</div>}');
+    expect(SHELL).toContain("collapsedWorkspaceButton");
+    expect(SHELL).toContain('href={nextSpaceHref}');
+    expect(SHELL).toContain('space === "admin" ? "/dashboard" : "/admin"');
     const footerStart = SHELL.indexOf("const sidebarFooter = (");
     const shellReturn = SHELL.indexOf("return (", footerStart);
     const footer = SHELL.slice(footerStart, shellReturn);
@@ -110,6 +115,11 @@ describe("the shell wires the sidebar worktop", () => {
     expect(footer).toContain("nav.sidebar.collapse");
     expect((footer.match(/<button/g) ?? []).length).toBe(1);
     expect(footer).not.toContain("UserMenu");
+  });
+
+  it("places the removed page heading in the top bar left, synced from the sr-only page heading", () => {
+    expect(SHELL).toContain('querySelector("h1.sr-only, h2.sr-only")');
+    expect(SHELL).toContain("{pageTitle}");
   });
 
   it("slim topbar carries only hamburger, mobile brand, palette and one UserMenu", () => {
@@ -213,7 +223,7 @@ describe("the shell wires the sidebar worktop", () => {
   it("admin workspace switch lives in sidebar, drawer and More Modal; users never see it", () => {
     expect(SHELL).toContain('const canSwitch = role === "admin";');
     expect((SHELL.match(/\{workspaceSwitch\}/g) ?? []).length).toBe(3);
-    expect(SHELL).toContain('{canSwitch && <div className={cn("px-3 pt-3", collapsed ? "md:hidden" : "hidden lg:block")}>{workspaceSwitch}</div>}');
+    expect(SHELL).toContain("collapsedWorkspaceButton");
     expect(SHELL).toContain('{canSwitch && <div className="px-3 pt-3">{workspaceSwitch}</div>}');
     expect(SHELL).toContain('{canSwitch && <div className="md:hidden">{workspaceSwitch}</div>}');
     expect(SHELL).toContain("nav.workspace.personal");
@@ -225,7 +235,7 @@ describe("the shell wires the sidebar worktop", () => {
     expect(SHELL).toContain("flex min-h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs");
     expect(SHELL).toContain("inline-flex h-11 items-center rounded px-2.5 text-xs font-medium transition-colors md:h-8");
     expect(SHELL).toContain("inline-flex h-10 items-center gap-1.5 rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground");
-    expect(SHELL).toContain('h-10 w-full items-center gap-2.5 rounded-md border border-border bg-card px-3 text-sm text-muted-foreground');
+    expect(SHELL).toContain('h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md border border-border bg-card px-2.5 text-sm text-muted-foreground');
     expect(SHELL).toContain('collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />');
     expect(SHELL).toContain('className="space-y-1"');
     expect(SHELL).not.toContain("space-y-0.5");

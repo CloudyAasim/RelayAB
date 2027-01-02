@@ -11,7 +11,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
+import { ArrowLeftRight, Menu, PanelLeftClose, PanelLeft, Search, Server } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { isNavItemActive } from "@/lib/nav";
 import {
@@ -183,6 +183,19 @@ export function AuthenticatedLayout({
     }
   };
 
+  const mainRef = useRef<HTMLElement | null>(null);
+  const [pageTitle, setPageTitle] = useState("");
+  useEffect(() => {
+    const readTitle = () => {
+      const node = mainRef.current?.querySelector("h1.sr-only, h2.sr-only");
+      setPageTitle(node?.textContent?.trim() ?? "");
+    };
+    readTitle();
+    const observer = new MutationObserver(readTitle);
+    if (mainRef.current) observer.observe(mainRef.current, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [pathname]);
+
   const immersive = EDGE_TO_EDGE_ROUTES.has(pathname);
   const mobileLabel = (item: NavItem) =>
     item.href === "/dashboard"
@@ -200,12 +213,14 @@ export function AuthenticatedLayout({
           <Server className="h-3.5 w-3.5" aria-hidden />
         </span>
       )}
-      <span className={cn("truncate text-sm font-semibold tracking-tight", collapsed ? "md:hidden" : "hidden lg:inline")}>
+      <span className={cn("truncate text-sm font-semibold tracking-tight transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>
         {siteName}
       </span>
     </Link>
   );
 
+  const nextSpaceHref = space === "admin" ? "/dashboard" : "/admin";
+  const nextSpaceLabel = space === "admin" ? t("nav.workspace.personal") : t("nav.workspace.admin");
   const workspaceSwitch = canSwitch ? (
     <div
       role="group"
@@ -235,6 +250,17 @@ export function AuthenticatedLayout({
     </div>
   ) : null;
 
+  const collapsedWorkspaceButton = canSwitch ? (
+    <Link
+      href={nextSpaceHref}
+      aria-label={nextSpaceLabel}
+      title={nextSpaceLabel}
+      className="flex h-9 w-full items-center justify-start overflow-hidden rounded-md px-2.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+    >
+      <ArrowLeftRight className="h-4 w-4 shrink-0" aria-hidden />
+    </Link>
+  ) : null;
+
   const sidebarLink = (item: NavItem) => {
     const Icon = item.icon;
     const active = isActive(item);
@@ -243,17 +269,16 @@ export function AuthenticatedLayout({
         <Link
           href={item.href}
           aria-current={active ? "page" : undefined}
-          title={collapsed ? t(item.labelKey) : undefined}
+          title={t(item.labelKey)}
           className={cn(
-            "flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors",
-            collapsed ? "md:justify-center md:px-0" : "md:justify-center md:px-0 lg:justify-start lg:px-2.5",
+            "flex items-center justify-start gap-2.5 overflow-hidden rounded-md px-2.5 py-2 text-sm transition-colors",
             active
               ? "bg-sidebar-accent font-medium text-sidebar-foreground"
               : "text-muted-foreground hover:bg-accent hover:text-foreground",
           )}
         >
           <Icon className="h-4 w-4 shrink-0" aria-hidden />
-          <span className={cn("min-w-0 flex-1 truncate", collapsed ? "md:hidden" : "hidden lg:inline")}>{t(item.labelKey)}</span>
+          <span className={cn("min-w-0 flex-1 truncate transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>{t(item.labelKey)}</span>
         </Link>
       </li>
     );
@@ -263,7 +288,7 @@ export function AuthenticatedLayout({
     <nav aria-label={t("nav.primary")} className="flex-1 overflow-y-auto px-3 py-3">
       {sidebarSections.map((section) => (
         <div key={section.labelKey} className="mb-4 last:mb-0">
-          <p className={cn("mb-1 px-2.5 text-xs font-medium text-muted-foreground", collapsed ? "md:hidden" : "hidden lg:block")}>
+          <p className={cn("mb-1 overflow-hidden whitespace-nowrap px-2.5 text-xs font-medium leading-4 text-muted-foreground transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>
             {t(section.labelKey)}
           </p>
           <ul className="space-y-1">{section.items.map(sidebarLink)}</ul>
@@ -280,13 +305,10 @@ export function AuthenticatedLayout({
         aria-expanded={!collapsed}
         aria-label={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
         title={collapsed ? t("nav.sidebar.expand") : t("nav.sidebar.collapse")}
-        className={cn(
-          "hidden h-10 w-full items-center gap-2.5 rounded-md border border-border bg-card px-3 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex",
-          collapsed && "justify-center px-0",
-        )}
+        className="hidden h-10 w-full items-center justify-start gap-2.5 overflow-hidden rounded-md border border-border bg-card px-2.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground md:flex"
       >
         {collapsed ? <PanelLeft className="h-5 w-5" aria-hidden /> : <PanelLeftClose className="h-5 w-5" aria-hidden />}
-        {!collapsed && <span className="truncate">{t("nav.sidebar.collapse")}</span>}
+        <span className={cn("truncate transition-opacity", collapsed ? "md:opacity-0" : "md:opacity-100")}>{t("nav.sidebar.collapse")}</span>
       </button>
     </div>
   );
@@ -300,10 +322,19 @@ export function AuthenticatedLayout({
           collapsed ? "w-16" : "w-16 lg:w-[232px]",
         )}
       >
-        <div className={cn("flex h-14 items-center border-b border-border", collapsed ? "justify-center px-0" : "justify-center px-0 lg:justify-start lg:px-4")}>
+        <div className="flex h-14 items-center justify-start overflow-hidden border-b border-border px-3">
           {brand}
         </div>
-        {canSwitch && <div className={cn("px-3 pt-3", collapsed ? "md:hidden" : "hidden lg:block")}>{workspaceSwitch}</div>}
+        {canSwitch && (
+          <div className="relative h-12 shrink-0 px-3">
+            <div className={cn("flex h-12 items-center", collapsed ? "invisible" : "hidden lg:flex")}>
+              {workspaceSwitch}
+            </div>
+            <div className={cn("absolute inset-x-3 top-0 flex h-12 items-center", collapsed ? "flex" : "flex lg:hidden")}>
+              {collapsedWorkspaceButton}
+            </div>
+          </div>
+        )}
         {sidebarNav}
         {sidebarFooter}
       </aside>
@@ -321,6 +352,11 @@ export function AuthenticatedLayout({
               <Menu className="h-4 w-4" aria-hidden />
             </button>
             <div className="min-w-0 lg:hidden">{brand}</div>
+            {pageTitle && (
+              <span className="min-w-0 truncate text-sm font-semibold text-foreground">
+                {pageTitle}
+              </span>
+            )}
             <div className="flex-1" />
             <button
               type="button"
@@ -336,6 +372,7 @@ export function AuthenticatedLayout({
         </header>
 
         <main
+          ref={mainRef}
           className={
             immersive
               ? "flex-1"
